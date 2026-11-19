@@ -50,8 +50,16 @@ services:
     build:
       context: .
       target: web
+    deploy:
+      replicas: 2
     ports:
       - "8080:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1/healthz || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
 
 volumes:
   pub-cache:
