@@ -1,14 +1,24 @@
+import 'package:codeorbit/app/app.dart';
+import 'package:codeorbit/core/constants/app_strings.dart';
+import 'package:codeorbit/core/database/app_database.dart';
+import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
+import 'package:codeorbit/main.dart';
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:codeorbit/app/app.dart';
-import 'package:codeorbit/core/constants/app_strings.dart';
-import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 
 void main() {
+  late AppDatabase testDb;
+
   setUp(() {
     SharedPreferences.setMockInitialValues({'has_seen_onboarding': true});
+    testDb = AppDatabase.forTesting(NativeDatabase.memory());
+  });
+
+  tearDown(() async {
+    await testDb.close();
   });
 
   Future<void> pumpPastSplash(WidgetTester tester) async {
@@ -18,15 +28,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
   }
 
+  List<Override> createOverrides() {
+    return [
+      databaseProvider.overrideWithValue(testDb),
+      allActivitiesStreamProvider.overrideWith((ref) => Stream.value([])),
+      filteredActivitiesStreamProvider.overrideWith((ref) => Stream.value([])),
+    ];
+  }
+
   testWidgets('Smoke test - App boots to splash and transitions to dashboard',
       (WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          allActivitiesStreamProvider.overrideWith((ref) => Stream.value([])),
-          filteredActivitiesStreamProvider
-              .overrideWith((ref) => Stream.value([])),
-        ],
+        overrides: createOverrides(),
         child: const CodeOrbitApp(),
       ),
     );
@@ -42,11 +56,14 @@ void main() {
     expect(find.text(AppStrings.logProblem), findsOneWidget);
   });
 
-  group('Overflow verification tests at multiple phone widths and text scales', () {
+  group(
+      'Overflow verification tests at multiple phone widths and text scales',
+      () {
     const testWidths = [320.0, 360.0, 412.0];
 
     for (final width in testWidths) {
-      testWidgets('Renders dashboard at width ${width}px and 1.3x text scale without error',
+      testWidgets(
+          'Renders dashboard at width ${width}px and 1.3x text scale without error',
           (WidgetTester tester) async {
         tester.view.physicalSize = Size(width, 800);
         tester.view.devicePixelRatio = 1.0;
@@ -59,12 +76,7 @@ void main() {
               textScaler: TextScaler.linear(1.3),
             ),
             child: ProviderScope(
-              overrides: [
-                allActivitiesStreamProvider
-                    .overrideWith((ref) => Stream.value([])),
-                filteredActivitiesStreamProvider
-                    .overrideWith((ref) => Stream.value([])),
-              ],
+              overrides: createOverrides(),
               child: const CodeOrbitApp(),
             ),
           ),

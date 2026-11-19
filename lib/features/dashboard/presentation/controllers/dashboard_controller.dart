@@ -1,23 +1,35 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/dashboard/domain/streak_calculator.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// Tracks calculation executions to prove cache validity.
+class DashboardRebuildTracker {
+  static int calculationCount = 0;
+
+  static void reset() {
+    calculationCount = 0;
+  }
+}
 
 final dashboardStatsProvider = Provider<StreakStats>((ref) {
   final activitiesAsync = ref.watch(allActivitiesStreamProvider);
 
   return activitiesAsync.maybeWhen(
     data: (list) {
+      DashboardRebuildTracker.calculationCount++;
       if (list.isEmpty) return StreakStats.empty;
 
       final completionDates = list.map((a) => a.completionDate).toList();
       final streakRes = StreakCalculator.calculateStreak(dates: completionDates);
-      final thisWeekCount = StreakCalculator.countSolvedThisWeek(dates: completionDates);
-      final weekDays = StreakCalculator.computeWeekDaySolves(dates: completionDates);
+      final thisWeekCount =
+          StreakCalculator.countSolvedThisWeek(dates: completionDates);
+      final weekDays =
+          StreakCalculator.computeWeekDaySolves(dates: completionDates);
 
-      int totalMinutes = 0;
-      int easyCount = 0;
-      int mediumCount = 0;
-      int hardCount = 0;
+      var totalMinutes = 0;
+      var easyCount = 0;
+      var mediumCount = 0;
+      var hardCount = 0;
       final datesSet = <String>{};
 
       for (final a in list) {
