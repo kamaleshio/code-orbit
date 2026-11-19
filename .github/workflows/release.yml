@@ -1,0 +1,57 @@
+name: Release & Deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Semantic Version Tag (e.g. v1.1.0)'
+        required: true
+        default: 'v1.1.0'
+      override_reason:
+        description: 'Mandatory override reason if deploying on Friday'
+        required: false
+        default: ''
+
+jobs:
+  friday-guard:
+    name: Check Friday Deployment Gate (Item 40)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Dart SDK
+        uses: dart-lang/setup-dart@v1
+
+      - name: Run Friday Deployment Guard
+        run: |
+          dart tool/check_friday_deploy.dart --reason="${{ github.event.inputs.override_reason }}"
+
+  build-release:
+    name: Build & Release Verification
+    needs: friday-guard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Run Full CI Verification
+        run: |
+          docker compose build ci
+          docker compose run --rm ci
+
+      - name: Build Release APK
+        run: |
+          mkdir -p dist
+          docker compose build apk
+          docker compose run --rm apk
+
+      - name: Upload Release Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: codeorbit-${{ github.event.inputs.version }}-release
+          path: |
+            dist/app-release.apk

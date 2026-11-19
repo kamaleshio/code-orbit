@@ -72,6 +72,25 @@ docker compose run --rm codegen
 make codegen
 ```
 
+### Rollback Deployment
+Roll back the web preview to a specific version tag:
+```bash
+make rollback TAG=v1.0.0
+```
+
+---
+
+## 🛡️ Reliability, Observability & Ops (40-Checklist)
+
+Code Orbit has been engineered against a comprehensive 40-point performance and reliability checklist. Complete details and evidence are available in [`docs/perf/final_audit.md`](docs/perf/final_audit.md).
+
+- **In-App Diagnostics**: Accessible at `Settings` > `About` > `Diagnostics` (`/settings/diagnostics`). Provides real-time SQLite health (`PRAGMA quick_check;`), crash-free session rates, p95 query latency histograms, storage headroom, and rotated log export.
+- **Incident Runbook**: Comprehensive failure recovery procedures documented in [`docs/RUNBOOK.md`](docs/RUNBOOK.md).
+- **Blameless Post-Mortem**: Template available in [`docs/runbook/post_mortem_template.md`](docs/runbook/post_mortem_template.md).
+- **Friday Deployment Guard**: Enforced via `lib/core/utils/friday_guard.dart`, `tool/check_friday_deploy.dart`, and `.github/workflows/release.yml`. Blocks releases on Friday (Asia/Kolkata timezone default) unless emergency override is provided.
+- **Circuit Breakers & Timeouts**: Critical platform calls (`url_launcher`, notifications, exports) have bounded timeouts and state-machine circuit breakers (`closed`, `open`, `halfOpen`).
+- **Crash Recovery**: Custom `AppRecoveryScreen` wired into `ErrorWidget.builder` and `runZonedGuarded`, eliminating white and red screens.
+
 ---
 
 ## 💻 Local Development (Host / Dev Container)
