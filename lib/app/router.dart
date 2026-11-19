@@ -13,6 +13,7 @@ import 'package:codeorbit/features/dashboard/presentation/dashboard_screen.dart'
 import 'package:codeorbit/features/history/presentation/history_screen.dart';
 import 'package:codeorbit/features/insights/presentation/insights_screen.dart';
 import 'package:codeorbit/features/onboarding/presentation/onboarding_screen.dart';
+import 'package:codeorbit/features/settings/presentation/diagnostics_screen.dart';
 import 'package:codeorbit/features/settings/presentation/settings_screen.dart';
 import 'package:codeorbit/features/splash/presentation/splash_screen.dart';
 
@@ -70,6 +71,12 @@ final GoRouter appRouter = GoRouter(
           ),
         ),
       ],
+    ),
+    GoRoute(
+      parentNavigatorKey: _rootNavigatorKey,
+      path: '/settings/diagnostics',
+      name: 'diagnostics',
+      builder: (context, state) => const DiagnosticsScreen(),
     ),
     GoRoute(
       parentNavigatorKey: _rootNavigatorKey,

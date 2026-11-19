@@ -1,6 +1,8 @@
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/database/models/activity_stats_summary.dart';
 import 'package:codeorbit/core/database/tables/activities_table.dart';
+import 'package:codeorbit/core/services/latency_tracker.dart';
+import 'package:codeorbit/core/utils/app_logger.dart';
 import 'package:drift/drift.dart';
 
 part 'activity_dao.g.dart';
@@ -10,16 +12,131 @@ class ActivityDao extends DatabaseAccessor<AppDatabase>
     with _$ActivityDaoMixin {
   ActivityDao(super.db);
 
-  Future<int> insertActivity(ActivitiesCompanion entry) {
-    return into(activities).insert(entry);
+  Future<int> insertActivity(
+    ActivitiesCompanion entry, {
+    String? operationId,
+  }) async {
+    final sw = Stopwatch()..start();
+    try {
+      final id = await into(activities).insert(entry);
+      sw.stop();
+      LatencyTracker.instance.record('db_write', sw.elapsedMilliseconds);
+      if (operationId != null) {
+        AppLogger.instance.debug(
+          'dao_insert_success',
+          operationId: operationId,
+          feature: 'activity_dao',
+          durationMs: sw.elapsedMilliseconds,
+        );
+      }
+      return id;
+    } catch (e) {
+      sw.stop();
+      if (operationId != null) {
+        AppLogger.instance.error(
+          'dao_insert_failed',
+          operationId: operationId,
+          feature: 'activity_dao',
+          error: e,
+          durationMs: sw.elapsedMilliseconds,
+        );
+      }
+      rethrow;
+    }
   }
 
-  Future<bool> updateActivity(ActivitiesCompanion entry) {
-    return update(activities).replace(entry);
+  Future<bool> updateActivity(
+    ActivitiesCompanion entry, {
+    String? operationId,
+  }) async {
+    final sw = Stopwatch()..start();
+    try {
+      final ok = await update(activities).replace(entry);
+      sw.stop();
+      LatencyTracker.instance.record('db_write', sw.elapsedMilliseconds);
+      if (operationId != null) {
+        AppLogger.instance.debug(
+          'dao_update_success',
+          operationId: operationId,
+          feature: 'activity_dao',
+          durationMs: sw.elapsedMilliseconds,
+        );
+      }
+      return ok;
+    } catch (e) {
+      sw.stop();
+      if (operationId != null) {
+        AppLogger.instance.error(
+          'dao_update_failed',
+          operationId: operationId,
+          feature: 'activity_dao',
+          error: e,
+          durationMs: sw.elapsedMilliseconds,
+        );
+      }
+      rethrow;
+    }
   }
 
-  Future<int> deleteActivity(String id) {
-    return (delete(activities)..where((tbl) => tbl.id.equals(id))).go();
+  Future<int> deleteActivity(String id, {String? operationId}) async {
+    final sw = Stopwatch()..start();
+    try {
+      final rows =
+          await (delete(activities)..where((tbl) => tbl.id.equals(id))).go();
+      sw.stop();
+      LatencyTracker.instance.record('db_write', sw.elapsedMilliseconds);
+      if (operationId != null) {
+        AppLogger.instance.debug(
+          'dao_delete_success',
+          operationId: operationId,
+          feature: 'activity_dao',
+          durationMs: sw.elapsedMilliseconds,
+        );
+      }
+      return rows;
+    } catch (e) {
+      sw.stop();
+      if (operationId != null) {
+        AppLogger.instance.error(
+          'dao_delete_failed',
+          operationId: operationId,
+          feature: 'activity_dao',
+          error: e,
+          durationMs: sw.elapsedMilliseconds,
+        );
+      }
+      rethrow;
+    }
+  }
+
+  Future<int> deleteAllActivities({String? operationId}) async {
+    final sw = Stopwatch()..start();
+    try {
+      final rows = await delete(activities).go();
+      sw.stop();
+      LatencyTracker.instance.record('db_write', sw.elapsedMilliseconds);
+      if (operationId != null) {
+        AppLogger.instance.debug(
+          'dao_delete_all_success',
+          operationId: operationId,
+          feature: 'activity_dao',
+          durationMs: sw.elapsedMilliseconds,
+        );
+      }
+      return rows;
+    } catch (e) {
+      sw.stop();
+      if (operationId != null) {
+        AppLogger.instance.error(
+          'dao_delete_all_failed',
+          operationId: operationId,
+          feature: 'activity_dao',
+          error: e,
+          durationMs: sw.elapsedMilliseconds,
+        );
+      }
+      rethrow;
+    }
   }
 
   Future<ActivityEntry?> getActivityById(String id) {
@@ -243,9 +360,5 @@ class ActivityDao extends DatabaseAccessor<AppDatabase>
 
     final rows = await query.get();
     return rows.map((r) => r.read(activities.completionDate)!).toList();
-  }
-
-  Future<int> deleteAllActivities() {
-    return delete(activities).go();
   }
 }

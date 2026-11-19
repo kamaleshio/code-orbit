@@ -1,11 +1,10 @@
 import 'dart:async';
 
 import 'package:codeorbit/core/database/app_database.dart';
-import 'package:codeorbit/core/services/storage_guard.dart';
-import 'package:codeorbit/core/utils/retry.dart';
 import 'package:codeorbit/main.dart';
-import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+export 'package:codeorbit/features/activity/data/repositories/activity_repository.dart';
 
 class ActivityFilterState {
   const ActivityFilterState({
@@ -240,72 +239,3 @@ final pagedActivitiesProvider = StateNotifierProvider.autoDispose<
   return PagedActivitiesNotifier(db, filter);
 });
 
-/// Repository serializing writes through a sequential queue and guarding against disk full.
-class ActivityRepository {
-  ActivityRepository(this._db);
-
-  final AppDatabase _db;
-  Future<void>? _pendingWrite;
-
-  Future<T> _enqueueWrite<T>(Future<T> Function() writeOp) async {
-    final previous = _pendingWrite;
-    final completer = Completer<void>();
-    _pendingWrite = completer.future;
-
-    if (previous != null) {
-      try {
-        await previous;
-      } catch (_) {
-        // Errors from prior operations do not block the queue
-      }
-    }
-
-    try {
-      return await StorageGuard.guardWrite(
-        () => RetryHelper.retry(action: writeOp),
-      );
-    } finally {
-      completer.complete();
-    }
-  }
-
-  Future<int> insertActivity(ActivitiesCompanion companion) {
-    return _enqueueWrite(() => _db.activityDao.insertActivity(companion));
-  }
-
-  Future<bool> updateActivity(ActivitiesCompanion companion) {
-    return _enqueueWrite(() => _db.activityDao.updateActivity(companion));
-  }
-
-  Future<int> deleteActivity(String id) {
-    return _enqueueWrite(() => _db.activityDao.deleteActivity(id));
-  }
-
-  Future<int> restoreActivity(ActivityEntry entry) {
-    return _enqueueWrite(
-      () => _db.activityDao.insertActivity(
-        ActivitiesCompanion.insert(
-          id: entry.id,
-          title: entry.title,
-          platform: entry.platform,
-          topic: entry.topic,
-          difficulty: entry.difficulty,
-          completionDate: entry.completionDate,
-          problemUrl: Value(entry.problemUrl),
-          notes: Value(entry.notes),
-          timeSpentMinutes: Value(entry.timeSpentMinutes),
-          createdAt: Value(entry.createdAt),
-        ),
-      ),
-    );
-  }
-
-  Future<int> deleteAllActivities() {
-    return _enqueueWrite(() => _db.activityDao.deleteAllActivities());
-  }
-}
-
-final activityRepositoryProvider = Provider<ActivityRepository>((ref) {
-  final db = ref.watch(databaseProvider);
-  return ActivityRepository(db);
-});

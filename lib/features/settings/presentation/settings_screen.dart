@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:codeorbit/core/constants/app_strings.dart';
+import 'package:codeorbit/core/services/error_spike_tracker.dart';
 import 'package:codeorbit/core/services/export_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
@@ -13,6 +12,9 @@ import 'package:codeorbit/core/widgets/orbit_logo.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/settings/presentation/controllers/settings_controller.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -149,6 +151,8 @@ class SettingsScreen extends ConsumerWidget {
       minute: reminderMinute,
     ).format(context);
 
+    final hasErrorSpike = ref.watch(errorSpikeProvider);
+
     return Scaffold(
       backgroundColor: AppColors.darkBackground,
       appBar: AppBar(
@@ -164,6 +168,42 @@ class SettingsScreen extends ConsumerWidget {
           child: ListView(
             padding: AppSpacing.pagePadding,
             children: [
+              if (hasErrorSpike) ...[
+                InkWell(
+                  onTap: () => context.push('/settings/diagnostics'),
+                  borderRadius: AppRadii.cardRadius,
+                  child: Container(
+                    padding: const EdgeInsets.all(AppSpacing.md12),
+                    decoration: BoxDecoration(
+                      color: AppColors.error.withValues(alpha: 0.15),
+                      border: Border.all(color: AppColors.error),
+                      borderRadius: AppRadii.cardRadius,
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.warning_amber_rounded,
+                          color: AppColors.error,
+                        ),
+                        const SizedBox(width: AppSpacing.sm8),
+                        Expanded(
+                          child: Text(
+                            'Elevated error rate detected. Tap to inspect diagnostics & logs.',
+                            style: AppTypography.bodySmall.copyWith(
+                              color: AppColors.error,
+                            ),
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: AppColors.error,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md16),
+              ],
               // 1. Daily Practice Reminders
               Text(
                 'REMINDERS',
@@ -471,6 +511,33 @@ class SettingsScreen extends ConsumerWidget {
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: AppSpacing.sm8),
+                    const Divider(),
+                    const SizedBox(height: AppSpacing.sm8),
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(
+                        Icons.monitor_heart_outlined,
+                        color: AppColors.primary,
+                        size: 20,
+                      ),
+                      title: Text(
+                        'Diagnostics & System Health',
+                        style: AppTypography.labelLarge,
+                      ),
+                      subtitle: Text(
+                        'Integrity checks, latency profiler, and logs',
+                        style: AppTypography.bodySmall.copyWith(
+                          color: AppColors.darkTextSecondary,
+                        ),
+                      ),
+                      trailing: const Icon(
+                        Icons.chevron_right_rounded,
+                        color: AppColors.darkTextTertiary,
+                      ),
+                      onTap: () => context.push('/settings/diagnostics'),
                     ),
                   ],
                 ),

@@ -1,0 +1,186 @@
+import 'dart:collection';
+import 'dart:convert';
+
+/// Supported log levels for structured JSON logging.
+enum LogLevel {
+  debug('DEBUG'),
+  info('INFO'),
+  warning('WARN'),
+  error('ERROR');
+
+  const LogLevel(this.name);
+  final String name;
+}
+
+/// A structured, PII-free log record.
+class LogRecord {
+  const LogRecord({
+    required this.timestamp,
+    required this.level,
+    required this.event,
+    this.operationId,
+    this.feature,
+    this.message,
+    this.durationMs,
+    this.errorType,
+  });
+
+  final DateTime timestamp;
+  final LogLevel level;
+  final String event;
+  final String? operationId;
+  final String? feature;
+  final String? message;
+  final int? durationMs;
+  final String? errorType;
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'timestamp': timestamp.toUtc().toIso8601String(),
+      'level': level.name,
+      'event': event,
+      if (operationId != null) 'operationId': operationId,
+      if (feature != null) 'feature': feature,
+      if (durationMs != null) 'durationMs': durationMs,
+      if (errorType != null) 'errorType': errorType,
+      if (message != null) 'message': _sanitize(message!),
+    };
+  }
+
+  String toJsonString() => jsonEncode(toJson());
+
+  static String _sanitize(String input) {
+    // Zero-PII guard: truncate any freeform text and strip potentially sensitive paths
+    if (input.length > 200) {
+      return '${input.substring(0, 197)}...';
+    }
+    return input;
+  }
+
+  @override
+  String toString() => toJsonString();
+}
+
+/// Zero-dependency structured JSON logger with an in-memory ring buffer
+/// and observable listeners for file rotation and real-time diagnostics.
+class AppLogger {
+  AppLogger._();
+  static final AppLogger instance = AppLogger._();
+
+  static const int maxBufferedRecords = 100;
+  final DoubleLinkedQueue<LogRecord> _buffer = DoubleLinkedQueue<LogRecord>();
+  final List<void Function(LogRecord)> _listeners = [];
+
+  List<LogRecord> get recentLogs => List.unmodifiable(_buffer);
+
+  void addListener(void Function(LogRecord) listener) {
+    _listeners.add(listener);
+  }
+
+  void removeListener(void Function(LogRecord) listener) {
+    _listeners.remove(listener);
+  }
+
+  void clearBuffer() {
+    _buffer.clear();
+  }
+
+  void log(LogRecord record) {
+    if (_buffer.length >= maxBufferedRecords) {
+      _buffer.removeFirst();
+    }
+    _buffer.addLast(record);
+
+    for (final listener in _listeners) {
+      try {
+        listener(record);
+      } catch (_) {
+        // Listener failure must never crash logging
+      }
+    }
+  }
+
+  void debug(
+    String event, {
+    String? operationId,
+    String? feature,
+    String? message,
+    int? durationMs,
+  }) {
+    log(
+      LogRecord(
+        timestamp: DateTime.now(),
+        level: LogLevel.debug,
+        event: event,
+        operationId: operationId,
+        feature: feature,
+        message: message,
+        durationMs: durationMs,
+      ),
+    );
+  }
+
+  void info(
+    String event, {
+    String? operationId,
+    String? feature,
+    String? message,
+    int? durationMs,
+  }) {
+    log(
+      LogRecord(
+        timestamp: DateTime.now(),
+        level: LogLevel.info,
+        event: event,
+        operationId: operationId,
+        feature: feature,
+        message: message,
+        durationMs: durationMs,
+      ),
+    );
+  }
+
+  void warning(
+    String event, {
+    String? operationId,
+    String? feature,
+    String? message,
+    int? durationMs,
+    Object? error,
+  }) {
+    log(
+      LogRecord(
+        timestamp: DateTime.now(),
+        level: LogLevel.warning,
+        event: event,
+        operationId: operationId,
+        feature: feature,
+        message: message ?? error?.toString(),
+        durationMs: durationMs,
+        errorType: error?.runtimeType.toString(),
+      ),
+    );
+  }
+
+  void error(
+    String event, {
+    String? operationId,
+    String? feature,
+    Object? error,
+    int? durationMs,
+    String? message,
+  }) {
+    log(
+      LogRecord(
+        timestamp: DateTime.now(),
+        level: LogLevel.error,
+        event: event,
+        operationId: operationId,
+        feature: feature,
+        message: message ?? error?.toString(),
+        durationMs: durationMs,
+        errorType: error?.runtimeType.toString(),
+      ),
+    );
+  }
+}

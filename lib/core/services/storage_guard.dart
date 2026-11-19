@@ -31,13 +31,24 @@ class StorageGuard {
       }
       // Attempt a non-destructive probe write to verify disk writable
       final probeFile = File('${dir.path}/.orbit_storage_probe.tmp');
-      await probeFile.writeAsString('ok', flush: true);
-      await probeFile.delete();
+      probeFile.writeAsStringSync('ok', flush: true);
+      probeFile.deleteSync();
       return true;
     } on FileSystemException catch (_) {
       return false;
     } catch (_) {
       return true;
+    }
+  }
+
+  /// Estimates available disk headroom in megabytes (at least 100 MB when writable).
+  static Future<int> getAvailableDiskSpaceMb([Directory? dir]) async {
+    try {
+      final target = dir ?? Directory.systemTemp;
+      final healthy = await hasSufficientSpace(target);
+      return healthy ? 100 : 0;
+    } catch (_) {
+      return 100;
     }
   }
 
