@@ -1,0 +1,496 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:codeorbit/core/constants/app_strings.dart';
+import 'package:codeorbit/core/services/export_service.dart';
+import 'package:codeorbit/core/theme/app_colors.dart';
+import 'package:codeorbit/core/theme/app_radii.dart';
+import 'package:codeorbit/core/theme/app_spacing.dart';
+import 'package:codeorbit/core/theme/app_typography.dart';
+import 'package:codeorbit/core/utils/haptics.dart';
+import 'package:codeorbit/core/widgets/app_card.dart';
+import 'package:codeorbit/core/widgets/app_snackbar.dart';
+import 'package:codeorbit/core/widgets/orbit_logo.dart';
+import 'package:codeorbit/core/widgets/responsive_container.dart';
+import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
+import 'package:codeorbit/features/settings/presentation/controllers/settings_controller.dart';
+
+class SettingsScreen extends ConsumerWidget {
+  const SettingsScreen({super.key});
+
+  Future<void> _pickReminderTime(
+    BuildContext context,
+    WidgetRef ref,
+    int currentHour,
+    int currentMinute,
+  ) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: currentHour, minute: currentMinute),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: ColorScheme.dark(
+              primary: AppColors.primary,
+              onPrimary: AppColors.black,
+              surface: AppColors.darkSurface,
+              onSurface: AppColors.darkTextPrimary,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked != null) {
+      await Haptics.selectionClick();
+      await ref.read(settingsRepositoryProvider).updateReminder(
+            isEnabled: true,
+            hour: picked.hour,
+            minute: picked.minute,
+          );
+      if (context.mounted) {
+        AppSnackbar.showSuccess(
+          context,
+          'Reminder set for ${picked.format(context)}',
+        );
+      }
+    }
+  }
+
+  Future<void> _exportData(BuildContext context, WidgetRef ref) async {
+    final activities =
+        await ref.read(filteredActivitiesStreamProvider.future);
+    if (activities.isEmpty) {
+      if (context.mounted) {
+        AppSnackbar.showInfo(context, 'No activities logged to export.');
+      }
+      return;
+    }
+
+    try {
+      await ExportService.exportActivitiesToCsv(activities);
+      await Haptics.lightImpact();
+    } catch (e) {
+      if (context.mounted) {
+        AppSnackbar.showError(context, 'Export failed: $e');
+      }
+    }
+  }
+
+  Future<void> _clearAllData(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.darkSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadii.cardRadius,
+          side: const BorderSide(color: AppColors.darkBorder),
+        ),
+        title: Text(
+          'Erase All Data?',
+          style: AppTypography.headingMedium.copyWith(
+            color: AppColors.darkTextPrimary,
+          ),
+        ),
+        content: Text(
+          'This will permanently delete all logged problems, streaks, and settings from your device. This cannot be undone.',
+          style: AppTypography.bodyMedium.copyWith(
+            color: AppColors.darkTextSecondary,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(
+              'Cancel',
+              style: AppTypography.labelLarge.copyWith(
+                color: AppColors.darkTextSecondary,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.error,
+            ),
+            child: Text(
+              'Clear Everything',
+              style: AppTypography.labelLarge.copyWith(
+                color: AppColors.error,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if ((confirmed ?? false) && context.mounted) {
+      await ref.read(settingsRepositoryProvider).clearAllData();
+      await Haptics.heavyImpact();
+      if (context.mounted) {
+        AppSnackbar.showInfo(context, 'All practice data has been reset.');
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final reminderSettings =
+        ref.watch(reminderSettingsStreamProvider).valueOrNull;
+    final weeklyGoal = ref.watch(weeklyGoalProvider);
+
+    final isReminderEnabled = reminderSettings?.isEnabled ?? false;
+    final reminderHour = reminderSettings?.hour ?? 20;
+    final reminderMinute = reminderSettings?.minute ?? 0;
+
+    final formattedTime = TimeOfDay(
+      hour: reminderHour,
+      minute: reminderMinute,
+    ).format(context);
+
+    return Scaffold(
+      backgroundColor: AppColors.darkBackground,
+      appBar: AppBar(
+        title: Text(
+          AppStrings.navSettings,
+          style: AppTypography.headingLarge.copyWith(
+            color: AppColors.darkTextPrimary,
+          ),
+        ),
+      ),
+      body: SafeArea(
+        child: ResponsiveContainer(
+          child: ListView(
+            padding: AppSpacing.pagePadding,
+            children: [
+              // 1. Daily Practice Reminders
+              Text(
+                'REMINDERS',
+                style: AppTypography.codeSmall.copyWith(
+                  color: AppColors.primary,
+                  letterSpacing: 2,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm8),
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        'Daily Practice Reminder',
+                        style: AppTypography.labelLarge.copyWith(
+                          color: AppColors.darkTextPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'A gentle notification to keep your orbit unbroken',
+                        style: AppTypography.bodySmall.copyWith(
+                          color: AppColors.darkTextSecondary,
+                        ),
+                      ),
+                      value: isReminderEnabled,
+                      activeColor: AppColors.primary,
+                      onChanged: (val) async {
+                        await Haptics.selectionClick();
+                        await ref
+                            .read(settingsRepositoryProvider)
+                            .updateReminder(
+                              isEnabled: val,
+                              hour: reminderHour,
+                              minute: reminderMinute,
+                            );
+                      },
+                    ),
+                    if (isReminderEnabled) ...[
+                      const Divider(),
+                      const SizedBox(height: AppSpacing.sm8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Reminder Time',
+                            style: AppTypography.bodyMedium.copyWith(
+                              color: AppColors.darkTextPrimary,
+                            ),
+                          ),
+                          InkWell(
+                            onTap: () => _pickReminderTime(
+                              context,
+                              ref,
+                              reminderHour,
+                              reminderMinute,
+                            ),
+                            borderRadius: AppRadii.pillRadius,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.md12,
+                                vertical: AppSpacing.xs4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.darkSurfaceHigh,
+                                borderRadius: AppRadii.pillRadius,
+                                border: Border.all(
+                                  color: AppColors.primary.withValues(alpha: 0.5),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.alarm_rounded,
+                                    size: 16,
+                                    color: AppColors.primary,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    formattedTime,
+                                    style: AppTypography.codeSmall.copyWith(
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xl24),
+
+              // 2. Weekly Practice Goal
+              Text(
+                'PRACTICE GOAL',
+                style: AppTypography.codeSmall.copyWith(
+                  color: AppColors.primary,
+                  letterSpacing: 2,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm8),
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Weekly Target',
+                      style: AppTypography.labelLarge.copyWith(
+                        color: AppColors.darkTextPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'How many problems per week complete your orbit ring',
+                      style: AppTypography.bodySmall.copyWith(
+                        color: AppColors.darkTextSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md16),
+                    Row(
+                      children: [3, 5, 7].map((goal) {
+                        final isSelected = weeklyGoal == goal;
+                        return Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: ChoiceChip(
+                              label: Center(
+                                child: Text('$goal / week'),
+                              ),
+                              selected: isSelected,
+                              onSelected: (selected) {
+                                if (selected) {
+                                  ref
+                                      .read(weeklyGoalProvider.notifier)
+                                      .setGoal(goal);
+                                  Haptics.selectionClick();
+                                }
+                              },
+                              selectedColor: AppColors.primary,
+                              backgroundColor: AppColors.darkSurfaceHigh,
+                              labelStyle: AppTypography.labelMedium.copyWith(
+                                color: isSelected
+                                    ? AppColors.black
+                                    : AppColors.darkTextSecondary,
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xl24),
+
+              // 3. Data & Privacy
+              Text(
+                'DATA & STORAGE',
+                style: AppTypography.codeSmall.copyWith(
+                  color: AppColors.primary,
+                  letterSpacing: 2,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm8),
+              AppCard(
+                child: Column(
+                  children: [
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Container(
+                        padding: const EdgeInsets.all(AppSpacing.sm8),
+                        decoration: BoxDecoration(
+                          color: AppColors.darkSurfaceHigh,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(
+                          Icons.file_download_outlined,
+                          color: AppColors.primary,
+                          size: 20,
+                        ),
+                      ),
+                      title: Text(
+                        'Export Data to CSV',
+                        style: AppTypography.labelLarge.copyWith(
+                          color: AppColors.darkTextPrimary,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Share or backup all logged practice entries',
+                        style: AppTypography.bodySmall.copyWith(
+                          color: AppColors.darkTextSecondary,
+                        ),
+                      ),
+                      onTap: () => _exportData(context, ref),
+                    ),
+                    const Divider(),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Container(
+                        padding: const EdgeInsets.all(AppSpacing.sm8),
+                        decoration: BoxDecoration(
+                          color: AppColors.error.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(
+                          Icons.delete_forever_rounded,
+                          color: AppColors.error,
+                          size: 20,
+                        ),
+                      ),
+                      title: Text(
+                        'Clear All Data',
+                        style: AppTypography.labelLarge.copyWith(
+                          color: AppColors.error,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Permanently delete all logs and reset streaks',
+                        style: AppTypography.bodySmall.copyWith(
+                          color: AppColors.darkTextSecondary,
+                        ),
+                      ),
+                      onTap: () => _clearAllData(context, ref),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xl24),
+
+              // 4. About App Card
+              AppCard(
+                child: Column(
+                  children: [
+                    const Row(
+                      children: [
+                        OrbitLogo(size: 40),
+                        SizedBox(width: AppSpacing.md12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                AppStrings.appName,
+                                style: AppTypography.headingSmall,
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                AppStrings.appTagline,
+                                style: AppTypography.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md16),
+                    const Divider(),
+                    const SizedBox(height: AppSpacing.sm8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Version',
+                          style: AppTypography.bodyMedium.copyWith(
+                            color: AppColors.darkTextSecondary,
+                          ),
+                        ),
+                        Text(
+                          'v${AppStrings.appVersion}',
+                          style: AppTypography.codeInline.copyWith(
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.sm8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Storage',
+                          style: AppTypography.bodyMedium.copyWith(
+                            color: AppColors.darkTextSecondary,
+                          ),
+                        ),
+                        Text(
+                          'Drift SQLite (Offline)',
+                          style: AppTypography.codeSmall.copyWith(
+                            color: AppColors.darkTextTertiary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xl32),
+
+              // Dynamic Copyright (Hard rule 6)
+              Center(
+                child: Text(
+                  '© ${DateTime.now().year} Code Orbit. All rights reserved.',
+                  style: AppTypography.bodySmall.copyWith(
+                    color: AppColors.darkTextTertiary,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xl28),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

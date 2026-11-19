@@ -1,0 +1,15 @@
+.git
+.github
+.vscode
+.idea
+.fvm
+build/
+.dart_tool/
+dist/
+coverage/
+*.keystore
+*.jks
+key.properties
+.env
+.env.*
+*.log

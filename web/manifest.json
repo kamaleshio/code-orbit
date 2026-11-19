@@ -1,0 +1,11 @@
+{
+  "name": "Code Orbit",
+  "short_name": "CodeOrbit",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#0E0F12",
+  "theme_color": "#0E0F12",
+  "description": "Code Orbit - Daily coding practice habit tracker",
+  "orientation": "portrait-primary",
+  "prefer_related_applications": false
+}

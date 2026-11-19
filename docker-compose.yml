@@ -1,0 +1,58 @@
+services:
+  deps:
+    build:
+      context: .
+      target: deps
+    volumes:
+      - pub-cache:/home/developer/.pub-cache
+
+  ci:
+    build:
+      context: .
+      target: ci
+    volumes:
+      - pub-cache:/home/developer/.pub-cache
+
+  test:
+    build:
+      context: .
+      target: deps
+    volumes:
+      - .:/app
+      - ./coverage:/app/coverage
+      - pub-cache:/home/developer/.pub-cache
+    command: >
+      bash -c "flutter pub get &&
+               dart run build_runner build --delete-conflicting-outputs &&
+               flutter test --coverage"
+
+  codegen:
+    build:
+      context: .
+      target: deps
+    volumes:
+      - .:/app
+      - pub-cache:/home/developer/.pub-cache
+    command: >
+      bash -c "flutter pub get &&
+               dart run build_runner build --delete-conflicting-outputs"
+
+  apk:
+    build:
+      context: .
+      target: apk
+    volumes:
+      - ./dist:/dist
+      - gradle-cache:/home/developer/.gradle
+      - pub-cache:/home/developer/.pub-cache
+
+  web:
+    build:
+      context: .
+      target: web
+    ports:
+      - "8080:80"
+
+volumes:
+  pub-cache:
+  gradle-cache:

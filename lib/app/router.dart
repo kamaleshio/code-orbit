@@ -1,0 +1,279 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:codeorbit/core/constants/app_strings.dart';
+import 'package:codeorbit/core/theme/app_colors.dart';
+import 'package:codeorbit/core/theme/app_radii.dart';
+import 'package:codeorbit/core/theme/app_spacing.dart';
+import 'package:codeorbit/core/theme/app_typography.dart';
+import 'package:codeorbit/core/widgets/app_button.dart';
+import 'package:codeorbit/core/widgets/orbit_logo.dart';
+import 'package:codeorbit/core/widgets/responsive_container.dart';
+import 'package:codeorbit/features/activity/presentation/add_edit_activity_screen.dart';
+import 'package:codeorbit/features/dashboard/presentation/dashboard_screen.dart';
+import 'package:codeorbit/features/history/presentation/history_screen.dart';
+import 'package:codeorbit/features/insights/presentation/insights_screen.dart';
+import 'package:codeorbit/features/onboarding/presentation/onboarding_screen.dart';
+import 'package:codeorbit/features/settings/presentation/settings_screen.dart';
+import 'package:codeorbit/features/splash/presentation/splash_screen.dart';
+
+final GlobalKey<NavigatorState> _rootNavigatorKey =
+    GlobalKey<NavigatorState>(debugLabel: 'root');
+final GlobalKey<NavigatorState> _shellNavigatorKey =
+    GlobalKey<NavigatorState>(debugLabel: 'shell');
+
+final GoRouter appRouter = GoRouter(
+  navigatorKey: _rootNavigatorKey,
+  initialLocation: '/',
+  routes: [
+    GoRoute(
+      path: '/',
+      name: 'splash',
+      builder: (context, state) => const SplashScreen(),
+    ),
+    GoRoute(
+      path: '/onboarding',
+      name: 'onboarding',
+      builder: (context, state) => const OnboardingScreen(),
+    ),
+    ShellRoute(
+      navigatorKey: _shellNavigatorKey,
+      builder: (context, state, child) {
+        return ScaffoldWithNavBar(child: child);
+      },
+      routes: [
+        GoRoute(
+          path: '/dashboard',
+          name: 'dashboard',
+          pageBuilder: (context, state) => const NoTransitionPage(
+            child: DashboardScreen(),
+          ),
+        ),
+        GoRoute(
+          path: '/history',
+          name: 'history',
+          pageBuilder: (context, state) => const NoTransitionPage(
+            child: HistoryScreen(),
+          ),
+        ),
+        GoRoute(
+          path: '/insights',
+          name: 'insights',
+          pageBuilder: (context, state) => const NoTransitionPage(
+            child: InsightsScreen(),
+          ),
+        ),
+        GoRoute(
+          path: '/settings',
+          name: 'settings',
+          pageBuilder: (context, state) => const NoTransitionPage(
+            child: SettingsScreen(),
+          ),
+        ),
+      ],
+    ),
+    GoRoute(
+      parentNavigatorKey: _rootNavigatorKey,
+      path: '/activity/add',
+      name: 'add-activity',
+      builder: (context, state) => const AddEditActivityScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: _rootNavigatorKey,
+      path: '/activity/edit/:id',
+      name: 'edit-activity',
+      builder: (context, state) {
+        final id = state.pathParameters['id'];
+        return AddEditActivityScreen(activityId: id);
+      },
+    ),
+  ],
+  errorBuilder: (context, state) => Scaffold(
+    backgroundColor: AppColors.darkBackground,
+    body: SafeArea(
+      child: ResponsiveContainer(
+        child: Padding(
+          padding: AppSpacing.pagePadding,
+          child: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                OrbitLogo(
+                  size: 80,
+                  onTap: () => context.go('/dashboard'),
+                ),
+                const SizedBox(height: AppSpacing.lg24),
+                Text(
+                  '404 - Lost in Space',
+                  style: AppTypography.headingLarge.copyWith(
+                    color: AppColors.darkTextPrimary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm8),
+                Text(
+                  'The orbit you are trying to reach does not exist or has decayed.',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.bodyMedium.copyWith(
+                    color: AppColors.darkTextSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xl32),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 220),
+                  child: AppButton(
+                    text: AppStrings.backToDashboard,
+                    icon: Icons.rocket_launch_rounded,
+                    onPressed: () => context.go('/dashboard'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  ),
+);
+
+class ScaffoldWithNavBar extends StatelessWidget {
+  const ScaffoldWithNavBar({
+    required this.child,
+    super.key,
+  });
+
+  final Widget child;
+
+  int _calculateSelectedIndex(BuildContext context) {
+    final location = GoRouterState.of(context).uri.path;
+    if (location.startsWith('/dashboard')) return 0;
+    if (location.startsWith('/history')) return 1;
+    if (location.startsWith('/insights')) return 2;
+    if (location.startsWith('/settings')) return 3;
+    return 0;
+  }
+
+  void _onItemTapped(int index, BuildContext context) {
+    switch (index) {
+      case 0:
+        context.go('/dashboard');
+      case 1:
+        context.go('/history');
+      case 2:
+        context.go('/insights');
+      case 3:
+        context.go('/settings');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final currentIndex = _calculateSelectedIndex(context);
+
+    return Scaffold(
+      body: child,
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.darkSurface,
+          border: Border(
+            top: BorderSide(color: AppColors.darkBorder),
+          ),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _NavBarItem(
+                    icon: Icons.dashboard_rounded,
+                    label: AppStrings.navDashboard,
+                    isSelected: currentIndex == 0,
+                    onTap: () => _onItemTapped(0, context),
+                  ),
+                ),
+                Expanded(
+                  child: _NavBarItem(
+                    icon: Icons.history_rounded,
+                    label: AppStrings.navHistory,
+                    isSelected: currentIndex == 1,
+                    onTap: () => _onItemTapped(1, context),
+                  ),
+                ),
+                Expanded(
+                  child: _NavBarItem(
+                    icon: Icons.insights_rounded,
+                    label: AppStrings.navInsights,
+                    isSelected: currentIndex == 2,
+                    onTap: () => _onItemTapped(2, context),
+                  ),
+                ),
+                Expanded(
+                  child: _NavBarItem(
+                    icon: Icons.settings_rounded,
+                    label: AppStrings.navSettings,
+                    isSelected: currentIndex == 3,
+                    onTap: () => _onItemTapped(3, context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavBarItem extends StatelessWidget {
+  const _NavBarItem({
+    required this.icon,
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: AppRadii.mdBorder,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? AppColors.primary.withValues(alpha: 0.15)
+              : Colors.transparent,
+          borderRadius: AppRadii.mdBorder,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 22,
+              color: isSelected ? AppColors.primary : AppColors.darkTextTertiary,
+            ),
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: AppTypography.labelSmall.copyWith(
+                  color: isSelected ? AppColors.primary : AppColors.darkTextTertiary,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,75 @@
+name: codeorbit
+description: "A production-grade coding practice tracker with a daily habit orbit."
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # State Management
+  flutter_riverpod: ^2.6.1
+  riverpod_annotation: ^2.6.1
+
+  # Models & Immutability
+  freezed_annotation: ^2.4.4
+
+  # Routing
+  go_router: ^14.8.0
+
+  # Local Storage & Database
+  drift: ^2.24.2
+  drift_flutter: ^0.2.2
+  sqlite3_flutter_libs: ^0.5.28
+  shared_preferences: ^2.3.5
+
+  # Notifications
+  flutter_local_notifications: ^18.0.1
+  timezone: ^0.10.0
+  flutter_timezone: ^3.0.1
+
+  # Animation & Charts
+  flutter_animate: ^4.5.2
+  fl_chart: ^0.70.2
+  confetti: ^0.8.0
+
+  # Utilities
+  url_launcher: ^6.3.1
+  intl: ^0.19.0
+  uuid: ^4.5.1
+  path_provider: ^2.1.5
+  share_plus: ^10.1.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  very_good_analysis: ^7.0.0
+  mocktail: ^1.0.4
+
+  # Code Generation
+  build_runner: ^2.4.14
+  riverpod_generator: ^2.6.3
+  freezed: ^2.5.7
+  drift_dev: ^2.24.2
+  json_serializable: ^6.9.3
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/fonts/
+
+  fonts:
+    - family: SpaceGrotesk
+      fonts:
+        - asset: assets/fonts/SpaceGrotesk.ttf
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter.ttf
+    - family: JetBrainsMono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono.ttf

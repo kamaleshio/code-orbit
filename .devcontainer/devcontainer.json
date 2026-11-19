@@ -1,0 +1,22 @@
+{
+  "name": "Code Orbit DevContainer",
+  "build": {
+    "dockerfile": "../Dockerfile",
+    "target": "base",
+    "context": ".."
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "Dart-Code.flutter",
+        "Dart-Code.dart-code"
+      ],
+      "settings": {
+        "dart.flutterSdkPath": "/opt/flutter"
+      }
+    }
+  },
+  "forwardPorts": [8080],
+  "postCreateCommand": "flutter pub get",
+  "remoteUser": "developer"
+}
