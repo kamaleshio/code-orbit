@@ -13,6 +13,7 @@ class AppTypography {
     fontWeight: FontWeight.w700,
     letterSpacing: -0.5,
     height: 1.2,
+    fontFeatures: [FontFeature.tabularFigures()],
   );
 
   static const TextStyle displayMedium = TextStyle(
@@ -21,6 +22,7 @@ class AppTypography {
     fontWeight: FontWeight.w700,
     letterSpacing: -0.3,
     height: 1.25,
+    fontFeatures: [FontFeature.tabularFigures()],
   );
 
   static const TextStyle headingLarge = TextStyle(
@@ -94,17 +96,20 @@ class AppTypography {
     fontSize: 28,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.5,
+    fontFeatures: [FontFeature.tabularFigures()],
   );
 
   static const TextStyle codeInline = TextStyle(
     fontFamily: monoFamily,
     fontSize: 13,
     fontWeight: FontWeight.w500,
+    fontFeatures: [FontFeature.tabularFigures()],
   );
 
   static const TextStyle codeSmall = TextStyle(
     fontFamily: monoFamily,
     fontSize: 11,
     fontWeight: FontWeight.w500,
+    fontFeatures: [FontFeature.tabularFigures()],
   );
 }

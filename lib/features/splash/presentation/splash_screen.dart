@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:codeorbit/core/constants/app_strings.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/widgets/orbit_logo.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -33,6 +33,8 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void initState() {
     super.initState();
+
+    _warmUpFontsAndShaders();
 
     _controller = AnimationController(
       vsync: this,
@@ -81,11 +83,11 @@ class _SplashScreenState extends State<SplashScreen>
     _wordmarkOpacityAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(
         parent: _controller,
-        curve: const Interval(0.70, 0.95, curve: Curves.easeOut),
+        curve: const Interval(0.70, 0.95, curve: Curves.easeIn),
       ),
     );
 
-    _wordmarkSlideAnimation = Tween<double>(begin: 18.0, end: 0.0).animate(
+    _wordmarkSlideAnimation = Tween<double>(begin: 16.0, end: 0.0).animate(
       CurvedAnimation(
         parent: _controller,
         curve: const Interval(0.70, 0.95, curve: Curves.easeOutCubic),
@@ -94,11 +96,24 @@ class _SplashScreenState extends State<SplashScreen>
 
     _controller.forward();
 
-    _timer = Timer(const Duration(milliseconds: 2200), () {
-      if (mounted) {
-        _navigateNext();
-      }
-    });
+    // After animation finishes (~2.3s), navigate to Onboarding or Dashboard
+    _timer = Timer(const Duration(milliseconds: 2300), _checkDestination);
+  }
+
+  void _warmUpFontsAndShaders() {
+    // Warm up typography glyph cache during splash
+    for (final style in [
+      AppTypography.displayLarge,
+      AppTypography.headingMedium,
+      AppTypography.bodyMedium,
+      AppTypography.codeNumber,
+    ]) {
+      final painter = TextPainter(
+        text: TextSpan(text: 'Code Orbit 0123456789', style: style),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      painter.dispose();
+    }
   }
 
   @override
@@ -108,25 +123,19 @@ class _SplashScreenState extends State<SplashScreen>
     super.dispose();
   }
 
-  Future<void> _navigateNext() async {
+  Future<void> _checkDestination() async {
     if (_navigated || !mounted) return;
     _navigated = true;
-    _timer?.cancel();
 
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final hasSeenOnboarding = prefs.getBool('has_seen_onboarding') ?? false;
+    final prefs = await SharedPreferences.getInstance();
+    final hasSeenOnboarding = prefs.getBool('has_seen_onboarding') ?? false;
 
-      if (!mounted) return;
-      if (hasSeenOnboarding) {
-        context.go('/dashboard');
-      } else {
-        context.go('/onboarding');
-      }
-    } catch (_) {
-      if (mounted) {
-        context.go('/dashboard');
-      }
+    if (!mounted) return;
+
+    if (hasSeenOnboarding) {
+      context.go('/dashboard');
+    } else {
+      context.go('/onboarding');
     }
   }
 
@@ -134,17 +143,17 @@ class _SplashScreenState extends State<SplashScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.darkBackground,
-      body: GestureDetector(
-        onTap: _navigateNext,
-        behavior: HitTestBehavior.opaque,
-        child: Center(
-          child: AnimatedBuilder(
-            animation: _controller,
-            builder: (context, child) {
-              return Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  OrbitLogo(
+      body: Center(
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, child) {
+            return Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                // Animated Vector Logo
+                Transform.scale(
+                  scale: 1.0 + (_bracketSlideAnimation.value * 0.05),
+                  child: OrbitLogo(
                     size: 96,
                     bracketSlide: _bracketSlideAnimation.value,
                     bracketOpacity: _bracketOpacityAnimation.value,
@@ -152,39 +161,39 @@ class _SplashScreenState extends State<SplashScreen>
                     dotAngle: _dotTravelAnimation.value,
                     dotOpacity: _dotOpacityAnimation.value,
                   ),
-                  const SizedBox(height: 32),
-                  Transform.translate(
-                    offset: Offset(0, _wordmarkSlideAnimation.value),
-                    child: Opacity(
-                      opacity: _wordmarkOpacityAnimation.value.clamp(0.0, 1.0),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            AppStrings.appName.toUpperCase(),
-                            style: AppTypography.displayMedium.copyWith(
-                              color: AppColors.darkTextPrimary,
-                              letterSpacing: 6,
-                              fontWeight: FontWeight.w700,
-                            ),
+                ),
+                const SizedBox(height: 28),
+
+                // Animated Wordmark
+                Transform.translate(
+                  offset: Offset(0, _wordmarkSlideAnimation.value),
+                  child: Opacity(
+                    opacity: _wordmarkOpacityAnimation.value,
+                    child: Column(
+                      children: [
+                        Text(
+                          AppStrings.appName.toUpperCase(),
+                          style: AppTypography.displayLarge.copyWith(
+                            color: AppColors.white,
+                            letterSpacing: 4.0,
+                            fontWeight: FontWeight.w800,
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'KEEPS YOU IN ORBIT',
-                            style: AppTypography.codeSmall.copyWith(
-                              color: AppColors.primary,
-                              letterSpacing: 3,
-                              fontWeight: FontWeight.w600,
-                            ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          AppStrings.appTagline,
+                          style: AppTypography.bodySmall.copyWith(
+                            color: AppColors.darkTextSecondary,
+                            letterSpacing: 1.0,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              );
-            },
-          ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
