@@ -1,5 +1,3 @@
-import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:codeorbit/core/constants/difficulties.dart';
 import 'package:codeorbit/core/constants/platforms.dart';
 import 'package:codeorbit/core/database/app_database.dart';
@@ -7,7 +5,8 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
-import 'package:codeorbit/core/widgets/app_snackbar.dart';
+import 'package:codeorbit/core/utils/url_validator.dart';
+import 'package:flutter/material.dart';
 
 class ActivityListTile extends StatelessWidget {
   const ActivityListTile({
@@ -22,24 +21,11 @@ class ActivityListTile extends StatelessWidget {
   final VoidCallback onDelete;
 
   Future<void> _launchUrl(BuildContext context) async {
-    if (activity.problemUrl == null || activity.problemUrl!.trim().isEmpty) {
+    final url = activity.problemUrl;
+    if (url == null || url.trim().isEmpty) {
       return;
     }
-
-    try {
-      final uri = Uri.parse(activity.problemUrl!.trim());
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
-        if (context.mounted) {
-          AppSnackbar.showError(context, 'Could not open URL: ${activity.problemUrl}');
-        }
-      }
-    } catch (e) {
-      if (context.mounted) {
-        AppSnackbar.showError(context, 'Invalid problem link');
-      }
-    }
+    await UrlValidator.launchWebUrl(context, url);
   }
 
   @override

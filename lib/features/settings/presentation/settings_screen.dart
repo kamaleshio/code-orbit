@@ -1,10 +1,12 @@
 import 'package:codeorbit/core/constants/app_strings.dart';
 import 'package:codeorbit/core/services/error_spike_tracker.dart';
 import 'package:codeorbit/core/services/export_service.dart';
+import 'package:codeorbit/core/services/notification_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
+import 'package:codeorbit/core/utils/action_throttler.dart';
 import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
@@ -60,23 +62,25 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   Future<void> _exportData(BuildContext context, WidgetRef ref) async {
-    final activities =
-        await ref.read(filteredActivitiesStreamProvider.future);
-    if (activities.isEmpty) {
-      if (context.mounted) {
-        AppSnackbar.showInfo(context, 'No activities logged to export.');
+    await ActionThrottler.instance.runAsync('export_data', () async {
+      final activities =
+          await ref.read(filteredActivitiesStreamProvider.future);
+      if (activities.isEmpty) {
+        if (context.mounted) {
+          AppSnackbar.showInfo(context, 'No activities logged to export.');
+        }
+        return;
       }
-      return;
-    }
 
-    try {
-      await ExportService.exportActivitiesToCsv(activities);
-      await Haptics.lightImpact();
-    } catch (e) {
-      if (context.mounted) {
-        AppSnackbar.showError(context, 'Export failed: $e');
+      try {
+        await ExportService.exportActivitiesToCsv(activities);
+        await Haptics.lightImpact();
+      } catch (e) {
+        if (context.mounted) {
+          AppSnackbar.showError(context, 'Export failed: $e');
+        }
       }
-    }
+    });
   }
 
   Future<void> _clearAllData(BuildContext context, WidgetRef ref) async {
@@ -152,6 +156,7 @@ class SettingsScreen extends ConsumerWidget {
     ).format(context);
 
     final hasErrorSpike = ref.watch(errorSpikeProvider);
+    final circuitBreaker = ref.watch(notificationCircuitBreakerProvider);
 
     return Scaffold(
       backgroundColor: AppColors.darkBackground,
@@ -168,6 +173,56 @@ class SettingsScreen extends ConsumerWidget {
           child: ListView(
             padding: AppSpacing.pagePadding,
             children: [
+              if (circuitBreaker.isOpen) ...[
+                Container(
+                  padding: const EdgeInsets.all(AppSpacing.md12),
+                  decoration: BoxDecoration(
+                    color: AppColors.warning.withValues(alpha: 0.15),
+                    border: Border.all(color: AppColors.warning),
+                    borderRadius: AppRadii.cardRadius,
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.notifications_off_outlined,
+                        color: AppColors.warning,
+                      ),
+                      const SizedBox(width: AppSpacing.sm8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Reminders Paused (Circuit Open)',
+                              style: AppTypography.labelLarge.copyWith(
+                                color: AppColors.warning,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              'Notification service paused after repeated failures. Tap reset to retry.',
+                              style: AppTypography.bodySmall.copyWith(
+                                color: AppColors.darkTextSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: circuitBreaker.reset,
+                        child: Text(
+                          'Reset',
+                          style: AppTypography.labelMedium.copyWith(
+                            color: AppColors.warning,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md16),
+              ],
               if (hasErrorSpike) ...[
                 InkWell(
                   onTap: () => context.push('/settings/diagnostics'),
@@ -236,14 +291,19 @@ class SettingsScreen extends ConsumerWidget {
                       value: isReminderEnabled,
                       activeColor: AppColors.primary,
                       onChanged: (val) async {
-                        await Haptics.selectionClick();
-                        await ref
-                            .read(settingsRepositoryProvider)
-                            .updateReminder(
-                              isEnabled: val,
-                              hour: reminderHour,
-                              minute: reminderMinute,
-                            );
+                        await ActionThrottler.instance.runAsync(
+                          'toggle_reminder',
+                          () async {
+                            await Haptics.selectionClick();
+                            await ref
+                                .read(settingsRepositoryProvider)
+                                .updateReminder(
+                                  isEnabled: val,
+                                  hour: reminderHour,
+                                  minute: reminderMinute,
+                                );
+                          },
+                        );
                       },
                     ),
                     if (isReminderEnabled) ...[

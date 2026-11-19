@@ -1,16 +1,36 @@
+import 'package:codeorbit/core/services/circuit_breaker.dart';
+import 'package:codeorbit/core/utils/app_logger.dart';
+import 'package:codeorbit/core/utils/async_timeout.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
+final notificationCircuitBreakerProvider =
+    ChangeNotifierProvider<CircuitBreaker>((ref) {
+  final notifService = ref.watch(notificationServiceProvider);
+  return notifService.circuitBreaker;
+});
+
 final notificationServiceProvider = Provider<NotificationService>((ref) {
   return NotificationService();
 });
 
 class NotificationService {
-  final FlutterLocalNotificationsPlugin _notificationsPlugin =
-      FlutterLocalNotificationsPlugin();
+  NotificationService({
+    FlutterLocalNotificationsPlugin? plugin,
+    CircuitBreaker? circuitBreaker,
+  })  : _notificationsPlugin = plugin ?? FlutterLocalNotificationsPlugin(),
+        circuitBreaker = circuitBreaker ??
+            CircuitBreaker(
+              serviceName: 'notifications',
+              failureThreshold: 3,
+              resetTimeout: const Duration(seconds: 30),
+            );
+
+  final FlutterLocalNotificationsPlugin _notificationsPlugin;
+  final CircuitBreaker circuitBreaker;
 
   bool _isInitialized = false;
 
@@ -21,7 +41,12 @@ class NotificationService {
 
     tz_data.initializeTimeZones();
     try {
-      final timeZoneName = await FlutterTimezone.getLocalTimezone();
+      final timeZoneName = await AsyncTimeout.run(
+        action: FlutterTimezone.getLocalTimezone,
+        timeout: AsyncTimeout.notificationTimeout,
+        operationName: 'getLocalTimezone',
+        onTimeout: () => 'UTC',
+      );
       tz.setLocalLocation(tz.getLocation(timeZoneName));
     } catch (_) {
       tz.setLocalLocation(tz.getLocation('UTC'));
@@ -41,41 +66,66 @@ class NotificationService {
     );
 
     try {
-      await _notificationsPlugin.initialize(initSettings);
+      await AsyncTimeout.run(
+        action: () => _notificationsPlugin.initialize(initSettings),
+        timeout: AsyncTimeout.notificationTimeout,
+        operationName: 'initializeNotifications',
+      );
       _isInitialized = true;
-    } catch (_) {
-      // Platform may not support notifications (e.g. web/desktop tests)
+    } catch (e, stack) {
+      AppLogger.instance.error(
+        'notification_init_failed',
+        feature: 'notifications',
+        error: e,
+        stackTrace: stack,
+        message: 'Notification service initialization failed.',
+      );
     }
   }
 
   Future<bool> requestPermission() async {
-    try {
-      final androidImplementation = _notificationsPlugin
-          .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>();
+    return circuitBreaker.execute(() async {
+      try {
+        final android = _notificationsPlugin
+            .resolvePlatformSpecificImplementation<
+                AndroidFlutterLocalNotificationsPlugin>();
 
-      if (androidImplementation != null) {
-        final granted =
-            await androidImplementation.requestNotificationsPermission();
-        return granted ?? false;
-      }
+        if (android != null) {
+          final granted = await AsyncTimeout.run(
+            action: android.requestNotificationsPermission,
+            timeout: AsyncTimeout.notificationTimeout,
+            operationName: 'androidRequestNotificationsPermission',
+          );
+          return granted ?? false;
+        }
 
-      final iosImplementation = _notificationsPlugin
-          .resolvePlatformSpecificImplementation<
-              IOSFlutterLocalNotificationsPlugin>();
-      if (iosImplementation != null) {
-        final granted = await iosImplementation.requestPermissions(
-          alert: true,
-          badge: true,
-          sound: true,
+        final ios = _notificationsPlugin
+            .resolvePlatformSpecificImplementation<
+                IOSFlutterLocalNotificationsPlugin>();
+        if (ios != null) {
+          final granted = await AsyncTimeout.run(
+            action: () => ios.requestPermissions(
+              alert: true,
+              badge: true,
+              sound: true,
+            ),
+            timeout: AsyncTimeout.notificationTimeout,
+            operationName: 'iosRequestPermissions',
+          );
+          return granted ?? false;
+        }
+
+        return true;
+      } catch (e, stack) {
+        AppLogger.instance.error(
+          'notification_permission_error',
+          feature: 'notifications',
+          error: e,
+          stackTrace: stack,
         );
-        return granted ?? false;
+        rethrow;
       }
-
-      return true;
-    } catch (_) {
-      return false;
-    }
+    });
   }
 
   Future<void> scheduleDailyReminder({
@@ -84,37 +134,38 @@ class NotificationService {
     String title = 'Time to keep your streak in orbit!',
     String body = 'A daily practice keeps you sharp. Log your problem today!',
   }) async {
-    if (!_isInitialized) await initialize();
+    await circuitBreaker.execute(() async {
+      if (!_isInitialized) await initialize();
+      await cancelAll();
 
-    await cancelAll();
-
-    try {
       final scheduledDate = _nextInstanceOfTime(hour, minute);
 
-      await _notificationsPlugin.zonedSchedule(
-        0,
-        title,
-        body,
-        scheduledDate,
-        const NotificationDetails(
-          android: AndroidNotificationDetails(
-            'daily_orbit_reminder',
-            'Daily Practice Reminders',
-            channelDescription:
-                'Notifications reminding you to practice coding problems daily',
-            importance: Importance.high,
-            priority: Priority.high,
+      await AsyncTimeout.run(
+        action: () => _notificationsPlugin.zonedSchedule(
+          0,
+          title,
+          body,
+          scheduledDate,
+          const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'daily_orbit_reminder',
+              'Daily Practice Reminders',
+              channelDescription:
+                  'Notifications reminding you to practice coding problems daily',
+              importance: Importance.high,
+              priority: Priority.high,
+            ),
+            iOS: DarwinNotificationDetails(),
           ),
-          iOS: DarwinNotificationDetails(),
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+          matchDateTimeComponents: DateTimeComponents.time,
         ),
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
-        matchDateTimeComponents: DateTimeComponents.time,
+        timeout: AsyncTimeout.notificationTimeout,
+        operationName: 'zonedSchedule',
       );
-    } catch (_) {
-      // Platform may not support exact alarms or zoned scheduling
-    }
+    });
   }
 
   tz.TZDateTime _nextInstanceOfTime(int hour, int minute) {
@@ -128,8 +179,12 @@ class NotificationService {
   }
 
   Future<void> cancelAll() async {
-    try {
-      await _notificationsPlugin.cancelAll();
-    } catch (_) {}
+    await circuitBreaker.execute(() async {
+      await AsyncTimeout.run(
+        action: _notificationsPlugin.cancelAll,
+        timeout: AsyncTimeout.notificationTimeout,
+        operationName: 'cancelAllNotifications',
+      );
+    });
   }
 }

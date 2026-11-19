@@ -305,6 +305,7 @@ class ActivityDao extends DatabaseAccessor<AppDatabase>
 
   /// Single aggregate query computing difficulty splits and total minutes.
   Future<ActivityStatsSummary> getActivityStatsSummary() async {
+    final sw = Stopwatch()..start();
     final result = await customSelect('''
       SELECT 
         COUNT(*) AS total_count,
@@ -314,6 +315,8 @@ class ActivityDao extends DatabaseAccessor<AppDatabase>
         COALESCE(SUM(CASE WHEN LOWER(difficulty) LIKE '%hard%' THEN 1 ELSE 0 END), 0) AS hard_count
       FROM activities;
     ''').getSingle();
+    sw.stop();
+    LatencyTracker.instance.record('db_stats_summary', sw.elapsedMilliseconds);
 
     return ActivityStatsSummary(
       totalCount: result.read<int>('total_count'),
@@ -349,7 +352,8 @@ class ActivityDao extends DatabaseAccessor<AppDatabase>
     ''').get();
 
     return {
-      for (final row in rows) row.read<String>('topic'): row.read<int>('count'),
+      for (final row in rows)
+        row.read<String>('topic'): row.read<int>('count'),
     };
   }
 
@@ -360,5 +364,43 @@ class ActivityDao extends DatabaseAccessor<AppDatabase>
 
     final rows = await query.get();
     return rows.map((r) => r.read(activities.completionDate)!).toList();
+  }
+
+  /// Inserts multiple [entries] atomically within a single SQLite transaction.
+  /// If any insert fails, the entire batch is rolled back to prevent partial persistence.
+  Future<void> insertActivitiesBatch(
+    List<ActivitiesCompanion> entries, {
+    String? operationId,
+  }) async {
+    final sw = Stopwatch()..start();
+    try {
+      await transaction(() async {
+        for (final entry in entries) {
+          await into(activities).insert(entry);
+        }
+      });
+      sw.stop();
+      LatencyTracker.instance.record('db_write_batch', sw.elapsedMilliseconds);
+      if (operationId != null) {
+        AppLogger.instance.debug(
+          'dao_batch_insert_success',
+          operationId: operationId,
+          feature: 'activity_dao',
+          durationMs: sw.elapsedMilliseconds,
+        );
+      }
+    } catch (e) {
+      sw.stop();
+      if (operationId != null) {
+        AppLogger.instance.error(
+          'dao_batch_insert_failed',
+          operationId: operationId,
+          feature: 'activity_dao',
+          error: e,
+          durationMs: sw.elapsedMilliseconds,
+        );
+      }
+      rethrow;
+    }
   }
 }

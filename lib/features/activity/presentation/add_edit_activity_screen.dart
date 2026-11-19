@@ -1,7 +1,3 @@
-import 'package:drift/drift.dart' as drift;
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:uuid/uuid.dart';
 import 'package:codeorbit/core/constants/difficulties.dart';
 import 'package:codeorbit/core/constants/platforms.dart';
 import 'package:codeorbit/core/constants/topics.dart';
@@ -10,6 +6,7 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
+import 'package:codeorbit/core/utils/action_throttler.dart';
 import 'package:codeorbit/core/utils/date_formatter.dart';
 import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/utils/url_validator.dart';
@@ -17,6 +14,10 @@ import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
+import 'package:drift/drift.dart' as drift;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
 class AddEditActivityScreen extends ConsumerStatefulWidget {
   const AddEditActivityScreen({
@@ -122,67 +123,70 @@ class _AddEditActivityScreenState extends ConsumerState<AddEditActivityScreen> {
   }
 
   Future<void> _save() async {
+    if (_isLoading) return;
     if (!_formKey.currentState!.validate()) {
       return;
     }
 
-    setState(() {
-      _isLoading = true;
+    await ActionThrottler.instance.runAsync('save_activity', () async {
+      setState(() {
+        _isLoading = true;
+      });
+
+      final id = widget.activityId ?? const Uuid().v4();
+      final title = _titleController.text.trim();
+      final url = _urlController.text.trim();
+      final notes = _notesController.text.trim();
+      final timeSpent = int.tryParse(_timeSpentController.text.trim());
+
+      final repo = ref.read(activityRepositoryProvider);
+
+      try {
+        if (widget.activityId != null) {
+          await repo.updateActivity(
+            ActivitiesCompanion(
+              id: drift.Value(id),
+              title: drift.Value(title),
+              platform: drift.Value(_platform.displayName),
+              topic: drift.Value(_topic.displayName),
+              difficulty: drift.Value(_difficulty.displayName),
+              completionDate: drift.Value(_completionDate),
+              problemUrl: drift.Value(url.isNotEmpty ? url : null),
+              notes: drift.Value(notes.isNotEmpty ? notes : null),
+              timeSpentMinutes: drift.Value(timeSpent),
+            ),
+          );
+        } else {
+          await repo.insertActivity(
+            ActivitiesCompanion.insert(
+              id: id,
+              title: title,
+              platform: _platform.displayName,
+              topic: _topic.displayName,
+              difficulty: _difficulty.displayName,
+              completionDate: _completionDate,
+              problemUrl: drift.Value(url.isNotEmpty ? url : null),
+              notes: drift.Value(notes.isNotEmpty ? notes : null),
+              timeSpentMinutes: drift.Value(timeSpent),
+            ),
+          );
+        }
+
+        await AppHaptics.mediumImpact();
+
+        if (mounted) {
+          AppSnackbar.showSuccess(context, 'Problem saved to orbit!');
+          Navigator.of(context).pop();
+        }
+      } catch (e) {
+        if (mounted) {
+          AppSnackbar.showError(context, 'Failed to save problem: $e');
+          setState(() {
+            _isLoading = false;
+          });
+        }
+      }
     });
-
-    final id = widget.activityId ?? const Uuid().v4();
-    final title = _titleController.text.trim();
-    final url = _urlController.text.trim();
-    final notes = _notesController.text.trim();
-    final timeSpent = int.tryParse(_timeSpentController.text.trim());
-
-    final repo = ref.read(activityRepositoryProvider);
-
-    try {
-      if (widget.activityId != null) {
-        await repo.updateActivity(
-          ActivitiesCompanion(
-            id: drift.Value(id),
-            title: drift.Value(title),
-            platform: drift.Value(_platform.displayName),
-            topic: drift.Value(_topic.displayName),
-            difficulty: drift.Value(_difficulty.displayName),
-            completionDate: drift.Value(_completionDate),
-            problemUrl: drift.Value(url.isNotEmpty ? url : null),
-            notes: drift.Value(notes.isNotEmpty ? notes : null),
-            timeSpentMinutes: drift.Value(timeSpent),
-          ),
-        );
-      } else {
-        await repo.insertActivity(
-          ActivitiesCompanion.insert(
-            id: id,
-            title: title,
-            platform: _platform.displayName,
-            topic: _topic.displayName,
-            difficulty: _difficulty.displayName,
-            completionDate: _completionDate,
-            problemUrl: drift.Value(url.isNotEmpty ? url : null),
-            notes: drift.Value(notes.isNotEmpty ? notes : null),
-            timeSpentMinutes: drift.Value(timeSpent),
-          ),
-        );
-      }
-
-      await AppHaptics.mediumImpact();
-
-      if (mounted) {
-        AppSnackbar.showSuccess(context, 'Problem saved to orbit!');
-        Navigator.of(context).pop();
-      }
-    } catch (e) {
-      if (mounted) {
-        AppSnackbar.showError(context, 'Failed to save problem: $e');
-        setState(() {
-          _isLoading = false;
-        });
-      }
-    }
   }
 
   Future<void> _delete() async {

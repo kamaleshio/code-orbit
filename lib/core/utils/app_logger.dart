@@ -23,6 +23,7 @@ class LogRecord {
     this.message,
     this.durationMs,
     this.errorType,
+    this.stackTrace,
   });
 
   final DateTime timestamp;
@@ -33,6 +34,7 @@ class LogRecord {
   final String? message;
   final int? durationMs;
   final String? errorType;
+  final String? stackTrace;
 
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
@@ -44,6 +46,7 @@ class LogRecord {
       if (durationMs != null) 'durationMs': durationMs,
       if (errorType != null) 'errorType': errorType,
       if (message != null) 'message': _sanitize(message!),
+      if (stackTrace != null) 'stackTrace': _sanitize(stackTrace!),
     };
   }
 
@@ -147,6 +150,7 @@ class AppLogger {
     String? message,
     int? durationMs,
     Object? error,
+    StackTrace? stackTrace,
   }) {
     log(
       LogRecord(
@@ -158,9 +162,29 @@ class AppLogger {
         message: message ?? error?.toString(),
         durationMs: durationMs,
         errorType: error?.runtimeType.toString(),
+        stackTrace: stackTrace?.toString(),
       ),
     );
   }
+
+  void warn(
+    String event, {
+    String? operationId,
+    String? feature,
+    String? message,
+    int? durationMs,
+    Object? error,
+    StackTrace? stackTrace,
+  }) =>
+      warning(
+        event,
+        operationId: operationId,
+        feature: feature,
+        message: message,
+        durationMs: durationMs,
+        error: error,
+        stackTrace: stackTrace,
+      );
 
   void error(
     String event, {
@@ -169,6 +193,7 @@ class AppLogger {
     Object? error,
     int? durationMs,
     String? message,
+    StackTrace? stackTrace,
   }) {
     log(
       LogRecord(
@@ -180,6 +205,7 @@ class AppLogger {
         message: message ?? error?.toString(),
         durationMs: durationMs,
         errorType: error?.runtimeType.toString(),
+        stackTrace: stackTrace?.toString(),
       ),
     );
   }

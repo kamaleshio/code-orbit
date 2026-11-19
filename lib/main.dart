@@ -9,6 +9,7 @@ import 'package:codeorbit/core/services/log_rotation_service.dart';
 import 'package:codeorbit/core/services/notification_service.dart';
 import 'package:codeorbit/core/services/session_tracker.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
+import 'package:codeorbit/core/widgets/app_recovery_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -24,72 +25,97 @@ final sessionTrackerProvider = Provider<SessionTracker>((ref) {
 });
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  await runZonedGuarded(() async {
+    WidgetsFlutterBinding.ensureInitialized();
 
-  final prefs = await SharedPreferences.getInstance();
-  final sessionTracker = SessionTracker(prefs);
-  await sessionTracker.startSession();
+    final prefs = await SharedPreferences.getInstance();
+    final sessionTracker = SessionTracker(prefs);
+    await sessionTracker.startSession();
 
-  final logRotationService = LogRotationService();
-  AppLogger.instance.addListener((record) {
-    unawaited(logRotationService.writeRecord(record));
-  });
+    final logRotationService = LogRotationService();
+    AppLogger.instance.addListener((record) {
+      unawaited(logRotationService.writeRecord(record));
+    });
 
-  FlutterError.onError = (details) {
-    AppLogger.instance.error(
-      'flutter_error',
-      error: details.exception,
-      message: details.exceptionAsString(),
+    FlutterError.onError = (details) {
+      AppLogger.instance.error(
+        'flutter_error',
+        error: details.exception,
+        message: details.exceptionAsString(),
+      );
+      errorSpikeTracker.recordError();
+      FlutterError.presentError(details);
+    };
+
+    ErrorWidget.builder = (details) => AppRecoveryScreen(details: details);
+
+    PlatformDispatcher.instance.onError = (error, stack) {
+      AppLogger.instance.error(
+        'platform_dispatcher_error',
+        error: error,
+      );
+      errorSpikeTracker.recordError();
+      return true;
+    };
+
+    final db = AppDatabase();
+
+    AppLifecycleListener(
+      onExitRequested: () async {
+        await sessionTracker.recordCleanExit();
+        try {
+          await db.customStatement('PRAGMA wal_checkpoint(TRUNCATE);');
+          await db.close();
+        } catch (_) {}
+        return AppExitResponse.exit;
+      },
+      onPause: () {
+        unawaited(sessionTracker.recordCleanExit());
+        unawaited(
+          db
+              .customStatement('PRAGMA wal_checkpoint(PASSIVE);')
+              .then((_) => null, onError: (_) => null),
+        );
+      },
+      onDetach: () {
+        unawaited(sessionTracker.recordCleanExit());
+        unawaited(db.close().then((_) => null, onError: (_) => null));
+      },
+      onResume: () {
+        unawaited(sessionTracker.startSession());
+      },
     );
-    errorSpikeTracker.recordError();
-    FlutterError.presentError(details);
-  };
 
-  PlatformDispatcher.instance.onError = (error, stack) {
+    final notificationService = NotificationService();
+    await notificationService.initialize();
+
+    final healthService = HealthService(
+      db: db,
+      sessionTracker: sessionTracker,
+      notificationService: notificationService,
+      errorTracker: errorSpikeTracker,
+    );
+
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        sessionTrackerProvider.overrideWithValue(sessionTracker),
+        healthServiceProvider.overrideWithValue(healthService),
+      ],
+    );
+
+    runApp(
+      UncontrolledProviderScope(
+        container: container,
+        child: const CodeOrbitApp(),
+      ),
+    );
+  }, (error, stack) {
     AppLogger.instance.error(
-      'platform_dispatcher_error',
+      'zone_error',
       error: error,
+      stackTrace: stack,
     );
     errorSpikeTracker.recordError();
-    return true;
-  };
-
-  AppLifecycleListener(
-    onExitRequested: () async {
-      await sessionTracker.recordCleanExit();
-      return AppExitResponse.exit;
-    },
-    onPause: () {
-      unawaited(sessionTracker.recordCleanExit());
-    },
-    onResume: () {
-      unawaited(sessionTracker.startSession());
-    },
-  );
-
-  final db = AppDatabase();
-  final notificationService = NotificationService();
-  await notificationService.initialize();
-
-  final healthService = HealthService(
-    db: db,
-    sessionTracker: sessionTracker,
-    notificationService: notificationService,
-    errorTracker: errorSpikeTracker,
-  );
-
-  final container = ProviderContainer(
-    overrides: [
-      databaseProvider.overrideWithValue(db),
-      sessionTrackerProvider.overrideWithValue(sessionTracker),
-      healthServiceProvider.overrideWithValue(healthService),
-    ],
-  );
-
-  runApp(
-    UncontrolledProviderScope(
-      container: container,
-      child: const CodeOrbitApp(),
-    ),
-  );
+  });
 }

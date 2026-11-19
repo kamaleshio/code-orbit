@@ -1,3 +1,4 @@
+import 'package:codeorbit/core/utils/async_timeout.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -29,9 +30,14 @@ class UrlValidator {
 
     final uri = Uri.parse(trimmed);
     try {
-      if (await canLaunchUrl(uri)) {
-        return await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
+      final canLaunch = await AsyncTimeout.run(
+        action: () => canLaunchUrl(uri),
+        timeout: AsyncTimeout.urlTimeout,
+        operationName: 'canLaunchUrl',
+        onTimeout: () => false,
+      );
+
+      if (!canLaunch) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -42,6 +48,13 @@ class UrlValidator {
         }
         return false;
       }
+
+      return await AsyncTimeout.run(
+        action: () => launchUrl(uri, mode: LaunchMode.externalApplication),
+        timeout: AsyncTimeout.urlTimeout,
+        operationName: 'launchUrl',
+        onTimeout: () => false,
+      );
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
