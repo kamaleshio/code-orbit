@@ -5,6 +5,7 @@
 -keep class io.flutter.view.** { *; }
 -keep class io.flutter.** { *; }
 -keep class io.flutter.plugins.** { *; }
+-keep class com.codeorbit.app.** { *; }
 
 # SQLite & Drift FFI
 -keep class org.sqlite.** { *; }
@@ -12,3 +13,8 @@
 
 # Desugaring
 -dontwarn java.time.**
+
+# Play Core & Window Extensions
+-dontwarn com.google.android.play.core.**
+-dontwarn androidx.window.extensions.**
+-dontwarn androidx.window.sidecar.**

@@ -84,19 +84,15 @@ CMD ["bash", "-c", "dart run build_runner build --delete-conflicting-outputs && 
 # ------------------------------------------------------------------------------
 # Stage 4: APK Build (Minified, Obfuscated, Split-per-ABI)
 # ------------------------------------------------------------------------------
-FROM ci AS apk
+FROM deps AS apk
 
 USER root
 RUN mkdir -p /out/symbols /dist && chown -R developer:developer /out /dist
 USER developer
 
-RUN flutter build apk --release \
-    --obfuscate \
-    --split-debug-info=/out/symbols \
-    --split-per-abi && \
-    cp build/app/outputs/flutter-apk/*.apk /out/
+COPY --chown=developer:developer . .
 
-CMD ["cp", "-r", "/out/.", "/dist/"]
+CMD ["bash", "-c", "dart run build_runner build --delete-conflicting-outputs && flutter build apk --release --obfuscate --split-debug-info=/out/symbols --split-per-abi && cp build/app/outputs/flutter-apk/*.apk /dist/"]
 
 # ------------------------------------------------------------------------------
 # Stage 5: Web Build
