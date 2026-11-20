@@ -1,0 +1,323 @@
+import 'package:codeorbit/core/database/app_database.dart';
+import 'package:codeorbit/features/integrations/domain/platform_provider.dart';
+import 'package:codeorbit/features/integrations/sync/sync_engine.dart';
+import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class FakePlatformProvider implements PlatformProvider {
+  FakePlatformProvider({
+    required this.platformId,
+    this.validUser = true,
+    this.submissions = const [],
+    this.problemDetail,
+  });
+
+  @override
+  final String platformId;
+  final bool validUser;
+  final List<PlatformSubmission> submissions;
+  final PlatformProblemDetail? problemDetail;
+
+  @override
+  Future<bool> validateUser(String username, {String? operationId}) async {
+    return validUser;
+  }
+
+  @override
+  Future<PlatformUserStats> fetchUserStats(String username,
+      {String? operationId}) async {
+    return PlatformUserStats(
+      username: username,
+      platform: platformId,
+      totalSolved: submissions.length,
+      easySolved: 1,
+      mediumSolved: 0,
+      hardSolved: 0,
+      currentStreak: 1,
+      totalActiveDays: 1,
+    );
+  }
+
+  @override
+  Future<Map<DateTime, int>> fetchSubmissionCalendar(
+    String username, {
+    String? operationId,
+  }) async {
+    return {};
+  }
+
+  @override
+  Future<List<PlatformSubmission>> fetchRecentAcceptedSubmissions(
+    String username, {
+    int limit = 20,
+    DateTime? since,
+    String? operationId,
+  }) async {
+    return submissions;
+  }
+
+  @override
+  Future<PlatformProblemDetail?> fetchProblemDetail(String problemSlug,
+      {String? operationId}) async {
+    return problemDetail;
+  }
+}
+
+void main() {
+  late AppDatabase db;
+
+  setUp(() {
+    db = AppDatabase.forTesting(NativeDatabase.memory());
+  });
+
+  tearDown(() async {
+    await db.close();
+  });
+
+  group('SyncEngine Integration Tests (Bug-proofing 1, 2, 8)', () {
+    test('initial connect and import persists account and activities',
+        () async {
+      final now = DateTime(2026, 11, 20, 10, 30);
+      final fakeSub = PlatformSubmission(
+        id: 'lc-1001',
+        platform: 'leetcode',
+        problemTitle: 'Two Sum',
+        problemSlug: 'two-sum',
+        problemNumber: '0001',
+        difficulty: 'Easy',
+        solvedAt: now,
+        language: 'python3',
+        problemUrl: 'https://leetcode.com/problems/two-sum',
+      );
+
+      final fakeProvider = FakePlatformProvider(
+        platformId: 'leetcode',
+        submissions: [fakeSub],
+      );
+
+      final engine = SyncEngine(
+        db: db,
+        leetCodeClient: fakeProvider,
+      );
+
+      final result = await engine.connectAndInitialImport(
+        platform: 'leetcode',
+        username: 'test_user',
+      );
+
+      expect(result.success, isTrue);
+      expect(result.importedCount, 1);
+      expect(result.durationMs, greaterThanOrEqualTo(0));
+
+      // Verify connected account in DB
+      final account =
+          await db.connectedAccountDao.getAccountByPlatform('leetcode');
+      expect(account, isNotNull);
+      expect(account!.username, 'test_user');
+      expect(account.status, 'connected');
+
+      // Verify activity in DB
+      final activities = await db.activityDao.getAllActivities();
+      expect(activities.length, 1);
+      expect(activities.first.title, 'Two Sum');
+      expect(activities.first.externalId, 'lc-1001');
+      expect(activities.first.source, 'leetcode');
+    });
+
+    test('re-sync is strictly idempotent and creates zero duplicates',
+        () async {
+      final now = DateTime(2026, 11, 20, 10, 30);
+      final fakeSub = PlatformSubmission(
+        id: 'cf-2001',
+        platform: 'codeforces',
+        problemTitle: 'Watermelon',
+        problemSlug: '4-a',
+        problemNumber: '4A',
+        difficulty: 'Easy',
+        solvedAt: now,
+        language: 'GNU C++17',
+        problemUrl: 'https://codeforces.com/contest/4/problem/A',
+      );
+
+      final fakeProvider = FakePlatformProvider(
+        platformId: 'codeforces',
+        submissions: [fakeSub],
+      );
+
+      final engine = SyncEngine(
+        db: db,
+        codeforcesClient: fakeProvider,
+      );
+
+      // First sync
+      final first = await engine.connectAndInitialImport(
+        platform: 'codeforces',
+        username: 'tourist',
+      );
+      expect(first.importedCount, 1);
+
+      // Second sync with identical submission
+      final second = await engine.syncAccount(platform: 'codeforces');
+      expect(second.success, isTrue);
+      expect(second.importedCount, 0,
+          reason: 'Idempotency must reject already-imported submission');
+
+      final activities = await db.activityDao.getAllActivities();
+      expect(activities.length, 1,
+          reason: 'Zero duplicate activities should exist in database');
+    });
+
+    test('sync merges remote metadata into matching manual entry on same day',
+        () async {
+      final solveDate = DateTime(2026, 11, 20, 9);
+
+      // User manually logged Two Sum
+      await db.activityDao.insertActivity(
+        ActivitiesCompanion.insert(
+          id: 'manual-entry-1',
+          title: 'Two Sum',
+          platform: 'LeetCode',
+          topic: 'Array',
+          difficulty: 'Easy',
+          completionDate: solveDate,
+          source: const Value('manual'),
+          slug: const Value('two-sum'),
+        ),
+      );
+
+      // Remote sync brings Two Sum with code details & externalId
+      final remoteSub = PlatformSubmission(
+        id: 'remote-lc-555',
+        platform: 'leetcode',
+        problemTitle: 'Two Sum',
+        problemSlug: 'two-sum',
+        difficulty: 'Easy',
+        solvedAt: DateTime(2026, 11, 20, 14), // Same day, different time
+        language: 'cpp',
+        runtimeMs: 4,
+        memoryBytes: 10485760,
+      );
+
+      final fakeProvider = FakePlatformProvider(
+        platformId: 'leetcode',
+        submissions: [remoteSub],
+      );
+
+      final engine = SyncEngine(
+        db: db,
+        leetCodeClient: fakeProvider,
+      );
+
+      await engine.connectAndInitialImport(
+        platform: 'leetcode',
+        username: 'coder',
+      );
+
+      final activities = await db.activityDao.getAllActivities();
+      // Should have merged into the 1 manual record, not created a 2nd record
+      expect(activities.length, 1);
+      final merged = activities.first;
+      expect(merged.id, 'manual-entry-1');
+      expect(merged.externalId, 'remote-lc-555');
+      expect(merged.language, 'cpp');
+      expect(merged.runtimeMs, 4);
+    });
+
+    test(
+        'disconnect account without deleting imported data preserves activities',
+        () async {
+      final now = DateTime(2026, 11, 20, 10);
+      final fakeSub = PlatformSubmission(
+        id: 'lc-999',
+        platform: 'leetcode',
+        problemTitle: '3Sum',
+        problemSlug: '3sum',
+        difficulty: 'Medium',
+        solvedAt: now,
+      );
+
+      final engine = SyncEngine(
+        db: db,
+        leetCodeClient: FakePlatformProvider(
+          platformId: 'leetcode',
+          submissions: [fakeSub],
+        ),
+      );
+
+      await engine.connectAndInitialImport(
+        platform: 'leetcode',
+        username: 'coder',
+      );
+
+      // Disconnect with deleteImportedData: false
+      await engine.disconnectAccount(
+        platform: 'leetcode',
+        deleteImportedData: false,
+      );
+
+      final account =
+          await db.connectedAccountDao.getAccountByPlatform('leetcode');
+      expect(account, isNull);
+
+      final activities = await db.activityDao.getAllActivities();
+      expect(activities.length, 1);
+      expect(activities.first.title, '3Sum');
+    });
+
+    test('disconnect account with deleteImportedData removes imported data',
+        () async {
+      final now = DateTime(2026, 11, 20, 10);
+
+      // Manual entry
+      await db.activityDao.insertActivity(
+        ActivitiesCompanion.insert(
+          id: 'manual-1',
+          title: 'Manual Problem',
+          platform: 'CodeChef',
+          topic: 'Math',
+          difficulty: 'Easy',
+          completionDate: now,
+          source: const Value('manual'),
+        ),
+      );
+
+      // LeetCode imported entry
+      final fakeSub = PlatformSubmission(
+        id: 'lc-888',
+        platform: 'leetcode',
+        problemTitle: 'LeetCode Problem',
+        problemSlug: 'leetcode-problem',
+        difficulty: 'Medium',
+        solvedAt: now,
+      );
+
+      final engine = SyncEngine(
+        db: db,
+        leetCodeClient: FakePlatformProvider(
+          platformId: 'leetcode',
+          submissions: [fakeSub],
+        ),
+      );
+
+      await engine.connectAndInitialImport(
+        platform: 'leetcode',
+        username: 'coder',
+      );
+
+      var activities = await db.activityDao.getAllActivities();
+      expect(activities.length, 2);
+
+      // Disconnect with deleteImportedData: true
+      await engine.disconnectAccount(
+        platform: 'leetcode',
+        deleteImportedData: true,
+      );
+
+      activities = await db.activityDao.getAllActivities();
+      expect(activities.length, 1);
+      expect(activities.first.title, 'Manual Problem',
+          reason: 'Manual entries must never be deleted by account disconnect');
+    });
+  });
+}

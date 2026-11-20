@@ -51,7 +51,10 @@ class ActivityDao extends DatabaseAccessor<AppDatabase>
   }) async {
     final sw = Stopwatch()..start();
     try {
-      final ok = await update(activities).replace(entry);
+      final rows = await (update(activities)
+            ..where((tbl) => tbl.id.equals(entry.id.value)))
+          .write(entry);
+      final ok = rows > 0;
       sw.stop();
       LatencyTracker.instance.record('db_write', sw.elapsedMilliseconds);
       if (operationId != null) {
@@ -142,6 +145,15 @@ class ActivityDao extends DatabaseAccessor<AppDatabase>
   Future<ActivityEntry?> getActivityById(String id) {
     return (select(activities)..where((tbl) => tbl.id.equals(id)))
         .getSingleOrNull();
+  }
+
+  Future<List<ActivityEntry>> getAllActivities() {
+    return (select(activities)
+          ..orderBy([
+            (tbl) => OrderingTerm.desc(tbl.completionDate),
+            (tbl) => OrderingTerm.desc(tbl.id),
+          ]))
+        .get();
   }
 
   Stream<List<ActivityEntry>> watchAllActivities() {

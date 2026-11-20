@@ -1,5 +1,6 @@
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/dashboard/domain/streak_calculator.dart';
+import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Tracks calculation executions to prove cache validity.
@@ -13,10 +14,25 @@ class DashboardRebuildTracker {
 
 final dashboardStatsProvider = Provider<StreakStats>((ref) {
   final activitiesAsync = ref.watch(allActivitiesStreamProvider);
+  final platformFilter = ref.watch(platformFilterProvider);
 
   return activitiesAsync.maybeWhen(
-    data: (list) {
+    data: (allList) {
       DashboardRebuildTracker.calculationCount++;
+      if (allList.isEmpty) return StreakStats.empty;
+
+      final list = platformFilter == 'all'
+          ? allList
+          : allList.where((a) {
+              final src = a.source.toLowerCase();
+              final plat = a.platform.toLowerCase();
+              final filter = platformFilter.toLowerCase();
+              if (filter == 'manual') {
+                return src == 'manual';
+              }
+              return src == filter || plat == filter;
+            }).toList();
+
       if (list.isEmpty) return StreakStats.empty;
 
       final completionDates = list.map((a) => a.completionDate).toList();

@@ -52,13 +52,15 @@ class StreakCalculator {
   const StreakCalculator._();
 
   static DateTime _normalize(DateTime dt) {
-    return DateTime(dt.year, dt.month, dt.day);
+    final local = dt.isUtc ? dt.toLocal() : dt;
+    return DateTime(local.year, local.month, local.day);
   }
 
   static String toIsoDate(DateTime dt) {
-    final y = dt.year.toString().padLeft(4, '0');
-    final m = dt.month.toString().padLeft(2, '0');
-    final d = dt.day.toString().padLeft(2, '0');
+    final local = dt.isUtc ? dt.toLocal() : dt;
+    final y = local.year.toString().padLeft(4, '0');
+    final m = local.month.toString().padLeft(2, '0');
+    final d = local.day.toString().padLeft(2, '0');
     return '$y-$m-$d';
   }
 

@@ -434,7 +434,53 @@ class SettingsScreen extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.xl24),
 
-              // 3. Data & Privacy
+              // 3. Integrations & Connected Accounts
+              Text(
+                'INTEGRATIONS & ACCOUNTS',
+                style: AppTypography.codeSmall.copyWith(
+                  color: AppColors.primary,
+                  letterSpacing: 2,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm8),
+              AppCard(
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Container(
+                    padding: const EdgeInsets.all(AppSpacing.sm8),
+                    decoration: BoxDecoration(
+                      color: AppColors.darkSurfaceHigh,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(
+                      Icons.sync_alt_rounded,
+                      color: AppColors.primary,
+                      size: 20,
+                    ),
+                  ),
+                  title: Text(
+                    'Connected Accounts',
+                    style: AppTypography.labelLarge.copyWith(
+                      color: AppColors.darkTextPrimary,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'LeetCode, Codeforces & GitHub Auto-Push',
+                    style: AppTypography.bodySmall.copyWith(
+                      color: AppColors.darkTextSecondary,
+                    ),
+                  ),
+                  trailing: const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.darkTextSecondary,
+                  ),
+                  onTap: () => context.push('/settings/connected-accounts'),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xl24),
+
+              // 4. Data & Privacy
               Text(
                 'DATA & STORAGE',
                 style: AppTypography.codeSmall.copyWith(

@@ -19,6 +19,7 @@ import 'package:codeorbit/features/dashboard/presentation/widgets/difficulty_bre
 import 'package:codeorbit/features/dashboard/presentation/widgets/heatmap_12_weeks.dart';
 import 'package:codeorbit/features/dashboard/presentation/widgets/weekly_orbit_ring.dart';
 import 'package:codeorbit/features/history/presentation/widgets/activity_list_tile.dart';
+import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -133,6 +134,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     );
                   }
 
+                  final currentFilter = ref.watch(platformFilterProvider);
+                  final displayedActivities = currentFilter == 'all'
+                      ? activities
+                      : activities.where((a) {
+                          final src = a.source.toLowerCase();
+                          final plat = a.platform.toLowerCase();
+                          final filter = currentFilter.toLowerCase();
+                          if (filter == 'manual') return src == 'manual';
+                          return src == filter || plat == filter;
+                        }).toList();
+
                   return ListView(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.pageMargin,
@@ -144,7 +156,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         index: 0,
                         child: _buildDailyStatusBanner(stats.solvedToday),
                       ),
-                      const SizedBox(height: AppSpacing.xl28),
+                      const SizedBox(height: AppSpacing.md16),
+
+                      // Platform Filter Chips Bar
+                      _buildPlatformFilterChips(currentFilter),
+                      const SizedBox(height: AppSpacing.xl24),
 
                       // 2. Weekly Orbit Ring
                       StaggeredEntrance(
@@ -245,7 +261,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         ),
                       ),
                       const SizedBox(height: AppSpacing.sm8),
-                      ...activities.take(3).map((act) {
+                      ...displayedActivities.take(3).map((act) {
                         return ActivityListTile(
                           activity: act,
                           onTap: () => context.push('/activity/edit/${act.id}'),
@@ -262,6 +278,43 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildPlatformFilterChips(String selectedFilter) {
+    const filters = [
+      ('all', 'All'),
+      ('leetcode', 'LeetCode'),
+      ('codeforces', 'Codeforces'),
+      ('manual', 'Manual'),
+    ];
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: filters.map((f) {
+          final isSelected = selectedFilter == f.$1;
+          return Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.sm8),
+            child: ChoiceChip(
+              label: Text(f.$2),
+              selected: isSelected,
+              onSelected: (val) {
+                if (val) {
+                  ref.read(platformFilterProvider.notifier).state = f.$1;
+                }
+              },
+              selectedColor: AppColors.primary,
+              backgroundColor: AppColors.darkSurfaceHigh,
+              labelStyle: AppTypography.labelMedium.copyWith(
+                color:
+                    isSelected ? AppColors.black : AppColors.darkTextSecondary,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          );
+        }).toList(),
       ),
     );
   }
