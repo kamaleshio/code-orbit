@@ -1,0 +1,241 @@
+{
+  "data": {
+    "matchedUser": {
+      "username": "neal_wu",
+      "submitStatsGlobal": {
+        "acSubmissionNum": [
+          {
+            "difficulty": "All",
+            "count": 253
+          },
+          {
+            "difficulty": "Easy",
+            "count": 60
+          },
+          {
+            "difficulty": "Medium",
+            "count": 141
+          },
+          {
+            "difficulty": "Hard",
+            "count": 52
+          }
+        ]
+      },
+      "userCalendar": {
+        "streak": 0,
+        "totalActiveDays": 0,
+        "submissionCalendar": "{}"
+      },
+      "tagProblemCounts": {
+        "advanced": [
+          {
+            "tagName": "Data Stream",
+            "tagSlug": "data-stream",
+            "problemsSolved": 1
+          },
+          {
+            "tagName": "Game Theory",
+            "tagSlug": "game-theory",
+            "problemsSolved": 2
+          },
+          {
+            "tagName": "Rolling Hash",
+            "tagSlug": "rolling-hash",
+            "problemsSolved": 3
+          },
+          {
+            "tagName": "Backtracking",
+            "tagSlug": "backtracking",
+            "problemsSolved": 12
+          },
+          {
+            "tagName": "Bitmask",
+            "tagSlug": "bitmask",
+            "problemsSolved": 5
+          },
+          {
+            "tagName": "Quickselect",
+            "tagSlug": "quickselect",
+            "problemsSolved": 1
+          },
+          {
+            "tagName": "Dynamic Programming",
+            "tagSlug": "dynamic-programming",
+            "problemsSolved": 53
+          },
+          {
+            "tagName": "Divide and Conquer",
+            "tagSlug": "divide-and-conquer",
+            "problemsSolved": 2
+          },
+          {
+            "tagName": "Trie",
+            "tagSlug": "trie",
+            "problemsSolved": 9
+          },
+          {
+            "tagName": "Union-Find",
+            "tagSlug": "union-find",
+            "problemsSolved": 12
+          },
+          {
+            "tagName": "Suffix Array",
+            "tagSlug": "suffix-array",
+            "problemsSolved": 1
+          },
+          {
+            "tagName": "Binary Indexed Tree",
+            "tagSlug": "binary-indexed-tree",
+            "problemsSolved": 2
+          },
+          {
+            "tagName": "Segment Tree",
+            "tagSlug": "segment-tree",
+            "problemsSolved": 2
+          },
+          {
+            "tagName": "Monotonic Stack",
+            "tagSlug": "monotonic-stack",
+            "problemsSolved": 9
+          },
+          {
+            "tagName": "Topological Sort",
+            "tagSlug": "topological-sort",
+            "problemsSolved": 1
+          }
+        ],
+        "intermediate": [
+          {
+            "tagName": "Tree",
+            "tagSlug": "tree",
+            "problemsSolved": 24
+          },
+          {
+            "tagName": "Binary Tree",
+            "tagSlug": "binary-tree",
+            "problemsSolved": 24
+          },
+          {
+            "tagName": "Hash Table",
+            "tagSlug": "hash-table",
+            "problemsSolved": 61
+          },
+          {
+            "tagName": "Ordered Set",
+            "tagSlug": "ordered-set",
+            "problemsSolved": 2
+          },
+          {
+            "tagName": "Graph Theory",
+            "tagSlug": "graph",
+            "problemsSolved": 9
+          },
+          {
+            "tagName": "Greedy",
+            "tagSlug": "greedy",
+            "problemsSolved": 30
+          },
+          {
+            "tagName": "Binary Search",
+            "tagSlug": "binary-search",
+            "problemsSolved": 20
+          },
+          {
+            "tagName": "Depth-First Search",
+            "tagSlug": "depth-first-search",
+            "problemsSolved": 34
+          },
+          {
+            "tagName": "Breadth-First Search",
+            "tagSlug": "breadth-first-search",
+            "problemsSolved": 27
+          },
+          {
+            "tagName": "Recursion",
+            "tagSlug": "recursion",
+            "problemsSolved": 3
+          },
+          {
+            "tagName": "Sliding Window",
+            "tagSlug": "sliding-window",
+            "problemsSolved": 13
+          },
+          {
+            "tagName": "Bit Manipulation",
+            "tagSlug": "bit-manipulation",
+            "problemsSolved": 13
+          },
+          {
+            "tagName": "Math",
+            "tagSlug": "math",
+            "problemsSolved": 44
+          },
+          {
+            "tagName": "Design",
+            "tagSlug": "design",
+            "problemsSolved": 9
+          },
+          {
+            "tagName": "Brainteaser",
+            "tagSlug": "brainteaser",
+            "problemsSolved": 2
+          }
+        ],
+        "fundamental": [
+          {
+            "tagName": "Array",
+            "tagSlug": "array",
+            "problemsSolved": 158
+          },
+          {
+            "tagName": "Matrix",
+            "tagSlug": "matrix",
+            "problemsSolved": 27
+          },
+          {
+            "tagName": "String",
+            "tagSlug": "string",
+            "problemsSolved": 62
+          },
+          {
+            "tagName": "Simulation",
+            "tagSlug": "simulation",
+            "problemsSolved": 13
+          },
+          {
+            "tagName": "Enumeration",
+            "tagSlug": "enumeration",
+            "problemsSolved": 2
+          },
+          {
+            "tagName": "Sorting",
+            "tagSlug": "sorting",
+            "problemsSolved": 44
+          },
+          {
+            "tagName": "Stack",
+            "tagSlug": "stack",
+            "problemsSolved": 23
+          },
+          {
+            "tagName": "Queue",
+            "tagSlug": "queue",
+            "problemsSolved": 2
+          },
+          {
+            "tagName": "Linked List",
+            "tagSlug": "linked-list",
+            "problemsSolved": 3
+          },
+          {
+            "tagName": "Two Pointers",
+            "tagSlug": "two-pointers",
+            "problemsSolved": 16
+          }
+        ]
+      }
+    },
+    "recentAcSubmissionList": []
+  }
+}
