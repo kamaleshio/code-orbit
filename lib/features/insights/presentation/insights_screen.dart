@@ -87,16 +87,16 @@ class InsightsScreen extends ConsumerWidget {
                   // 3. Platform Distribution
                   StaggeredEntrance(
                     index: 2,
-                    child: _buildPlatformCard(
-                        platformCounts, activities.length),
+                    child:
+                        _buildPlatformCard(platformCounts, activities.length),
                   ),
                   const SizedBox(height: AppSpacing.xl24),
 
                   // 4. Topic Mastery
                   StaggeredEntrance(
                     index: 3,
-                    child: _buildTopicMasteryCard(
-                        sortedTopics, activities.length),
+                    child:
+                        _buildTopicMasteryCard(sortedTopics, activities.length),
                   ),
                   const SizedBox(height: AppSpacing.xl32),
                 ],
@@ -265,7 +265,14 @@ class InsightsScreen extends ConsumerWidget {
                     sideTitles: SideTitles(
                       showTitles: true,
                       getTitlesWidget: (val, _) {
-                        final labels = ['W-5', 'W-4', 'W-3', 'W-2', 'W-1', 'Now'];
+                        final labels = [
+                          'W-5',
+                          'W-4',
+                          'W-3',
+                          'W-2',
+                          'W-1',
+                          'Now'
+                        ];
                         final idx = val.toInt();
                         if (idx >= 0 && idx < labels.length) {
                           return Padding(
@@ -321,8 +328,7 @@ class InsightsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildPlatformCard(
-      Map<String, int> platformCounts, int total) {
+  Widget _buildPlatformCard(Map<String, int> platformCounts, int total) {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md16),
       decoration: BoxDecoration(

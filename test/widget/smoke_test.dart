@@ -56,8 +56,7 @@ void main() {
     expect(find.text(AppStrings.logProblem), findsOneWidget);
   });
 
-  group(
-      'Overflow verification tests at multiple phone widths and text scales',
+  group('Overflow verification tests at multiple phone widths and text scales',
       () {
     const testWidths = [320.0, 360.0, 412.0];
 

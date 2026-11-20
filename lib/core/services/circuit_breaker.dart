@@ -69,7 +69,8 @@ class CircuitBreaker extends ChangeNotifier {
         AppLogger.instance.info(
           'circuit_breaker_half_open',
           feature: serviceName,
-          message: 'Circuit breaker transitioning from OPEN to HALF-OPEN for probe attempt.',
+          message:
+              'Circuit breaker transitioning from OPEN to HALF-OPEN for probe attempt.',
         );
         notifyListeners();
       }
@@ -104,7 +105,8 @@ class CircuitBreaker extends ChangeNotifier {
       AppLogger.instance.info(
         'circuit_breaker_closed',
         feature: serviceName,
-        message: 'Circuit breaker for $serviceName reset to CLOSED after successful recovery.',
+        message:
+            'Circuit breaker for $serviceName reset to CLOSED after successful recovery.',
       );
     }
     _consecutiveFailures = 0;
@@ -117,7 +119,8 @@ class CircuitBreaker extends ChangeNotifier {
     _consecutiveFailures++;
     _lastFailureTime = DateTime.now();
 
-    if (_state == CircuitState.halfOpen || _consecutiveFailures >= failureThreshold) {
+    if (_state == CircuitState.halfOpen ||
+        _consecutiveFailures >= failureThreshold) {
       _state = CircuitState.open;
       AppLogger.instance.error(
         'circuit_breaker_tripped',

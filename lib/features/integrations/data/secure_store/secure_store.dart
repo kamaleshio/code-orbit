@@ -1,0 +1,62 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+/// Secure vault for authentication tokens and session credentials.
+/// Credentials are encrypted at rest using platform-native secure enclaves
+/// (Android KeyStore / iOS Keychain) and are NEVER stored in SQLite, plain preferences,
+/// logs, diagnostics, or exported CSVs.
+class SecureStore {
+  SecureStore({FlutterSecureStorage? storage})
+      : _storage = storage ??
+            const FlutterSecureStorage(
+              aOptions: AndroidOptions(
+                encryptedSharedPreferences: true,
+              ),
+            );
+
+  final FlutterSecureStorage _storage;
+
+  static const String _keyGitHubToken = 'auth_github_token';
+  static const String _keyLeetCodeSession = 'auth_leetcode_session';
+  static const String _keyLeetCodeCsrf = 'auth_leetcode_csrf';
+
+  // --- GitHub ---
+
+  Future<void> saveGitHubToken(String token) async {
+    await _storage.write(key: _keyGitHubToken, value: token);
+  }
+
+  Future<String?> getGitHubToken() async {
+    return _storage.read(key: _keyGitHubToken);
+  }
+
+  Future<void> deleteGitHubToken() async {
+    await _storage.delete(key: _keyGitHubToken);
+  }
+
+  // --- LeetCode Authenticated Session ---
+
+  Future<void> saveLeetCodeSession({
+    required String session,
+    required String csrf,
+  }) async {
+    await _storage.write(key: _keyLeetCodeSession, value: session);
+    await _storage.write(key: _keyLeetCodeCsrf, value: csrf);
+  }
+
+  Future<({String? session, String? csrf})> getLeetCodeSession() async {
+    final session = await _storage.read(key: _keyLeetCodeSession);
+    final csrf = await _storage.read(key: _keyLeetCodeCsrf);
+    return (session: session, csrf: csrf);
+  }
+
+  Future<void> deleteLeetCodeSession() async {
+    await _storage.delete(key: _keyLeetCodeSession);
+    await _storage.delete(key: _keyLeetCodeCsrf);
+  }
+
+  // --- Purge All ---
+
+  Future<void> deleteAllCredentials() async {
+    await _storage.deleteAll();
+  }
+}

@@ -18,17 +18,20 @@ void main() {
         tracker.recordError(now.add(Duration(minutes: i)));
       }
 
-      expect(tracker.errorCountInWindow(now.add(const Duration(minutes: 5))), 4);
+      expect(
+          tracker.errorCountInWindow(now.add(const Duration(minutes: 5))), 4);
       expect(tracker.hasSpike(now.add(const Duration(minutes: 5))), isFalse);
     });
 
-    test('reports spike when threshold of 5 errors within 10 minutes is met', () {
+    test('reports spike when threshold of 5 errors within 10 minutes is met',
+        () {
       final now = DateTime(2026, 6, 1, 12);
       for (var i = 0; i < 5; i++) {
         tracker.recordError(now.add(Duration(minutes: i)));
       }
 
-      expect(tracker.errorCountInWindow(now.add(const Duration(minutes: 6))), 5);
+      expect(
+          tracker.errorCountInWindow(now.add(const Duration(minutes: 6))), 5);
       expect(tracker.hasSpike(now.add(const Duration(minutes: 6))), isTrue);
     });
 

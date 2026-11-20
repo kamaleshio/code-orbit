@@ -26,6 +26,11 @@ dependencies:
   drift_flutter: ^0.2.2
   sqlite3_flutter_libs: ^0.5.28
   shared_preferences: ^2.3.5
+  flutter_secure_storage: ^9.2.2
+
+  # Networking & Background
+  dio: ^5.7.0
+  workmanager: ^0.5.2
 
   # Notifications
   flutter_local_notifications: ^18.0.1

@@ -369,9 +369,8 @@ class _AddEditActivityScreenState extends ConsumerState<AddEditActivityScreen> {
                             child: Text(
                               diff.displayName,
                               style: AppTypography.labelMedium.copyWith(
-                                color: isSelected
-                                    ? AppColors.black
-                                    : diff.color,
+                                color:
+                                    isSelected ? AppColors.black : diff.color,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -575,7 +574,8 @@ class _AddEditActivityScreenState extends ConsumerState<AddEditActivityScreen> {
                     color: AppColors.darkTextPrimary,
                   ),
                   decoration: const InputDecoration(
-                    hintText: 'Complexity, edge cases, key data structure used...',
+                    hintText:
+                        'Complexity, edge cases, key data structure used...',
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xl32),

@@ -12,9 +12,12 @@ class AppRadii {
 
   static const BorderRadius smBorder = BorderRadius.all(Radius.circular(sm8));
   static const BorderRadius mdBorder = BorderRadius.all(Radius.circular(md12));
-  static const BorderRadius inputBorder = BorderRadius.all(Radius.circular(input14));
-  static const BorderRadius cardBorder = BorderRadius.all(Radius.circular(card20));
-  static const BorderRadius chipBorder = BorderRadius.all(Radius.circular(chip999));
+  static const BorderRadius inputBorder =
+      BorderRadius.all(Radius.circular(input14));
+  static const BorderRadius cardBorder =
+      BorderRadius.all(Radius.circular(card20));
+  static const BorderRadius chipBorder =
+      BorderRadius.all(Radius.circular(chip999));
 
   static const BorderRadius cardRadius = cardBorder;
   static const BorderRadius pillRadius = chipBorder;

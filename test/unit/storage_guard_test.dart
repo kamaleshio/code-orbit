@@ -13,7 +13,8 @@ void main() {
     test('translates sqlite_full error into StorageFullException', () async {
       expect(
         () => StorageGuard.guardWrite(() async {
-          throw Exception('SqliteException: (13) SQLITE_FULL, database or disk is full');
+          throw Exception(
+              'SqliteException: (13) SQLITE_FULL, database or disk is full');
         }),
         throwsA(isA<StorageFullException>()),
       );

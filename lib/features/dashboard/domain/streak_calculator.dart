@@ -10,7 +10,15 @@ class StreakStats {
     required this.mediumCount,
     required this.hardCount,
     required this.datesWithSolves,
-    this.weekDaySolves = const [false, false, false, false, false, false, false],
+    this.weekDaySolves = const [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
   });
 
   final int currentStreak;
@@ -56,7 +64,8 @@ class StreakCalculator {
 
   /// Calculates consecutive day streaks.
   /// [now] can be passed explicitly for deterministic testing.
-  static ({int currentStreak, int bestStreak, bool solvedToday}) calculateStreak({
+  static ({int currentStreak, int bestStreak, bool solvedToday})
+      calculateStreak({
     required Iterable<DateTime> dates,
     DateTime? now,
   }) {
@@ -68,10 +77,7 @@ class StreakCalculator {
     final referenceYesterday = referenceToday.subtract(const Duration(days: 1));
 
     // Normalize and deduplicate days
-    final uniqueDays = dates
-        .map(_normalize)
-        .toSet()
-        .toList()
+    final uniqueDays = dates.map(_normalize).toSet().toList()
       ..sort((a, b) => b.compareTo(a)); // Descending order (newest first)
 
     final solvedToday = uniqueDays.contains(referenceToday);
@@ -131,7 +137,8 @@ class StreakCalculator {
   }) {
     final refNow = now ?? DateTime.now();
     // Monday of this week:
-    final monday = _normalize(refNow.subtract(Duration(days: refNow.weekday - 1)));
+    final monday =
+        _normalize(refNow.subtract(Duration(days: refNow.weekday - 1)));
     final nextMonday = monday.add(const Duration(days: 7));
 
     return dates.where((d) {
@@ -147,7 +154,8 @@ class StreakCalculator {
     DateTime? now,
   }) {
     final refNow = now ?? DateTime.now();
-    final monday = _normalize(refNow.subtract(Duration(days: refNow.weekday - 1)));
+    final monday =
+        _normalize(refNow.subtract(Duration(days: refNow.weekday - 1)));
     final dateSet = dates.map(_normalize).toSet();
 
     return List.generate(7, (i) {

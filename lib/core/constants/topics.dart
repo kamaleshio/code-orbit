@@ -29,7 +29,9 @@ enum ProblemTopic {
 
   static ProblemTopic fromString(String value) {
     return ProblemTopic.values.firstWhere(
-      (t) => t.name.toLowerCase() == value.toLowerCase() || t.displayName.toLowerCase() == value.toLowerCase(),
+      (t) =>
+          t.name.toLowerCase() == value.toLowerCase() ||
+          t.displayName.toLowerCase() == value.toLowerCase(),
       orElse: () => ProblemTopic.other,
     );
   }

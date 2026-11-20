@@ -238,4 +238,3 @@ final pagedActivitiesProvider = StateNotifierProvider.autoDispose<
   final filter = ref.watch(activityFilterProvider);
   return PagedActivitiesNotifier(db, filter);
 });
-

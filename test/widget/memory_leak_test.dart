@@ -22,7 +22,8 @@ void main() {
       await testDb.close();
     });
 
-    testWidgets('50-cycle navigation test executes cleanly without leaks or exceptions',
+    testWidgets(
+        '50-cycle navigation test executes cleanly without leaks or exceptions',
         (WidgetTester tester) async {
       final initialMemory = ProcessInfo.currentRss;
 
@@ -53,7 +54,8 @@ void main() {
 
       final finalMemory = ProcessInfo.currentRss;
       // ignore: avoid_print, benchmark memory documentation
-      print('MEMORY_50_CYCLE: initialRss=$initialMemory, finalRss=$finalMemory');
+      print(
+          'MEMORY_50_CYCLE: initialRss=$initialMemory, finalRss=$finalMemory');
 
       expect(tester.takeException(), isNull);
     });

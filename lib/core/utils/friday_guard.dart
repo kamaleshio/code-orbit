@@ -52,8 +52,7 @@ class FridayGuard {
 
     return const FridayCheckResult(
       isAllowed: false,
-      reason:
-          'Deployment BLOCKED: Today is Friday in Asia/Kolkata. '
+      reason: 'Deployment BLOCKED: Today is Friday in Asia/Kolkata. '
           'Deploying on Friday is strictly prohibited unless emergency override reason is provided.',
     );
   }

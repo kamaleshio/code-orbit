@@ -41,7 +41,8 @@ void main() {
       expect(all.map((a) => a.id), containsAll(['tx-1', 'tx-2']));
     });
 
-    test('aborts transaction mid-execution and rolls back on failure', () async {
+    test('aborts transaction mid-execution and rolls back on failure',
+        () async {
       final entries = [
         ActivitiesCompanion.insert(
           id: 'tx-valid',

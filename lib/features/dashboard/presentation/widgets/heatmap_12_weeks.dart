@@ -178,16 +178,16 @@ class Heatmap12Weeks extends StatelessWidget {
     final isToday = DateFormatter.isToday(cell.date);
 
     return Tooltip(
-      message: '${DateFormatter.formatShort(cell.date)}: ${cell.hasSolve ? 'Solved' : 'No solves'}',
+      message:
+          '${DateFormatter.formatShort(cell.date)}: ${cell.hasSolve ? 'Solved' : 'No solves'}',
       child: Container(
         width: 14,
         height: 14,
         decoration: BoxDecoration(
           color: color,
           borderRadius: BorderRadius.circular(3),
-          border: isToday
-              ? Border.all(color: AppColors.white, width: 1.5)
-              : null,
+          border:
+              isToday ? Border.all(color: AppColors.white, width: 1.5) : null,
         ),
       ),
     );

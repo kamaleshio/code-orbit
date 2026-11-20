@@ -264,7 +264,8 @@ class _NavBarItem extends StatelessWidget {
             Icon(
               icon,
               size: 22,
-              color: isSelected ? AppColors.primary : AppColors.darkTextTertiary,
+              color:
+                  isSelected ? AppColors.primary : AppColors.darkTextTertiary,
             ),
             const SizedBox(height: 2),
             FittedBox(
@@ -273,7 +274,9 @@ class _NavBarItem extends StatelessWidget {
                 label,
                 maxLines: 1,
                 style: AppTypography.labelSmall.copyWith(
-                  color: isSelected ? AppColors.primary : AppColors.darkTextTertiary,
+                  color: isSelected
+                      ? AppColors.primary
+                      : AppColors.darkTextTertiary,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                 ),
               ),

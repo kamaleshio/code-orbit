@@ -33,7 +33,8 @@ void main() {
       expect(rollbackInvoked, isFalse);
     });
 
-    test('deliberately failing migration invokes rollback and preserves integrity',
+    test(
+        'deliberately failing migration invokes rollback and preserves integrity',
         () async {
       var rollbackInvoked = false;
 

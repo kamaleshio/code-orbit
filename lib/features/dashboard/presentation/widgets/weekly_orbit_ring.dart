@@ -22,9 +22,8 @@ class WeeklyOrbitRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final progress = weeklyGoal > 0
-        ? (solvedThisWeek / weeklyGoal).clamp(0.0, 1.0)
-        : 0.0;
+    final progress =
+        weeklyGoal > 0 ? (solvedThisWeek / weeklyGoal).clamp(0.0, 1.0) : 0.0;
 
     return Center(
       child: SizedBox(

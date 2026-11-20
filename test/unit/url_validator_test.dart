@@ -12,7 +12,8 @@ void main() {
 
     test('returns true for valid http URL', () {
       expect(
-        UrlValidator.isValidWebUrl('http://codeforces.com/problemset/problem/1/A'),
+        UrlValidator.isValidWebUrl(
+            'http://codeforces.com/problemset/problem/1/A'),
         isTrue,
       );
     });

@@ -40,6 +40,8 @@ void main() {
         difficulty: 'Easy',
         completionDate: DateTime.now(),
         createdAt: DateTime.now(),
+        source: 'manual',
+        githubSyncState: 'none',
       );
 
       streamController.add([entry1]);
@@ -65,6 +67,8 @@ void main() {
         difficulty: 'Medium',
         completionDate: DateTime.now(),
         createdAt: DateTime.now(),
+        source: 'manual',
+        githubSyncState: 'none',
       );
       streamController.add([entry1, entry2]);
       await pumpEventQueue();

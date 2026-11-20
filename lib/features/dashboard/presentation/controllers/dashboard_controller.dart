@@ -20,7 +20,8 @@ final dashboardStatsProvider = Provider<StreakStats>((ref) {
       if (list.isEmpty) return StreakStats.empty;
 
       final completionDates = list.map((a) => a.completionDate).toList();
-      final streakRes = StreakCalculator.calculateStreak(dates: completionDates);
+      final streakRes =
+          StreakCalculator.calculateStreak(dates: completionDates);
       final thisWeekCount =
           StreakCalculator.countSolvedThisWeek(dates: completionDates);
       final weekDays =

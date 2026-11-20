@@ -8,8 +8,8 @@ void main() {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
 
-      // Verify schema version is 2
-      expect(db.schemaVersion, 2);
+      // Verify schema version is 3
+      expect(db.schemaVersion, 3);
 
       // Verify foreign keys PRAGMA is enabled
       final fkResult =

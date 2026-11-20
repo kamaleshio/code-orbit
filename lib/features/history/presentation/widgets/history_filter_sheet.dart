@@ -160,13 +160,15 @@ class _HistoryFilterSheetState extends ConsumerState<HistoryFilterSheet> {
               children: [
                 _buildChip(
                   label: 'All',
-                  isSelected: _selectedPlatform == null || _selectedPlatform == 'All',
+                  isSelected:
+                      _selectedPlatform == null || _selectedPlatform == 'All',
                   onSelected: () => setState(() => _selectedPlatform = null),
                 ),
                 ...CodingPlatform.values.map((p) => _buildChip(
                       label: p.displayName,
                       isSelected: _selectedPlatform == p.displayName,
-                      onSelected: () => setState(() => _selectedPlatform = p.displayName),
+                      onSelected: () =>
+                          setState(() => _selectedPlatform = p.displayName),
                     )),
               ],
             ),
@@ -186,13 +188,15 @@ class _HistoryFilterSheetState extends ConsumerState<HistoryFilterSheet> {
             children: [
               _buildChip(
                 label: 'All',
-                isSelected: _selectedDifficulty == null || _selectedDifficulty == 'All',
+                isSelected:
+                    _selectedDifficulty == null || _selectedDifficulty == 'All',
                 onSelected: () => setState(() => _selectedDifficulty = null),
               ),
               ...ProblemDifficulty.values.map((d) => _buildChip(
                     label: d.displayName,
                     isSelected: _selectedDifficulty == d.displayName,
-                    onSelected: () => setState(() => _selectedDifficulty = d.displayName),
+                    onSelected: () =>
+                        setState(() => _selectedDifficulty = d.displayName),
                   )),
             ],
           ),

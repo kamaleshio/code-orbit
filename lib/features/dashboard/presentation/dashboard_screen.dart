@@ -248,8 +248,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       ...activities.take(3).map((act) {
                         return ActivityListTile(
                           activity: act,
-                          onTap: () =>
-                              context.push('/activity/edit/${act.id}'),
+                          onTap: () => context.push('/activity/edit/${act.id}'),
                           onDelete: () => ref
                               .read(activityRepositoryProvider)
                               .deleteActivity(act.id),

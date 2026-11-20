@@ -1,16 +1,42 @@
 import 'package:codeorbit/core/database/daos/activity_dao.dart';
+import 'package:codeorbit/core/database/daos/connected_account_dao.dart';
 import 'package:codeorbit/core/database/daos/reminder_settings_dao.dart';
+import 'package:codeorbit/core/database/daos/repo_settings_dao.dart';
+import 'package:codeorbit/core/database/daos/scratchpad_dao.dart';
+import 'package:codeorbit/core/database/daos/study_workspace_dao.dart';
 import 'package:codeorbit/core/database/migration_manager.dart';
 import 'package:codeorbit/core/database/tables/activities_table.dart';
+import 'package:codeorbit/core/database/tables/connected_accounts_table.dart';
 import 'package:codeorbit/core/database/tables/reminder_settings_table.dart';
+import 'package:codeorbit/core/database/tables/repo_settings_table.dart';
+import 'package:codeorbit/core/database/tables/scratchpad_notes_table.dart';
+import 'package:codeorbit/core/database/tables/sketches_table.dart';
+import 'package:codeorbit/core/database/tables/topic_notes_table.dart';
+import 'package:codeorbit/core/database/tables/user_templates_table.dart';
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
 part 'app_database.g.dart';
 
 @DriftDatabase(
-  tables: [Activities, ReminderSettings],
-  daos: [ActivityDao, ReminderSettingsDao],
+  tables: [
+    Activities,
+    ReminderSettings,
+    ConnectedAccounts,
+    ScratchpadNotes,
+    Sketches,
+    TopicNotes,
+    UserTemplates,
+    RepoSettings,
+  ],
+  daos: [
+    ActivityDao,
+    ReminderSettingsDao,
+    ConnectedAccountDao,
+    ScratchpadDao,
+    StudyWorkspaceDao,
+    RepoSettingsDao,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
@@ -19,7 +45,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -53,6 +79,96 @@ class AppDatabase extends _$AppDatabase {
                   'CREATE INDEX IF NOT EXISTS idx_activities_filter '
                   'ON activities (platform, difficulty, completion_date);',
                 );
+              }
+              if (from < 3) {
+                // 1. Extend activities table with integration columns
+                await customStatement(
+                  "ALTER TABLE activities ADD COLUMN source TEXT NOT NULL DEFAULT 'manual';",
+                );
+                await customStatement(
+                  'ALTER TABLE activities ADD COLUMN external_id TEXT;',
+                );
+                await customStatement(
+                  'ALTER TABLE activities ADD COLUMN problem_number TEXT;',
+                );
+                await customStatement(
+                  'ALTER TABLE activities ADD COLUMN slug TEXT;',
+                );
+                await customStatement(
+                  'ALTER TABLE activities ADD COLUMN solved_at INTEGER;',
+                );
+                await customStatement(
+                  'ALTER TABLE activities ADD COLUMN language TEXT;',
+                );
+                await customStatement(
+                  'ALTER TABLE activities ADD COLUMN runtime_ms INTEGER;',
+                );
+                await customStatement(
+                  'ALTER TABLE activities ADD COLUMN runtime_percentile REAL;',
+                );
+                await customStatement(
+                  'ALTER TABLE activities ADD COLUMN memory_bytes INTEGER;',
+                );
+                await customStatement(
+                  'ALTER TABLE activities ADD COLUMN memory_percentile REAL;',
+                );
+                await customStatement(
+                  'ALTER TABLE activities ADD COLUMN tags TEXT;',
+                );
+                await customStatement(
+                  'ALTER TABLE activities ADD COLUMN solution_code TEXT;',
+                );
+                await customStatement(
+                  "ALTER TABLE activities ADD COLUMN github_sync_state TEXT NOT NULL DEFAULT 'none';",
+                );
+                await customStatement(
+                  'ALTER TABLE activities ADD COLUMN github_path TEXT;',
+                );
+                await customStatement(
+                  'ALTER TABLE activities ADD COLUMN github_commit_sha TEXT;',
+                );
+                await customStatement(
+                  'ALTER TABLE activities ADD COLUMN last_pushed_content_hash TEXT;',
+                );
+
+                // 2. Indexes for activities table
+                await customStatement(
+                  'CREATE INDEX IF NOT EXISTS idx_activities_external '
+                  'ON activities (platform, external_id);',
+                );
+                await customStatement(
+                  'CREATE INDEX IF NOT EXISTS idx_activities_source '
+                  'ON activities (source);',
+                );
+                await customStatement(
+                  'CREATE INDEX IF NOT EXISTS idx_activities_sync_state '
+                  'ON activities (github_sync_state);',
+                );
+
+                // 3. Create new tables
+                await m.createTable(connectedAccounts);
+                await customStatement(
+                  'CREATE INDEX IF NOT EXISTS idx_connected_accounts_platform '
+                  'ON connected_accounts (platform);',
+                );
+
+                await m.createTable(scratchpadNotes);
+
+                await m.createTable(sketches);
+                await customStatement(
+                  'CREATE INDEX IF NOT EXISTS idx_sketches_slug '
+                  'ON sketches (problem_slug);',
+                );
+
+                await m.createTable(topicNotes);
+
+                await m.createTable(userTemplates);
+                await customStatement(
+                  'CREATE INDEX IF NOT EXISTS idx_templates_topic_lang '
+                  'ON user_templates (topic, language);',
+                );
+
+                await m.createTable(repoSettings);
               }
             },
           );

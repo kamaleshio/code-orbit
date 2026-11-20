@@ -16,7 +16,9 @@ enum CodingPlatform {
 
   static CodingPlatform fromString(String value) {
     return CodingPlatform.values.firstWhere(
-      (p) => p.name.toLowerCase() == value.toLowerCase() || p.displayName.toLowerCase() == value.toLowerCase(),
+      (p) =>
+          p.name.toLowerCase() == value.toLowerCase() ||
+          p.displayName.toLowerCase() == value.toLowerCase(),
       orElse: () => CodingPlatform.other,
     );
   }

@@ -39,7 +39,9 @@ void main() {
       expect(size.height, DashboardMetricSkeleton.targetHeight);
     });
 
-    test('Typography numbers feature tabular figures to prevent horizontal jitter', () {
+    test(
+        'Typography numbers feature tabular figures to prevent horizontal jitter',
+        () {
       expect(
         AppTypography.codeNumber.fontFeatures,
         contains(const FontFeature.tabularFigures()),

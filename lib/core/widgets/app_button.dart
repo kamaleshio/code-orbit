@@ -78,22 +78,30 @@ class _AppButtonState extends State<AppButton>
 
     switch (widget.variant) {
       case AppButtonVariant.primary:
-        backgroundColor = isEnabled ? AppColors.primary : AppColors.darkSurfaceHigh;
-        foregroundColor = isEnabled ? AppColors.black : AppColors.darkTextTertiary;
+        backgroundColor =
+            isEnabled ? AppColors.primary : AppColors.darkSurfaceHigh;
+        foregroundColor =
+            isEnabled ? AppColors.black : AppColors.darkTextTertiary;
       case AppButtonVariant.secondary:
         backgroundColor = AppColors.darkSurfaceHigh;
-        foregroundColor = isEnabled ? AppColors.white : AppColors.darkTextTertiary;
+        foregroundColor =
+            isEnabled ? AppColors.white : AppColors.darkTextTertiary;
       case AppButtonVariant.outline:
         backgroundColor = Colors.transparent;
-        foregroundColor = isEnabled ? AppColors.white : AppColors.darkTextTertiary;
+        foregroundColor =
+            isEnabled ? AppColors.white : AppColors.darkTextTertiary;
         borderSide = BorderSide(
-          color: isEnabled ? AppColors.darkBorder : AppColors.darkBorder.withValues(alpha: 0.5),
+          color: isEnabled
+              ? AppColors.darkBorder
+              : AppColors.darkBorder.withValues(alpha: 0.5),
         );
       case AppButtonVariant.ghost:
         backgroundColor = Colors.transparent;
-        foregroundColor = isEnabled ? AppColors.primary : AppColors.darkTextTertiary;
+        foregroundColor =
+            isEnabled ? AppColors.primary : AppColors.darkTextTertiary;
       case AppButtonVariant.danger:
-        backgroundColor = isEnabled ? AppColors.error : AppColors.darkSurfaceHigh;
+        backgroundColor =
+            isEnabled ? AppColors.error : AppColors.darkSurfaceHigh;
         foregroundColor = AppColors.white;
     }
 
@@ -154,7 +162,8 @@ class _AppButtonState extends State<AppButton>
                     }
                   : null,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: AppSpacing.md12),
                 child: Center(child: content),
               ),
             ),

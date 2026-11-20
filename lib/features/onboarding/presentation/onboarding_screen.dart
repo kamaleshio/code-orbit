@@ -53,8 +53,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
   Future<void> _requestNotificationPermission() async {
     final flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
-    final androidImpl = flutterLocalNotificationsPlugin
-        .resolvePlatformSpecificImplementation<
+    final androidImpl =
+        flutterLocalNotificationsPlugin.resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>();
     if (androidImpl != null) {
       await androidImpl.requestNotificationsPermission();

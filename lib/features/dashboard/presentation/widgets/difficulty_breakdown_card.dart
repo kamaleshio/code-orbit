@@ -64,17 +64,20 @@ class DifficultyBreakdownCard extends StatelessWidget {
                         if (easyCount > 0)
                           Expanded(
                             flex: easyCount,
-                            child: Container(color: ProblemDifficulty.easy.color),
+                            child:
+                                Container(color: ProblemDifficulty.easy.color),
                           ),
                         if (mediumCount > 0)
                           Expanded(
                             flex: mediumCount,
-                            child: Container(color: ProblemDifficulty.medium.color),
+                            child: Container(
+                                color: ProblemDifficulty.medium.color),
                           ),
                         if (hardCount > 0)
                           Expanded(
                             flex: hardCount,
-                            child: Container(color: ProblemDifficulty.hard.color),
+                            child:
+                                Container(color: ProblemDifficulty.hard.color),
                           ),
                       ],
                     ),
@@ -86,7 +89,8 @@ class DifficultyBreakdownCard extends StatelessWidget {
           Row(
             children: [
               _buildDiffColumn('Easy', easyCount, ProblemDifficulty.easy.color),
-              _buildDiffColumn('Medium', mediumCount, ProblemDifficulty.medium.color),
+              _buildDiffColumn(
+                  'Medium', mediumCount, ProblemDifficulty.medium.color),
               _buildDiffColumn('Hard', hardCount, ProblemDifficulty.hard.color),
             ],
           ),

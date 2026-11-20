@@ -335,7 +335,8 @@ class SettingsScreen extends ConsumerWidget {
                                 color: AppColors.darkSurfaceHigh,
                                 borderRadius: AppRadii.pillRadius,
                                 border: Border.all(
-                                  color: AppColors.primary.withValues(alpha: 0.5),
+                                  color:
+                                      AppColors.primary.withValues(alpha: 0.5),
                                 ),
                               ),
                               child: Row(

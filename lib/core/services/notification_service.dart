@@ -86,8 +86,8 @@ class NotificationService {
   Future<bool> requestPermission() async {
     return circuitBreaker.execute(() async {
       try {
-        final android = _notificationsPlugin
-            .resolvePlatformSpecificImplementation<
+        final android =
+            _notificationsPlugin.resolvePlatformSpecificImplementation<
                 AndroidFlutterLocalNotificationsPlugin>();
 
         if (android != null) {
@@ -99,9 +99,8 @@ class NotificationService {
           return granted ?? false;
         }
 
-        final ios = _notificationsPlugin
-            .resolvePlatformSpecificImplementation<
-                IOSFlutterLocalNotificationsPlugin>();
+        final ios = _notificationsPlugin.resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin>();
         if (ios != null) {
           final granted = await AsyncTimeout.run(
             action: () => ios.requestPermissions(

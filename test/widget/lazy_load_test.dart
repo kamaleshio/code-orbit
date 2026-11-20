@@ -3,7 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('Lazy Loading & Builder Virtualization (Item 6)', () {
-    testWidgets('ListView.builder only builds visible items, not off-screen items',
+    testWidgets(
+        'ListView.builder only builds visible items, not off-screen items',
         (WidgetTester tester) async {
       final builtIndices = <int>{};
 
@@ -40,7 +41,8 @@ void main() {
       await tester.pump();
 
       // After scrolling down, off-screen items further down become built
-      expect(builtIndices.contains(50) || builtIndices.any((i) => i > 15), isTrue);
+      expect(
+          builtIndices.contains(50) || builtIndices.any((i) => i > 15), isTrue);
     });
   });
 }

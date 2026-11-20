@@ -39,8 +39,7 @@ void main() {
       expect(summary.maxMs, 150);
     });
 
-    test('measures synchronous and asynchronous execution durations',
-        () async {
+    test('measures synchronous and asynchronous execution durations', () async {
       final syncResult = tracker.measure('sync_op', () => 42 * 2);
       expect(syncResult, 84);
 

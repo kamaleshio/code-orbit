@@ -31,7 +31,8 @@ void main() {
       expect(result.reason, contains('BLOCKED'));
     });
 
-    test('authorizes Friday deployment when written override reason is provided',
+    test(
+        'authorizes Friday deployment when written override reason is provided',
         () {
       final friday = DateTime.utc(2026, 11, 20, 10, 0);
       final result = guard.checkDeploy(

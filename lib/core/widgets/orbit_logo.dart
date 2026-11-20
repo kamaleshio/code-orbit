@@ -141,7 +141,8 @@ class _OrbitLogoPainter extends CustomPainter {
       final bracketWidth = size.width * 0.16;
       final bracketHeight = size.height * 0.28;
       final gap = size.width * 0.08;
-      final slideOffset = (1.0 - bracketSlide.clamp(0.0, 1.0)) * (size.width * 0.35);
+      final slideOffset =
+          (1.0 - bracketSlide.clamp(0.0, 1.0)) * (size.width * 0.35);
 
       // Left bracket `<`
       final leftCenterX = center.dx - gap - slideOffset;

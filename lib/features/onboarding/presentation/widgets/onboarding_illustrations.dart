@@ -169,7 +169,11 @@ class _StreakRingsPainter extends CustomPainter {
     // Draw concentric habit orbit arcs
     final radii = [42.0, 68.0, 94.0];
     final arcFills = [0.85, 0.65, 0.40];
-    final colors = [AppColors.primary, AppColors.success, const Color(0xFF64B5F6)];
+    final colors = [
+      AppColors.primary,
+      AppColors.success,
+      const Color(0xFF64B5F6)
+    ];
 
     for (int i = 0; i < radii.length; i++) {
       final r = radii[i];
@@ -256,7 +260,8 @@ class _ReminderIllustrationPainter extends CustomPainter {
 
     // Glowing bell / radar waves
     for (int i = 1; i <= 3; i++) {
-      final waveRadius = 45.0 + (i * 22) + (math.sin(animationValue * 2 * math.pi + i) * 4);
+      final waveRadius =
+          45.0 + (i * 22) + (math.sin(animationValue * 2 * math.pi + i) * 4);
       final wavePaint = Paint()
         ..color = AppColors.primary.withValues(alpha: 0.12 * (4 - i))
         ..style = PaintingStyle.stroke

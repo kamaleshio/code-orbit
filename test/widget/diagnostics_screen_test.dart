@@ -58,7 +58,7 @@ void main() {
       expect(find.text('System Status'), findsOneWidget);
       expect(find.text('HEALTHY'), findsOneWidget);
       expect(find.text('ok'), findsOneWidget);
-      expect(find.text('v2'), findsOneWidget);
+      expect(find.text('v3'), findsOneWidget);
       expect(find.text('Latency Profiler (p50 / p95)'), findsOneWidget);
       expect(find.text('Export Diagnostics & Logs'), findsOneWidget);
     });

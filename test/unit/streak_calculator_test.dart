@@ -79,7 +79,8 @@ void main() {
         DateTime(2026, 11, 19, 12, 0), // Thursday (today)
         DateTime(2026, 11, 15, 23, 0), // Sunday last week (should not count)
       ];
-      final count = StreakCalculator.countSolvedThisWeek(dates: dates, now: now);
+      final count =
+          StreakCalculator.countSolvedThisWeek(dates: dates, now: now);
       expect(count, 3);
     });
   });

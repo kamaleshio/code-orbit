@@ -13,7 +13,9 @@ enum ProblemDifficulty {
 
   static ProblemDifficulty fromString(String value) {
     return ProblemDifficulty.values.firstWhere(
-      (d) => d.name.toLowerCase() == value.toLowerCase() || d.displayName.toLowerCase() == value.toLowerCase(),
+      (d) =>
+          d.name.toLowerCase() == value.toLowerCase() ||
+          d.displayName.toLowerCase() == value.toLowerCase(),
       orElse: () => ProblemDifficulty.medium,
     );
   }

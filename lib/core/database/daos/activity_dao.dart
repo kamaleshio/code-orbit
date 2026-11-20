@@ -352,8 +352,7 @@ class ActivityDao extends DatabaseAccessor<AppDatabase>
     ''').get();
 
     return {
-      for (final row in rows)
-        row.read<String>('topic'): row.read<int>('count'),
+      for (final row in rows) row.read<String>('topic'): row.read<int>('count'),
     };
   }
 
