@@ -1,4 +1,5 @@
 import 'package:codeorbit/core/constants/app_strings.dart';
+import 'package:codeorbit/core/services/background_sync_service.dart';
 import 'package:codeorbit/core/services/error_spike_tracker.dart';
 import 'package:codeorbit/core/services/export_service.dart';
 import 'package:codeorbit/core/services/notification_service.dart';
@@ -13,6 +14,8 @@ import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/orbit_logo.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
+import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
+import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/settings/presentation/controllers/settings_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -81,6 +84,78 @@ class SettingsScreen extends ConsumerWidget {
         }
       }
     });
+  }
+
+  Future<void> _disconnectAllAccounts(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.darkSurface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: AppRadii.cardRadius,
+          side: BorderSide(color: AppColors.darkBorder),
+        ),
+        title: Text(
+          'Disconnect All Accounts?',
+          style: AppTypography.headingMedium.copyWith(
+            color: AppColors.darkTextPrimary,
+          ),
+        ),
+        content: Text(
+          'This will disconnect all linked platforms (LeetCode, Codeforces), wipe all stored tokens and session cookies from secure storage, and pause background synchronization.',
+          style: AppTypography.bodyMedium.copyWith(
+            color: AppColors.darkTextSecondary,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(
+              'Cancel',
+              style: AppTypography.labelLarge.copyWith(
+                color: AppColors.darkTextTertiary,
+              ),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: AppColors.white,
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Disconnect & Scrub'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed ?? false) {
+      await Haptics.heavyImpact();
+      final syncEngine = ref.read(syncEngineProvider);
+      await syncEngine.disconnectAccount(
+        platform: 'leetcode',
+        deleteImportedData: true,
+      );
+      await syncEngine.disconnectAccount(
+        platform: 'codeforces',
+        deleteImportedData: true,
+      );
+      final secureStore = SecureStore();
+      await secureStore.deleteGitHubToken();
+      await secureStore.deleteLeetCodeSession();
+      await BackgroundSyncService().cancelAll();
+      ref.invalidate(connectedAccountsStreamProvider);
+
+      if (context.mounted) {
+        AppSnackbar.showSuccess(
+          context,
+          'All accounts disconnected and credentials scrubbed from device.',
+        );
+      }
+    }
   }
 
   Future<void> _clearAllData(BuildContext context, WidgetRef ref) async {
@@ -520,6 +595,35 @@ class SettingsScreen extends ConsumerWidget {
                         ),
                       ),
                       onTap: () => _exportData(context, ref),
+                    ),
+                    const Divider(),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Container(
+                        padding: const EdgeInsets.all(AppSpacing.sm8),
+                        decoration: BoxDecoration(
+                          color: AppColors.warning.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(
+                          Icons.link_off_rounded,
+                          color: AppColors.warning,
+                          size: 20,
+                        ),
+                      ),
+                      title: Text(
+                        'Disconnect All Accounts',
+                        style: AppTypography.labelLarge.copyWith(
+                          color: AppColors.warning,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Scrub all credentials and stop auto-sync',
+                        style: AppTypography.bodySmall.copyWith(
+                          color: AppColors.darkTextSecondary,
+                        ),
+                      ),
+                      onTap: () => _disconnectAllAccounts(context, ref),
                     ),
                     const Divider(),
                     ListTile(

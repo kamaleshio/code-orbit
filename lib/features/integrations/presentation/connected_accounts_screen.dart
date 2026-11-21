@@ -159,6 +159,112 @@ class _ConnectedAccountsScreenState
     }
   }
 
+  void _showPrivacyTransparencyModal(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.darkSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        side: BorderSide(color: AppColors.darkBorder),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.pageMargin),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.shield_outlined, color: AppColors.primary),
+                  const SizedBox(width: AppSpacing.sm8),
+                  Text(
+                    'Data Transparency & Privacy',
+                    style: AppTypography.headingMedium.copyWith(
+                      color: AppColors.darkTextPrimary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md12),
+              Text(
+                'Code Orbit is 100% offline-first. Your credentials and code are never routed through third-party servers.',
+                style: AppTypography.bodyMedium.copyWith(
+                  color: AppColors.darkTextSecondary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md16),
+              _buildPrivacyRow(
+                icon: Icons.vpn_key_outlined,
+                title: 'Hardware-Backed Keystore',
+                description:
+                    'Tokens and session cookies live only in encrypted secure storage, excluded from backups and logs.',
+              ),
+              const SizedBox(height: AppSpacing.sm8),
+              _buildPrivacyRow(
+                icon: Icons.alt_route_rounded,
+                title: 'Strict Network Destinations',
+                description:
+                    'Network traffic connects ONLY to leetcode.com, codeforces.com, and api.github.com. Zero telemetry or ads.',
+              ),
+              const SizedBox(height: AppSpacing.sm8),
+              _buildPrivacyRow(
+                icon: Icons.delete_sweep_outlined,
+                title: 'Scrub on Disconnect',
+                description:
+                    'Disconnecting an account immediately deletes session credentials from the hardware keystore.',
+              ),
+              const SizedBox(height: AppSpacing.xl24),
+              SizedBox(
+                width: double.infinity,
+                child: AppButton(
+                  text: 'Understood',
+                  onPressed: () => Navigator.of(ctx).pop(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPrivacyRow({
+    required IconData icon,
+    required String title,
+    required String description,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: AppColors.primary, size: 20),
+        const SizedBox(width: AppSpacing.sm8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: AppTypography.labelLarge.copyWith(
+                  color: AppColors.darkTextPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                description,
+                style: AppTypography.bodySmall.copyWith(
+                  color: AppColors.darkTextSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   void _openConnectSheet(String platform, String displayName) {
     showModalBottomSheet<void>(
       context: context,
@@ -194,6 +300,17 @@ class _ConnectedAccountsScreenState
           ),
           onPressed: () => Navigator.of(context).pop(),
         ),
+        actions: [
+          IconButton(
+            icon: const Icon(
+              Icons.privacy_tip_outlined,
+              color: AppColors.primary,
+              size: 20,
+            ),
+            tooltip: 'Data Privacy & Destinations',
+            onPressed: () => _showPrivacyTransparencyModal(context),
+          ),
+        ],
       ),
       body: SafeArea(
         child: ResponsiveContainer(
@@ -410,34 +527,42 @@ class _ConnectedAccountsScreenState
                 ),
               ),
               const SizedBox(width: AppSpacing.sm8),
-              Text(
-                title,
-                style: AppTypography.headingSmall.copyWith(
-                  color: AppColors.darkTextPrimary,
-                  fontWeight: FontWeight.bold,
+              Expanded(
+                child: Wrap(
+                  spacing: AppSpacing.sm8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      title,
+                      style: AppTypography.headingSmall.copyWith(
+                        color: AppColors.darkTextPrimary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.darkSurfaceHigh,
+                        borderRadius: AppRadii.smBorder,
+                        border: Border.all(color: AppColors.darkBorder),
+                      ),
+                      child: Text(
+                        badge,
+                        style: AppTypography.codeSmall.copyWith(
+                          color: AppColors.darkTextSecondary,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm8,
-                  vertical: 2,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.darkSurfaceHigh,
-                  borderRadius: AppRadii.smBorder,
-                  border: Border.all(color: AppColors.darkBorder),
-                ),
-                child: Text(
-                  badge,
-                  style: AppTypography.codeSmall.copyWith(
-                    color: AppColors.darkTextSecondary,
-                    fontSize: 10,
-                  ),
-                ),
-              ),
-              const Spacer(),
-              if (isConnected)
+              if (isConnected) ...[
+                const SizedBox(width: AppSpacing.xs4),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.sm8,
@@ -456,6 +581,7 @@ class _ConnectedAccountsScreenState
                     ),
                   ),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: AppSpacing.sm8),
@@ -519,45 +645,56 @@ class _ConnectedAccountsScreenState
     required Color color,
     required String subtitle,
   }) {
-    return AppCard(
-      child: Row(
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
+    return InkWell(
+      onTap: () => context.push('/activity/add'),
+      borderRadius: AppRadii.cardRadius,
+      child: AppCard(
+        child: Row(
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+              ),
             ),
-          ),
-          const SizedBox(width: AppSpacing.md12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: AppTypography.labelLarge.copyWith(
-                    color: AppColors.darkTextPrimary,
-                    fontWeight: FontWeight.w600,
+            const SizedBox(width: AppSpacing.md12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AppTypography.labelLarge.copyWith(
+                      color: AppColors.darkTextPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-                Text(
-                  subtitle,
-                  style: AppTypography.codeSmall.copyWith(
-                    color: AppColors.darkTextTertiary,
+                  Text(
+                    subtitle,
+                    style: AppTypography.codeSmall.copyWith(
+                      color: AppColors.darkTextTertiary,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          Text(
-            'Manual Log',
-            style: AppTypography.codeSmall.copyWith(
-              color: AppColors.darkTextTertiary,
+            const Icon(
+              Icons.add_circle_outline_rounded,
+              color: AppColors.primary,
+              size: 20,
             ),
-          ),
-        ],
+            const SizedBox(width: AppSpacing.xs4),
+            Text(
+              'Manual Log',
+              style: AppTypography.codeSmall.copyWith(
+                color: AppColors.primary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

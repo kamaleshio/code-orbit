@@ -161,3 +161,66 @@ class RecentLogsViewerCard extends StatelessWidget {
     );
   }
 }
+
+class IntegrationsDiagnosticsCard extends StatelessWidget {
+  const IntegrationsDiagnosticsCard({
+    super.key,
+    this.leetCodeStatus = 'Disconnected',
+    this.leetCodeBreaker = 'Closed (Healthy)',
+    this.codeforcesStatus = 'Disconnected',
+    this.codeforcesBreaker = 'Closed (Healthy)',
+    this.gitHubStatus = 'Unconfigured',
+    this.pendingPushQueueLength = 0,
+    this.backgroundSyncStatus = 'Active (15m)',
+  });
+
+  final String leetCodeStatus;
+  final String leetCodeBreaker;
+  final String codeforcesStatus;
+  final String codeforcesBreaker;
+  final String gitHubStatus;
+  final int pendingPushQueueLength;
+  final String backgroundSyncStatus;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Integrations Health', style: AppTypography.headingSmall),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  'REDACTED (0 SECRETS)',
+                  style: AppTypography.codeSmall.copyWith(
+                    color: AppColors.primary,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md12),
+          diagnosticsRow('LeetCode Provider', leetCodeStatus),
+          diagnosticsRow('LeetCode Breaker', leetCodeBreaker),
+          const Divider(),
+          diagnosticsRow('Codeforces Provider', codeforcesStatus),
+          diagnosticsRow('Codeforces Breaker', codeforcesBreaker),
+          const Divider(),
+          diagnosticsRow('GitHub Push Target', gitHubStatus),
+          diagnosticsRow('Pending Push Queue', '$pendingPushQueueLength items'),
+          diagnosticsRow('Background Sync', backgroundSyncStatus),
+        ],
+      ),
+    );
+  }
+}

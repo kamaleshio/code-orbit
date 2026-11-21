@@ -433,10 +433,12 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen> {
                     size: 28,
                   ),
                   const SizedBox(width: AppSpacing.sm8),
-                  Text(
-                    'GitHub Device Flow',
-                    style: AppTypography.headingSmall.copyWith(
-                      color: AppColors.darkTextPrimary,
+                  Expanded(
+                    child: Text(
+                      'GitHub Device Flow',
+                      style: AppTypography.headingSmall.copyWith(
+                        color: AppColors.darkTextPrimary,
+                      ),
                     ),
                   ),
                 ],

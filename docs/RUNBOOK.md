@@ -148,3 +148,114 @@ This runbook provides actionable, step-by-step guidance for diagnosing, remediat
   3. The database migration architecture ensures backward compatibility: SQLite snapshots taken prior to upgrade can be restored if schema revisions conflict.
 - **Prevention**:
   - Deployments on Friday are blocked by `FridayGuard` (Asia/Kolkata timezone default) unless authorized with an emergency override reason.
+
+---
+
+### 9. LeetCode Username Not Found / Invalid Handle
+- **Symptom**: Connecting LeetCode fails with "User not found or profile is private".
+- **Diagnosis**:
+  1. LeetCode public profile endpoint returns `matchedUser: null`.
+  2. Verify handle spelling by checking `https://leetcode.com/u/<username>/` in a web browser.
+- **Fix**:
+  1. Ask the user to verify their public LeetCode handle.
+  2. If the user's profile is set to private in LeetCode settings, advise switching to Public mode or using Authenticated mode.
+
+---
+
+### 10. LeetCode Upstream Change Breaks GraphQL Provider
+- **Symptom**: Sync fails with `LeetCodeProviderException` or GraphQL schema parse errors.
+- **Diagnosis**:
+  1. Inspect recent structured logs in `Settings` > `Diagnostics` for `event: leetcode_graphql_error`.
+  2. Verify whether LeetCode altered field names in `userProfileUserQuestionProgressV2` or `recentAcSubmissionList`.
+- **Fix**:
+  1. Update GraphQL query documents in `lib/features/integrations/data/leetcode/leetcode_queries.dart`.
+  2. If an endpoint is temporarily down, the circuit breaker trips automatically after 3 failures, preventing endless retries.
+
+---
+
+### 11. LeetCode Authenticated Session Expired
+- **Symptom**: Authenticated sync returns 401 Unauthorized or `isSignedIn: false`.
+- **Diagnosis**:
+  1. `checkSession()` fails when calling `getUserStatus`.
+  2. Cookie `LEETCODE_SESSION` has expired or was invalidated by a browser sign-out.
+- **Fix**:
+  1. Banner displays: "LeetCode session expired. Tap to reconnect."
+  2. User taps **Reconnect** in `Connected Accounts` to re-capture cookies via in-app browser or paste updated cookie.
+
+---
+
+### 12. GitHub OAuth Token Revoked or Expired
+- **Symptom**: Auto-push fails with HTTP 401 `Bad credentials`.
+- **Diagnosis**:
+  1. `GitDataClient` receives HTTP 401 when calling `/repos/{owner}/{repo}/git/refs/heads/{branch}`.
+- **Fix**:
+  1. GitHub target banner flags "Authentication required".
+  2. User opens `Settings` > `Connected Accounts` > `GitHub Repository Target` to trigger device flow login.
+
+---
+
+### 13. Rate Limiting & Secondary Limits
+- **Symptom**: GitHub or Codeforces calls return HTTP 429 or 403 with `Retry-After`.
+- **Diagnosis**:
+  1. Codeforces client limits calls to at most 1 request per 2 seconds.
+  2. GitHub primary rate limit (5,000 req/hr) or secondary abuse limit detected.
+- **Fix**:
+  1. App automatically respects `Retry-After` header and applies exponential backoff with jitter.
+  2. Large backfills pace calls with 1.5s delay per submission batch.
+
+---
+
+### 14. GitHub Push Conflict (Stale Commit SHA)
+- **Symptom**: Git Data API ref update returns HTTP 422 or 409 `Reference update failed`.
+- **Diagnosis**:
+  1. Remote branch was updated (e.g., via web commit) after the base commit SHA was queried.
+- **Fix**:
+  1. `GitHubPipeline` catches stale SHA exceptions, refetches the latest remote commit SHA, and retries the atomic commit tree rebase up to 3 times before queuing the change.
+
+---
+
+### 15. Empty GitHub Repository (Initial Commit Handling)
+- **Symptom**: Calling `getRef` on a freshly created repository returns HTTP 404 (no branches exist yet).
+- **Diagnosis**:
+  1. Repository has zero commits; default branch does not exist yet.
+- **Fix**:
+  1. `GitDataClient.ensureInitialCommit()` creates an initial `README.md` via the REST contents API (`PUT /repos/{owner}/{repo}/contents/README.md`) before executing Git Data tree operations.
+
+---
+
+### 16. Branch Protection on Default Branch
+- **Symptom**: Ref update returns HTTP 403 `Protected branch requires pull request`.
+- **Diagnosis**:
+  1. Target repository enforces rulesets requiring review PRs or signed commits.
+- **Fix**:
+  1. User can configure an alternative sync branch (e.g. `code-orbit-solutions`) in Repository Settings, or grant bypass permissions to their OAuth app token.
+
+---
+
+### 17. GitHub Repository Deleted or Renamed
+- **Symptom**: Auto-push fails with HTTP 404 `Not Found`.
+- **Diagnosis**:
+  1. User renamed their GitHub username or deleted the target repository.
+- **Fix**:
+  1. App marks repository status as `Unreachable`.
+  2. User is prompted to select a new repository target from their account.
+
+---
+
+### 18. Background Sync Not Running
+- **Symptom**: Solutions solved throughout the day are not synced until the app is opened manually.
+- **Diagnosis**:
+  1. OEM task killer or aggressive battery saver put WorkManager jobs on standby.
+- **Fix**:
+  1. Foreground sync on app resume automatically catches up any missed submissions.
+  2. Advise user to disable battery optimization in device settings: Settings > Apps > Code Orbit > Battery > Unrestricted.
+
+---
+
+### 19. Time-zone Streak Differences
+- **Symptom**: User solved a problem at 01:30 AM IST (Asia/Kolkata), but LeetCode calendar still shows prior day (UTC).
+- **Diagnosis**:
+  1. LeetCode calendar timestamps are stored in UTC. Asia/Kolkata is UTC+05:30.
+- **Fix**:
+  1. Code Orbit calculates streaks using the user's device local timezone (`DateTime.fromMillisecondsSinceEpoch(ts * 1000)` in local time).
+  2. Dashboard displays a separate badge for "LeetCode UTC Streak" versus "Local Streak" to prevent user confusion.

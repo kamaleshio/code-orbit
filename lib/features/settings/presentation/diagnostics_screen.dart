@@ -135,6 +135,8 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                     ],
                     HealthOverviewCard(health: _healthResult),
                     const SizedBox(height: AppSpacing.md16),
+                    const IntegrationsDiagnosticsCard(),
+                    const SizedBox(height: AppSpacing.md16),
                     LatencySummaryCard(summaries: summaries),
                     const SizedBox(height: AppSpacing.md16),
                     RecentLogsViewerCard(logs: logs),

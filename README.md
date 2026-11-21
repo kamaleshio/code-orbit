@@ -120,6 +120,34 @@ flutter run
 
 ---
 
+## 🌐 Connected Accounts & GitHub Auto-Push (LeetHub-Neo Native)
+
+Code Orbit features native integrations for competitive programming tracking and auto-pushing solutions to GitHub, bringing the full behavior of the **LeetHub-Neo** extension to mobile:
+
+### 1. Platform Support & Honesty
+- **LeetCode Public Mode**: Fetches public statistics, totals by difficulty (Easy/Medium/Hard), submission calendar, and recent accepted solutions without requiring user credentials.
+- **LeetCode Authenticated Mode**: Opt-in mode capturing session credentials (`LEETCODE_SESSION` & `csrftoken`) via an in-app browser or manual token paste. Fetches full accepted history, solution source code, and runtime/memory percentiles. Credentials live exclusively in hardware-backed secure storage.
+- **Codeforces**: Official REST API integration for user ratings, accepted submissions, and topic tags with rate limiting (1 req / 2s).
+- **Tier B Platforms (HackerRank, CodeChef, GeeksforGeeks)**: Honestly labeled as manual log entry and profile links. Zero scraping or fake "connected" claims.
+
+### 2. Low-Level GitHub Auto-Push Pipeline
+- **OAuth Device Flow**: Secure authentication without storing client secrets in the app.
+- **Atomic Git Data API Commits**: Commits solution files, problem `README.md`, `memo.txt`, vector `sketch.svg`, and published notes in a single atomic Git commit tree without local git CLI binaries.
+- **Customizable Layouts**: Supports standard root difficulty folders (`LeetCode/Easy/`), language-separated folders, or timestamped structures with commit message templates.
+- **Topic Sync**: Auto-generates `Topics/<topic>/README.md`, `problems.json`, and language templates on GitHub.
+
+### 3. Study Workspace
+- **Problem Tab**: Problem statement view and details.
+- **Scratchpad & Vector Sketches**: Multi-sketch canvas with independent undo/redo histories and SVG export, saved locally and synced on submission.
+- **Topics & Templates**: Pre-bundled and user-owned code templates across Python, C++, Java, JavaScript, and Go.
+
+### 4. Background Sync & Detection
+- Periodic background synchronization via Android `WorkManager` (minimum 15-minute cadence).
+- Automatic resume sync when the app returns to the foreground.
+- Manual "Sync Now" for immediate backfill and retry.
+
+---
+
 ## 📐 Project Structure
 
 ```
