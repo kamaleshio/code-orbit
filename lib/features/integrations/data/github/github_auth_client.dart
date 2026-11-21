@@ -1,0 +1,299 @@
+import 'dart:async';
+
+import 'package:codeorbit/core/services/circuit_breaker.dart';
+import 'package:codeorbit/core/utils/app_logger.dart';
+import 'package:dio/dio.dart';
+import 'package:uuid/uuid.dart';
+
+/// Response payload from GitHub OAuth Device Code request.
+class DeviceCodeResponse {
+  const DeviceCodeResponse({
+    required this.deviceCode,
+    required this.userCode,
+    required this.verificationUri,
+    required this.expiresIn,
+    required this.interval,
+  });
+
+  factory DeviceCodeResponse.fromJson(Map<String, dynamic> json) {
+    return DeviceCodeResponse(
+      deviceCode: json['device_code'] as String,
+      userCode: json['user_code'] as String,
+      verificationUri: json['verification_uri'] as String? ??
+          'https://github.com/login/device',
+      expiresIn: (json['expires_in'] as num?)?.toInt() ?? 900,
+      interval: (json['interval'] as num?)?.toInt() ?? 5,
+    );
+  }
+
+  final String deviceCode;
+  final String userCode;
+  final String verificationUri;
+  final int expiresIn;
+  final int interval;
+}
+
+/// Minimal GitHub user profile.
+class GitHubUser {
+  const GitHubUser({
+    required this.login,
+    this.name,
+    this.avatarUrl,
+  });
+
+  factory GitHubUser.fromJson(Map<String, dynamic> json) {
+    return GitHubUser(
+      login: json['login'] as String,
+      name: json['name'] as String?,
+      avatarUrl: json['avatar_url'] as String?,
+    );
+  }
+
+  final String login;
+  final String? name;
+  final String? avatarUrl;
+}
+
+class GitHubAuthException implements Exception {
+  const GitHubAuthException(this.message, {this.errorCode});
+  final String message;
+  final String? errorCode;
+
+  @override
+  String toString() => 'GitHubAuthException: $message ($errorCode)';
+}
+
+class GitHubAuthExpiredException extends GitHubAuthException {
+  const GitHubAuthExpiredException()
+      : super('The device verification code has expired.',
+            errorCode: 'expired_token');
+}
+
+class GitHubAuthDeniedException extends GitHubAuthException {
+  const GitHubAuthDeniedException()
+      : super('The user cancelled or denied access.',
+            errorCode: 'access_denied');
+}
+
+/// Handles GitHub OAuth Device Flow (zero client secrets in the app).
+class GitHubAuthClient {
+  GitHubAuthClient({
+    Dio? dio,
+    CircuitBreaker? circuitBreaker,
+    String? clientId,
+  })  : _dio = dio ??
+            Dio(
+              BaseOptions(
+                connectTimeout: const Duration(seconds: 15),
+                receiveTimeout: const Duration(seconds: 20),
+                headers: <String, String>{
+                  'Accept': 'application/json',
+                },
+              ),
+            ),
+        _breaker = circuitBreaker ??
+            CircuitBreaker(
+              serviceName: 'github_auth',
+              failureThreshold: 3,
+              resetTimeout: const Duration(seconds: 30),
+            ),
+        _configuredClientId = clientId ??
+            const String.fromEnvironment('GITHUB_CLIENT_ID', defaultValue: '');
+
+  final Dio _dio;
+  final CircuitBreaker _breaker;
+  final String _configuredClientId;
+  static const _uuid = Uuid();
+
+  /// Initiates the OAuth Device Flow by requesting user and device verification codes.
+  Future<DeviceCodeResponse> requestDeviceCode({
+    String? clientId,
+    String? operationId,
+  }) async {
+    final effectiveClientId = clientId ?? _configuredClientId;
+    if (effectiveClientId.isEmpty) {
+      throw const GitHubAuthException(
+        'GitHub Client ID is required. Pass --dart-define=GITHUB_CLIENT_ID=... or configure it in settings.',
+        errorCode: 'MISSING_CLIENT_ID',
+      );
+    }
+
+    final opId = operationId ?? _uuid.v4();
+    AppLogger.instance.info(
+      'github_device_code_request',
+      operationId: opId,
+      feature: 'github_auth',
+      message: 'Requesting GitHub device authorization code.',
+    );
+
+    return _breaker.execute(() async {
+      try {
+        final response = await _dio.post<Map<String, dynamic>>(
+          'https://github.com/login/device/code',
+          data: {
+            'client_id': effectiveClientId,
+            'scope': 'repo',
+          },
+          options: Options(
+            headers: {'Accept': 'application/json'},
+          ),
+        );
+
+        final data = response.data;
+        if (data == null) {
+          throw const GitHubAuthException(
+            'Received empty response from GitHub device auth endpoint.',
+            errorCode: 'EMPTY_RESPONSE',
+          );
+        }
+
+        if (data.containsKey('error')) {
+          final error = data['error'] as String? ?? 'unknown';
+          final desc =
+              data['error_description'] as String? ?? 'Authorization error';
+          throw GitHubAuthException(desc, errorCode: error);
+        }
+
+        return DeviceCodeResponse.fromJson(data);
+      } on DioException catch (e) {
+        throw GitHubAuthException(
+          e.message ?? 'Network error connecting to GitHub',
+          errorCode: 'NETWORK_ERROR',
+        );
+      }
+    });
+  }
+
+  /// Polls the access token endpoint until authorization completes, fails, or expires.
+  Future<String> pollForAccessToken({
+    required String deviceCode,
+    int interval = 5,
+    int expiresIn = 900,
+    String? clientId,
+    String? operationId,
+    bool Function()? isCancelled,
+  }) async {
+    final effectiveClientId = clientId ?? _configuredClientId;
+    final opId = operationId ?? _uuid.v4();
+    final deadline = DateTime.now().add(Duration(seconds: expiresIn));
+    var currentInterval = interval;
+
+    AppLogger.instance.info(
+      'github_token_poll_start',
+      operationId: opId,
+      feature: 'github_auth',
+      message: 'Starting polling for GitHub access token.',
+    );
+
+    while (DateTime.now().isBefore(deadline)) {
+      if (isCancelled?.call() ?? false) {
+        throw const GitHubAuthException('Authorization was cancelled.');
+      }
+
+      await Future<void>.delayed(Duration(seconds: currentInterval));
+
+      if (isCancelled?.call() ?? false) {
+        throw const GitHubAuthException('Authorization was cancelled.');
+      }
+
+      try {
+        final response = await _dio.post<Map<String, dynamic>>(
+          'https://github.com/login/oauth/access_token',
+          data: {
+            'client_id': effectiveClientId,
+            'device_code': deviceCode,
+            'grant_type': 'urn:ietf:params:oauth:grant-type:device_code',
+          },
+          options: Options(
+            headers: {'Accept': 'application/json'},
+          ),
+        );
+
+        final data = response.data;
+        if (data == null) continue;
+
+        if (data.containsKey('access_token')) {
+          AppLogger.instance.info(
+            'github_token_poll_success',
+            operationId: opId,
+            feature: 'github_auth',
+            message: 'Successfully acquired GitHub access token.',
+          );
+          return data['access_token'] as String;
+        }
+
+        final error = data['error'] as String?;
+        switch (error) {
+          case 'authorization_pending':
+            // User hasn't completed flow yet. Keep polling.
+            continue;
+          case 'slow_down':
+            // Add 5 seconds to polling interval as per RFC 8628
+            currentInterval += 5;
+            continue;
+          case 'expired_token':
+            throw const GitHubAuthExpiredException();
+          case 'access_denied':
+            throw const GitHubAuthDeniedException();
+          default:
+            final desc =
+                data['error_description'] as String? ?? 'Authentication error';
+            throw GitHubAuthException(desc, errorCode: error);
+        }
+      } on DioException catch (e) {
+        if (e.type == DioExceptionType.connectionTimeout ||
+            e.type == DioExceptionType.receiveTimeout) {
+          // Transient network hiccup, retry next interval
+          continue;
+        }
+        rethrow;
+      }
+    }
+
+    throw const GitHubAuthExpiredException();
+  }
+
+  /// Fetches basic profile of the authenticated user to verify token validity.
+  Future<GitHubUser> fetchAuthenticatedUser(
+    String accessToken, {
+    String? operationId,
+  }) async {
+    final opId = operationId ?? _uuid.v4();
+
+    return _breaker.execute(() async {
+      try {
+        final response = await _dio.get<Map<String, dynamic>>(
+          'https://api.github.com/user',
+          options: Options(
+            headers: {
+              'Authorization': 'Bearer $accessToken',
+              'Accept': 'application/vnd.github.v3+json',
+            },
+          ),
+        );
+
+        final data = response.data;
+        if (data == null) {
+          throw const GitHubAuthException(
+            'Failed to read GitHub user profile.',
+            errorCode: 'EMPTY_USER_RESPONSE',
+          );
+        }
+
+        final user = GitHubUser.fromJson(data);
+        AppLogger.instance.info(
+          'github.user_profile.fetched',
+          feature: 'github_auth_client',
+          operationId: opId,
+          message: 'GitHub authenticated user fetched: ${user.login}',
+        );
+        return user;
+      } on DioException catch (e) {
+        throw GitHubAuthException(
+          e.message ?? 'Failed to authenticate user profile',
+          errorCode: 'USER_PROFILE_ERROR',
+        );
+      }
+    });
+  }
+}

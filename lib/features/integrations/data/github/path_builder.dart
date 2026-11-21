@@ -166,8 +166,9 @@ class GitHubPathBuilder {
   }) {
     final segments = <String>[];
 
-    final cleanFolder = sanitizeSlug(syncFolder);
-    if (cleanFolder.isNotEmpty && cleanFolder != 'root') {
+    final cleanFolder =
+        syncFolder.trim().replaceAll(RegExp(r'[<>:"\\|?*]'), '');
+    if (cleanFolder.isNotEmpty && cleanFolder.toLowerCase() != 'root') {
       segments.add(cleanFolder);
     }
 

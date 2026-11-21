@@ -13,6 +13,7 @@ import 'package:codeorbit/features/dashboard/presentation/dashboard_screen.dart'
 import 'package:codeorbit/features/history/presentation/history_screen.dart';
 import 'package:codeorbit/features/insights/presentation/insights_screen.dart';
 import 'package:codeorbit/features/integrations/presentation/connected_accounts_screen.dart';
+import 'package:codeorbit/features/integrations/presentation/github_repo_screen.dart';
 import 'package:codeorbit/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:codeorbit/features/settings/presentation/diagnostics_screen.dart';
 import 'package:codeorbit/features/settings/presentation/settings_screen.dart';
@@ -84,6 +85,12 @@ final GoRouter appRouter = GoRouter(
       path: '/settings/connected-accounts',
       name: 'connected-accounts',
       builder: (context, state) => const ConnectedAccountsScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: _rootNavigatorKey,
+      path: '/settings/github-repo',
+      name: 'github-repo',
+      builder: (context, state) => const GitHubRepoScreen(),
     ),
     GoRoute(
       parentNavigatorKey: _rootNavigatorKey,

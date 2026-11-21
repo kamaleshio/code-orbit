@@ -156,6 +156,16 @@ class ActivityDao extends DatabaseAccessor<AppDatabase>
         .get();
   }
 
+  Future<List<ActivityEntry>> getPendingSyncActivities() {
+    return (select(activities)
+          ..where((tbl) => tbl.githubSyncState.equals('pending'))
+          ..orderBy([
+            (tbl) => OrderingTerm.desc(tbl.completionDate),
+            (tbl) => OrderingTerm.desc(tbl.id),
+          ]))
+        .get();
+  }
+
   Stream<List<ActivityEntry>> watchAllActivities() {
     return (select(activities)
           ..orderBy([

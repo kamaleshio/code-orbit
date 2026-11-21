@@ -14,6 +14,7 @@ import 'package:codeorbit/features/integrations/presentation/controllers/connect
 import 'package:codeorbit/features/integrations/presentation/widgets/sync_status_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 class ConnectedAccountsScreen extends ConsumerStatefulWidget {
   const ConnectedAccountsScreen({super.key});
@@ -231,51 +232,52 @@ class _ConnectedAccountsScreenState
                     ),
 
                   // 2. GitHub Auto-Push Target Banner (Prompt Item 1)
-                  AppCard(
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(AppSpacing.sm8),
-                          decoration: BoxDecoration(
-                            color: AppColors.darkSurfaceHigh,
-                            borderRadius: AppRadii.smBorder,
+                  InkWell(
+                    onTap: () => context.push('/settings/github-repo'),
+                    borderRadius: AppRadii.cardRadius,
+                    child: AppCard(
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(AppSpacing.sm8),
+                            decoration: BoxDecoration(
+                              color: AppColors.darkSurfaceHigh,
+                              borderRadius: AppRadii.smBorder,
+                            ),
+                            child: const Icon(
+                              Icons.cloud_upload_outlined,
+                              color: AppColors.primary,
+                              size: 24,
+                            ),
                           ),
-                          child: const Icon(
-                            Icons.cloud_upload_outlined,
-                            color: AppColors.primary,
-                            size: 24,
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.md12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'GitHub Repository Target',
-                                style: AppTypography.labelLarge.copyWith(
-                                  color: AppColors.darkTextPrimary,
-                                  fontWeight: FontWeight.w600,
+                          const SizedBox(width: AppSpacing.md12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'GitHub Repository Target',
+                                  style: AppTypography.labelLarge.copyWith(
+                                    color: AppColors.darkTextPrimary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: AppSpacing.xs4),
-                              Text(
-                                'Auto-push solutions with sketches & notes',
-                                style: AppTypography.bodySmall.copyWith(
-                                  color: AppColors.darkTextSecondary,
+                                const SizedBox(height: AppSpacing.xs4),
+                                Text(
+                                  'Auto-push solutions with sketches & notes',
+                                  style: AppTypography.bodySmall.copyWith(
+                                    color: AppColors.darkTextSecondary,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                        Text(
-                          'Phase 4',
-                          style: AppTypography.codeSmall.copyWith(
+                          const Icon(
+                            Icons.chevron_right_rounded,
                             color: AppColors.primary,
-                            fontWeight: FontWeight.bold,
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
 

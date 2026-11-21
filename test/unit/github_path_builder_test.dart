@@ -113,7 +113,7 @@ void main() {
         difficulty: 'Easy',
         useDifficultyFolders: true,
       );
-      expect(dir, 'leetcode/Easy/0001-two-sum');
+      expect(dir, 'LeetCode/Easy/0001-two-sum');
     });
 
     test('builds solution file path with language extension', () {
