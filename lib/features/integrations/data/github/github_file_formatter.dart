@@ -138,6 +138,7 @@ class GitHubFileFormatter {
     required RepoSettingsEntry settings,
     String? scratchpadMemo,
     String? sketchSvg,
+    Map<String, String>? sketchesByName,
     String? solutionNotes,
   }) {
     final folder = GitHubPathBuilder.buildProblemDirectory(
@@ -195,12 +196,18 @@ class GitHubFileFormatter {
       textFiles['${folderPath}README.md'] = readmeContent;
     }
 
-    // 3. User study notes & sketches (memo.txt, sketch.svg, Solution.md)
+    // 3. User study notes & sketches (memo.txt, sketch.svg, sketch-2.svg, Solution.md)
     if (settings.syncNotesAndSketches) {
       if (scratchpadMemo != null && scratchpadMemo.trim().isNotEmpty) {
         textFiles['${folderPath}memo.txt'] = scratchpadMemo.trim();
       }
-      if (sketchSvg != null && sketchSvg.trim().isNotEmpty) {
+      if (sketchesByName != null && sketchesByName.isNotEmpty) {
+        for (final entry in sketchesByName.entries) {
+          if (entry.value.trim().isNotEmpty) {
+            textFiles['$folderPath${entry.key}'] = entry.value.trim();
+          }
+        }
+      } else if (sketchSvg != null && sketchSvg.trim().isNotEmpty) {
         textFiles['${folderPath}sketch.svg'] = sketchSvg.trim();
       }
       if (solutionNotes != null && solutionNotes.trim().isNotEmpty) {
@@ -216,6 +223,73 @@ class GitHubFileFormatter {
       binaryBase64Files: binaryFiles,
       contentHash: hash,
     );
+  }
+
+  /// Packages topic study notes, related problems list, and code templates
+  /// into the LeetHub-Neo repository layout:
+  /// - `Topics/<topic>/README.md`
+  /// - `Topics/<topic>/problems.json`
+  /// - `Topics/<topic>/templates.json`
+  /// - `Topics/<topic>/templates/<language>/<name>.<ext>`
+  static Map<String, String> formatTopicFiles({
+    required String topic,
+    required String topicNoteMarkdown,
+    required List<ActivityEntry> solvedActivities,
+    required List<UserTemplateEntry> templates,
+  }) {
+    final cleanTopic = GitHubPathBuilder.sanitizeSlug(topic);
+    final topicFolder = 'Topics/$cleanTopic/';
+    final files = <String, String>{};
+
+    // 1. Topic README.md
+    final readme = StringBuffer()
+      ..writeln('# Topic: $topic\n')
+      ..writeln(topicNoteMarkdown.trim().isNotEmpty
+          ? topicNoteMarkdown.trim()
+          : '> Study notes and invariants for $topic.\n')
+      ..writeln('\n### Solved Problems (${solvedActivities.length})\n');
+
+    for (final act in solvedActivities) {
+      final numStr = act.problemNumber != null ? '${act.problemNumber}. ' : '';
+      readme.writeln(
+          '- [$numStr${act.title}](${act.problemUrl ?? '#'}) - `${act.difficulty}`');
+    }
+
+    files['${topicFolder}README.md'] = readme.toString();
+
+    // 2. problems.json
+    final problemsList = solvedActivities
+        .map((act) => {
+              'id': act.id,
+              'number': act.problemNumber,
+              'title': act.title,
+              'difficulty': act.difficulty,
+              'platform': act.platform,
+              'url': act.problemUrl,
+              'solvedAt': act.completionDate.toIso8601String(),
+            })
+        .toList();
+    files['${topicFolder}problems.json'] = jsonEncode(problemsList);
+
+    // 3. templates.json and template files
+    final templatesIndex = templates.map((t) {
+      final ext = GitHubPathBuilder.getExtensionForLanguage(t.language);
+      final filename = '${GitHubPathBuilder.sanitizeSlug(t.templateName)}$ext';
+      final relativePath = 'templates/${t.language}/$filename';
+      files['$topicFolder$relativePath'] = t.code;
+
+      return {
+        'id': t.id,
+        'name': t.templateName,
+        'language': t.language,
+        'isDefault': t.isDefault,
+        'file': relativePath,
+      };
+    }).toList();
+
+    files['${topicFolder}templates.json'] = jsonEncode(templatesIndex);
+
+    return files;
   }
 
   /// Generates the root repository README.md summary table of all solved problems.

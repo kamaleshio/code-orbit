@@ -20,6 +20,7 @@ class AppColors {
   static const Color primary = Color(0xFFFFD600); // Yellow
   static const Color primaryVariant = Color(0xFFFFE047);
   static const Color primaryDark = Color(0xFFCCA700);
+  static const Color accent = Color(0xFF00E5FF); // Cyan
 
   static const Color white = Color(0xFFFFFFFF);
   static const Color black = Color(0xFF000000);

@@ -18,6 +18,7 @@ import 'package:codeorbit/features/onboarding/presentation/onboarding_screen.dar
 import 'package:codeorbit/features/settings/presentation/diagnostics_screen.dart';
 import 'package:codeorbit/features/settings/presentation/settings_screen.dart';
 import 'package:codeorbit/features/splash/presentation/splash_screen.dart';
+import 'package:codeorbit/features/study_workspace/presentation/study_workspace_screen.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey =
     GlobalKey<NavigatorState>(debugLabel: 'root');
@@ -91,6 +92,15 @@ final GoRouter appRouter = GoRouter(
       path: '/settings/github-repo',
       name: 'github-repo',
       builder: (context, state) => const GitHubRepoScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: _rootNavigatorKey,
+      path: '/study-workspace/:id',
+      name: 'study-workspace',
+      builder: (context, state) {
+        final id = state.pathParameters['id'] ?? '';
+        return StudyWorkspaceScreen(activityId: id);
+      },
     ),
     GoRoute(
       parentNavigatorKey: _rootNavigatorKey,

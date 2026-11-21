@@ -7,6 +7,7 @@ import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/url_validator.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 class ActivityListTile extends StatelessWidget {
   const ActivityListTile({
@@ -143,6 +144,20 @@ class ActivityListTile extends StatelessWidget {
                         ),
                         const SizedBox(width: AppSpacing.sm8),
                       ],
+                      // Study Workspace Icon
+                      IconButton(
+                        icon: const Icon(
+                          Icons.draw_outlined,
+                          size: 18,
+                          color: AppColors.accent,
+                        ),
+                        constraints: const BoxConstraints(),
+                        padding: EdgeInsets.zero,
+                        tooltip: 'Study Workspace',
+                        onPressed: () =>
+                            context.push('/study-workspace/${activity.id}'),
+                      ),
+                      const SizedBox(width: AppSpacing.sm8),
                       // External Link Icon
                       if (activity.problemUrl != null &&
                           activity.problemUrl!.trim().isNotEmpty)

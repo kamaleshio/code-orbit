@@ -91,14 +91,19 @@ class GitHubSyncPipeline {
       final note = await _db.scratchpadDao.getNote(problemKey);
       final sketches =
           await _db.scratchpadDao.getSketchesForProblem(problemKey);
-      final sketchSvg = sketches.isNotEmpty ? sketches.first.svgData : null;
+      final sketchesMap = <String, String>{};
+      for (final s in sketches) {
+        if (s.svgData.trim().isNotEmpty) {
+          sketchesMap[s.name] = s.svgData;
+        }
+      }
 
       // 4. Format files
       final formatted = GitHubFileFormatter.formatProblem(
         activity: activity,
         settings: settings,
         scratchpadMemo: note?.notes,
-        sketchSvg: sketchSvg,
+        sketchesByName: sketchesMap,
       );
 
       // 5. Bug-proofing 5: Hash before commit check
@@ -257,5 +262,63 @@ class GitHubSyncPipeline {
     );
 
     return (pushed: pushed, skipped: skipped, failed: failed, errors: errors);
+  }
+
+  /// Pushes topic study notes, problem index, and templates to GitHub
+  /// under `Topics/<topic>/`.
+  Future<({bool success, String? commitSha, String? error})> syncTopic({
+    required String topic,
+    String? operationId,
+  }) async {
+    final opId = operationId ?? _uuid.v4();
+
+    try {
+      final token = await _secureStore.getGitHubToken();
+      final settings = await _db.repoSettingsDao.getSettings();
+
+      if (token == null ||
+          token.isEmpty ||
+          settings.repoOwner.isEmpty ||
+          settings.repoName.isEmpty) {
+        return (
+          success: false,
+          commitSha: null,
+          error: 'GitHub repository is not configured.',
+        );
+      }
+
+      final note = await _db.studyWorkspaceDao.getTopicNote(topic);
+      final activities = await (_db.select(_db.activities)
+            ..where((t) => t.tags.like('%$topic%')))
+          .get();
+      final templates = await _db.studyWorkspaceDao.getTemplatesForTopic(topic);
+
+      final files = GitHubFileFormatter.formatTopicFiles(
+        topic: topic,
+        topicNoteMarkdown: note?.contentMarkdown ?? '',
+        solvedActivities: activities,
+        templates: templates,
+      );
+
+      final commitSha = await _gitDataClient.commitFilesAtomically(
+        owner: settings.repoOwner,
+        repo: settings.repoName,
+        branch: settings.defaultBranch,
+        commitMessage:
+            'docs(topics): update study notes & templates for $topic - Code Orbit',
+        textFiles: files,
+        operationId: opId,
+      );
+
+      return (success: true, commitSha: commitSha, error: null);
+    } catch (e) {
+      AppLogger.instance.error(
+        'github_topic_sync_failed',
+        operationId: opId,
+        feature: 'github_sync_pipeline',
+        message: 'Failed to sync topic $topic: $e',
+      );
+      return (success: false, commitSha: null, error: e.toString());
+    }
   }
 }
