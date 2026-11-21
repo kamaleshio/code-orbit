@@ -297,7 +297,9 @@ class _ConnectedAccountsScreenState
                   // LeetCode Card
                   _buildPlatformCard(
                     title: 'LeetCode',
-                    badge: 'Public Mode',
+                    badge: leetCodeAccount?.mode == 'authenticated'
+                        ? 'Auth Mode (Code)'
+                        : 'Public Mode',
                     color: AppColors.leetCode,
                     account: leetCodeAccount,
                     isSyncing: _syncingMap['leetcode'] ?? false,
@@ -308,8 +310,9 @@ class _ConnectedAccountsScreenState
                       'leetcode',
                       leetCodeAccount?.username ?? '',
                     ),
-                    description:
-                        'Public totals, difficulty breakdown, calendar & recent accepted solves.',
+                    description: leetCodeAccount?.mode == 'authenticated'
+                        ? 'Full accepted history, source code, percentiles & GitHub push enabled.'
+                        : 'Public totals, difficulty breakdown, calendar & recent accepted solves.',
                   ),
 
                   const SizedBox(height: AppSpacing.md16),

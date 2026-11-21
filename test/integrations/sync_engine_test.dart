@@ -1,9 +1,15 @@
 import 'package:codeorbit/core/database/app_database.dart';
+import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
 import 'package:codeorbit/features/integrations/domain/platform_provider.dart';
 import 'package:codeorbit/features/integrations/sync/sync_engine.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+class FakeSecureStore extends Fake implements SecureStore {
+  @override
+  Future<void> deleteLeetCodeSession() async {}
+}
 
 class FakePlatformProvider implements PlatformProvider {
   FakePlatformProvider({
@@ -66,9 +72,11 @@ class FakePlatformProvider implements PlatformProvider {
 
 void main() {
   late AppDatabase db;
+  late FakeSecureStore fakeSecureStore;
 
   setUp(() {
     db = AppDatabase.forTesting(NativeDatabase.memory());
+    fakeSecureStore = FakeSecureStore();
   });
 
   tearDown(() async {
@@ -99,6 +107,7 @@ void main() {
       final engine = SyncEngine(
         db: db,
         leetCodeClient: fakeProvider,
+        secureStore: fakeSecureStore,
       );
 
       final result = await engine.connectAndInitialImport(
@@ -207,6 +216,7 @@ void main() {
       final engine = SyncEngine(
         db: db,
         leetCodeClient: fakeProvider,
+        secureStore: fakeSecureStore,
       );
 
       await engine.connectAndInitialImport(
@@ -243,6 +253,7 @@ void main() {
           platformId: 'leetcode',
           submissions: [fakeSub],
         ),
+        secureStore: FakeSecureStore(),
       );
 
       await engine.connectAndInitialImport(
@@ -298,6 +309,7 @@ void main() {
           platformId: 'leetcode',
           submissions: [fakeSub],
         ),
+        secureStore: FakeSecureStore(),
       );
 
       await engine.connectAndInitialImport(

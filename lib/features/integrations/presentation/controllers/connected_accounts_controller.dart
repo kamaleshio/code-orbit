@@ -1,5 +1,6 @@
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/features/integrations/data/codeforces/codeforces_client.dart';
+import 'package:codeorbit/features/integrations/data/leetcode/leetcode_auth_client.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_public_client.dart';
 import 'package:codeorbit/features/integrations/sync/sync_engine.dart';
 import 'package:codeorbit/main.dart';
@@ -9,6 +10,11 @@ final leetCodePublicClientProvider = Provider<LeetCodePublicClient>((ref) {
   return LeetCodePublicClient();
 });
 
+final leetCodeAuthClientProvider = Provider<LeetCodeAuthClient>((ref) {
+  return LeetCodeAuthClient(
+      publicClient: ref.watch(leetCodePublicClientProvider));
+});
+
 final codeforcesClientProvider = Provider<CodeforcesClient>((ref) {
   return CodeforcesClient();
 });
@@ -16,10 +22,12 @@ final codeforcesClientProvider = Provider<CodeforcesClient>((ref) {
 final syncEngineProvider = Provider<SyncEngine>((ref) {
   final db = ref.watch(databaseProvider);
   final leetCode = ref.watch(leetCodePublicClientProvider);
+  final leetCodeAuth = ref.watch(leetCodeAuthClientProvider);
   final codeforces = ref.watch(codeforcesClientProvider);
   return SyncEngine(
     db: db,
     leetCodeClient: leetCode,
+    leetCodeAuthClient: leetCodeAuth,
     codeforcesClient: codeforces,
   );
 });

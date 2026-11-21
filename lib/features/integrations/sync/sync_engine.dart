@@ -4,8 +4,10 @@ import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
 import 'package:codeorbit/features/integrations/data/codeforces/codeforces_client.dart';
 import 'package:codeorbit/features/integrations/data/codeforces/codeforces_mapper.dart';
+import 'package:codeorbit/features/integrations/data/leetcode/leetcode_auth_client.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_mapper.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_public_client.dart';
+import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
 import 'package:codeorbit/features/integrations/domain/deduplicator.dart';
 import 'package:codeorbit/features/integrations/domain/platform_provider.dart';
 import 'package:drift/drift.dart';
@@ -34,19 +36,28 @@ class SyncEngine {
   SyncEngine({
     required AppDatabase db,
     PlatformProvider? leetCodeClient,
+    PlatformProvider? leetCodeAuthClient,
     PlatformProvider? codeforcesClient,
+    SecureStore? secureStore,
   })  : _db = db,
         _leetCodeClient = leetCodeClient ?? LeetCodePublicClient(),
-        _codeforcesClient = codeforcesClient ?? CodeforcesClient();
+        _leetCodeAuthClient = leetCodeAuthClient ?? LeetCodeAuthClient(),
+        _codeforcesClient = codeforcesClient ?? CodeforcesClient(),
+        _secureStore = secureStore ?? SecureStore();
 
   final AppDatabase _db;
   final PlatformProvider _leetCodeClient;
+  final PlatformProvider _leetCodeAuthClient;
   final PlatformProvider _codeforcesClient;
+  final SecureStore _secureStore;
   static const _uuid = Uuid();
 
-  PlatformProvider _getProvider(String platform) {
+  PlatformProvider _getProvider(String platform, {String mode = 'public'}) {
     switch (platform.toLowerCase()) {
       case 'leetcode':
+        if (mode.toLowerCase() == 'authenticated') {
+          return _leetCodeAuthClient;
+        }
         return _leetCodeClient;
       case 'codeforces':
         return _codeforcesClient;
@@ -75,7 +86,7 @@ class SyncEngine {
     );
 
     try {
-      final provider = _getProvider(platform);
+      final provider = _getProvider(platform, mode: mode);
       onProgress?.call(
         SyncProgress(
           platform: platform,
@@ -165,7 +176,7 @@ class SyncEngine {
         status: 'syncing',
       );
 
-      final provider = _getProvider(platform);
+      final provider = _getProvider(platform, mode: account.mode);
       onProgress?.call(
         SyncProgress(
           platform: platform,
@@ -305,6 +316,10 @@ class SyncEngine {
     );
 
     await _db.connectedAccountDao.deleteAccount(platform.toLowerCase());
+
+    if (platform.toLowerCase() == 'leetcode') {
+      await _secureStore.deleteLeetCodeSession();
+    }
 
     if (deleteImportedData) {
       final entries = await _db.activityDao.getAllActivities();

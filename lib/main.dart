@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:codeorbit/app/app.dart';
 import 'package:codeorbit/core/database/app_database.dart';
+import 'package:codeorbit/core/services/background_sync_service.dart';
 import 'package:codeorbit/core/services/error_spike_tracker.dart';
 import 'package:codeorbit/core/services/health_service.dart';
 import 'package:codeorbit/core/services/log_rotation_service.dart';
@@ -88,6 +89,10 @@ Future<void> main() async {
 
     final notificationService = NotificationService();
     await notificationService.initialize();
+
+    final backgroundSync = BackgroundSyncService();
+    await backgroundSync.initialize();
+    await backgroundSync.registerPeriodicSync();
 
     final healthService = HealthService(
       db: db,

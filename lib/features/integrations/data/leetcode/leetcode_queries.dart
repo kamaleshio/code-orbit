@@ -66,4 +66,72 @@ query questionDetail($titleSlug: String!) {
   }
 }
 ''';
+
+  /// Authenticated: Session status check and username identity.
+  static const String getUserStatus = '''
+query globalData {
+  userStatus {
+    isSignedIn
+    username
+    realName
+    avatar
+    userSlug
+    isPremium
+  }
+}
+''';
+
+  /// Authenticated: Paginated submission history list.
+  static const String getSubmissionList = r'''
+query submissionList($offset: Int!, $limit: Int!, $slug: String) {
+  submissionList(offset: $offset, limit: $limit, questionSlug: $slug) {
+    lastKey
+    hasNext
+    submissions {
+      id
+      statusDisplay
+      lang
+      runtime
+      timestamp
+      url
+      isPending
+      title
+      memory
+      titleSlug
+    }
+  }
+}
+''';
+
+  /// Authenticated: Full submission details including source code, percentiles, and runtime.
+  static const String getSubmissionDetails = r'''
+query submissionDetails($submissionId: Int!) {
+  submissionDetails(submissionId: $submissionId) {
+    runtime
+    runtimeDisplay
+    runtimePercentile
+    memory
+    memoryDisplay
+    memoryPercentile
+    code
+    timestamp
+    statusCode
+    lang {
+      name
+      verboseName
+    }
+    question {
+      questionId
+      titleSlug
+      title
+    }
+    notes
+    topicTags {
+      tagId
+      slug
+      name
+    }
+  }
+}
+''';
 }

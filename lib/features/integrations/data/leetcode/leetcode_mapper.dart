@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:codeorbit/core/database/app_database.dart';
+import 'package:codeorbit/features/integrations/data/leetcode/leetcode_queries.dart';
 import 'package:codeorbit/features/integrations/domain/platform_provider.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
@@ -222,6 +223,178 @@ class LeetCodeMapper {
       githubSyncState: sub.solutionCode != null
           ? const Value('pending')
           : const Value('no_code'),
+    );
+  }
+
+  /// Parses authenticated user session status from [LeetCodeQueries.getUserStatus].
+  static ({bool isSignedIn, String? username, bool isPremium}) parseUserStatus(
+    Map<String, dynamic> json,
+  ) {
+    final userStatus = json['userStatus'] as Map<String, dynamic>?;
+    if (userStatus == null) {
+      return (isSignedIn: false, username: null, isPremium: false);
+    }
+    final isSignedIn = userStatus['isSignedIn'] as bool? ?? false;
+    final username = userStatus['username'] as String?;
+    final isPremium = userStatus['isPremium'] as bool? ?? false;
+    return (
+      isSignedIn: isSignedIn,
+      username: username,
+      isPremium: isPremium,
+    );
+  }
+
+  /// Parses paginated submission list from [LeetCodeQueries.getSubmissionList].
+  /// Only includes submissions with `statusDisplay == 'Accepted'`.
+  static ({bool hasNext, List<PlatformSubmission> submissions})
+      parseAuthSubmissions(
+    Map<String, dynamic> json, {
+    DateTime? since,
+  }) {
+    final subList = json['submissionList'] as Map<String, dynamic>?;
+    if (subList == null) {
+      return (hasNext: false, submissions: <PlatformSubmission>[]);
+    }
+
+    final hasNext = subList['hasNext'] as bool? ?? false;
+    final rawList = subList['submissions'] as List<dynamic>? ?? <dynamic>[];
+    final results = <PlatformSubmission>[];
+
+    for (final item in rawList) {
+      if (item is Map<String, dynamic>) {
+        final status = item['statusDisplay'] as String? ?? '';
+        if (status.toLowerCase() != 'accepted') {
+          continue; // Enforce Bug-proofing 2: ACCEPTED ONLY
+        }
+
+        final id = item['id']?.toString() ?? '';
+        final title = item['title'] as String? ?? '';
+        final titleSlug = item['titleSlug'] as String? ?? '';
+        final lang = item['lang'] as String?;
+
+        final rawTs = item['timestamp'];
+        final tsSeconds = rawTs is num
+            ? rawTs.toInt()
+            : int.tryParse(rawTs?.toString() ?? '') ?? 0;
+        final solvedAt = DateTime.fromMillisecondsSinceEpoch(
+          tsSeconds * 1000,
+          isUtc: true,
+        );
+
+        if (since != null && solvedAt.isBefore(since)) {
+          continue;
+        }
+
+        // Parse runtime (e.g. "45 ms" or 45)
+        int? runtimeMs;
+        final rawRuntime = item['runtime'];
+        if (rawRuntime is num) {
+          runtimeMs = rawRuntime.toInt();
+        } else if (rawRuntime is String) {
+          final digits = rawRuntime.replaceAll(RegExp('[^0-9]'), '');
+          runtimeMs = int.tryParse(digits);
+        }
+
+        // Parse memory (e.g. "17.2 MB")
+        int? memoryBytes;
+        final rawMem = item['memory'];
+        if (rawMem is num) {
+          memoryBytes = rawMem.toInt();
+        } else if (rawMem is String) {
+          final match =
+              RegExp(r'([\d.]+)\s*MB', caseSensitive: false).firstMatch(rawMem);
+          if (match != null) {
+            final mb = double.tryParse(match.group(1) ?? '');
+            if (mb != null) {
+              memoryBytes = (mb * 1024 * 1024).round();
+            }
+          }
+        }
+
+        results.add(
+          PlatformSubmission(
+            id: id,
+            platform: 'LeetCode',
+            problemTitle: title,
+            problemSlug: titleSlug,
+            difficulty: 'Medium',
+            solvedAt: solvedAt,
+            language: lang,
+            runtimeMs: runtimeMs,
+            memoryBytes: memoryBytes,
+            problemUrl: 'https://leetcode.com/problems/$titleSlug/',
+          ),
+        );
+      }
+    }
+
+    return (hasNext: hasNext, submissions: results);
+  }
+
+  /// Parses submission details from [LeetCodeQueries.getSubmissionDetails]
+  /// extracting source code, percentiles, runtime, and memory.
+  static ({
+    String? code,
+    String? language,
+    int? runtimeMs,
+    double? runtimePercentile,
+    int? memoryBytes,
+    double? memoryPercentile,
+    List<String> tags,
+  }) parseSubmissionDetails(Map<String, dynamic> json) {
+    final details = json['submissionDetails'] as Map<String, dynamic>?;
+    if (details == null) {
+      return (
+        code: null,
+        language: null,
+        runtimeMs: null,
+        runtimePercentile: null,
+        memoryBytes: null,
+        memoryPercentile: null,
+        tags: <String>[],
+      );
+    }
+
+    final code = details['code'] as String?;
+    final langObj = details['lang'] as Map<String, dynamic>?;
+    final language =
+        langObj?['name'] as String? ?? langObj?['verboseName'] as String?;
+
+    int? runtimeMs;
+    final rawRt = details['runtime'];
+    if (rawRt is num) {
+      runtimeMs = rawRt.toInt();
+    } else if (rawRt is String) {
+      runtimeMs = int.tryParse(rawRt.replaceAll(RegExp('[^0-9]'), ''));
+    }
+
+    final runtimePercentile =
+        (details['runtimePercentile'] as num?)?.toDouble();
+
+    int? memoryBytes;
+    final rawMem = details['memory'];
+    if (rawMem is num) {
+      memoryBytes = rawMem.toInt();
+    }
+
+    final memoryPercentile = (details['memoryPercentile'] as num?)?.toDouble();
+
+    final tags = <String>[];
+    final rawTags = details['topicTags'] as List<dynamic>? ?? <dynamic>[];
+    for (final t in rawTags) {
+      if (t is Map<String, dynamic> && t['name'] != null) {
+        tags.add(t['name'] as String);
+      }
+    }
+
+    return (
+      code: code,
+      language: language,
+      runtimeMs: runtimeMs,
+      runtimePercentile: runtimePercentile,
+      memoryBytes: memoryBytes,
+      memoryPercentile: memoryPercentile,
+      tags: tags,
     );
   }
 }

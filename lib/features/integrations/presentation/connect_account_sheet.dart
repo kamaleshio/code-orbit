@@ -5,6 +5,8 @@ import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
+import 'package:codeorbit/features/integrations/presentation/leetcode_login_webview.dart';
+import 'package:codeorbit/features/integrations/presentation/leetcode_manual_cookie_dialog.dart';
 import 'package:codeorbit/features/integrations/sync/sync_engine.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,6 +32,7 @@ class _ConnectAccountSheetState extends ConsumerState<ConnectAccountSheet> {
   String? _errorMessage;
   SyncProgress? _progress;
   ({int count, int ms})? _completedResult;
+  String _selectedMode = 'public'; // 'public' or 'authenticated'
 
   @override
   void dispose() {
@@ -55,6 +58,7 @@ class _ConnectAccountSheetState extends ConsumerState<ConnectAccountSheet> {
     final result = await engine.connectAndInitialImport(
       platform: widget.platform,
       username: username,
+      mode: _selectedMode,
       onProgress: (p) {
         if (mounted) setState(() => _progress = p);
       },
@@ -79,8 +83,27 @@ class _ConnectAccountSheetState extends ConsumerState<ConnectAccountSheet> {
     }
   }
 
+  void _openLeetCodeWebView() {
+    Navigator.of(context).pop();
+    Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (context) => const LeetCodeLoginWebView(),
+      ),
+    );
+  }
+
+  void _openLeetCodeManualDialog() {
+    Navigator.of(context).pop();
+    showDialog<bool>(
+      context: context,
+      builder: (context) => const LeetCodeManualCookieDialog(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isLeetCode = widget.platform.toLowerCase() == 'leetcode';
+
     return Container(
       padding: EdgeInsets.only(
         left: AppSpacing.lg24,
@@ -115,11 +138,84 @@ class _ConnectAccountSheetState extends ConsumerState<ConnectAccountSheet> {
           ),
           const SizedBox(height: AppSpacing.sm8),
           Text(
-            'Enter your public ${widget.displayName} handle to import your solved problems, streaks, and stats.',
+            isLeetCode
+                ? 'Choose connection mode to import your solved problems, stats, and code.'
+                : 'Enter your public ${widget.displayName} handle to import your solved problems, streaks, and stats.',
             style: AppTypography.bodyMedium.copyWith(
               color: AppColors.darkTextSecondary,
             ),
           ),
+          if (isLeetCode) ...[
+            const SizedBox(height: AppSpacing.md16),
+            Container(
+              decoration: BoxDecoration(
+                color: AppColors.darkBackground,
+                borderRadius: AppRadii.mdBorder,
+                border: Border.all(color: AppColors.darkBorder),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => setState(() => _selectedMode = 'public'),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.sm8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _selectedMode == 'public'
+                              ? AppColors.primary
+                              : Colors.transparent,
+                          borderRadius: AppRadii.mdBorder,
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          'Public Mode',
+                          style: AppTypography.labelMedium.copyWith(
+                            color: _selectedMode == 'public'
+                                ? Colors.white
+                                : AppColors.darkTextSecondary,
+                            fontWeight: _selectedMode == 'public'
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () =>
+                          setState(() => _selectedMode = 'authenticated'),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.sm8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _selectedMode == 'authenticated'
+                              ? AppColors.primary
+                              : Colors.transparent,
+                          borderRadius: AppRadii.mdBorder,
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          'Auth Mode (Code)',
+                          style: AppTypography.labelMedium.copyWith(
+                            color: _selectedMode == 'authenticated'
+                                ? Colors.white
+                                : AppColors.darkTextSecondary,
+                            fontWeight: _selectedMode == 'authenticated'
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.lg24),
           if (_completedResult != null) ...[
             Container(
@@ -185,6 +281,62 @@ class _ConnectAccountSheetState extends ConsumerState<ConnectAccountSheet> {
                     ),
                   ],
                 ],
+              ),
+            ),
+          ] else if (isLeetCode && _selectedMode == 'authenticated') ...[
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.md16),
+              decoration: BoxDecoration(
+                color: AppColors.darkBackground,
+                borderRadius: AppRadii.mdBorder,
+                border: Border.all(color: AppColors.darkBorder),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.verified,
+                          color: AppColors.accent, size: 20),
+                      const SizedBox(width: AppSpacing.xs4),
+                      Text(
+                        'Full History & Code Sync',
+                        style: AppTypography.labelMedium.copyWith(
+                          color: AppColors.darkTextPrimary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.xs4),
+                  Text(
+                    'Unlocks full submission history, raw source code, percentiles, and automatic GitHub pushes. Session tokens stay securely on-device.',
+                    style: AppTypography.bodySmall.copyWith(
+                      color: AppColors.darkTextSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md16),
+            AppButton(
+              text: 'Sign In via In-App Browser',
+              onPressed: _openLeetCodeWebView,
+            ),
+            const SizedBox(height: AppSpacing.sm8),
+            OutlinedButton(
+              onPressed: _openLeetCodeManualDialog,
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: AppColors.darkBorder),
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm8),
+                shape: RoundedRectangleBorder(borderRadius: AppRadii.mdBorder),
+              ),
+              child: Text(
+                'Enter Session Cookie Manually',
+                style: AppTypography.labelMedium.copyWith(
+                  color: AppColors.darkTextPrimary,
+                ),
               ),
             ),
           ] else ...[

@@ -18,3 +18,8 @@
 -dontwarn com.google.android.play.core.**
 -dontwarn androidx.window.extensions.**
 -dontwarn androidx.window.sidecar.**
+
+# InAppWebView & WorkManager
+-keep class com.pichillilorenzo.flutter_inappwebview_android.** { *; }
+-dontwarn com.pichillilorenzo.flutter_inappwebview_android.**
+-keep class dev.fluttercommunity.workmanager.** { *; }
