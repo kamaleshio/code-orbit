@@ -1623,6 +1623,42 @@ class $ConnectedAccountsTable extends ConnectedAccounts
       type: DriftSqlType.int,
       requiredDuringInsert: false,
       defaultValue: const Constant(0));
+  static const VerificationMeta _platformTotalSolvedMeta =
+      const VerificationMeta('platformTotalSolved');
+  @override
+  late final GeneratedColumn<int> platformTotalSolved = GeneratedColumn<int>(
+      'platform_total_solved', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _platformEasyCountMeta =
+      const VerificationMeta('platformEasyCount');
+  @override
+  late final GeneratedColumn<int> platformEasyCount = GeneratedColumn<int>(
+      'platform_easy_count', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _platformMediumCountMeta =
+      const VerificationMeta('platformMediumCount');
+  @override
+  late final GeneratedColumn<int> platformMediumCount = GeneratedColumn<int>(
+      'platform_medium_count', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _platformHardCountMeta =
+      const VerificationMeta('platformHardCount');
+  @override
+  late final GeneratedColumn<int> platformHardCount = GeneratedColumn<int>(
+      'platform_hard_count', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _platformStreakMeta =
+      const VerificationMeta('platformStreak');
+  @override
+  late final GeneratedColumn<int> platformStreak = GeneratedColumn<int>(
+      'platform_streak', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _platformActiveDaysMeta =
+      const VerificationMeta('platformActiveDays');
+  @override
+  late final GeneratedColumn<int> platformActiveDays = GeneratedColumn<int>(
+      'platform_active_days', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
   static const VerificationMeta _createdAtMeta =
       const VerificationMeta('createdAt');
   @override
@@ -1650,6 +1686,12 @@ class $ConnectedAccountsTable extends ConnectedAccounts
         lastErrorCode,
         lastErrorMessage,
         importedCount,
+        platformTotalSolved,
+        platformEasyCount,
+        platformMediumCount,
+        platformHardCount,
+        platformStreak,
+        platformActiveDays,
         createdAt,
         updatedAt
       ];
@@ -1713,6 +1755,42 @@ class $ConnectedAccountsTable extends ConnectedAccounts
           importedCount.isAcceptableOrUnknown(
               data['imported_count']!, _importedCountMeta));
     }
+    if (data.containsKey('platform_total_solved')) {
+      context.handle(
+          _platformTotalSolvedMeta,
+          platformTotalSolved.isAcceptableOrUnknown(
+              data['platform_total_solved']!, _platformTotalSolvedMeta));
+    }
+    if (data.containsKey('platform_easy_count')) {
+      context.handle(
+          _platformEasyCountMeta,
+          platformEasyCount.isAcceptableOrUnknown(
+              data['platform_easy_count']!, _platformEasyCountMeta));
+    }
+    if (data.containsKey('platform_medium_count')) {
+      context.handle(
+          _platformMediumCountMeta,
+          platformMediumCount.isAcceptableOrUnknown(
+              data['platform_medium_count']!, _platformMediumCountMeta));
+    }
+    if (data.containsKey('platform_hard_count')) {
+      context.handle(
+          _platformHardCountMeta,
+          platformHardCount.isAcceptableOrUnknown(
+              data['platform_hard_count']!, _platformHardCountMeta));
+    }
+    if (data.containsKey('platform_streak')) {
+      context.handle(
+          _platformStreakMeta,
+          platformStreak.isAcceptableOrUnknown(
+              data['platform_streak']!, _platformStreakMeta));
+    }
+    if (data.containsKey('platform_active_days')) {
+      context.handle(
+          _platformActiveDaysMeta,
+          platformActiveDays.isAcceptableOrUnknown(
+              data['platform_active_days']!, _platformActiveDaysMeta));
+    }
     if (data.containsKey('created_at')) {
       context.handle(_createdAtMeta,
           createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
@@ -1748,6 +1826,18 @@ class $ConnectedAccountsTable extends ConnectedAccounts
           DriftSqlType.string, data['${effectivePrefix}last_error_message']),
       importedCount: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}imported_count'])!,
+      platformTotalSolved: attachedDatabase.typeMapping.read(
+          DriftSqlType.int, data['${effectivePrefix}platform_total_solved']),
+      platformEasyCount: attachedDatabase.typeMapping.read(
+          DriftSqlType.int, data['${effectivePrefix}platform_easy_count']),
+      platformMediumCount: attachedDatabase.typeMapping.read(
+          DriftSqlType.int, data['${effectivePrefix}platform_medium_count']),
+      platformHardCount: attachedDatabase.typeMapping.read(
+          DriftSqlType.int, data['${effectivePrefix}platform_hard_count']),
+      platformStreak: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}platform_streak']),
+      platformActiveDays: attachedDatabase.typeMapping.read(
+          DriftSqlType.int, data['${effectivePrefix}platform_active_days']),
       createdAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
       updatedAt: attachedDatabase.typeMapping
@@ -1772,6 +1862,12 @@ class ConnectedAccountEntry extends DataClass
   final String? lastErrorCode;
   final String? lastErrorMessage;
   final int importedCount;
+  final int? platformTotalSolved;
+  final int? platformEasyCount;
+  final int? platformMediumCount;
+  final int? platformHardCount;
+  final int? platformStreak;
+  final int? platformActiveDays;
   final DateTime createdAt;
   final DateTime updatedAt;
   const ConnectedAccountEntry(
@@ -1784,6 +1880,12 @@ class ConnectedAccountEntry extends DataClass
       this.lastErrorCode,
       this.lastErrorMessage,
       required this.importedCount,
+      this.platformTotalSolved,
+      this.platformEasyCount,
+      this.platformMediumCount,
+      this.platformHardCount,
+      this.platformStreak,
+      this.platformActiveDays,
       required this.createdAt,
       required this.updatedAt});
   @override
@@ -1804,6 +1906,24 @@ class ConnectedAccountEntry extends DataClass
       map['last_error_message'] = Variable<String>(lastErrorMessage);
     }
     map['imported_count'] = Variable<int>(importedCount);
+    if (!nullToAbsent || platformTotalSolved != null) {
+      map['platform_total_solved'] = Variable<int>(platformTotalSolved);
+    }
+    if (!nullToAbsent || platformEasyCount != null) {
+      map['platform_easy_count'] = Variable<int>(platformEasyCount);
+    }
+    if (!nullToAbsent || platformMediumCount != null) {
+      map['platform_medium_count'] = Variable<int>(platformMediumCount);
+    }
+    if (!nullToAbsent || platformHardCount != null) {
+      map['platform_hard_count'] = Variable<int>(platformHardCount);
+    }
+    if (!nullToAbsent || platformStreak != null) {
+      map['platform_streak'] = Variable<int>(platformStreak);
+    }
+    if (!nullToAbsent || platformActiveDays != null) {
+      map['platform_active_days'] = Variable<int>(platformActiveDays);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
@@ -1826,6 +1946,24 @@ class ConnectedAccountEntry extends DataClass
           ? const Value.absent()
           : Value(lastErrorMessage),
       importedCount: Value(importedCount),
+      platformTotalSolved: platformTotalSolved == null && nullToAbsent
+          ? const Value.absent()
+          : Value(platformTotalSolved),
+      platformEasyCount: platformEasyCount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(platformEasyCount),
+      platformMediumCount: platformMediumCount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(platformMediumCount),
+      platformHardCount: platformHardCount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(platformHardCount),
+      platformStreak: platformStreak == null && nullToAbsent
+          ? const Value.absent()
+          : Value(platformStreak),
+      platformActiveDays: platformActiveDays == null && nullToAbsent
+          ? const Value.absent()
+          : Value(platformActiveDays),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -1844,6 +1982,14 @@ class ConnectedAccountEntry extends DataClass
       lastErrorCode: serializer.fromJson<String?>(json['lastErrorCode']),
       lastErrorMessage: serializer.fromJson<String?>(json['lastErrorMessage']),
       importedCount: serializer.fromJson<int>(json['importedCount']),
+      platformTotalSolved:
+          serializer.fromJson<int?>(json['platformTotalSolved']),
+      platformEasyCount: serializer.fromJson<int?>(json['platformEasyCount']),
+      platformMediumCount:
+          serializer.fromJson<int?>(json['platformMediumCount']),
+      platformHardCount: serializer.fromJson<int?>(json['platformHardCount']),
+      platformStreak: serializer.fromJson<int?>(json['platformStreak']),
+      platformActiveDays: serializer.fromJson<int?>(json['platformActiveDays']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -1861,6 +2007,12 @@ class ConnectedAccountEntry extends DataClass
       'lastErrorCode': serializer.toJson<String?>(lastErrorCode),
       'lastErrorMessage': serializer.toJson<String?>(lastErrorMessage),
       'importedCount': serializer.toJson<int>(importedCount),
+      'platformTotalSolved': serializer.toJson<int?>(platformTotalSolved),
+      'platformEasyCount': serializer.toJson<int?>(platformEasyCount),
+      'platformMediumCount': serializer.toJson<int?>(platformMediumCount),
+      'platformHardCount': serializer.toJson<int?>(platformHardCount),
+      'platformStreak': serializer.toJson<int?>(platformStreak),
+      'platformActiveDays': serializer.toJson<int?>(platformActiveDays),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -1876,6 +2028,12 @@ class ConnectedAccountEntry extends DataClass
           Value<String?> lastErrorCode = const Value.absent(),
           Value<String?> lastErrorMessage = const Value.absent(),
           int? importedCount,
+          Value<int?> platformTotalSolved = const Value.absent(),
+          Value<int?> platformEasyCount = const Value.absent(),
+          Value<int?> platformMediumCount = const Value.absent(),
+          Value<int?> platformHardCount = const Value.absent(),
+          Value<int?> platformStreak = const Value.absent(),
+          Value<int?> platformActiveDays = const Value.absent(),
           DateTime? createdAt,
           DateTime? updatedAt}) =>
       ConnectedAccountEntry(
@@ -1891,6 +2049,23 @@ class ConnectedAccountEntry extends DataClass
             ? lastErrorMessage.value
             : this.lastErrorMessage,
         importedCount: importedCount ?? this.importedCount,
+        platformTotalSolved: platformTotalSolved.present
+            ? platformTotalSolved.value
+            : this.platformTotalSolved,
+        platformEasyCount: platformEasyCount.present
+            ? platformEasyCount.value
+            : this.platformEasyCount,
+        platformMediumCount: platformMediumCount.present
+            ? platformMediumCount.value
+            : this.platformMediumCount,
+        platformHardCount: platformHardCount.present
+            ? platformHardCount.value
+            : this.platformHardCount,
+        platformStreak:
+            platformStreak.present ? platformStreak.value : this.platformStreak,
+        platformActiveDays: platformActiveDays.present
+            ? platformActiveDays.value
+            : this.platformActiveDays,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
       );
@@ -1912,6 +2087,24 @@ class ConnectedAccountEntry extends DataClass
       importedCount: data.importedCount.present
           ? data.importedCount.value
           : this.importedCount,
+      platformTotalSolved: data.platformTotalSolved.present
+          ? data.platformTotalSolved.value
+          : this.platformTotalSolved,
+      platformEasyCount: data.platformEasyCount.present
+          ? data.platformEasyCount.value
+          : this.platformEasyCount,
+      platformMediumCount: data.platformMediumCount.present
+          ? data.platformMediumCount.value
+          : this.platformMediumCount,
+      platformHardCount: data.platformHardCount.present
+          ? data.platformHardCount.value
+          : this.platformHardCount,
+      platformStreak: data.platformStreak.present
+          ? data.platformStreak.value
+          : this.platformStreak,
+      platformActiveDays: data.platformActiveDays.present
+          ? data.platformActiveDays.value
+          : this.platformActiveDays,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -1929,6 +2122,12 @@ class ConnectedAccountEntry extends DataClass
           ..write('lastErrorCode: $lastErrorCode, ')
           ..write('lastErrorMessage: $lastErrorMessage, ')
           ..write('importedCount: $importedCount, ')
+          ..write('platformTotalSolved: $platformTotalSolved, ')
+          ..write('platformEasyCount: $platformEasyCount, ')
+          ..write('platformMediumCount: $platformMediumCount, ')
+          ..write('platformHardCount: $platformHardCount, ')
+          ..write('platformStreak: $platformStreak, ')
+          ..write('platformActiveDays: $platformActiveDays, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -1946,6 +2145,12 @@ class ConnectedAccountEntry extends DataClass
       lastErrorCode,
       lastErrorMessage,
       importedCount,
+      platformTotalSolved,
+      platformEasyCount,
+      platformMediumCount,
+      platformHardCount,
+      platformStreak,
+      platformActiveDays,
       createdAt,
       updatedAt);
   @override
@@ -1961,6 +2166,12 @@ class ConnectedAccountEntry extends DataClass
           other.lastErrorCode == this.lastErrorCode &&
           other.lastErrorMessage == this.lastErrorMessage &&
           other.importedCount == this.importedCount &&
+          other.platformTotalSolved == this.platformTotalSolved &&
+          other.platformEasyCount == this.platformEasyCount &&
+          other.platformMediumCount == this.platformMediumCount &&
+          other.platformHardCount == this.platformHardCount &&
+          other.platformStreak == this.platformStreak &&
+          other.platformActiveDays == this.platformActiveDays &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -1976,6 +2187,12 @@ class ConnectedAccountsCompanion
   final Value<String?> lastErrorCode;
   final Value<String?> lastErrorMessage;
   final Value<int> importedCount;
+  final Value<int?> platformTotalSolved;
+  final Value<int?> platformEasyCount;
+  final Value<int?> platformMediumCount;
+  final Value<int?> platformHardCount;
+  final Value<int?> platformStreak;
+  final Value<int?> platformActiveDays;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
@@ -1989,6 +2206,12 @@ class ConnectedAccountsCompanion
     this.lastErrorCode = const Value.absent(),
     this.lastErrorMessage = const Value.absent(),
     this.importedCount = const Value.absent(),
+    this.platformTotalSolved = const Value.absent(),
+    this.platformEasyCount = const Value.absent(),
+    this.platformMediumCount = const Value.absent(),
+    this.platformHardCount = const Value.absent(),
+    this.platformStreak = const Value.absent(),
+    this.platformActiveDays = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -2003,6 +2226,12 @@ class ConnectedAccountsCompanion
     this.lastErrorCode = const Value.absent(),
     this.lastErrorMessage = const Value.absent(),
     this.importedCount = const Value.absent(),
+    this.platformTotalSolved = const Value.absent(),
+    this.platformEasyCount = const Value.absent(),
+    this.platformMediumCount = const Value.absent(),
+    this.platformHardCount = const Value.absent(),
+    this.platformStreak = const Value.absent(),
+    this.platformActiveDays = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -2019,6 +2248,12 @@ class ConnectedAccountsCompanion
     Expression<String>? lastErrorCode,
     Expression<String>? lastErrorMessage,
     Expression<int>? importedCount,
+    Expression<int>? platformTotalSolved,
+    Expression<int>? platformEasyCount,
+    Expression<int>? platformMediumCount,
+    Expression<int>? platformHardCount,
+    Expression<int>? platformStreak,
+    Expression<int>? platformActiveDays,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
@@ -2033,6 +2268,15 @@ class ConnectedAccountsCompanion
       if (lastErrorCode != null) 'last_error_code': lastErrorCode,
       if (lastErrorMessage != null) 'last_error_message': lastErrorMessage,
       if (importedCount != null) 'imported_count': importedCount,
+      if (platformTotalSolved != null)
+        'platform_total_solved': platformTotalSolved,
+      if (platformEasyCount != null) 'platform_easy_count': platformEasyCount,
+      if (platformMediumCount != null)
+        'platform_medium_count': platformMediumCount,
+      if (platformHardCount != null) 'platform_hard_count': platformHardCount,
+      if (platformStreak != null) 'platform_streak': platformStreak,
+      if (platformActiveDays != null)
+        'platform_active_days': platformActiveDays,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
@@ -2049,6 +2293,12 @@ class ConnectedAccountsCompanion
       Value<String?>? lastErrorCode,
       Value<String?>? lastErrorMessage,
       Value<int>? importedCount,
+      Value<int?>? platformTotalSolved,
+      Value<int?>? platformEasyCount,
+      Value<int?>? platformMediumCount,
+      Value<int?>? platformHardCount,
+      Value<int?>? platformStreak,
+      Value<int?>? platformActiveDays,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt,
       Value<int>? rowid}) {
@@ -2062,6 +2312,12 @@ class ConnectedAccountsCompanion
       lastErrorCode: lastErrorCode ?? this.lastErrorCode,
       lastErrorMessage: lastErrorMessage ?? this.lastErrorMessage,
       importedCount: importedCount ?? this.importedCount,
+      platformTotalSolved: platformTotalSolved ?? this.platformTotalSolved,
+      platformEasyCount: platformEasyCount ?? this.platformEasyCount,
+      platformMediumCount: platformMediumCount ?? this.platformMediumCount,
+      platformHardCount: platformHardCount ?? this.platformHardCount,
+      platformStreak: platformStreak ?? this.platformStreak,
+      platformActiveDays: platformActiveDays ?? this.platformActiveDays,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
@@ -2098,6 +2354,24 @@ class ConnectedAccountsCompanion
     if (importedCount.present) {
       map['imported_count'] = Variable<int>(importedCount.value);
     }
+    if (platformTotalSolved.present) {
+      map['platform_total_solved'] = Variable<int>(platformTotalSolved.value);
+    }
+    if (platformEasyCount.present) {
+      map['platform_easy_count'] = Variable<int>(platformEasyCount.value);
+    }
+    if (platformMediumCount.present) {
+      map['platform_medium_count'] = Variable<int>(platformMediumCount.value);
+    }
+    if (platformHardCount.present) {
+      map['platform_hard_count'] = Variable<int>(platformHardCount.value);
+    }
+    if (platformStreak.present) {
+      map['platform_streak'] = Variable<int>(platformStreak.value);
+    }
+    if (platformActiveDays.present) {
+      map['platform_active_days'] = Variable<int>(platformActiveDays.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -2122,6 +2396,12 @@ class ConnectedAccountsCompanion
           ..write('lastErrorCode: $lastErrorCode, ')
           ..write('lastErrorMessage: $lastErrorMessage, ')
           ..write('importedCount: $importedCount, ')
+          ..write('platformTotalSolved: $platformTotalSolved, ')
+          ..write('platformEasyCount: $platformEasyCount, ')
+          ..write('platformMediumCount: $platformMediumCount, ')
+          ..write('platformHardCount: $platformHardCount, ')
+          ..write('platformStreak: $platformStreak, ')
+          ..write('platformActiveDays: $platformActiveDays, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
@@ -4904,6 +5184,12 @@ typedef $$ConnectedAccountsTableCreateCompanionBuilder
   Value<String?> lastErrorCode,
   Value<String?> lastErrorMessage,
   Value<int> importedCount,
+  Value<int?> platformTotalSolved,
+  Value<int?> platformEasyCount,
+  Value<int?> platformMediumCount,
+  Value<int?> platformHardCount,
+  Value<int?> platformStreak,
+  Value<int?> platformActiveDays,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<int> rowid,
@@ -4919,6 +5205,12 @@ typedef $$ConnectedAccountsTableUpdateCompanionBuilder
   Value<String?> lastErrorCode,
   Value<String?> lastErrorMessage,
   Value<int> importedCount,
+  Value<int?> platformTotalSolved,
+  Value<int?> platformEasyCount,
+  Value<int?> platformMediumCount,
+  Value<int?> platformHardCount,
+  Value<int?> platformStreak,
+  Value<int?> platformActiveDays,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<int> rowid,
@@ -4960,6 +5252,30 @@ class $$ConnectedAccountsTableFilterComposer
 
   ColumnFilters<int> get importedCount => $composableBuilder(
       column: $table.importedCount, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get platformTotalSolved => $composableBuilder(
+      column: $table.platformTotalSolved,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get platformEasyCount => $composableBuilder(
+      column: $table.platformEasyCount,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get platformMediumCount => $composableBuilder(
+      column: $table.platformMediumCount,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get platformHardCount => $composableBuilder(
+      column: $table.platformHardCount,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get platformStreak => $composableBuilder(
+      column: $table.platformStreak,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get platformActiveDays => $composableBuilder(
+      column: $table.platformActiveDays,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnFilters(column));
@@ -5007,6 +5323,30 @@ class $$ConnectedAccountsTableOrderingComposer
       column: $table.importedCount,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<int> get platformTotalSolved => $composableBuilder(
+      column: $table.platformTotalSolved,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get platformEasyCount => $composableBuilder(
+      column: $table.platformEasyCount,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get platformMediumCount => $composableBuilder(
+      column: $table.platformMediumCount,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get platformHardCount => $composableBuilder(
+      column: $table.platformHardCount,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get platformStreak => $composableBuilder(
+      column: $table.platformStreak,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get platformActiveDays => $composableBuilder(
+      column: $table.platformActiveDays,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 
@@ -5049,6 +5389,24 @@ class $$ConnectedAccountsTableAnnotationComposer
 
   GeneratedColumn<int> get importedCount => $composableBuilder(
       column: $table.importedCount, builder: (column) => column);
+
+  GeneratedColumn<int> get platformTotalSolved => $composableBuilder(
+      column: $table.platformTotalSolved, builder: (column) => column);
+
+  GeneratedColumn<int> get platformEasyCount => $composableBuilder(
+      column: $table.platformEasyCount, builder: (column) => column);
+
+  GeneratedColumn<int> get platformMediumCount => $composableBuilder(
+      column: $table.platformMediumCount, builder: (column) => column);
+
+  GeneratedColumn<int> get platformHardCount => $composableBuilder(
+      column: $table.platformHardCount, builder: (column) => column);
+
+  GeneratedColumn<int> get platformStreak => $composableBuilder(
+      column: $table.platformStreak, builder: (column) => column);
+
+  GeneratedColumn<int> get platformActiveDays => $composableBuilder(
+      column: $table.platformActiveDays, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -5095,6 +5453,12 @@ class $$ConnectedAccountsTableTableManager extends RootTableManager<
             Value<String?> lastErrorCode = const Value.absent(),
             Value<String?> lastErrorMessage = const Value.absent(),
             Value<int> importedCount = const Value.absent(),
+            Value<int?> platformTotalSolved = const Value.absent(),
+            Value<int?> platformEasyCount = const Value.absent(),
+            Value<int?> platformMediumCount = const Value.absent(),
+            Value<int?> platformHardCount = const Value.absent(),
+            Value<int?> platformStreak = const Value.absent(),
+            Value<int?> platformActiveDays = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<int> rowid = const Value.absent(),
@@ -5109,6 +5473,12 @@ class $$ConnectedAccountsTableTableManager extends RootTableManager<
             lastErrorCode: lastErrorCode,
             lastErrorMessage: lastErrorMessage,
             importedCount: importedCount,
+            platformTotalSolved: platformTotalSolved,
+            platformEasyCount: platformEasyCount,
+            platformMediumCount: platformMediumCount,
+            platformHardCount: platformHardCount,
+            platformStreak: platformStreak,
+            platformActiveDays: platformActiveDays,
             createdAt: createdAt,
             updatedAt: updatedAt,
             rowid: rowid,
@@ -5123,6 +5493,12 @@ class $$ConnectedAccountsTableTableManager extends RootTableManager<
             Value<String?> lastErrorCode = const Value.absent(),
             Value<String?> lastErrorMessage = const Value.absent(),
             Value<int> importedCount = const Value.absent(),
+            Value<int?> platformTotalSolved = const Value.absent(),
+            Value<int?> platformEasyCount = const Value.absent(),
+            Value<int?> platformMediumCount = const Value.absent(),
+            Value<int?> platformHardCount = const Value.absent(),
+            Value<int?> platformStreak = const Value.absent(),
+            Value<int?> platformActiveDays = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<int> rowid = const Value.absent(),
@@ -5137,6 +5513,12 @@ class $$ConnectedAccountsTableTableManager extends RootTableManager<
             lastErrorCode: lastErrorCode,
             lastErrorMessage: lastErrorMessage,
             importedCount: importedCount,
+            platformTotalSolved: platformTotalSolved,
+            platformEasyCount: platformEasyCount,
+            platformMediumCount: platformMediumCount,
+            platformHardCount: platformHardCount,
+            platformStreak: platformStreak,
+            platformActiveDays: platformActiveDays,
             createdAt: createdAt,
             updatedAt: updatedAt,
             rowid: rowid,

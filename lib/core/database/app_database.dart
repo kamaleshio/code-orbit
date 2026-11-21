@@ -45,7 +45,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -169,6 +169,27 @@ class AppDatabase extends _$AppDatabase {
                 );
 
                 await m.createTable(repoSettings);
+              }
+              if (from < 4) {
+                // Extend connected_accounts with platform-reported totals
+                await customStatement(
+                  'ALTER TABLE connected_accounts ADD COLUMN platform_total_solved INTEGER;',
+                );
+                await customStatement(
+                  'ALTER TABLE connected_accounts ADD COLUMN platform_easy_count INTEGER;',
+                );
+                await customStatement(
+                  'ALTER TABLE connected_accounts ADD COLUMN platform_medium_count INTEGER;',
+                );
+                await customStatement(
+                  'ALTER TABLE connected_accounts ADD COLUMN platform_hard_count INTEGER;',
+                );
+                await customStatement(
+                  'ALTER TABLE connected_accounts ADD COLUMN platform_streak INTEGER;',
+                );
+                await customStatement(
+                  'ALTER TABLE connected_accounts ADD COLUMN platform_active_days INTEGER;',
+                );
               }
             },
           );

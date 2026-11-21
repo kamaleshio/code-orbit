@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
+import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -20,6 +21,8 @@ void main() {
         overrides: [
           allActivitiesStreamProvider
               .overrideWith((ref) => streamController.stream),
+          connectedAccountsStreamProvider
+              .overrideWith((ref) => Stream.value([])),
         ],
       );
       addTearDown(container.dispose);

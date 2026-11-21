@@ -10,6 +10,11 @@ class StreakStats {
     required this.mediumCount,
     required this.hardCount,
     required this.datesWithSolves,
+    this.headlineTotalSolved,
+    this.headlineEasyCount,
+    this.headlineMediumCount,
+    this.headlineHardCount,
+    this.platformStreak,
     this.weekDaySolves = const [
       false,
       false,
@@ -32,6 +37,19 @@ class StreakStats {
   final int hardCount;
   final Set<String> datesWithSolves; // Set of 'yyyy-MM-dd'
   final List<bool> weekDaySolves; // 7 booleans for Mon through Sun
+  final int? headlineTotalSolved;
+  final int? headlineEasyCount;
+  final int? headlineMediumCount;
+  final int? headlineHardCount;
+  final int? platformStreak;
+
+  int get displayTotalSolved => headlineTotalSolved ?? totalSolved;
+  int get displayEasyCount => headlineEasyCount ?? easyCount;
+  int get displayMediumCount => headlineMediumCount ?? mediumCount;
+  int get displayHardCount => headlineHardCount ?? hardCount;
+  int get displayStreak => platformStreak ?? currentStreak;
+  bool get isPartialImport =>
+      headlineTotalSolved != null && headlineTotalSolved! > totalSolved;
 
   static const empty = StreakStats(
     currentStreak: 0,

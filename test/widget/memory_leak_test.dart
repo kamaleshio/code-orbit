@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:codeorbit/app/app.dart';
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
+import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/main.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,6 +34,8 @@ void main() {
             databaseProvider.overrideWithValue(testDb),
             allActivitiesStreamProvider.overrideWith((ref) => Stream.value([])),
             filteredActivitiesStreamProvider
+                .overrideWith((ref) => Stream.value([])),
+            connectedAccountsStreamProvider
                 .overrideWith((ref) => Stream.value([])),
           ],
           child: const CodeOrbitApp(),

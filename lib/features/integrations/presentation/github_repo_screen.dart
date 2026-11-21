@@ -9,8 +9,10 @@ import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
+import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/integrations/data/github/git_data_client.dart';
 import 'package:codeorbit/features/integrations/data/github/github_auth_client.dart';
+import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
 import 'package:codeorbit/main.dart';
 import 'package:drift/drift.dart' as drift;
@@ -36,6 +38,8 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen> {
 
   bool _isPushing = false;
   String? _pushStatusMessage;
+  bool _isImporting = false;
+  String? _importStatusMessage;
 
   @override
   void dispose() {
@@ -218,6 +222,56 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen> {
         AppSnackbar.showError(
           context,
           'Pushed ${result.pushed}, failed ${result.failed}: ${result.errors.firstOrNull ?? ''}',
+        );
+      }
+    }
+  }
+
+  Future<void> _importFromRepository() async {
+    final owner = _repoOwnerController.text.trim();
+    final name = _repoNameController.text.trim();
+    if (owner.isEmpty || name.isEmpty) {
+      AppSnackbar.showError(
+          context, 'Please select or enter a repository first.');
+      return;
+    }
+
+    setState(() {
+      _isImporting = true;
+      _importStatusMessage = 'Reading repository tree...';
+    });
+
+    final importer = ref.read(githubRepoImporterProvider);
+    final result = await importer.importFromRepository(
+      owner: owner,
+      repo: name,
+      onProgress: (msg, cur, tot) {
+        if (mounted) {
+          setState(() {
+            _importStatusMessage = tot > 0 ? '$msg ($cur/$tot)' : msg;
+          });
+        }
+      },
+    );
+
+    if (mounted) {
+      setState(() {
+        _isImporting = false;
+        _importStatusMessage = null;
+      });
+
+      if (result.success) {
+        ref.invalidate(allActivitiesStreamProvider);
+        ref.invalidate(connectedAccountsStreamProvider);
+        AppSnackbar.showSuccess(
+          context,
+          result.message ??
+              'Successfully imported ${result.importedCount} solves!',
+        );
+      } else {
+        AppSnackbar.showError(
+          context,
+          result.message ?? result.error ?? 'Failed to import repository.',
         );
       }
     }
@@ -795,6 +849,49 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen> {
                 isLoading: _isPushing,
                 icon: Icons.cloud_upload_outlined,
                 onPressed: _isPushing ? null : _pushAllPending,
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: AppSpacing.md16),
+
+        // 5. Read-Only Repository History Import (WP2)
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Import from Repository',
+                style: AppTypography.headingSmall.copyWith(
+                  color: AppColors.darkTextPrimary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs4),
+              Text(
+                'Import all historical LeetCode problems, statements, solutions, notes, and sketches from your GitHub repository (LeetHub-Neo layout).',
+                style: AppTypography.bodySmall.copyWith(
+                  color: AppColors.darkTextSecondary,
+                ),
+              ),
+              if (_importStatusMessage != null) ...[
+                const SizedBox(height: AppSpacing.sm8),
+                Text(
+                  _importStatusMessage!,
+                  style: AppTypography.codeSmall.copyWith(
+                    color: AppColors.primary,
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.md16),
+              AppButton(
+                text: _isImporting
+                    ? 'Importing...'
+                    : 'Import Complete History from Repo',
+                isLoading: _isImporting,
+                icon: Icons.download_rounded,
+                onPressed:
+                    _isImporting || _isPushing ? null : _importFromRepository,
               ),
             ],
           ),

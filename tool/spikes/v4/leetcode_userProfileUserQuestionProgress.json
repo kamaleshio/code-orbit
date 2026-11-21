@@ -1,0 +1,13 @@
+{
+  "errors": [
+    {
+      "message": "Cannot query field \"userProfileUserQuestionProgress\" on type \"Query\". Did you mean \"userProfileUserQuestionProgressV2\", \"favoriteUserQuestionProgressV2\", \"userProgressQuestionList\" or \"parseProblemsetQuestionFilterText\"?",
+      "locations": [
+        {
+          "line": 3,
+          "column": 7
+        }
+      ]
+    }
+  ]
+}

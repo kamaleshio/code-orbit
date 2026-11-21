@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/features/integrations/data/github/git_data_client.dart';
 import 'package:codeorbit/features/integrations/data/github/github_auth_client.dart';
+import 'package:codeorbit/features/integrations/data/github/github_repo_importer.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
 import 'package:codeorbit/features/integrations/sync/github_sync_pipeline.dart';
 import 'package:codeorbit/main.dart';
@@ -17,6 +18,15 @@ final gitDataClientProvider = Provider<GitDataClient>((ref) {
   final store = ref.watch(secureStoreProvider);
   return GitDataClient(
     tokenProvider: store.getGitHubToken,
+  );
+});
+
+final githubRepoImporterProvider = Provider<GitHubRepoImporter>((ref) {
+  final db = ref.watch(databaseProvider);
+  final gitClient = ref.watch(gitDataClientProvider);
+  return GitHubRepoImporter(
+    gitClient: gitClient,
+    db: db,
   );
 });
 

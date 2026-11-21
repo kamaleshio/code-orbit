@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:codeorbit/core/services/circuit_breaker.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
 import 'package:dio/dio.dart';
@@ -448,5 +450,79 @@ class GitDataClient {
       );
       rethrow;
     }
+  }
+
+  /// Recursively retrieves the entire tree of a repository branch.
+  Future<({List<Map<String, dynamic>> entries, bool truncated})>
+      getTreeRecursive(
+    String owner,
+    String repo,
+    String treeShaOrBranch, {
+    String? operationId,
+  }) async {
+    return _breaker.execute(() async {
+      final opts = await _authOptions();
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/repos/$owner/$repo/git/trees/$treeShaOrBranch?recursive=1',
+        options: opts,
+      );
+      final data = response.data!;
+      final tree = (data['tree'] as List<dynamic>? ?? <dynamic>[])
+          .cast<Map<String, dynamic>>();
+      final truncated = data['truncated'] as bool? ?? false;
+      return (entries: tree, truncated: truncated);
+    });
+  }
+
+  /// Retrieves the raw text content of a Git blob by its SHA.
+  Future<String> getBlobContent(
+    String owner,
+    String repo,
+    String fileSha, {
+    String? operationId,
+  }) async {
+    return _breaker.execute(() async {
+      final opts = await _authOptions();
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/repos/$owner/$repo/git/blobs/$fileSha',
+        options: opts,
+      );
+      final data = response.data!;
+      final content = data['content'] as String? ?? '';
+      final encoding = data['encoding'] as String? ?? 'base64';
+      if (encoding == 'base64') {
+        final sanitized = content.replaceAll('\n', '').replaceAll('\r', '');
+        return utf8.decode(base64.decode(sanitized));
+      }
+      return content;
+    });
+  }
+
+  /// Retrieves the latest commit date for a specific repository path.
+  Future<DateTime?> getPathCommitDate(
+    String owner,
+    String repo,
+    String path, {
+    String? operationId,
+  }) async {
+    try {
+      final opts = await _authOptions();
+      final response = await _dio.get<List<dynamic>>(
+        '/repos/$owner/$repo/commits',
+        queryParameters: {'path': path, 'per_page': 1},
+        options: opts,
+      );
+      final list = response.data;
+      if (list != null && list.isNotEmpty) {
+        final commitObj = list.first as Map<String, dynamic>;
+        final commit = commitObj['commit'] as Map<String, dynamic>?;
+        final author = commit?['author'] as Map<String, dynamic>?;
+        final dateStr = author?['date'] as String?;
+        if (dateStr != null) {
+          return DateTime.tryParse(dateStr);
+        }
+      }
+    } catch (_) {}
+    return null;
   }
 }

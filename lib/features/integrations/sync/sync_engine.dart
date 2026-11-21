@@ -107,7 +107,12 @@ class SyncEngine {
         );
       }
 
-      // Upsert account record
+      PlatformUserStats? userStats;
+      try {
+        userStats = await provider.fetchUserStats(username, operationId: opId);
+      } catch (_) {}
+
+      // Upsert account record with platform-reported totals
       await _db.connectedAccountDao.upsertAccount(
         ConnectedAccountsCompanion.insert(
           id: platform.toLowerCase(),
@@ -116,6 +121,12 @@ class SyncEngine {
           mode: Value(mode),
           status: const Value('syncing'),
           lastSyncAt: Value(DateTime.now()),
+          platformTotalSolved: Value(userStats?.totalSolved),
+          platformEasyCount: Value(userStats?.easySolved),
+          platformMediumCount: Value(userStats?.mediumSolved),
+          platformHardCount: Value(userStats?.hardSolved),
+          platformStreak: Value(userStats?.currentStreak),
+          platformActiveDays: Value(userStats?.totalActiveDays),
         ),
       );
 
@@ -186,6 +197,12 @@ class SyncEngine {
           message: 'Fetching accepted solves...',
         ),
       );
+
+      PlatformUserStats? userStats;
+      try {
+        userStats =
+            await provider.fetchUserStats(account.username, operationId: opId);
+      } catch (_) {}
 
       // Fetch remote submissions (since lastSyncAt for incremental sync)
       final remoteSubs = await provider.fetchRecentAcceptedSubmissions(
@@ -273,11 +290,33 @@ class SyncEngine {
         }
       }
 
-      await _db.connectedAccountDao.updateSyncStatus(
-        platform: platform.toLowerCase(),
-        status: 'connected',
-        lastSyncAt: DateTime.now(),
-        importedDelta: importedDelta,
+      await (_db.update(_db.connectedAccounts)
+            ..where((t) => t.platform.equals(platform.toLowerCase())))
+          .write(
+        ConnectedAccountsCompanion(
+          status: const Value('connected'),
+          lastSyncAt: Value(DateTime.now()),
+          importedCount: Value(account.importedCount + importedDelta),
+          platformTotalSolved: userStats != null
+              ? Value(userStats.totalSolved)
+              : const Value.absent(),
+          platformEasyCount: userStats != null
+              ? Value(userStats.easySolved)
+              : const Value.absent(),
+          platformMediumCount: userStats != null
+              ? Value(userStats.mediumSolved)
+              : const Value.absent(),
+          platformHardCount: userStats != null
+              ? Value(userStats.hardSolved)
+              : const Value.absent(),
+          platformStreak: userStats != null
+              ? Value(userStats.currentStreak)
+              : const Value.absent(),
+          platformActiveDays: userStats != null
+              ? Value(userStats.totalActiveDays)
+              : const Value.absent(),
+          updatedAt: Value(DateTime.now()),
+        ),
       );
 
       return (success: true, importedCount: importedDelta, error: null);

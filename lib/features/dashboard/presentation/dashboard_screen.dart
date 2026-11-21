@@ -13,6 +13,7 @@ import 'package:codeorbit/core/widgets/orbit_logo.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
 import 'package:codeorbit/core/widgets/staggered_entrance.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
+import 'package:codeorbit/features/dashboard/domain/streak_calculator.dart';
 import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
 import 'package:codeorbit/features/dashboard/presentation/widgets/count_up_text.dart';
 import 'package:codeorbit/features/dashboard/presentation/widgets/difficulty_breakdown_card.dart';
@@ -20,6 +21,7 @@ import 'package:codeorbit/features/dashboard/presentation/widgets/heatmap_12_wee
 import 'package:codeorbit/features/dashboard/presentation/widgets/weekly_orbit_ring.dart';
 import 'package:codeorbit/features/history/presentation/widgets/activity_list_tile.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
+import 'package:codeorbit/features/settings/presentation/controllers/settings_controller.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -124,7 +126,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 loading: () => const Center(child: OrbitLoader()),
                 error: (err, _) => Center(child: Text('Error: $err')),
                 data: (activities) {
-                  if (activities.isEmpty) {
+                  if (activities.isEmpty && stats.displayTotalSolved == 0) {
                     return EmptyState(
                       title: AppStrings.emptyDashboardTitle,
                       message: AppStrings.emptyDashboardMessage,
@@ -134,6 +136,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     );
                   }
 
+                  final weeklyGoal = ref.watch(weeklyGoalProvider);
                   final currentFilter = ref.watch(platformFilterProvider);
                   final displayedActivities = currentFilter == 'all'
                       ? activities
@@ -158,17 +161,23 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       ),
                       const SizedBox(height: AppSpacing.md16),
 
+                      // Quiet Partial Import Card (WP2 Item 2)
+                      if (stats.isPartialImport) ...[
+                        _buildPartialImportCard(context, stats),
+                        const SizedBox(height: AppSpacing.md16),
+                      ],
+
                       // Platform Filter Chips Bar
                       _buildPlatformFilterChips(currentFilter),
                       const SizedBox(height: AppSpacing.xl24),
 
-                      // 2. Weekly Orbit Ring
+                      // 2. Weekly Orbit Ring (Uses single source of truth from Settings)
                       StaggeredEntrance(
                         index: 1,
                         child: WeeklyOrbitRing(
-                          currentStreak: stats.currentStreak,
+                          currentStreak: stats.displayStreak,
                           solvedThisWeek: stats.solvedThisWeek,
-                          weeklyGoal: 5,
+                          weeklyGoal: weeklyGoal,
                           weekDaySolves: stats.weekDaySolves,
                           size: 210,
                         ),
@@ -195,7 +204,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 icon: Icons.task_alt_rounded,
                                 iconColor: AppColors.success,
                                 label: 'Total Solved',
-                                value: stats.totalSolved,
+                                value: stats.displayTotalSolved,
                                 suffix: '',
                               ),
                             ),
@@ -207,6 +216,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 label: 'Time Spent',
                                 value: stats.totalMinutes,
                                 suffix: 'm',
+                                displayOverride:
+                                    stats.totalMinutes <= 0 ? '—' : null,
                               ),
                             ),
                           ],
@@ -218,10 +229,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       StaggeredEntrance(
                         index: 3,
                         child: DifficultyBreakdownCard(
-                          easyCount: stats.easyCount,
-                          mediumCount: stats.mediumCount,
-                          hardCount: stats.hardCount,
-                          totalSolved: stats.totalSolved,
+                          easyCount: stats.displayEasyCount,
+                          mediumCount: stats.displayMediumCount,
+                          hardCount: stats.displayHardCount,
+                          totalSolved: stats.displayTotalSolved,
                         ),
                       ),
                       const SizedBox(height: AppSpacing.xl28),
@@ -450,6 +461,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     required String label,
     required int value,
     required String suffix,
+    String? displayOverride,
   }) {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md12),
@@ -463,14 +475,23 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         children: [
           Icon(icon, size: 20, color: iconColor),
           const SizedBox(height: AppSpacing.sm8),
-          CountUpText(
-            target: value,
-            suffix: suffix,
-            style: AppTypography.headingMedium.copyWith(
-              color: AppColors.darkTextPrimary,
-              fontWeight: FontWeight.w700,
+          if (displayOverride != null)
+            Text(
+              displayOverride,
+              style: AppTypography.headingMedium.copyWith(
+                color: AppColors.darkTextPrimary,
+                fontWeight: FontWeight.w700,
+              ),
+            )
+          else
+            CountUpText(
+              target: value,
+              suffix: suffix,
+              style: AppTypography.headingMedium.copyWith(
+                color: AppColors.darkTextPrimary,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-          ),
           const SizedBox(height: 2),
           Text(
             label,
@@ -479,6 +500,75 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               fontSize: 10,
             ),
             overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPartialImportCard(BuildContext context, StreakStats stats) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md16),
+      decoration: BoxDecoration(
+        color: AppColors.darkSurface,
+        borderRadius: AppRadii.cardRadius,
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.info_outline_rounded,
+                color: AppColors.primary,
+                size: 20,
+              ),
+              const SizedBox(width: AppSpacing.sm8),
+              Expanded(
+                child: Text(
+                  'Details imported for ${stats.totalSolved} of ${stats.displayTotalSolved}',
+                  style: AppTypography.labelLarge.copyWith(
+                    color: AppColors.darkTextPrimary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'LeetCode public queries provide your total counts, but cap recent items at 20. Complete your history and source code from your GitHub repository.',
+            style: AppTypography.bodySmall.copyWith(
+              color: AppColors.darkTextSecondary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md12),
+          Row(
+            children: [
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  side: const BorderSide(color: AppColors.primary),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: AppRadii.mdBorder,
+                  ),
+                ),
+                icon: const Icon(Icons.folder_zip_outlined, size: 16),
+                label: const Text('Import from GitHub'),
+                onPressed: () => context.push('/settings/github'),
+              ),
+              const SizedBox(width: AppSpacing.sm8),
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.darkTextTertiary,
+                ),
+                onPressed: () => context.push('/accounts'),
+                child: const Text('Accounts'),
+              ),
+            ],
           ),
         ],
       ),

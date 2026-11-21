@@ -214,7 +214,23 @@ class InsightsScreen extends ConsumerWidget {
     }
 
     final maxCount = weekCounts.reduce((a, b) => a > b ? a : b);
-    final maxY = (maxCount > 5 ? maxCount + 2 : 6).toDouble();
+    // Issue 6 fix: compute clean, even ticks (e.g. 0, 2, 4, 6, 8, 10)
+    final double cleanMaxY;
+    final double cleanInterval;
+    if (maxCount <= 6) {
+      cleanMaxY = 6.0;
+      cleanInterval = 2.0; // Ticks: 0, 2, 4, 6
+    } else if (maxCount <= 10) {
+      cleanMaxY = 10.0;
+      cleanInterval = 2.0; // Ticks: 0, 2, 4, 6, 8, 10
+    } else if (maxCount <= 20) {
+      cleanMaxY = ((maxCount + 4) ~/ 5 * 5).toDouble();
+      cleanInterval = 5.0; // Ticks: 0, 5, 10, 15...
+    } else {
+      final step = ((maxCount / 4) / 5).ceil() * 5;
+      cleanMaxY = (step * 4).toDouble();
+      cleanInterval = step.toDouble();
+    }
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md16),
@@ -238,7 +254,7 @@ class InsightsScreen extends ConsumerWidget {
             height: 150,
             child: BarChart(
               BarChartData(
-                maxY: maxY,
+                maxY: cleanMaxY,
                 barTouchData: BarTouchData(enabled: true),
                 titlesData: FlTitlesData(
                   topTitles: const AxisTitles(
@@ -251,7 +267,7 @@ class InsightsScreen extends ConsumerWidget {
                     sideTitles: SideTitles(
                       showTitles: true,
                       reservedSize: 26,
-                      interval: (maxY / 3).ceilToDouble(),
+                      interval: cleanInterval,
                       getTitlesWidget: (val, _) => Text(
                         val.toInt().toString(),
                         style: AppTypography.codeSmall.copyWith(

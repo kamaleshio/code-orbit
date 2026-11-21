@@ -1,0 +1,145 @@
+{
+  "data": {
+    "matchedUser": {
+      "username": "Kamalesh57",
+      "githubUrl": "https://github.com/kamaleshio",
+      "profile": {
+        "realName": "Kamalesh Thirunavukkarasu",
+        "userAvatar": "https://assets.leetcode.com/users/kamalesh-thirunavukkarasu-s/avatar_1782554630.png",
+        "ranking": 3022352
+      },
+      "submitStatsGlobal": {
+        "acSubmissionNum": [
+          {
+            "difficulty": "All",
+            "count": 45,
+            "submissions": 105
+          },
+          {
+            "difficulty": "Easy",
+            "count": 35,
+            "submissions": 84
+          },
+          {
+            "difficulty": "Medium",
+            "count": 9,
+            "submissions": 20
+          },
+          {
+            "difficulty": "Hard",
+            "count": 1,
+            "submissions": 1
+          }
+        ]
+      },
+      "userCalendar": {
+        "streak": 9,
+        "totalActiveDays": 37,
+        "submissionCalendar": "{\"1784937600\": 9, \"1785110400\": 5, \"1785196800\": 9, \"1785974400\": 4, \"1786924800\": 8, \"1787011200\": 7, \"1787097600\": 3, \"1787356800\": 5, \"1789776000\": 5, \"1789862400\": 2, \"1789948800\": 13, \"1790035200\": 1, \"1790208000\": 5, \"1790294400\": 2, \"1790380800\": 2, \"1790553600\": 1, \"1790640000\": 1, \"1790726400\": 1, \"1790812800\": 4, \"1790899200\": 1, \"1790985600\": 2, \"1791072000\": 1, \"1791158400\": 1, \"1791244800\": 1, \"1791417600\": 2, \"1791504000\": 1, \"1791590400\": 1, \"1791676800\": 1, \"1791763200\": 2, \"1791849600\": 3, \"1791936000\": 1, \"1792022400\": 1, \"1792195200\": 1, \"1792454400\": 1, \"1792886400\": 1, \"1793664000\": 2, \"1794873600\": 1}"
+      },
+      "tagProblemCounts": {
+        "advanced": [
+          {
+            "tagName": "Dynamic Programming",
+            "tagSlug": "dynamic-programming",
+            "problemsSolved": 5
+          },
+          {
+            "tagName": "Divide and Conquer",
+            "tagSlug": "divide-and-conquer",
+            "problemsSolved": 4
+          },
+          {
+            "tagName": "Trie",
+            "tagSlug": "trie",
+            "problemsSolved": 1
+          }
+        ],
+        "intermediate": [
+          {
+            "tagName": "Tree",
+            "tagSlug": "tree",
+            "problemsSolved": 2
+          },
+          {
+            "tagName": "Binary Tree",
+            "tagSlug": "binary-tree",
+            "problemsSolved": 2
+          },
+          {
+            "tagName": "Hash Table",
+            "tagSlug": "hash-table",
+            "problemsSolved": 6
+          },
+          {
+            "tagName": "Greedy",
+            "tagSlug": "greedy",
+            "problemsSolved": 5
+          },
+          {
+            "tagName": "Binary Search",
+            "tagSlug": "binary-search",
+            "problemsSolved": 2
+          },
+          {
+            "tagName": "Depth-First Search",
+            "tagSlug": "depth-first-search",
+            "problemsSolved": 1
+          },
+          {
+            "tagName": "Recursion",
+            "tagSlug": "recursion",
+            "problemsSolved": 3
+          },
+          {
+            "tagName": "Bit Manipulation",
+            "tagSlug": "bit-manipulation",
+            "problemsSolved": 4
+          },
+          {
+            "tagName": "Math",
+            "tagSlug": "math",
+            "problemsSolved": 11
+          }
+        ],
+        "fundamental": [
+          {
+            "tagName": "Array",
+            "tagSlug": "array",
+            "problemsSolved": 22
+          },
+          {
+            "tagName": "String",
+            "tagSlug": "string",
+            "problemsSolved": 13
+          },
+          {
+            "tagName": "Simulation",
+            "tagSlug": "simulation",
+            "problemsSolved": 2
+          },
+          {
+            "tagName": "Sorting",
+            "tagSlug": "sorting",
+            "problemsSolved": 6
+          },
+          {
+            "tagName": "Stack",
+            "tagSlug": "stack",
+            "problemsSolved": 2
+          },
+          {
+            "tagName": "Linked List",
+            "tagSlug": "linked-list",
+            "problemsSolved": 4
+          },
+          {
+            "tagName": "Two Pointers",
+            "tagSlug": "two-pointers",
+            "problemsSolved": 12
+          }
+        ]
+      }
+    }
+  }
+}

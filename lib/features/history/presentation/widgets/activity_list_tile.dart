@@ -123,8 +123,9 @@ class ActivityListTile extends StatelessWidget {
                         ),
                       ),
                       const Spacer(),
-                      // Optional Time Spent
-                      if (activity.timeSpentMinutes != null) ...[
+                      // Optional Time Spent (Never show fake 0m)
+                      if (activity.timeSpentMinutes != null &&
+                          activity.timeSpentMinutes! > 0) ...[
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [

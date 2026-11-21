@@ -14,6 +14,12 @@ class ConnectedAccounts extends Table {
   TextColumn get lastErrorCode => text().nullable()();
   TextColumn get lastErrorMessage => text().nullable()();
   IntColumn get importedCount => integer().withDefault(const Constant(0))();
+  IntColumn get platformTotalSolved => integer().nullable()();
+  IntColumn get platformEasyCount => integer().nullable()();
+  IntColumn get platformMediumCount => integer().nullable()();
+  IntColumn get platformHardCount => integer().nullable()();
+  IntColumn get platformStreak => integer().nullable()();
+  IntColumn get platformActiveDays => integer().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
 
