@@ -16,6 +16,7 @@ import 'package:codeorbit/features/integrations/presentation/connected_accounts_
 import 'package:codeorbit/features/integrations/presentation/github_repo_screen.dart';
 import 'package:codeorbit/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:codeorbit/features/settings/presentation/diagnostics_screen.dart';
+import 'package:codeorbit/features/settings/presentation/reminders_screen.dart';
 import 'package:codeorbit/features/settings/presentation/settings_screen.dart';
 import 'package:codeorbit/features/splash/presentation/splash_screen.dart';
 import 'package:codeorbit/features/study_workspace/presentation/study_workspace_screen.dart';
@@ -74,6 +75,12 @@ final GoRouter appRouter = GoRouter(
           ),
         ),
       ],
+    ),
+    GoRoute(
+      parentNavigatorKey: _rootNavigatorKey,
+      path: '/settings/reminders',
+      name: 'reminders',
+      builder: (context, state) => const RemindersScreen(),
     ),
     GoRoute(
       parentNavigatorKey: _rootNavigatorKey,

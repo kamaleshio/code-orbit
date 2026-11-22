@@ -1,0 +1,254 @@
+import 'package:codeorbit/core/services/user_profile_service.dart';
+import 'package:codeorbit/core/theme/app_theme.dart';
+import 'package:codeorbit/features/dashboard/domain/streak_calculator.dart';
+import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
+import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
+import 'package:codeorbit/features/onboarding/presentation/onboarding_screen.dart';
+import 'package:codeorbit/features/settings/presentation/reminders_screen.dart';
+import 'package:codeorbit/features/settings/presentation/settings_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class TestUserProfileNotifier extends UserProfileNotifier {
+  TestUserProfileNotifier(UserProfile initial) {
+    state = initial;
+  }
+}
+
+void main() {
+  group('WP1: UserProfile Domain & Logic Tests', () {
+    test('Validates display name constraints (1 to 30 chars, trimmed)', () {
+      expect(UserProfile.validateName('Kamalesh'), isNull);
+      expect(UserProfile.validateName('A'), isNull);
+      expect(UserProfile.validateName('   '), isNotNull);
+      expect(UserProfile.validateName(''), isNotNull);
+      expect(
+        UserProfile.validateName(
+            'This is a name that exceeds thirty characters in length'),
+        isNotNull,
+      );
+    });
+
+    test('Generates correct initials from various name formats', () {
+      expect(
+        const UserProfile(displayName: 'Kamalesh S').initials,
+        'KS',
+      );
+      expect(
+        const UserProfile(displayName: 'Kamalesh').initials,
+        'K',
+      );
+      expect(
+        const UserProfile(displayName: 'John Robert Doe').initials,
+        'JD',
+      );
+      expect(
+        const UserProfile(displayName: '').initials,
+        'CO',
+      );
+      expect(
+        const UserProfile(displayName: '   ').initials,
+        'CO',
+      );
+    });
+
+    test('Produces human greetings by time of day with display name', () {
+      const user = UserProfile(displayName: 'Kamalesh');
+
+      expect(user.greetingForHour(6), 'Good morning, Kamalesh');
+      expect(user.greetingForHour(11), 'Good morning, Kamalesh');
+      expect(user.greetingForHour(12), 'Good afternoon, Kamalesh');
+      expect(user.greetingForHour(16), 'Good afternoon, Kamalesh');
+      expect(user.greetingForHour(17), 'Good evening, Kamalesh');
+      expect(user.greetingForHour(21), 'Good evening, Kamalesh');
+      expect(user.greetingForHour(22), 'Good night, Kamalesh');
+      expect(user.greetingForHour(3), 'Good night, Kamalesh');
+    });
+
+    test('Produces fallback greetings when display name is empty', () {
+      const anonymous = UserProfile(displayName: '');
+
+      expect(anonymous.greetingForHour(8), 'Good morning');
+      expect(anonymous.greetingForHour(14), 'Good afternoon');
+      expect(anonymous.greetingForHour(18), 'Good evening');
+      expect(anonymous.greetingForHour(23), 'Good night');
+    });
+
+    test(
+        'UserProfileNotifier correctly updates fields and clamps weekly goal (1-14)',
+        () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final notifier = container.read(userProfileProvider.notifier);
+
+      notifier.saveDisplayName('  Dev Explorer  ');
+      expect(container.read(userProfileProvider).displayName, 'Dev Explorer');
+
+      // Weekly goal clamping
+      notifier.setWeeklyGoal(5);
+      expect(container.read(userProfileProvider).weeklyGoal, 5);
+
+      notifier.setWeeklyGoal(0);
+      expect(container.read(userProfileProvider).weeklyGoal, 1);
+
+      notifier.setWeeklyGoal(14);
+      expect(container.read(userProfileProvider).weeklyGoal, 14);
+
+      notifier.setWeeklyGoal(20);
+      expect(container.read(userProfileProvider).weeklyGoal, 14);
+
+      // Ring style
+      notifier.setRingStyle('aurora');
+      expect(container.read(userProfileProvider).ringStyle, 'aurora');
+
+      // Theme mode
+      notifier.setThemeMode('light');
+      expect(container.read(userProfileProvider).themeMode, 'light');
+
+      // Banner dismissal
+      expect(
+          container.read(userProfileProvider).profileBannerDismissed, isFalse);
+      notifier.dismissProfileBanner();
+      expect(
+          container.read(userProfileProvider).profileBannerDismissed, isTrue);
+
+      // Replay onboarding reset
+      notifier.resetOnboarding();
+      expect(container.read(userProfileProvider).onboardingStep, 0);
+      expect(container.read(userProfileProvider).onboardingCompleted, isFalse);
+    });
+  });
+
+  group('WP11: RemindersScreen Widget Tests', () {
+    testWidgets(
+        'Renders Reminders screen with time, timezone, and permissions guidance',
+        (tester) async {
+      tester.view.physicalSize = const Size(412, 1800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const RemindersScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Practice Reminders'), findsOneWidget);
+      expect(find.text('Daily Practice Reminder'), findsOneWidget);
+      expect(find.text('Permission Status'), findsOneWidget);
+      expect(find.text('Battery & Delivery Reliability'), findsOneWidget);
+      expect(find.text('Send Test Notification'), findsOneWidget);
+    });
+  });
+
+  group('WP3: SettingsScreen Redesign (Apple-Style Grouped Lists) Tests', () {
+    testWidgets(
+        'Renders Apple-style grouped sections and initials profile card',
+        (tester) async {
+      tester.view.physicalSize = const Size(412, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            userProfileProvider.overrideWith((ref) => TestUserProfileNotifier(
+                  const UserProfile(
+                    displayName: 'Kamalesh',
+                    weeklyGoal: 3,
+                  ),
+                )),
+            connectedAccountsStreamProvider
+                .overrideWith((ref) => Stream.value([])),
+            dashboardStatsProvider.overrideWith((ref) => const StreakStats(
+                  currentStreak: 5,
+                  bestStreak: 9,
+                  totalSolved: 45,
+                  totalMinutes: 120,
+                  easyCount: 35,
+                  mediumCount: 9,
+                  hardCount: 1,
+                  solvedToday: true,
+                  solvedThisWeek: 3,
+                  datesWithSolves: <String>{},
+                  weekDaySolves: [false, true, true, false, true, false, false],
+                )),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const SettingsScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Profile Header card
+      expect(find.text('Kamalesh'), findsOneWidget);
+      expect(find.text('K'), findsOneWidget); // Initials
+      expect(find.textContaining('5d streak · 45 solved'), findsOneWidget);
+
+      // Section titles
+      expect(find.text('Practice'), findsOneWidget);
+      expect(find.text('Accounts & Sync'), findsOneWidget);
+      expect(find.text('Appearance & Feedback'), findsOneWidget);
+      expect(find.text('Data & Storage'), findsOneWidget);
+      expect(find.text('About'), findsOneWidget);
+
+      // Practice elements
+      expect(find.text('Weekly Goal'), findsOneWidget);
+      expect(find.text('Daily Reminders'), findsOneWidget);
+
+      // Appearance elements
+      expect(find.text('Theme'), findsOneWidget);
+      expect(find.text('Orbit Ring Style'), findsOneWidget);
+      expect(find.text('Reduce Motion'), findsOneWidget);
+      expect(find.text('Haptic Feedback'), findsOneWidget);
+
+      // Data elements
+      expect(find.text('Export Practice History'), findsOneWidget);
+      expect(find.text('App Health & Diagnostics'), findsOneWidget);
+      expect(find.text('Disconnect All Accounts'), findsOneWidget);
+
+      // About elements
+      expect(find.text('Privacy Policy'), findsOneWidget);
+      expect(find.text('Replay Setup'), findsOneWidget);
+    });
+  });
+
+  group('WP1: OnboardingScreen Multi-Step Flow Tests', () {
+    testWidgets(
+        'Step A presents validated name, goal stepper, reminder picker, and ring style',
+        (tester) async {
+      tester.view.physicalSize = const Size(412, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const OnboardingScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Header and step progress
+      expect(find.text('Welcome to Code Orbit'), findsOneWidget);
+      expect(find.text('Step 1 of 3'), findsOneWidget);
+
+      // Step A inputs
+      expect(find.text('Your Name or Handle'), findsOneWidget);
+      expect(find.text('Weekly Practice Target'), findsOneWidget);
+      expect(find.text('Daily Focus Hour'), findsOneWidget);
+      expect(find.text('Orbit Ring Style'), findsOneWidget);
+      expect(find.text('Continue to Accounts'), findsOneWidget);
+    });
+  });
+}

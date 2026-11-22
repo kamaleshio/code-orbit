@@ -177,6 +177,36 @@ class NotificationService {
     return scheduledDate;
   }
 
+  Future<void> showInstantNotification({
+    int id = 1,
+    required String title,
+    required String body,
+  }) async {
+    await circuitBreaker.execute(() async {
+      if (!_isInitialized) await initialize();
+      await AsyncTimeout.run(
+        action: () => _notificationsPlugin.show(
+          id,
+          title,
+          body,
+          const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'daily_orbit_reminder',
+              'Daily Practice Reminders',
+              channelDescription:
+                  'Notifications reminding you to practice coding problems daily',
+              importance: Importance.high,
+              priority: Priority.high,
+            ),
+            iOS: DarwinNotificationDetails(),
+          ),
+        ),
+        timeout: AsyncTimeout.notificationTimeout,
+        operationName: 'showInstantNotification',
+      );
+    });
+  }
+
   Future<void> cancelAll() async {
     await circuitBreaker.execute(() async {
       await AsyncTimeout.run(

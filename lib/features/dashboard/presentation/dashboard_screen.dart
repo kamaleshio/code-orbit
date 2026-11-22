@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:codeorbit/core/constants/app_strings.dart';
+import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
@@ -61,6 +62,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   Widget build(BuildContext context) {
     final activitiesAsync = ref.watch(allActivitiesStreamProvider);
     final stats = ref.watch(dashboardStatsProvider);
+    final userProfile = ref.watch(userProfileProvider);
 
     _checkMilestones(stats.currentStreak, stats.solvedToday);
 
@@ -86,6 +88,32 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ],
         ),
         actions: [
+          if (userProfile.displayName.isNotEmpty) ...[
+            GestureDetector(
+              onTap: () => context.push('/settings'),
+              child: Container(
+                width: 32,
+                height: 32,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppColors.primary.withValues(alpha: 0.5),
+                  ),
+                ),
+                child: Text(
+                  userProfile.initials,
+                  style: AppTypography.labelSmall.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs4),
+          ],
           IconButton(
             icon: const Icon(Icons.settings_outlined),
             tooltip: 'Settings',
@@ -160,6 +188,39 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       vertical: AppSpacing.md16,
                     ),
                     children: [
+                      // Greeting Header
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.md16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              userProfile.greeting,
+                              style: AppTypography.headingMedium.copyWith(
+                                color: AppColors.darkTextPrimary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              stats.solvedToday
+                                  ? 'Orbit maintained today · Goal ${stats.solvedThisWeek}/$weeklyGoal this week'
+                                  : 'Stay in orbit · Goal ${stats.solvedThisWeek}/$weeklyGoal this week',
+                              style: AppTypography.bodySmall.copyWith(
+                                color: AppColors.darkTextSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // Dismissible "Finish your profile" banner for existing installs
+                      if (userProfile.displayName.isEmpty &&
+                          !userProfile.profileBannerDismissed) ...[
+                        _buildFinishProfileCard(context),
+                        const SizedBox(height: AppSpacing.md16),
+                      ],
+
                       // 1. Daily Orbit Status Banner
                       StaggeredEntrance(
                         index: 0,
@@ -295,6 +356,85 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildFinishProfileCard(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md16),
+      decoration: BoxDecoration(
+        color: AppColors.darkSurface,
+        borderRadius: AppRadii.cardRadius,
+        border: Border.all(
+          color: AppColors.primary.withValues(alpha: 0.3),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.sm8),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.15),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.account_circle_outlined,
+              color: AppColors.primary,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Finish your profile',
+                  style: AppTypography.labelLarge.copyWith(
+                    color: AppColors.darkTextPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Add your name and accounts for personalized greetings and stats.',
+                  style: AppTypography.bodySmall.copyWith(
+                    color: AppColors.darkTextSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm8),
+                OutlinedButton(
+                  onPressed: () => context.push('/onboarding'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    side: const BorderSide(color: AppColors.primary),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md12,
+                      vertical: AppSpacing.xs4,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: const Text('Complete setup'),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            icon: const Icon(
+              Icons.close_rounded,
+              size: 20,
+              color: AppColors.darkTextSecondary,
+            ),
+            tooltip: 'Dismiss',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            onPressed: () {
+              ref.read(userProfileProvider.notifier).dismissProfileBanner();
+            },
+          ),
+        ],
       ),
     );
   }

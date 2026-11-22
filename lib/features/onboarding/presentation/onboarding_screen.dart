@@ -1,77 +1,255 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:codeorbit/core/services/notification_service.dart';
+import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
+import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
+import 'package:codeorbit/core/widgets/app_card.dart';
+import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
-import 'package:codeorbit/features/onboarding/presentation/widgets/onboarding_illustrations.dart';
+import 'package:codeorbit/features/integrations/data/codeforces/codeforces_client.dart';
+import 'package:codeorbit/features/integrations/data/leetcode/leetcode_public_client.dart';
+import 'package:codeorbit/features/integrations/domain/platform_provider.dart';
+import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
+import 'package:codeorbit/features/settings/presentation/controllers/settings_controller.dart';
 
-class OnboardingScreen extends StatefulWidget {
+class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
 
   @override
-  State<OnboardingScreen> createState() => _OnboardingScreenState();
+  ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen>
-    with SingleTickerProviderStateMixin {
-  final PageController _pageController = PageController();
-  late final AnimationController _animController;
-  int _currentPage = 0;
-  bool _notificationsRequested = false;
+class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
+  late final PageController _pageController;
+  int _currentStep = 0;
+
+  // Step A controllers
+  final _nameController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  int _weeklyGoal = 3;
+  TimeOfDay _reminderTime = const TimeOfDay(hour: 20, minute: 0);
+  String _orbitRingStyle = 'classic';
+  bool _notificationGranted = false;
+
+  // Step B controllers
+  final _leetCodeController = TextEditingController();
+  bool _verifyingLeetCode = false;
+  PlatformUserStats? _leetCodePreview;
+  String? _leetCodeError;
+  bool _leetCodeConnected = false;
+
+  final _codeforcesController = TextEditingController();
+  bool _verifyingCodeforces = false;
+  PlatformUserStats? _codeforcesPreview;
+  String? _codeforcesError;
+  bool _codeforcesConnected = false;
+
+  final _leetCodeClient = LeetCodePublicClient();
+  final _codeforcesClient = CodeforcesClient();
 
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 8),
-    )..repeat();
+    final profile = ref.read(userProfileProvider);
+    _currentStep = profile.onboardingStep.clamp(0, 2);
+    _pageController = PageController(initialPage: _currentStep);
+
+    _nameController.text = profile.displayName;
+    _weeklyGoal = profile.weeklyGoal;
+    _reminderTime = TimeOfDay(
+      hour: profile.reminderHour,
+      minute: profile.reminderMinute,
+    );
+    _orbitRingStyle = profile.orbitRingStyle;
   }
 
   @override
   void dispose() {
     _pageController.dispose();
-    _animController.dispose();
+    _nameController.dispose();
+    _leetCodeController.dispose();
+    _codeforcesController.dispose();
     super.dispose();
   }
 
-  Future<void> _completeOnboarding() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('has_seen_onboarding', true);
-    } catch (_) {}
+  void _goToStep(int step) {
+    if (step < 0 || step > 2) return;
+    setState(() => _currentStep = step);
+    ref.read(userProfileProvider.notifier).saveOnboardingStep(step);
+    _pageController.animateToPage(
+      step,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOutCubic,
+    );
+  }
+
+  Future<void> _finishOnboarding() async {
+    // Save Step A profile details
+    final profileNotifier = ref.read(userProfileProvider.notifier);
+    if (_nameController.text.trim().isNotEmpty) {
+      await profileNotifier.updateDisplayName(_nameController.text.trim());
+    }
+    await profileNotifier.updateWeeklyGoal(_weeklyGoal);
+    await ref.read(weeklyGoalProvider.notifier).setGoal(_weeklyGoal);
+    await profileNotifier.updateOrbitRingStyle(_orbitRingStyle);
+    await profileNotifier.updateReminderTime(
+        _reminderTime.hour, _reminderTime.minute);
+    await profileNotifier.completeOnboarding();
 
     if (mounted) {
       context.go('/dashboard');
     }
   }
 
-  Future<void> _requestNotificationPermission() async {
-    final flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
-    final androidImpl =
-        flutterLocalNotificationsPlugin.resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
-    if (androidImpl != null) {
-      await androidImpl.requestNotificationsPermission();
+  // --- Step A Actions ---
+  Future<void> _pickReminderTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _reminderTime,
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.dark(
+              primary: AppColors.primary,
+              onPrimary: AppColors.black,
+              surface: AppColors.darkSurface,
+              onSurface: AppColors.darkTextPrimary,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked != null) {
+      setState(() => _reminderTime = picked);
+      // Explain and ask notification permission at the moment it is configured
+      final notifService = ref.read(notificationServiceProvider);
+      final granted = await notifService.requestPermission();
+      setState(() => _notificationGranted = granted);
+      if (mounted && granted) {
+        AppSnackbar.showSuccess(context,
+            'Daily reminder set for ${_formatTime(picked.hour, picked.minute)}');
+      }
     }
-    setState(() {
-      _notificationsRequested = true;
-    });
   }
 
-  void _onNextPressed() {
-    if (_currentPage < 2) {
-      _pageController.nextPage(
-        duration: const Duration(milliseconds: 350),
-        curve: Curves.easeInOutCubic,
-      );
-    } else {
-      _completeOnboarding();
+  String _formatTime(int hour, int minute) {
+    final period = hour >= 12 ? 'PM' : 'AM';
+    final displayHour = hour == 0 ? 12 : (hour > 12 ? hour - 12 : hour);
+    final displayMin = minute.toString().padLeft(2, '0');
+    return '$displayHour:$displayMin $period';
+  }
+
+  void _submitStepA() {
+    if (_formKey.currentState?.validate() ?? false) {
+      _goToStep(1);
+    }
+  }
+
+  // --- Step B Actions ---
+  Future<void> _verifyLeetCode() async {
+    final username = _leetCodeController.text.trim();
+    if (username.isEmpty) return;
+
+    setState(() {
+      _verifyingLeetCode = true;
+      _leetCodeError = null;
+      _leetCodePreview = null;
+    });
+
+    try {
+      final stats = await _leetCodeClient.fetchUserStats(username);
+      if (mounted) {
+        setState(() {
+          _leetCodePreview = stats;
+          _verifyingLeetCode = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _leetCodeError = 'User not found or platform unreachable';
+          _verifyingLeetCode = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _connectLeetCode() async {
+    final username = _leetCodeController.text.trim();
+    if (username.isEmpty) return;
+
+    final engine = ref.read(syncEngineProvider);
+    final res = await engine.connectAndInitialImport(
+      platform: 'leetcode',
+      username: username,
+      mode: 'public',
+    );
+
+    if (mounted) {
+      if (res.success) {
+        setState(() => _leetCodeConnected = true);
+        AppSnackbar.showSuccess(context,
+            'Connected @$username with ${res.importedCount} solves imported.');
+      } else {
+        AppSnackbar.showError(context, res.error ?? 'Connection failed');
+      }
+    }
+  }
+
+  Future<void> _verifyCodeforces() async {
+    final handle = _codeforcesController.text.trim();
+    if (handle.isEmpty) return;
+
+    setState(() {
+      _verifyingCodeforces = true;
+      _codeforcesError = null;
+      _codeforcesPreview = null;
+    });
+
+    try {
+      final stats = await _codeforcesClient.fetchUserStats(handle);
+      if (mounted) {
+        setState(() {
+          _codeforcesPreview = stats;
+          _verifyingCodeforces = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _codeforcesError = 'Handle not found or platform unreachable';
+          _verifyingCodeforces = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _connectCodeforces() async {
+    final handle = _codeforcesController.text.trim();
+    if (handle.isEmpty) return;
+
+    final engine = ref.read(syncEngineProvider);
+    final res = await engine.connectAndInitialImport(
+      platform: 'codeforces',
+      username: handle,
+      mode: 'public',
+    );
+
+    if (mounted) {
+      if (res.success) {
+        setState(() => _codeforcesConnected = true);
+        AppSnackbar.showSuccess(context, 'Connected @$handle successfully.');
+      } else {
+        AppSnackbar.showError(context, res.error ?? 'Connection failed');
+      }
     }
   }
 
@@ -83,17 +261,24 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         child: ResponsiveContainer(
           child: Column(
             children: [
-              // Top Bar with Skip Button
+              // Top Navigation Header
               Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.lg24,
+                  horizontal: AppSpacing.pageMargin,
                   vertical: AppSpacing.sm8,
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const SizedBox(width: 48),
-                    // Orbit mini brand pill
+                    if (_currentStep > 0)
+                      IconButton(
+                        icon: const Icon(Icons.arrow_back_rounded),
+                        onPressed: () => _goToStep(_currentStep - 1),
+                        tooltip: 'Back',
+                      )
+                    else
+                      const SizedBox(width: 48),
+                    // Step Badge
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.md12,
@@ -102,12 +287,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       decoration: BoxDecoration(
                         color: AppColors.darkSurfaceHigh,
                         borderRadius: AppRadii.pillRadius,
-                        border: Border.all(
-                          color: AppColors.darkBorderSubtle,
-                        ),
+                        border: Border.all(color: AppColors.darkBorderSubtle),
                       ),
                       child: Text(
-                        'Step ${_currentPage + 1} of 3',
+                        'Step ${_currentStep + 1} of 3',
                         style: AppTypography.labelMedium.copyWith(
                           color: AppColors.primary,
                           fontWeight: FontWeight.w600,
@@ -115,20 +298,12 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       ),
                     ),
                     // Skip button
-                    AnimatedOpacity(
-                      opacity: _currentPage < 2 ? 1.0 : 0.0,
-                      duration: const Duration(milliseconds: 200),
-                      child: TextButton(
-                        onPressed:
-                            _currentPage < 2 ? _completeOnboarding : null,
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColors.darkTextSecondary,
-                        ),
-                        child: Text(
-                          'Skip',
-                          style: AppTypography.labelMedium.copyWith(
-                            color: AppColors.darkTextSecondary,
-                          ),
+                    TextButton(
+                      onPressed: _finishOnboarding,
+                      child: Text(
+                        'Skip for now',
+                        style: AppTypography.labelMedium.copyWith(
+                          color: AppColors.darkTextSecondary,
                         ),
                       ),
                     ),
@@ -136,95 +311,15 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 ),
               ),
 
-              // PageView Content
+              // Page Content
               Expanded(
-                child: AnimatedBuilder(
-                  animation: _animController,
-                  builder: (context, child) {
-                    return PageView(
-                      controller: _pageController,
-                      onPageChanged: (index) {
-                        setState(() {
-                          _currentPage = index;
-                        });
-                      },
-                      children: [
-                        _buildPage(
-                          illustration: OnboardingOrbitSatellitesIllustration(
-                            animationValue: _animController.value,
-                          ),
-                          title: 'Log Every Orbit',
-                          subtitle:
-                              'One unified place for LeetCode, HackerRank, Codeforces, and personal problems. Track topics, difficulties, and time spent without tab overload.',
-                        ),
-                        _buildPage(
-                          illustration: OnboardingStreakRingsIllustration(
-                            animationValue: _animController.value,
-                          ),
-                          title: 'Stay in Orbit',
-                          subtitle:
-                              'Build an unbreakable habit. Watch your weekly orbit ring fill with each day of practice, and unlock streak milestones from 3 to 30 days.',
-                        ),
-                        _buildPage(
-                          illustration: OnboardingReminderIllustration(
-                            animationValue: _animController.value,
-                          ),
-                          title: 'Never Miss a Day',
-                          subtitle:
-                              'Set a gentle daily reminder at your peak focus hour. A single ping keeps your momentum alive and your orbit unbroken.',
-                          extraContent: _buildNotificationPrompt(),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-
-              // Bottom Indicator & Morphing Action Button
-              Padding(
-                padding: AppSpacing.pagePadding,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+                child: PageView(
+                  controller: _pageController,
+                  physics: const NeverScrollableScrollPhysics(),
                   children: [
-                    // Animated Page Indicator
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: List.generate(3, (index) {
-                        final isSelected = index == _currentPage;
-                        return AnimatedContainer(
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeOutCubic,
-                          margin: const EdgeInsets.symmetric(horizontal: 4),
-                          width: isSelected ? 28 : 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? AppColors.primary
-                                : AppColors.darkBorderSubtle,
-                            borderRadius: AppRadii.pillRadius,
-                          ),
-                        );
-                      }),
-                    ),
-                    const SizedBox(height: AppSpacing.lg24),
-                    // Morphing Action Button
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 250),
-                      child: _currentPage == 2
-                          ? AppButton(
-                              key: const ValueKey('finish_btn'),
-                              text: 'Launch Code Orbit',
-                              icon: Icons.rocket_launch_rounded,
-                              onPressed: _completeOnboarding,
-                            )
-                          : AppButton(
-                              key: const ValueKey('next_btn'),
-                              text: 'Continue',
-                              icon: Icons.arrow_forward_rounded,
-                              onPressed: _onNextPressed,
-                            ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm8),
+                    _buildStepAAboutYou(),
+                    _buildStepBAccounts(),
+                    _buildStepCCloudSync(),
                   ],
                 ),
               ),
@@ -235,118 +330,665 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     );
   }
 
-  Widget _buildPage({
-    required Widget illustration,
-    required String title,
-    required String subtitle,
-    Widget? extraContent,
-  }) {
+  // ==========================================
+  // STEP A: ABOUT YOU
+  // ==========================================
+  Widget _buildStepAAboutYou() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg24),
+      padding: const EdgeInsets.all(AppSpacing.pageMargin),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Welcome to Code Orbit',
+              style: AppTypography.headingLarge.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Set up your practice space. All details are kept offline on your device.',
+              style: AppTypography.bodyMedium.copyWith(
+                color: AppColors.darkTextSecondary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xl24),
+
+            // Display Name
+            Text(
+              'Your Name or Handle',
+              style: AppTypography.labelLarge.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            TextFormField(
+              controller: _nameController,
+              decoration: const InputDecoration(
+                hintText: 'e.g. Kamalesh',
+                prefixIcon: Icon(Icons.person_outline_rounded),
+                helperText: 'Shows in your daily greetings and profile header.',
+              ),
+              validator: UserProfile.validateDisplayName,
+              maxLength: 30,
+            ),
+            const SizedBox(height: AppSpacing.lg20),
+
+            // Weekly Practice Goal Stepper (1 to 14, default 3)
+            Text(
+              'Weekly Practice Target',
+              style: AppTypography.labelLarge.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'How many problems complete your weekly orbit ring.',
+              style: AppTypography.bodySmall.copyWith(
+                color: AppColors.darkTextSecondary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm8),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md16,
+                vertical: AppSpacing.sm8,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.darkSurface,
+                borderRadius: AppRadii.cardRadius,
+                border: Border.all(color: AppColors.darkBorderSubtle),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.remove_circle_outline_rounded),
+                    color: _weeklyGoal > 1
+                        ? AppColors.primary
+                        : AppColors.darkTextTertiary,
+                    onPressed: _weeklyGoal > 1
+                        ? () {
+                            setState(() => _weeklyGoal--);
+                            Haptics.selectionClick();
+                          }
+                        : null,
+                  ),
+                  Column(
+                    children: [
+                      Text(
+                        '$_weeklyGoal',
+                        style: AppTypography.displayLarge.copyWith(
+                          fontSize: 28,
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        _weeklyGoal == 1 ? 'problem / week' : 'problems / week',
+                        style: AppTypography.bodySmall.copyWith(
+                          color: AppColors.darkTextSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.add_circle_outline_rounded),
+                    color: _weeklyGoal < 14
+                        ? AppColors.primary
+                        : AppColors.darkTextTertiary,
+                    onPressed: _weeklyGoal < 14
+                        ? () {
+                            setState(() => _weeklyGoal++);
+                            Haptics.selectionClick();
+                          }
+                        : null,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xl24),
+
+            // Daily Reminder Time
+            Text(
+              'Daily Focus Hour',
+              style: AppTypography.labelLarge.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Code Orbit sends a single, gentle ping to protect your streak momentum.',
+              style: AppTypography.bodySmall.copyWith(
+                color: AppColors.darkTextSecondary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm8),
+            InkWell(
+              onTap: _pickReminderTime,
+              borderRadius: AppRadii.cardRadius,
+              child: AppCard(
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(AppSpacing.sm8),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.15),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.alarm_rounded,
+                        color: AppColors.primary,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _formatTime(
+                                _reminderTime.hour, _reminderTime.minute),
+                            style: AppTypography.labelLarge.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          Text(
+                            _notificationGranted
+                                ? 'Notification permissions granted'
+                                : 'Tap to change time & enable reminders',
+                            style: AppTypography.bodySmall.copyWith(
+                              color: AppColors.darkTextSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right_rounded,
+                        color: AppColors.darkTextTertiary),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xl24),
+
+            // Cosmetic Orbit Ring Style
+            Text(
+              'Orbit Ring Style',
+              style: AppTypography.labelLarge.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm8),
+            Row(
+              children: [
+                _buildRingStyleOption('classic', 'Classic', 'Solar Gold'),
+                const SizedBox(width: AppSpacing.sm8),
+                _buildRingStyleOption('cosmic', 'Cosmic', 'Cyan Aurora'),
+                const SizedBox(width: AppSpacing.sm8),
+                _buildRingStyleOption('minimal', 'Minimal', 'Mono Line'),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xl32),
+
+            // Continue Button
+            AppButton(
+              text: 'Continue to Accounts',
+              onPressed: _submitStepA,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRingStyleOption(String id, String title, String subtitle) {
+    final isSelected = _orbitRingStyle == id;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () {
+          setState(() => _orbitRingStyle = id);
+          Haptics.selectionClick();
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? AppColors.primary.withValues(alpha: 0.12)
+                : AppColors.darkSurface,
+            borderRadius: AppRadii.cardRadius,
+            border: Border.all(
+              color:
+                  isSelected ? AppColors.primary : AppColors.darkBorderSubtle,
+              width: isSelected ? 2 : 1,
+            ),
+          ),
+          child: Column(
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: isSelected
+                        ? AppColors.primary
+                        : AppColors.darkTextTertiary,
+                    width: id == 'minimal' ? 1.5 : 3,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                title,
+                style: AppTypography.labelMedium.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: isSelected
+                      ? AppColors.primary
+                      : AppColors.darkTextPrimary,
+                ),
+              ),
+              Text(
+                subtitle,
+                style: AppTypography.bodySmall.copyWith(
+                  fontSize: 10,
+                  color: AppColors.darkTextTertiary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ==========================================
+  // STEP B: ADD YOUR ACCOUNTS
+  // ==========================================
+  Widget _buildStepBAccounts() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(AppSpacing.pageMargin),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: AppSpacing.lg24),
-          illustration,
-          const SizedBox(height: AppSpacing.xl32),
           Text(
-            title,
-            textAlign: TextAlign.center,
-            style: AppTypography.displayMedium.copyWith(
-              color: AppColors.darkTextPrimary,
+            'Connect Your Practice',
+            style: AppTypography.headingLarge.copyWith(
               fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: AppSpacing.md12),
+          const SizedBox(height: 6),
           Text(
-            subtitle,
-            textAlign: TextAlign.center,
-            style: AppTypography.bodyLarge.copyWith(
+            'Link public usernames for live statistics, streaks, and problem history.',
+            style: AppTypography.bodyMedium.copyWith(
               color: AppColors.darkTextSecondary,
-              height: 1.5,
             ),
           ),
-          if (extraContent != null) ...[
-            const SizedBox(height: AppSpacing.lg24),
-            extraContent,
-          ],
-          const SizedBox(height: AppSpacing.lg24),
+          const SizedBox(height: AppSpacing.xl24),
+
+          // LeetCode Card with Live Preview
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: const BoxDecoration(
+                        color: AppColors.leetCode,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm8),
+                    Text(
+                      'LeetCode',
+                      style: AppTypography.labelLarge.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Spacer(),
+                    if (_leetCodeConnected)
+                      const Chip(
+                        label: Text('Connected'),
+                        backgroundColor: AppColors.success,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _leetCodeController,
+                        decoration: const InputDecoration(
+                          hintText: 'Username (e.g. kamalesh57)',
+                          contentPadding: EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm8),
+                    OutlinedButton(
+                      onPressed: _verifyingLeetCode ? null : _verifyLeetCode,
+                      child: _verifyingLeetCode
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Verify'),
+                    ),
+                  ],
+                ),
+                if (_leetCodeError != null) ...[
+                  const SizedBox(height: 6),
+                  Text(_leetCodeError!,
+                      style: AppTypography.bodySmall
+                          .copyWith(color: AppColors.error)),
+                ],
+                if (_leetCodePreview != null) ...[
+                  const SizedBox(height: AppSpacing.md12),
+                  Container(
+                    padding: const EdgeInsets.all(AppSpacing.md12),
+                    decoration: BoxDecoration(
+                      color: AppColors.darkSurfaceHigh,
+                      borderRadius: AppRadii.mdBorder,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        _buildStatPreviewCol(
+                            'Total',
+                            '${_leetCodePreview!.totalSolved}',
+                            AppColors.primary),
+                        _buildStatPreviewCol('Easy',
+                            '${_leetCodePreview!.easySolved}', AppColors.easy),
+                        _buildStatPreviewCol(
+                            'Medium',
+                            '${_leetCodePreview!.mediumSolved}',
+                            AppColors.medium),
+                        _buildStatPreviewCol('Hard',
+                            '${_leetCodePreview!.hardSolved}', AppColors.hard),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm8),
+                  if (!_leetCodeConnected)
+                    AppButton(
+                      text: 'Connect @${_leetCodePreview!.username}',
+                      onPressed: _connectLeetCode,
+                    ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md16),
+
+          // Codeforces Card with Live Preview
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: const BoxDecoration(
+                        color: AppColors.codeforces,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm8),
+                    Text(
+                      'Codeforces',
+                      style: AppTypography.labelLarge.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Spacer(),
+                    if (_codeforcesConnected)
+                      const Chip(
+                        label: Text('Connected'),
+                        backgroundColor: AppColors.success,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _codeforcesController,
+                        decoration: const InputDecoration(
+                          hintText: 'Handle (e.g. tourist)',
+                          contentPadding: EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm8),
+                    OutlinedButton(
+                      onPressed:
+                          _verifyingCodeforces ? null : _verifyCodeforces,
+                      child: _verifyingCodeforces
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Verify'),
+                    ),
+                  ],
+                ),
+                if (_codeforcesError != null) ...[
+                  const SizedBox(height: 6),
+                  Text(_codeforcesError!,
+                      style: AppTypography.bodySmall
+                          .copyWith(color: AppColors.error)),
+                ],
+                if (_codeforcesPreview != null) ...[
+                  const SizedBox(height: AppSpacing.md12),
+                  Container(
+                    padding: const EdgeInsets.all(AppSpacing.md12),
+                    decoration: BoxDecoration(
+                      color: AppColors.darkSurfaceHigh,
+                      borderRadius: AppRadii.mdBorder,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        _buildStatPreviewCol('Handle',
+                            _codeforcesPreview!.username, AppColors.codeforces),
+                        _buildStatPreviewCol(
+                            'Rating',
+                            '${_codeforcesPreview!.rating ?? 'Unrated'}',
+                            AppColors.primary),
+                        _buildStatPreviewCol(
+                            'Rank',
+                            _codeforcesPreview!.rank ?? 'Practice',
+                            AppColors.darkTextPrimary),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm8),
+                  if (!_codeforcesConnected)
+                    AppButton(
+                      text: 'Connect @${_codeforcesPreview!.username}',
+                      onPressed: _connectCodeforces,
+                    ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md16),
+
+          // GitHub Device Flow & Repository Import Action
+          AppCard(
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.folder_zip_outlined,
+                  color: AppColors.primary, size: 24),
+              title: Text(
+                'Import from GitHub Repository',
+                style: AppTypography.labelLarge
+                    .copyWith(fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(
+                'Sync solutions, markdown notes, and commit dates from your LeetHub repo.',
+                style: AppTypography.bodySmall
+                    .copyWith(color: AppColors.darkTextSecondary),
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded,
+                  color: AppColors.darkTextTertiary),
+              onTap: () => context.push('/settings/github-repo'),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xl32),
+
+          // Continue Button
+          AppButton(
+            text: 'Continue to Cloud Sync',
+            onPressed: () => _goToStep(2),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildNotificationPrompt() {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md16),
-      decoration: BoxDecoration(
-        color: AppColors.darkSurface,
-        borderRadius: AppRadii.cardRadius,
-        border: Border.all(
-          color: AppColors.darkBorderSubtle,
+  Widget _buildStatPreviewCol(String label, String value, Color color) {
+    return Column(
+      children: [
+        Text(
+          value,
+          style: AppTypography.labelLarge.copyWith(
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
         ),
-      ),
-      child: Row(
+        Text(
+          label,
+          style: AppTypography.bodySmall.copyWith(
+            color: AppColors.darkTextTertiary,
+            fontSize: 11,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ==========================================
+  // STEP C: CLOUD SYNC (OPTIONAL)
+  // ==========================================
+  Widget _buildStepCCloudSync() {
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.pageMargin),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.sm8),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.15),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.notifications_active_outlined,
-              color: AppColors.primary,
-              size: 20,
+          Row(
+            children: [
+              Text(
+                'Multi-Device Sync',
+                style: AppTypography.headingLarge.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.darkSurfaceHigh,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  'Optional',
+                  style: AppTypography.codeSmall.copyWith(
+                    color: AppColors.darkTextTertiary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Your practice activity, streak milestones, and custom notes are backed up securely. Tokens and secrets never leave your device.',
+            style: AppTypography.bodyMedium.copyWith(
+              color: AppColors.darkTextSecondary,
+              height: 1.4,
             ),
           ),
-          const SizedBox(width: AppSpacing.md12),
-          Expanded(
+          const SizedBox(height: AppSpacing.xl24),
+
+          // Cloud Account Preview Card
+          AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Daily reminder alerts',
-                  style: AppTypography.labelLarge.copyWith(
-                    color: AppColors.darkTextPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  _notificationsRequested
-                      ? 'Permission requested'
-                      : "Notify when it's practice time",
-                  style: AppTypography.bodySmall.copyWith(
-                    color: AppColors.darkTextSecondary,
-                  ),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(AppSpacing.sm8),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.15),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.cloud_outlined,
+                        color: AppColors.primary,
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Local-First Guarantee',
+                            style: AppTypography.labelLarge.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            'Code Orbit works 100% offline without an account. Cloud sync is only needed if you practice across multiple devices.',
+                            style: AppTypography.bodySmall.copyWith(
+                              color: AppColors.darkTextSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
-          if (!_notificationsRequested)
-            TextButton(
-              onPressed: _requestNotificationPermission,
-              style: TextButton.styleFrom(
-                backgroundColor: AppColors.darkSurfaceHigh,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md12,
-                  vertical: AppSpacing.xs4,
-                ),
-              ),
+          const Spacer(),
+
+          // Actions
+          AppButton(
+            text: 'Start in Orbit',
+            onPressed: _finishOnboarding,
+          ),
+          const SizedBox(height: AppSpacing.md12),
+          Center(
+            child: TextButton(
+              onPressed: _finishOnboarding,
               child: Text(
-                'Allow',
-                style: AppTypography.labelMedium.copyWith(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w600,
+                'Keep completely local & offline',
+                style: AppTypography.bodySmall.copyWith(
+                  color: AppColors.darkTextTertiary,
                 ),
               ),
-            )
-          else
-            const Icon(
-              Icons.check_circle_rounded,
-              color: AppColors.success,
-              size: 20,
             ),
+          ),
         ],
       ),
     );
