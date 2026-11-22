@@ -10,8 +10,9 @@ import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/widgets/empty_state.dart';
-import 'package:codeorbit/core/widgets/orbit_loader.dart';
+import 'package:codeorbit/core/widgets/error_view.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
+import 'package:codeorbit/core/widgets/shimmer.dart';
 import 'package:codeorbit/core/widgets/staggered_entrance.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
@@ -37,8 +38,13 @@ class InsightsScreen extends ConsumerWidget {
       body: SafeArea(
         child: ResponsiveContainer(
           child: activitiesAsync.when(
-            loading: () => const Center(child: OrbitLoader()),
-            error: (err, _) => Center(child: Text('Error: $err')),
+            loading: () => const InsightsFullSkeleton(),
+            error: (err, _) => ErrorView(
+              title: 'Could not load practice insights',
+              message:
+                  'Unable to calculate insights from local data. Please try again.',
+              onRetry: () => ref.refresh(allActivitiesStreamProvider),
+            ),
             data: (activities) {
               if (activities.isEmpty) {
                 return EmptyState(
@@ -110,10 +116,18 @@ class InsightsScreen extends ConsumerWidget {
 
   Widget _buildMilestonesCard(int bestStreak) {
     const milestones = [
-      (days: 3, title: 'Orbit Initiate', icon: '🚀'),
-      (days: 7, title: '1-Week Orbit', icon: '⭐'),
-      (days: 14, title: 'Fortnight Orbit', icon: '🔥'),
-      (days: 30, title: 'Orbital Master', icon: '👑'),
+      (days: 3, title: 'Orbit Initiate', icon: Icons.rocket_launch_rounded),
+      (days: 7, title: '1-Week Orbit', icon: Icons.military_tech_rounded),
+      (
+        days: 14,
+        title: 'Fortnight Orbit',
+        icon: Icons.local_fire_department_rounded
+      ),
+      (
+        days: 30,
+        title: 'Orbital Master',
+        icon: Icons.workspace_premium_rounded
+      ),
     ];
 
     return Container(
@@ -156,12 +170,12 @@ class InsightsScreen extends ConsumerWidget {
                         ),
                       ),
                       child: Center(
-                        child: Text(
+                        child: Icon(
                           m.icon,
-                          style: TextStyle(
-                            fontSize: 22,
-                            color: isUnlocked ? null : Colors.grey,
-                          ),
+                          size: 24,
+                          color: isUnlocked
+                              ? AppColors.primary
+                              : AppColors.darkTextTertiary,
                         ),
                       ),
                     ),

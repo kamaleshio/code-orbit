@@ -120,8 +120,8 @@ void main() {
 
       expect(find.text('The Octocat'), findsOneWidget);
       expect(find.text('@octocat'), findsOneWidget);
-      expect(find.text('TARGET REPOSITORY'), findsOneWidget);
-      expect(find.text('REPOSITORY LAYOUT & PREFERENCES'), findsOneWidget);
+      expect(find.text('Target Repository'), findsOneWidget);
+      expect(find.text('Repository Layout & Preferences'), findsOneWidget);
       expect(find.text('Difficulty Folders'), findsOneWidget);
       expect(find.text('Sync Problem README.md'), findsOneWidget);
       expect(find.text('Sync Notes & Sketches'), findsOneWidget);

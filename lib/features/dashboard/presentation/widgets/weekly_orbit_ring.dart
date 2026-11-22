@@ -55,11 +55,10 @@ class WeeklyOrbitRing extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  currentStreak == 1 ? 'DAY IN ORBIT' : 'DAYS IN ORBIT',
-                  style: AppTypography.codeSmall.copyWith(
+                  currentStreak == 1 ? 'day in orbit' : 'days in orbit',
+                  style: AppTypography.labelMedium.copyWith(
                     color: AppColors.darkTextSecondary,
-                    letterSpacing: 2,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 6),

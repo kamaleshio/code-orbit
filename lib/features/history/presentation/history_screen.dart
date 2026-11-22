@@ -12,6 +12,7 @@ import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/empty_state.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
+import 'package:codeorbit/core/widgets/shimmer.dart';
 import 'package:codeorbit/core/widgets/staggered_entrance.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/history/presentation/widgets/activity_list_tile.dart';
@@ -251,7 +252,16 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 child: Builder(
                   builder: (context) {
                     if (pagedState.isLoading && pagedState.items.isEmpty) {
-                      return const Center(child: OrbitLoader(size: 36));
+                      return ListView.separated(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.pageMargin,
+                          vertical: AppSpacing.md12,
+                        ),
+                        itemCount: 5,
+                        separatorBuilder: (_, __) =>
+                            const SizedBox(height: AppSpacing.sm8),
+                        itemBuilder: (_, __) => const ActivityCardSkeleton(),
+                      );
                     }
 
                     if (pagedState.items.isEmpty) {
@@ -307,11 +317,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                 child: Row(
                                   children: [
                                     Text(
-                                      header.toUpperCase(),
-                                      style: AppTypography.codeSmall.copyWith(
-                                        color: AppColors.primary,
-                                        letterSpacing: 1.5,
-                                        fontWeight: FontWeight.w700,
+                                      header,
+                                      style: AppTypography.labelLarge.copyWith(
+                                        color: AppColors.darkTextSecondary,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                     const SizedBox(width: AppSpacing.sm8),

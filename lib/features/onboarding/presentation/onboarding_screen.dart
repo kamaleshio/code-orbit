@@ -107,10 +107,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                         ),
                       ),
                       child: Text(
-                        'STEP ${_currentPage + 1} OF 3',
-                        style: AppTypography.codeSmall.copyWith(
+                        'Step ${_currentPage + 1} of 3',
+                        style: AppTypography.labelMedium.copyWith(
                           color: AppColors.primary,
-                          letterSpacing: 1.5,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),

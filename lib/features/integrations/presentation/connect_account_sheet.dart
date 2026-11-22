@@ -116,277 +116,280 @@ class _ConnectAccountSheetState extends ConsumerState<ConnectAccountSheet> {
         borderRadius:
             BorderRadius.vertical(top: Radius.circular(AppRadii.card20)),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Connect ${widget.displayName}',
-                style: AppTypography.headingMedium.copyWith(
-                  color: AppColors.darkTextPrimary,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Connect ${widget.displayName}',
+                  style: AppTypography.headingMedium.copyWith(
+                    color: AppColors.darkTextPrimary,
+                  ),
                 ),
-              ),
-              IconButton(
-                icon:
-                    const Icon(Icons.close, color: AppColors.darkTextSecondary),
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm8),
-          Text(
-            isLeetCode
-                ? 'Choose connection mode to import your solved problems, stats, and code.'
-                : 'Enter your public ${widget.displayName} handle to import your solved problems, streaks, and stats.',
-            style: AppTypography.bodyMedium.copyWith(
-              color: AppColors.darkTextSecondary,
+                IconButton(
+                  icon: const Icon(Icons.close,
+                      color: AppColors.darkTextSecondary),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
             ),
-          ),
-          if (isLeetCode) ...[
-            const SizedBox(height: AppSpacing.md16),
-            Container(
-              decoration: BoxDecoration(
-                color: AppColors.darkBackground,
-                borderRadius: AppRadii.mdBorder,
-                border: Border.all(color: AppColors.darkBorder),
+            const SizedBox(height: AppSpacing.sm8),
+            Text(
+              isLeetCode
+                  ? 'Choose connection mode to import your solved problems, stats, and code.'
+                  : 'Enter your public ${widget.displayName} handle to import your solved problems, streaks, and stats.',
+              style: AppTypography.bodyMedium.copyWith(
+                color: AppColors.darkTextSecondary,
               ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () => setState(() => _selectedMode = 'public'),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppSpacing.sm8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _selectedMode == 'public'
-                              ? AppColors.primary
-                              : Colors.transparent,
-                          borderRadius: AppRadii.mdBorder,
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          'Public Mode',
-                          style: AppTypography.labelMedium.copyWith(
+            ),
+            if (isLeetCode) ...[
+              const SizedBox(height: AppSpacing.md16),
+              Container(
+                decoration: BoxDecoration(
+                  color: AppColors.darkBackground,
+                  borderRadius: AppRadii.mdBorder,
+                  border: Border.all(color: AppColors.darkBorder),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() => _selectedMode = 'public'),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: AppSpacing.sm8,
+                          ),
+                          decoration: BoxDecoration(
                             color: _selectedMode == 'public'
-                                ? Colors.white
-                                : AppColors.darkTextSecondary,
-                            fontWeight: _selectedMode == 'public'
-                                ? FontWeight.bold
-                                : FontWeight.normal,
+                                ? AppColors.primary
+                                : Colors.transparent,
+                            borderRadius: AppRadii.mdBorder,
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            'Public Profile',
+                            style: AppTypography.labelMedium.copyWith(
+                              color: _selectedMode == 'public'
+                                  ? Colors.white
+                                  : AppColors.darkTextSecondary,
+                              fontWeight: _selectedMode == 'public'
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () =>
-                          setState(() => _selectedMode = 'authenticated'),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppSpacing.sm8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _selectedMode == 'authenticated'
-                              ? AppColors.primary
-                              : Colors.transparent,
-                          borderRadius: AppRadii.mdBorder,
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          'Auth Mode (Code)',
-                          style: AppTypography.labelMedium.copyWith(
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () =>
+                            setState(() => _selectedMode = 'authenticated'),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: AppSpacing.sm8,
+                          ),
+                          decoration: BoxDecoration(
                             color: _selectedMode == 'authenticated'
-                                ? Colors.white
-                                : AppColors.darkTextSecondary,
-                            fontWeight: _selectedMode == 'authenticated'
-                                ? FontWeight.bold
-                                : FontWeight.normal,
+                                ? AppColors.primary
+                                : Colors.transparent,
+                            borderRadius: AppRadii.mdBorder,
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            'Session Token',
+                            style: AppTypography.labelMedium.copyWith(
+                              color: _selectedMode == 'authenticated'
+                                  ? Colors.white
+                                  : AppColors.darkTextSecondary,
+                              fontWeight: _selectedMode == 'authenticated'
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          const SizedBox(height: AppSpacing.lg24),
-          if (_completedResult != null) ...[
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.md16),
-              decoration: BoxDecoration(
-                color: AppColors.success.withValues(alpha: 0.12),
-                borderRadius: AppRadii.mdBorder,
-                border: Border.all(
-                  color: AppColors.success.withValues(alpha: 0.3),
-                ),
-              ),
-              child: Column(
-                children: [
-                  const Icon(
-                    Icons.check_circle_outline,
-                    color: AppColors.success,
-                    size: 36,
-                  ),
-                  const SizedBox(height: AppSpacing.xs4),
-                  Text(
-                    'Connected Successfully!',
-                    style: AppTypography.bodyMedium.copyWith(
-                      color: AppColors.darkTextPrimary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs4),
-                  Text(
-                    'Imported ${_completedResult!.count} solves in ${_completedResult!.ms} ms',
-                    style: AppTypography.bodySmall.copyWith(
-                      color: AppColors.darkTextSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg24),
-            AppButton(
-              text: 'Done',
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ] else if (_isLoading) ...[
-            Center(
-              child: Column(
-                children: [
-                  const OrbitLoader(size: 64),
-                  const SizedBox(height: AppSpacing.md16),
-                  Text(
-                    _progress?.message ??
-                        'Connecting to ${widget.displayName}...',
-                    style: AppTypography.bodyMedium.copyWith(
-                      color: AppColors.darkTextPrimary,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  if (_progress != null && _progress!.totalItems > 0) ...[
-                    const SizedBox(height: AppSpacing.xs4),
-                    Text(
-                      '${_progress!.itemsProcessed} / ${_progress!.totalItems}',
-                      style: AppTypography.labelMedium.copyWith(
-                        color: AppColors.primary,
                       ),
                     ),
                   ],
-                ],
-              ),
-            ),
-          ] else if (isLeetCode && _selectedMode == 'authenticated') ...[
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.md16),
-              decoration: BoxDecoration(
-                color: AppColors.darkBackground,
-                borderRadius: AppRadii.mdBorder,
-                border: Border.all(color: AppColors.darkBorder),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.verified,
-                          color: AppColors.accent, size: 20),
-                      const SizedBox(width: AppSpacing.xs4),
-                      Text(
-                        'Full History & Code Sync',
-                        style: AppTypography.labelMedium.copyWith(
-                          color: AppColors.darkTextPrimary,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.xs4),
-                  Text(
-                    'Unlocks full submission history, raw source code, percentiles, and automatic GitHub pushes. Session tokens stay securely on-device.',
-                    style: AppTypography.bodySmall.copyWith(
-                      color: AppColors.darkTextSecondary,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md16),
-            AppButton(
-              text: 'Sign In via In-App Browser',
-              onPressed: _openLeetCodeWebView,
-            ),
-            const SizedBox(height: AppSpacing.sm8),
-            OutlinedButton(
-              onPressed: _openLeetCodeManualDialog,
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: AppColors.darkBorder),
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm8),
-                shape: RoundedRectangleBorder(borderRadius: AppRadii.mdBorder),
-              ),
-              child: Text(
-                'Enter Session Cookie Manually',
-                style: AppTypography.labelMedium.copyWith(
-                  color: AppColors.darkTextPrimary,
-                ),
-              ),
-            ),
-          ] else ...[
-            TextField(
-              controller: _controller,
-              style: AppTypography.bodyMedium.copyWith(
-                color: AppColors.darkTextPrimary,
-              ),
-              decoration: InputDecoration(
-                hintText: '${widget.displayName} Username / Handle',
-                hintStyle: AppTypography.bodyMedium.copyWith(
-                  color: AppColors.darkTextTertiary,
-                ),
-                filled: true,
-                fillColor: AppColors.darkBackground,
-                border: OutlineInputBorder(
-                  borderRadius: AppRadii.mdBorder,
-                  borderSide: const BorderSide(color: AppColors.darkBorder),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: AppRadii.mdBorder,
-                  borderSide: const BorderSide(color: AppColors.darkBorder),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: AppRadii.mdBorder,
-                  borderSide: const BorderSide(color: AppColors.primary),
-                ),
-                prefixIcon: const Icon(
-                  Icons.person_outline,
-                  color: AppColors.darkTextSecondary,
-                ),
-              ),
-              autofocus: true,
-            ),
-            if (_errorMessage != null) ...[
-              const SizedBox(height: AppSpacing.sm8),
-              Text(
-                _errorMessage!,
-                style: AppTypography.bodySmall.copyWith(
-                  color: AppColors.error,
                 ),
               ),
             ],
             const SizedBox(height: AppSpacing.lg24),
-            AppButton(
-              text: 'Connect & Import',
-              onPressed: _handleConnect,
-            ),
+            if (_completedResult != null) ...[
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md16),
+                decoration: BoxDecoration(
+                  color: AppColors.success.withValues(alpha: 0.12),
+                  borderRadius: AppRadii.mdBorder,
+                  border: Border.all(
+                    color: AppColors.success.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    const Icon(
+                      Icons.check_circle_outline,
+                      color: AppColors.success,
+                      size: 36,
+                    ),
+                    const SizedBox(height: AppSpacing.xs4),
+                    Text(
+                      'Connected Successfully!',
+                      style: AppTypography.bodyMedium.copyWith(
+                        color: AppColors.darkTextPrimary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs4),
+                    Text(
+                      'Imported ${_completedResult!.count} solves in ${_completedResult!.ms} ms',
+                      style: AppTypography.bodySmall.copyWith(
+                        color: AppColors.darkTextSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg24),
+              AppButton(
+                text: 'Done',
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ] else if (_isLoading) ...[
+              Center(
+                child: Column(
+                  children: [
+                    const OrbitLoader(size: 64),
+                    const SizedBox(height: AppSpacing.md16),
+                    Text(
+                      _progress?.message ??
+                          'Connecting to ${widget.displayName}...',
+                      style: AppTypography.bodyMedium.copyWith(
+                        color: AppColors.darkTextPrimary,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    if (_progress != null && _progress!.totalItems > 0) ...[
+                      const SizedBox(height: AppSpacing.xs4),
+                      Text(
+                        '${_progress!.itemsProcessed} / ${_progress!.totalItems}',
+                        style: AppTypography.labelMedium.copyWith(
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ] else if (isLeetCode && _selectedMode == 'authenticated') ...[
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md16),
+                decoration: BoxDecoration(
+                  color: AppColors.darkBackground,
+                  borderRadius: AppRadii.mdBorder,
+                  border: Border.all(color: AppColors.darkBorder),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.verified,
+                            color: AppColors.accent, size: 20),
+                        const SizedBox(width: AppSpacing.xs4),
+                        Text(
+                          'Full History & Code Sync',
+                          style: AppTypography.labelMedium.copyWith(
+                            color: AppColors.darkTextPrimary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xs4),
+                    Text(
+                      'Unlocks full submission history, raw source code, percentiles, and automatic GitHub pushes. Session tokens stay securely on-device.',
+                      style: AppTypography.bodySmall.copyWith(
+                        color: AppColors.darkTextSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md16),
+              AppButton(
+                text: 'Sign In via In-App Browser',
+                onPressed: _openLeetCodeWebView,
+              ),
+              const SizedBox(height: AppSpacing.sm8),
+              OutlinedButton(
+                onPressed: _openLeetCodeManualDialog,
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: AppColors.darkBorder),
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm8),
+                  shape:
+                      RoundedRectangleBorder(borderRadius: AppRadii.mdBorder),
+                ),
+                child: Text(
+                  'Enter Session Cookie Manually',
+                  style: AppTypography.labelMedium.copyWith(
+                    color: AppColors.darkTextPrimary,
+                  ),
+                ),
+              ),
+            ] else ...[
+              TextField(
+                controller: _controller,
+                style: AppTypography.bodyMedium.copyWith(
+                  color: AppColors.darkTextPrimary,
+                ),
+                decoration: InputDecoration(
+                  hintText: '${widget.displayName} Username / Handle',
+                  hintStyle: AppTypography.bodyMedium.copyWith(
+                    color: AppColors.darkTextTertiary,
+                  ),
+                  filled: true,
+                  fillColor: AppColors.darkBackground,
+                  border: OutlineInputBorder(
+                    borderRadius: AppRadii.mdBorder,
+                    borderSide: const BorderSide(color: AppColors.darkBorder),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: AppRadii.mdBorder,
+                    borderSide: const BorderSide(color: AppColors.darkBorder),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: AppRadii.mdBorder,
+                    borderSide: const BorderSide(color: AppColors.primary),
+                  ),
+                  prefixIcon: const Icon(
+                    Icons.person_outline,
+                    color: AppColors.darkTextSecondary,
+                  ),
+                ),
+                autofocus: true,
+              ),
+              if (_errorMessage != null) ...[
+                const SizedBox(height: AppSpacing.sm8),
+                Text(
+                  _errorMessage!,
+                  style: AppTypography.bodySmall.copyWith(
+                    color: AppColors.error,
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.lg24),
+              AppButton(
+                text: 'Connect & Import',
+                onPressed: _handleConnect,
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

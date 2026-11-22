@@ -400,13 +400,12 @@ class _ConnectedAccountsScreenState
 
                   const SizedBox(height: AppSpacing.xl24),
 
-                  // 3. Tier A Platforms
+                  // 3. Platform Sync Section
                   Text(
-                    'TIER A PLATFORMS (AUTO-SYNC)',
-                    style: AppTypography.codeSmall.copyWith(
-                      color: AppColors.primary,
-                      letterSpacing: 2,
-                      fontWeight: FontWeight.w700,
+                    'Sync Platforms',
+                    style: AppTypography.headingSmall.copyWith(
+                      color: AppColors.darkTextPrimary,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.sm8),
@@ -415,8 +414,8 @@ class _ConnectedAccountsScreenState
                   _buildPlatformCard(
                     title: 'LeetCode',
                     badge: leetCodeAccount?.mode == 'authenticated'
-                        ? 'Auth Mode (Code)'
-                        : 'Public Mode',
+                        ? 'Session Token'
+                        : 'Public Profile',
                     color: AppColors.leetCode,
                     account: leetCodeAccount,
                     isSyncing: _syncingMap['leetcode'] ?? false,
@@ -437,7 +436,7 @@ class _ConnectedAccountsScreenState
                   // Codeforces Card
                   _buildPlatformCard(
                     title: 'Codeforces',
-                    badge: 'REST API',
+                    badge: 'Public Handle',
                     color: AppColors.codeforces,
                     account: codeforcesAccount,
                     isSyncing: _syncingMap['codeforces'] ?? false,
@@ -455,13 +454,12 @@ class _ConnectedAccountsScreenState
 
                   const SizedBox(height: AppSpacing.xl24),
 
-                  // 4. Tier B Platforms (Profile Link & Manual Logging only)
+                  // 4. Other Practice Profiles
                   Text(
-                    'EXTERNAL PROFILES (MANUAL LOGGING ONLY)',
-                    style: AppTypography.codeSmall.copyWith(
-                      color: AppColors.darkTextTertiary,
-                      letterSpacing: 2,
-                      fontWeight: FontWeight.w700,
+                    'Other Practice Profiles',
+                    style: AppTypography.headingSmall.copyWith(
+                      color: AppColors.darkTextPrimary,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.xs4),
@@ -489,6 +487,20 @@ class _ConnectedAccountsScreenState
                     title: 'GeeksforGeeks',
                     color: AppColors.geeksForGeeks,
                     subtitle: 'Manual log entry & profile link',
+                  ),
+                  const SizedBox(height: AppSpacing.md12),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.primary,
+                      side: const BorderSide(color: AppColors.primary),
+                      minimumSize: const Size(double.infinity, 48),
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: AppRadii.mdBorder,
+                      ),
+                    ),
+                    icon: const Icon(Icons.edit_note_rounded, size: 20),
+                    label: const Text('Log a practice session manually'),
+                    onPressed: () => context.push('/activity/add'),
                   ),
                 ],
               );
@@ -673,7 +685,7 @@ class _ConnectedAccountsScreenState
                   ),
                   Text(
                     subtitle,
-                    style: AppTypography.codeSmall.copyWith(
+                    style: AppTypography.bodySmall.copyWith(
                       color: AppColors.darkTextTertiary,
                     ),
                   ),
@@ -681,17 +693,9 @@ class _ConnectedAccountsScreenState
               ),
             ),
             const Icon(
-              Icons.add_circle_outline_rounded,
-              color: AppColors.primary,
+              Icons.chevron_right_rounded,
+              color: AppColors.darkTextTertiary,
               size: 20,
-            ),
-            const SizedBox(width: AppSpacing.xs4),
-            Text(
-              'Manual Log',
-              style: AppTypography.codeSmall.copyWith(
-                color: AppColors.primary,
-                fontWeight: FontWeight.w600,
-              ),
             ),
           ],
         ),

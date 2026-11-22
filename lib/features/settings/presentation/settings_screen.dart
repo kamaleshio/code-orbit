@@ -336,11 +336,10 @@ class SettingsScreen extends ConsumerWidget {
               ],
               // 1. Daily Practice Reminders
               Text(
-                'REMINDERS',
-                style: AppTypography.codeSmall.copyWith(
-                  color: AppColors.primary,
-                  letterSpacing: 2,
-                  fontWeight: FontWeight.w700,
+                'Reminders',
+                style: AppTypography.headingSmall.copyWith(
+                  color: AppColors.darkTextPrimary,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: AppSpacing.sm8),
@@ -443,11 +442,10 @@ class SettingsScreen extends ConsumerWidget {
 
               // 2. Weekly Practice Goal
               Text(
-                'PRACTICE GOAL',
-                style: AppTypography.codeSmall.copyWith(
-                  color: AppColors.primary,
-                  letterSpacing: 2,
-                  fontWeight: FontWeight.w700,
+                'Practice Goal',
+                style: AppTypography.headingSmall.copyWith(
+                  color: AppColors.darkTextPrimary,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: AppSpacing.sm8),
@@ -511,11 +509,10 @@ class SettingsScreen extends ConsumerWidget {
 
               // 3. Integrations & Connected Accounts
               Text(
-                'INTEGRATIONS & ACCOUNTS',
-                style: AppTypography.codeSmall.copyWith(
-                  color: AppColors.primary,
-                  letterSpacing: 2,
-                  fontWeight: FontWeight.w700,
+                'Integrations & Accounts',
+                style: AppTypography.headingSmall.copyWith(
+                  color: AppColors.darkTextPrimary,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: AppSpacing.sm8),
@@ -557,11 +554,10 @@ class SettingsScreen extends ConsumerWidget {
 
               // 4. Data & Privacy
               Text(
-                'DATA & STORAGE',
-                style: AppTypography.codeSmall.copyWith(
-                  color: AppColors.primary,
-                  letterSpacing: 2,
-                  fontWeight: FontWeight.w700,
+                'Data & Storage',
+                style: AppTypography.headingSmall.copyWith(
+                  color: AppColors.darkTextPrimary,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: AppSpacing.sm8),
@@ -716,8 +712,8 @@ class SettingsScreen extends ConsumerWidget {
                           ),
                         ),
                         Text(
-                          'Drift SQLite (Offline)',
-                          style: AppTypography.codeSmall.copyWith(
+                          'On-Device Database (Offline)',
+                          style: AppTypography.bodySmall.copyWith(
                             color: AppColors.darkTextTertiary,
                           ),
                         ),
@@ -735,7 +731,7 @@ class SettingsScreen extends ConsumerWidget {
                         size: 20,
                       ),
                       title: Text(
-                        'Diagnostics & System Health',
+                        'App Health & Diagnostics',
                         style: AppTypography.labelLarge,
                       ),
                       subtitle: Text(

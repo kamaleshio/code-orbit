@@ -8,9 +8,10 @@ import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/widgets/empty_state.dart';
-import 'package:codeorbit/core/widgets/orbit_loader.dart';
+import 'package:codeorbit/core/widgets/error_view.dart';
 import 'package:codeorbit/core/widgets/orbit_logo.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
+import 'package:codeorbit/core/widgets/shimmer.dart';
 import 'package:codeorbit/core/widgets/staggered_entrance.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/dashboard/domain/streak_calculator.dart';
@@ -123,8 +124,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
               // Main Body Content
               activitiesAsync.when(
-                loading: () => const Center(child: OrbitLoader()),
-                error: (err, _) => Center(child: Text('Error: $err')),
+                loading: () => const DashboardFullSkeleton(),
+                error: (err, _) => ErrorView(
+                  title: 'Could not load your activity data',
+                  message:
+                      'A temporary error occurred while reading local data. Please try again.',
+                  onRetry: () => ref.refresh(allActivitiesStreamProvider),
+                ),
                 data: (activities) {
                   if (activities.isEmpty && stats.displayTotalSolved == 0) {
                     return EmptyState(

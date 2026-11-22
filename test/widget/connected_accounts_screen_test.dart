@@ -49,23 +49,23 @@ void main() {
       // GitHub Target
       expect(find.text('GitHub Repository Target'), findsOneWidget);
 
-      // Tier A platforms
+      // Platform sync
       expect(find.text('LeetCode'), findsOneWidget);
-      expect(find.text('Public Mode'), findsOneWidget);
+      expect(find.text('Public Profile'), findsOneWidget);
       expect(find.text('Connect LeetCode'), findsOneWidget);
 
       expect(find.text('Codeforces'), findsOneWidget);
-      expect(find.text('REST API'), findsOneWidget);
+      expect(find.text('Public Handle'), findsOneWidget);
       expect(find.text('Connect Codeforces'), findsOneWidget);
 
-      // Tier B platforms
+      // Other platforms
       expect(find.text('HackerRank'), findsOneWidget);
       expect(find.text('CodeChef'), findsOneWidget);
       expect(find.text('GeeksforGeeks'), findsOneWidget);
 
-      // Tier B platforms must NEVER show 'CONNECTED'
+      // Other platforms must NEVER show 'CONNECTED'
       expect(find.text('CONNECTED'), findsNothing);
-      expect(find.text('Manual Log'), findsNWidgets(3));
+      expect(find.text('Log a practice session manually'), findsOneWidget);
     });
 
     testWidgets('tapping Connect LeetCode opens the connection sheet',

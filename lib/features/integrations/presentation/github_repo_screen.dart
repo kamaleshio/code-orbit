@@ -605,11 +605,10 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen> {
 
         // 2. Target Repository Settings
         Text(
-          'TARGET REPOSITORY',
-          style: AppTypography.codeSmall.copyWith(
-            color: AppColors.primary,
-            letterSpacing: 2,
-            fontWeight: FontWeight.w700,
+          'Target Repository',
+          style: AppTypography.headingSmall.copyWith(
+            color: AppColors.darkTextPrimary,
+            fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(height: AppSpacing.sm8),
@@ -716,11 +715,10 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen> {
 
         // 3. Organization Preferences
         Text(
-          'REPOSITORY LAYOUT & PREFERENCES',
-          style: AppTypography.codeSmall.copyWith(
-            color: AppColors.primary,
-            letterSpacing: 2,
-            fontWeight: FontWeight.w700,
+          'Repository Layout & Preferences',
+          style: AppTypography.headingSmall.copyWith(
+            color: AppColors.darkTextPrimary,
+            fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(height: AppSpacing.sm8),
