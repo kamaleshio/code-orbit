@@ -227,6 +227,21 @@ class SyncEngine {
           ),
         );
 
+        // Check if tombstoned by user
+        try {
+          final isTombstoned = await _db.customSelect(
+            'SELECT id FROM tombstones WHERE platform = ? AND (external_id = ? OR slug = ?) LIMIT 1;',
+            variables: [
+              Variable.withString(sub.platform.toLowerCase()),
+              Variable.withString(sub.id),
+              Variable.withString(sub.problemSlug),
+            ],
+          ).get();
+          if (isTombstoned.isNotEmpty) {
+            continue; // Skip tombstoned items
+          }
+        } catch (_) {}
+
         final evaluation = ActivityDeduplicator.evaluate(
           existingActivities: existingActivities,
           platform: sub.platform,

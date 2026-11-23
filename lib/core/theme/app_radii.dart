@@ -21,5 +21,6 @@ class AppRadii {
 
   static const BorderRadius cardRadius = cardBorder;
   static const BorderRadius pillRadius = chipBorder;
+  static const BorderRadius fullBorder = chipBorder;
   static const BorderRadius inputRadius = inputBorder;
 }

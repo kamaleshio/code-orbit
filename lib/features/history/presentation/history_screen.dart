@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:codeorbit/core/constants/app_strings.dart';
 import 'package:codeorbit/core/database/app_database.dart';
+import 'package:codeorbit/core/services/undo_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/date_formatter.dart';
 import 'package:codeorbit/core/utils/haptics.dart';
-import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/empty_state.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
@@ -62,19 +62,17 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   }
 
   Future<void> _deleteActivity(ActivityEntry activity) async {
-    final repo = ref.read(activityRepositoryProvider);
-    await repo.deleteActivity(activity.id);
+    final undoService = ref.read(undoServiceProvider);
+    final entity = await undoService.softDeleteActivity(activity);
     await Haptics.lightImpact();
 
     if (mounted) {
       unawaited(ref.read(pagedActivitiesProvider.notifier).loadFirstPage());
-      AppSnackbar.showAction(
-        context,
-        'Problem "${activity.title}" removed',
-        actionLabel: 'UNDO',
-        onAction: () async {
-          await repo.restoreActivity(activity);
-          await Haptics.selectionClick();
+      UndoService.showUndoSnackbar(
+        context: context,
+        message: 'Deleted "${activity.title}".',
+        onUndo: () async {
+          await undoService.restore(entity.id);
           unawaited(ref.read(pagedActivitiesProvider.notifier).loadFirstPage());
         },
       );

@@ -15,7 +15,9 @@ import 'package:codeorbit/features/insights/presentation/insights_screen.dart';
 import 'package:codeorbit/features/integrations/presentation/connected_accounts_screen.dart';
 import 'package:codeorbit/features/integrations/presentation/github_repo_screen.dart';
 import 'package:codeorbit/features/onboarding/presentation/onboarding_screen.dart';
+import 'package:codeorbit/features/rewards/presentation/collection_screen.dart';
 import 'package:codeorbit/features/settings/presentation/diagnostics_screen.dart';
+import 'package:codeorbit/features/settings/presentation/recently_deleted_screen.dart';
 import 'package:codeorbit/features/settings/presentation/reminders_screen.dart';
 import 'package:codeorbit/features/settings/presentation/settings_screen.dart';
 import 'package:codeorbit/features/splash/presentation/splash_screen.dart';
@@ -61,6 +63,13 @@ final GoRouter appRouter = GoRouter(
           ),
         ),
         GoRoute(
+          path: '/collection',
+          name: 'collection',
+          pageBuilder: (context, state) => const NoTransitionPage(
+            child: CollectionScreen(),
+          ),
+        ),
+        GoRoute(
           path: '/insights',
           name: 'insights',
           pageBuilder: (context, state) => const NoTransitionPage(
@@ -81,6 +90,12 @@ final GoRouter appRouter = GoRouter(
       path: '/settings/reminders',
       name: 'reminders',
       builder: (context, state) => const RemindersScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: _rootNavigatorKey,
+      path: '/settings/recently-deleted',
+      name: 'recently-deleted',
+      builder: (context, state) => const RecentlyDeletedScreen(),
     ),
     GoRoute(
       parentNavigatorKey: _rootNavigatorKey,
@@ -184,8 +199,9 @@ class ScaffoldWithNavBar extends StatelessWidget {
     final location = GoRouterState.of(context).uri.path;
     if (location.startsWith('/dashboard')) return 0;
     if (location.startsWith('/history')) return 1;
-    if (location.startsWith('/insights')) return 2;
-    if (location.startsWith('/settings')) return 3;
+    if (location.startsWith('/collection')) return 2;
+    if (location.startsWith('/insights')) return 3;
+    if (location.startsWith('/settings')) return 4;
     return 0;
   }
 
@@ -196,8 +212,10 @@ class ScaffoldWithNavBar extends StatelessWidget {
       case 1:
         context.go('/history');
       case 2:
-        context.go('/insights');
+        context.go('/collection');
       case 3:
+        context.go('/insights');
+      case 4:
         context.go('/settings');
     }
   }
@@ -239,18 +257,26 @@ class ScaffoldWithNavBar extends StatelessWidget {
                 ),
                 Expanded(
                   child: _NavBarItem(
-                    icon: Icons.insights_rounded,
-                    label: AppStrings.navInsights,
+                    icon: Icons.auto_awesome_rounded,
+                    label: AppStrings.navCollection,
                     isSelected: currentIndex == 2,
                     onTap: () => _onItemTapped(2, context),
                   ),
                 ),
                 Expanded(
                   child: _NavBarItem(
-                    icon: Icons.settings_rounded,
-                    label: AppStrings.navSettings,
+                    icon: Icons.insights_rounded,
+                    label: AppStrings.navInsights,
                     isSelected: currentIndex == 3,
                     onTap: () => _onItemTapped(3, context),
+                  ),
+                ),
+                Expanded(
+                  child: _NavBarItem(
+                    icon: Icons.settings_rounded,
+                    label: AppStrings.navSettings,
+                    isSelected: currentIndex == 4,
+                    onTap: () => _onItemTapped(4, context),
                   ),
                 ),
               ],

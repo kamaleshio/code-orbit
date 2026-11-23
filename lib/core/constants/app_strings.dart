@@ -12,6 +12,7 @@ class AppStrings {
   static const String navDashboard = 'Dashboard';
   static const String navHistory = 'History';
   static const String historyTitle = 'History';
+  static const String navCollection = 'Collection';
   static const String navInsights = 'Insights';
   static const String navSettings = 'Settings';
 

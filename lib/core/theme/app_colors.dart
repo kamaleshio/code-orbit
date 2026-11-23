@@ -6,6 +6,7 @@ class AppColors {
   // Dark Theme (Default)
   static const Color darkBackground = Color(0xFF0E0F12);
   static const Color darkSurface = Color(0xFF1A1B20);
+  static const Color darkSurfaceMedium = Color(0xFF1E2027);
   static const Color darkSurfaceHigh = Color(0xFF23252C);
   static const Color darkBorder = Color(0xFF2C2F38);
   static const Color darkBorderSubtle = Color(0xFF22252D);

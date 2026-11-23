@@ -11,6 +11,7 @@ class WeeklyOrbitRing extends StatelessWidget {
     required this.solvedThisWeek,
     required this.weeklyGoal,
     required this.weekDaySolves, // 7 booleans (Mon to Sun)
+    this.gradientColors,
     this.size = 200,
   });
 
@@ -18,6 +19,7 @@ class WeeklyOrbitRing extends StatelessWidget {
   final int solvedThisWeek;
   final int weeklyGoal;
   final List<bool> weekDaySolves; // Length 7 (Mon=0 .. Sun=6)
+  final List<Color>? gradientColors;
   final double size;
 
   @override
@@ -38,6 +40,7 @@ class WeeklyOrbitRing extends StatelessWidget {
               painter: _WeeklyOrbitPainter(
                 progress: progress,
                 weekDaySolves: weekDaySolves,
+                gradientColors: gradientColors,
               ),
             ),
             // Central Content
@@ -92,15 +95,20 @@ class _WeeklyOrbitPainter extends CustomPainter {
   _WeeklyOrbitPainter({
     required this.progress,
     required this.weekDaySolves,
+    this.gradientColors,
   });
 
   final double progress;
   final List<bool> weekDaySolves;
+  final List<Color>? gradientColors;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = (size.width / 2) - 16;
+    final colors = (gradientColors != null && gradientColors!.length >= 2)
+        ? gradientColors!
+        : const [AppColors.primary, Color(0xFFFBBF24)];
 
     // 1. Background Track
     final trackPaint = Paint()
@@ -111,16 +119,21 @@ class _WeeklyOrbitPainter extends CustomPainter {
 
     // 2. Active Progress Arc
     if (progress > 0) {
+      final sweepAngle = 2 * math.pi * progress;
+      final progressRect = Rect.fromCircle(center: center, radius: radius);
       final progressPaint = Paint()
-        ..color = AppColors.primary
+        ..shader = SweepGradient(
+          startAngle: -math.pi / 2,
+          endAngle: -math.pi / 2 + sweepAngle,
+          colors: colors,
+        ).createShader(progressRect)
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
         ..strokeWidth = 6.0;
 
       const startAngle = -math.pi / 2;
-      final sweepAngle = 2 * math.pi * progress;
       canvas.drawArc(
-        Rect.fromCircle(center: center, radius: radius),
+        progressRect,
         startAngle,
         sweepAngle,
         false,
@@ -193,6 +206,7 @@ class _WeeklyOrbitPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _WeeklyOrbitPainter oldDelegate) {
     return oldDelegate.progress != progress ||
-        oldDelegate.weekDaySolves != weekDaySolves;
+        oldDelegate.weekDaySolves != weekDaySolves ||
+        oldDelegate.gradientColors != gradientColors;
   }
 }

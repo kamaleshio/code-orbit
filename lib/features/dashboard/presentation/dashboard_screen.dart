@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:codeorbit/core/constants/app_strings.dart';
+import 'package:codeorbit/core/services/undo_service.dart';
 import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
+import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
@@ -23,6 +25,8 @@ import 'package:codeorbit/features/dashboard/presentation/widgets/heatmap_12_wee
 import 'package:codeorbit/features/dashboard/presentation/widgets/weekly_orbit_ring.dart';
 import 'package:codeorbit/features/history/presentation/widgets/activity_list_tile.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
+import 'package:codeorbit/features/rewards/domain/rewards_catalog.dart';
+import 'package:codeorbit/features/rewards/services/rewards_service.dart';
 import 'package:codeorbit/features/settings/presentation/controllers/settings_controller.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
@@ -63,6 +67,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final activitiesAsync = ref.watch(allActivitiesStreamProvider);
     final stats = ref.watch(dashboardStatsProvider);
     final userProfile = ref.watch(userProfileProvider);
+    final rewards = ref.watch(rewardsProvider);
+    final equippedSkin = RewardsCatalog.ringSkins.firstWhere(
+      (s) => s.id == rewards.equippedSkinId,
+      orElse: () => RewardsCatalog.ringSkins.first,
+    );
 
     _checkMilestones(stats.currentStreak, stats.solvedToday);
 
@@ -88,6 +97,42 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ],
         ),
         actions: [
+          // Stardust balance badge
+          GestureDetector(
+            onTap: () => context.go('/collection'),
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm8,
+                vertical: AppSpacing.xs4,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.15),
+                borderRadius: AppRadii.fullBorder,
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.4),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.auto_awesome,
+                    size: 14,
+                    color: AppColors.primary,
+                  ),
+                  const SizedBox(width: AppSpacing.xs4),
+                  Text(
+                    '${rewards.stardustBalance}',
+                    style: AppTypography.labelSmall.copyWith(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm8),
           if (userProfile.displayName.isNotEmpty) ...[
             GestureDetector(
               onTap: () => context.push('/settings'),
@@ -246,7 +291,67 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           solvedThisWeek: stats.solvedThisWeek,
                           weeklyGoal: weeklyGoal,
                           weekDaySolves: stats.weekDaySolves,
+                          gradientColors: equippedSkin.gradientColors,
                           size: 210,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md16),
+
+                      // Next Stellar Milestone Card
+                      StaggeredEntrance(
+                        index: 1,
+                        child: InkWell(
+                          onTap: () => context.go('/collection'),
+                          borderRadius: AppRadii.cardRadius,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md16,
+                              vertical: AppSpacing.md12,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.darkSurface,
+                              borderRadius: AppRadii.cardRadius,
+                              border: Border.all(color: AppColors.darkBorder),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.auto_awesome,
+                                  color: AppColors.primary,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: AppSpacing.md12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Next Milestone',
+                                        style:
+                                            AppTypography.labelSmall.copyWith(
+                                          color: AppColors.primary,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        rewards.nextRewardSummary,
+                                        style: AppTypography.bodySmall.copyWith(
+                                          color: AppColors.darkTextPrimary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: AppColors.darkTextTertiary,
+                                  size: 20,
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(height: AppSpacing.xl28),
@@ -343,9 +448,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         return ActivityListTile(
                           activity: act,
                           onTap: () => context.push('/activity/edit/${act.id}'),
-                          onDelete: () => ref
-                              .read(activityRepositoryProvider)
-                              .deleteActivity(act.id),
+                          onDelete: () async {
+                            final undoService = ref.read(undoServiceProvider);
+                            final entity =
+                                await undoService.softDeleteActivity(act);
+                            await Haptics.lightImpact();
+                            if (context.mounted) {
+                              UndoService.showUndoSnackbar(
+                                context: context,
+                                message: 'Deleted "${act.title}".',
+                                onUndo: () => undoService.restore(entity.id),
+                              );
+                            }
+                          },
                         );
                       }),
                       const SizedBox(height: AppSpacing.xl32),

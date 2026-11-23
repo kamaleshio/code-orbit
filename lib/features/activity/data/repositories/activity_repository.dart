@@ -74,6 +74,10 @@ class ActivityRepository {
     }
   }
 
+  Future<ActivityEntry?> getActivityById(String id) {
+    return _db.activityDao.getActivityById(id);
+  }
+
   Future<int> insertActivity(
     ActivitiesCompanion companion, {
     String? operationId,

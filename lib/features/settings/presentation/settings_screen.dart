@@ -187,7 +187,7 @@ class SettingsScreen extends ConsumerWidget {
               .copyWith(color: AppColors.darkTextPrimary),
         ),
         content: Text(
-          'This will permanently delete all logged problems, streaks, and settings from your device. This cannot be undone.',
+          'This will reset your logged problems, streaks, and settings. You can undo this action for 10 seconds after clearing.',
           style: AppTypography.bodyMedium
               .copyWith(color: AppColors.darkTextSecondary),
         ),
@@ -200,7 +200,7 @@ class SettingsScreen extends ConsumerWidget {
             onPressed: () => Navigator.of(context).pop(true),
             style: TextButton.styleFrom(foregroundColor: AppColors.error),
             child: Text(
-              'Clear Everything',
+              'Reset Data (10s Undo)',
               style: AppTypography.labelLarge.copyWith(
                 color: AppColors.error,
                 fontWeight: FontWeight.w700,
@@ -616,6 +616,19 @@ class SettingsScreen extends ConsumerWidget {
               // ==========================================
               _buildSectionHeader('Data & Storage'),
               _buildGroupedCard([
+                ListTile(
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
+                  leading: const Icon(Icons.auto_delete_outlined,
+                      color: AppColors.primary),
+                  title: const Text('Recently Deleted'),
+                  subtitle: const Text(
+                      'Restore or permanently delete items (30-day retention)'),
+                  trailing: const Icon(Icons.chevron_right_rounded,
+                      color: AppColors.darkTextTertiary),
+                  onTap: () => context.push('/settings/recently-deleted'),
+                ),
+                const Divider(height: 1, indent: 56),
                 ListTile(
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: AppSpacing.md16),

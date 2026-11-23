@@ -2,6 +2,7 @@ import 'package:codeorbit/core/constants/difficulties.dart';
 import 'package:codeorbit/core/constants/platforms.dart';
 import 'package:codeorbit/core/constants/topics.dart';
 import 'package:codeorbit/core/database/app_database.dart';
+import 'package:codeorbit/core/services/undo_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
@@ -14,6 +15,7 @@ import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
+import 'package:codeorbit/features/rewards/presentation/success_moment_sheet.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -140,6 +142,7 @@ class _AddEditActivityScreenState extends ConsumerState<AddEditActivityScreen> {
       final timeSpent = int.tryParse(_timeSpentController.text.trim());
 
       final repo = ref.read(activityRepositoryProvider);
+      final isEditing = widget.activityId != null;
 
       try {
         if (widget.activityId != null) {
@@ -175,8 +178,19 @@ class _AddEditActivityScreenState extends ConsumerState<AddEditActivityScreen> {
         await AppHaptics.mediumImpact();
 
         if (mounted) {
-          AppSnackbar.showSuccess(context, 'Problem saved to orbit!');
-          Navigator.of(context).pop();
+          if (!isEditing) {
+            await SuccessMomentSheet.show(
+              context,
+              problemTitle: title,
+              difficulty: _difficulty.displayName,
+              topic: _topic.displayName,
+            );
+          } else {
+            AppSnackbar.showSuccess(context, 'Problem updated in orbit!');
+          }
+          if (mounted) {
+            Navigator.of(context).pop();
+          }
         }
       } catch (e) {
         if (mounted) {
@@ -205,7 +219,7 @@ class _AddEditActivityScreenState extends ConsumerState<AddEditActivityScreen> {
           ),
         ),
         content: Text(
-          'Are you sure you want to remove this activity? This cannot be undone.',
+          'Are you sure you want to remove this activity? You can restore it from Recently Deleted within 30 days.',
           style: AppTypography.bodyMedium.copyWith(
             color: AppColors.darkTextSecondary,
           ),
@@ -239,11 +253,27 @@ class _AddEditActivityScreenState extends ConsumerState<AddEditActivityScreen> {
 
     if ((confirm ?? false) && mounted) {
       final repo = ref.read(activityRepositoryProvider);
-      await repo.deleteActivity(widget.activityId!);
-      await AppHaptics.lightImpact();
-      if (mounted) {
-        AppSnackbar.showInfo(context, 'Problem deleted');
-        Navigator.of(context).pop();
+      final undoService = ref.read(undoServiceProvider);
+      final activity = await repo.getActivityById(widget.activityId!);
+
+      if (activity != null) {
+        final entity = await undoService.softDeleteActivity(activity);
+        await AppHaptics.lightImpact();
+        if (mounted) {
+          Navigator.of(context).pop();
+          UndoService.showUndoSnackbar(
+            context: context,
+            message: 'Deleted "${activity.title}".',
+            onUndo: () async {
+              await undoService.restore(entity.id);
+            },
+          );
+        }
+      } else {
+        await repo.deleteActivity(widget.activityId!);
+        if (mounted) {
+          Navigator.of(context).pop();
+        }
       }
     }
   }

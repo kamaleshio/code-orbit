@@ -556,6 +556,23 @@ class GitHubRepoImporter {
           if (commitDate != null) solvedAt = commitDate;
         }
 
+        // Check if tombstoned by user
+        final resolvedSlug = parsed.slug ?? folder;
+        try {
+          final isTombstoned = await _db.customSelect(
+            'SELECT id FROM tombstones WHERE platform = ? AND (external_id = ? OR slug = ?) LIMIT 1;',
+            variables: [
+              Variable.withString('leetcode'),
+              Variable.withString(parsed.problemNumber ?? ''),
+              Variable.withString(resolvedSlug),
+            ],
+          ).get();
+          if (isTombstoned.isNotEmpty) {
+            skippedCount++;
+            continue;
+          }
+        } catch (_) {}
+
         // Deduplication & Rich Merge
         final eval = ActivityDeduplicator.evaluate(
           existingActivities: existingActivities,
@@ -567,7 +584,6 @@ class GitHubRepoImporter {
 
         // Check if an entry with the exact same slug already exists
         ActivityEntry? sameSlugEntry;
-        final resolvedSlug = parsed.slug ?? folder;
         final resolvedTitle = (parsed.title != null && parsed.title!.isNotEmpty)
             ? parsed.title!
             : resolvedSlug;
