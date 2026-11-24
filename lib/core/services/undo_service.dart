@@ -214,7 +214,8 @@ class UndoService {
     if (_ref != null) {
       await _ref.read(activityRepositoryProvider).deleteActivity(activity.id);
     } else {
-      await (_db.delete(_db.activities)..where((t) => t.id.equals(activity.id))).go();
+      await (_db.delete(_db.activities)..where((t) => t.id.equals(activity.id)))
+          .go();
     }
 
     return entity;
@@ -259,10 +260,12 @@ class UndoService {
           runtimePercentile:
               drift.Value((p['runtimePercentile'] as num?)?.toDouble()),
           memoryBytes: drift.Value(p['memoryBytes'] as int?),
-          memoryPercentile: drift.Value((p['memoryPercentile'] as num?)?.toDouble()),
+          memoryPercentile:
+              drift.Value((p['memoryPercentile'] as num?)?.toDouble()),
           tags: drift.Value(p['tags'] as String?),
           solutionCode: drift.Value(p['solutionCode'] as String?),
-          githubSyncState: drift.Value((p['githubSyncState'] as String?) ?? 'none'),
+          githubSyncState:
+              drift.Value((p['githubSyncState'] as String?) ?? 'none'),
           githubPath: drift.Value(p['githubPath'] as String?),
         );
 
@@ -288,9 +291,11 @@ class UndoService {
   Future<List<DeletedEntity>> listRecentlyDeleted() async {
     await _initTable();
     try {
-      final rows = await _db.customSelect(
-        'SELECT * FROM tombstones WHERE is_permanent = 0 ORDER BY deleted_at DESC;',
-      ).get();
+      final rows = await _db
+          .customSelect(
+            'SELECT * FROM tombstones WHERE is_permanent = 0 ORDER BY deleted_at DESC;',
+          )
+          .get();
 
       return rows.map((r) => DeletedEntity.fromRow(r.data)).toList();
     } catch (_) {
@@ -526,16 +531,17 @@ class _StagedConfirmationDialogState extends State<_StagedConfirmationDialog> {
               Expanded(
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor:
-                        canConfirm ? AppColors.error : AppColors.darkSurfaceHigh,
-                    foregroundColor: canConfirm ? Colors.white : AppColors.darkTextTertiary,
+                    backgroundColor: canConfirm
+                        ? AppColors.error
+                        : AppColors.darkSurfaceHigh,
+                    foregroundColor:
+                        canConfirm ? Colors.white : AppColors.darkTextTertiary,
                     shape: const RoundedRectangleBorder(
                       borderRadius: AppRadii.cardRadius,
                     ),
                   ),
-                  onPressed: canConfirm
-                      ? () => Navigator.of(context).pop(true)
-                      : null,
+                  onPressed:
+                      canConfirm ? () => Navigator.of(context).pop(true) : null,
                   child: Text(
                     canConfirm
                         ? widget.confirmButtonText

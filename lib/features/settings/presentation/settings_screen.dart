@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:codeorbit/core/constants/app_strings.dart';
 import 'package:codeorbit/core/services/background_sync_service.dart';
+import 'package:codeorbit/core/services/cloud_sync_service.dart';
 import 'package:codeorbit/core/services/export_service.dart';
+import 'package:codeorbit/core/services/undo_service.dart';
 import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
@@ -11,6 +13,7 @@ import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/action_throttler.dart';
 import 'package:codeorbit/core/utils/haptics.dart';
+import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/orbit_logo.dart';
@@ -19,6 +22,7 @@ import 'package:codeorbit/features/activity/presentation/controllers/activity_co
 import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
+import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
 import 'package:codeorbit/features/settings/presentation/controllers/settings_controller.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -150,10 +154,176 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
+  String _formatTimeSince(DateTime dt) {
+    final diff = DateTime.now().difference(dt);
+    if (diff.inMinutes < 1) return 'Just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    return '${diff.inDays}d ago';
+  }
+
+  Future<void> _showCloudSignInModal(
+      BuildContext context, WidgetRef ref) async {
+    final emailController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: const BoxDecoration(
+          color: AppColors.darkSurface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border(top: BorderSide(color: AppColors.darkBorder)),
+        ),
+        padding: EdgeInsets.only(
+          left: AppSpacing.lg24,
+          right: AppSpacing.lg24,
+          top: AppSpacing.lg24,
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + AppSpacing.lg24,
+        ),
+        child: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.darkBorder,
+                    borderRadius: AppRadii.pillRadius,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md16),
+              Text(
+                'Cloud Sync (Optional)',
+                style: AppTypography.headingSmall.copyWith(
+                  color: AppColors.darkTextPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Sync your practice history and settings seamlessly across your devices. Code Orbit is 100% local-first and fully usable without an account.',
+                style: AppTypography.bodySmall.copyWith(
+                  color: AppColors.darkTextSecondary,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md16),
+              TextFormField(
+                controller: emailController,
+                keyboardType: TextInputType.emailAddress,
+                style: AppTypography.bodyMedium
+                    .copyWith(color: AppColors.darkTextPrimary),
+                decoration: const InputDecoration(
+                  labelText: 'Email Address',
+                  hintText: 'you@example.com',
+                  prefixIcon:
+                      Icon(Icons.email_outlined, color: AppColors.primary),
+                ),
+                validator: (val) {
+                  final trimmed = val?.trim() ?? '';
+                  if (trimmed.isEmpty || !trimmed.contains('@')) {
+                    return 'Please enter a valid email address';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: AppSpacing.lg24),
+              AppButton(
+                text: 'Connect Cloud Sync',
+                icon: Icons.cloud_sync_rounded,
+                onPressed: () async {
+                  if (formKey.currentState?.validate() ?? false) {
+                    final notifier = ref.read(cloudSyncProvider.notifier);
+                    final success =
+                        await notifier.signInOrCreate(emailController.text);
+                    if (!context.mounted) return;
+                    Navigator.of(ctx).pop();
+                    if (success) {
+                      AppSnackbar.showSuccess(context,
+                          'Cloud sync enabled for ${emailController.text.trim()}');
+                    } else {
+                      AppSnackbar.showError(
+                          context, 'Failed to connect cloud account.');
+                    }
+                  }
+                },
+              ),
+              const SizedBox(height: AppSpacing.sm8),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _syncCloud(BuildContext context, WidgetRef ref) async {
+    final notifier = ref.read(cloudSyncProvider.notifier);
+    final result = await notifier.syncNow();
+    if (!context.mounted) return;
+    if (result.success) {
+      await Haptics.lightImpact();
+      if (!context.mounted) return;
+      AppSnackbar.showSuccess(context,
+          'Cloud sync complete (${result.syncedCount} items in sync).');
+    } else {
+      AppSnackbar.showError(context, result.error ?? 'Sync failed.');
+    }
+  }
+
+  Future<void> _signOutCloud(BuildContext context, WidgetRef ref) async {
+    await ref.read(cloudSyncProvider.notifier).signOut();
+    await Haptics.lightImpact();
+    if (!context.mounted) return;
+    AppSnackbar.showInfo(
+        context, 'Signed out of cloud sync. Local data preserved.');
+  }
+
+  Future<void> _deleteCloudAccount(BuildContext context, WidgetRef ref) async {
+    final confirmed = await UndoService.showStagedConfirmationSheet(
+      context: context,
+      title: 'Delete Cloud Account?',
+      description:
+          'This permanently removes your account and cloud sync backup. Your local database on this phone will remain untouched.',
+      confirmButtonText: 'Delete Cloud Account',
+    );
+
+    if (confirmed && context.mounted) {
+      await ref.read(cloudSyncProvider.notifier).deleteAccount();
+      await Haptics.heavyImpact();
+      if (!context.mounted) return;
+      AppSnackbar.showSuccess(context, 'Cloud account deleted.');
+    }
+  }
+
+  Future<void> _pushAllToGitHub(BuildContext context, WidgetRef ref) async {
+    final pipeline = ref.read(githubSyncPipelineProvider);
+    AppSnackbar.showInfo(context, 'Pushing pending solutions to GitHub...');
+    final result = await pipeline.pushAllPending();
+    if (!context.mounted) return;
+    if (result.failed == 0) {
+      AppSnackbar.showSuccess(
+        context,
+        'Pushed ${result.pushed} problem(s) to GitHub (${result.skipped} already synced).',
+      );
+    } else {
+      AppSnackbar.showError(
+        context,
+        'Pushed ${result.pushed}, ${result.failed} failed: ${result.errors.join(", ")}',
+      );
+    }
+  }
+
   Future<void> _exportData(BuildContext context, WidgetRef ref) async {
     await ActionThrottler.instance.runAsync('export_data', () async {
-      final activities =
-          await ref.read(filteredActivitiesStreamProvider.future);
+      final activities = await ref.read(allActivitiesStreamProvider.future);
       if (activities.isEmpty) {
         if (context.mounted) {
           AppSnackbar.showInfo(context, 'No activities logged to export.');
@@ -161,8 +331,87 @@ class SettingsScreen extends ConsumerWidget {
         return;
       }
 
+      if (!context.mounted) return;
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          backgroundColor: AppColors.darkSurface,
+          shape: const RoundedRectangleBorder(
+            borderRadius: AppRadii.cardRadius,
+            side: BorderSide(color: AppColors.darkBorder),
+          ),
+          title: Text(
+            'Export Practice History',
+            style: AppTypography.headingSmall
+                .copyWith(color: AppColors.darkTextPrimary),
+          ),
+          children: [
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(ctx).pop('json'),
+              child: Row(
+                children: [
+                  const Icon(Icons.code_rounded, color: AppColors.primary),
+                  const SizedBox(width: AppSpacing.md12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Complete Backup (JSON)',
+                        style: AppTypography.labelLarge.copyWith(
+                          color: AppColors.darkTextPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        'Full metadata, solutions, tags, and notes',
+                        style: AppTypography.bodySmall
+                            .copyWith(color: AppColors.darkTextSecondary),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 16),
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(ctx).pop('csv'),
+              child: Row(
+                children: [
+                  const Icon(Icons.table_chart_rounded,
+                      color: AppColors.primary),
+                  const SizedBox(width: AppSpacing.md12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Spreadsheet Archive (CSV)',
+                        style: AppTypography.labelLarge.copyWith(
+                          color: AppColors.darkTextPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        'Tabular view for Excel / Google Sheets',
+                        style: AppTypography.bodySmall
+                            .copyWith(color: AppColors.darkTextSecondary),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+
+      if (choice == null || !context.mounted) return;
+
       try {
-        await ExportService.exportActivitiesToCsv(activities);
+        if (choice == 'json') {
+          await ExportService.exportActivitiesToJson(activities);
+        } else {
+          await ExportService.exportActivitiesToCsv(activities);
+        }
         await Haptics.lightImpact();
       } catch (e) {
         if (context.mounted) {
@@ -291,6 +540,7 @@ class SettingsScreen extends ConsumerWidget {
     final weeklyGoal = ref.watch(weeklyGoalProvider);
     final connectedAccounts =
         ref.watch(connectedAccountsStreamProvider).valueOrNull ?? [];
+    final cloudAccount = ref.watch(cloudSyncProvider);
 
     return Scaffold(
       backgroundColor: AppColors.darkBackground,
@@ -512,7 +762,99 @@ class SettingsScreen extends ConsumerWidget {
               const SizedBox(height: AppSpacing.xl24),
 
               // ==========================================
-              // 4. APPEARANCE GROUP
+              // 4. CLOUD ACCOUNT & ONLINE SYNC (WP10)
+              // ==========================================
+              _buildSectionHeader('Cloud Account (Optional)'),
+              _buildGroupedCard([
+                if (!cloudAccount.isSignedIn)
+                  ListTile(
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
+                    leading: const Icon(Icons.cloud_outlined,
+                        color: AppColors.primary),
+                    title: const Text('Sign In or Create Account'),
+                    subtitle: const Text(
+                      'Sync across devices. Fully optional; Code Orbit is 100% local-first.',
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded,
+                        color: AppColors.darkTextTertiary),
+                    onTap: () => _showCloudSignInModal(context, ref),
+                  )
+                else ...[
+                  ListTile(
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
+                    leading: const Icon(Icons.cloud_done_rounded,
+                        color: AppColors.success),
+                    title: Text(cloudAccount.email ?? 'Cloud Account'),
+                    subtitle: Text(
+                      cloudAccount.lastSyncedAt != null
+                          ? 'Last synced: ${_formatTimeSince(cloudAccount.lastSyncedAt!)}'
+                          : 'Online sync active',
+                      style: AppTypography.bodySmall
+                          .copyWith(color: AppColors.darkTextSecondary),
+                    ),
+                    trailing: cloudAccount.isSyncing
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.primary,
+                            ),
+                          )
+                        : TextButton(
+                            onPressed: () => _syncCloud(context, ref),
+                            child: const Text('Sync Now'),
+                          ),
+                  ),
+                  const Divider(height: 1, indent: 56),
+                  ListTile(
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
+                    leading: const Icon(Icons.devices_rounded,
+                        color: AppColors.primary),
+                    title: const Text('Connected Devices'),
+                    subtitle: Text(
+                      cloudAccount.connectedDevices.join(', '),
+                      style: AppTypography.bodySmall
+                          .copyWith(color: AppColors.darkTextSecondary),
+                    ),
+                  ),
+                  const Divider(height: 1, indent: 56),
+                  ListTile(
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
+                    leading: const Icon(Icons.logout_rounded,
+                        color: AppColors.warning),
+                    title: const Text('Sign Out of Cloud'),
+                    subtitle: const Text(
+                      'Keeps all local practice data intact on device',
+                    ),
+                    onTap: () => _signOutCloud(context, ref),
+                  ),
+                  const Divider(height: 1, indent: 56),
+                  ListTile(
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
+                    leading: const Icon(Icons.delete_sweep_outlined,
+                        color: AppColors.error),
+                    title: Text(
+                      'Delete Cloud Account',
+                      style: AppTypography.labelLarge
+                          .copyWith(color: AppColors.error),
+                    ),
+                    subtitle: const Text(
+                      'Deletes cloud copy with 10s staged countdown',
+                    ),
+                    onTap: () => _deleteCloudAccount(context, ref),
+                  ),
+                ],
+              ]),
+              const SizedBox(height: AppSpacing.xl24),
+
+              // ==========================================
+              // 5. APPEARANCE GROUP
               // ==========================================
               _buildSectionHeader('Appearance & Feedback'),
               _buildGroupedCard([
@@ -612,10 +954,23 @@ class SettingsScreen extends ConsumerWidget {
               const SizedBox(height: AppSpacing.xl24),
 
               // ==========================================
-              // 5. DATA & STORAGE GROUP
+              // 6. DATA & STORAGE GROUP
               // ==========================================
               _buildSectionHeader('Data & Storage'),
               _buildGroupedCard([
+                ListTile(
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
+                  leading: const Icon(Icons.upload_rounded,
+                      color: AppColors.primary),
+                  title: const Text('Push All to GitHub'),
+                  subtitle: const Text(
+                      'Sync all pending problem solutions to repository'),
+                  trailing: const Icon(Icons.chevron_right_rounded,
+                      color: AppColors.darkTextTertiary),
+                  onTap: () => _pushAllToGitHub(context, ref),
+                ),
+                const Divider(height: 1, indent: 56),
                 ListTile(
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: AppSpacing.md16),

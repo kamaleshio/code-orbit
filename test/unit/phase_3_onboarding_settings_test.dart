@@ -151,7 +151,7 @@ void main() {
     testWidgets(
         'Renders Apple-style grouped sections and initials profile card',
         (tester) async {
-      tester.view.physicalSize = const Size(412, 2400);
+      tester.view.physicalSize = const Size(412, 3400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
 

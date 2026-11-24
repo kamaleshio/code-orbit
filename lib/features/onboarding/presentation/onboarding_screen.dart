@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:codeorbit/core/services/cloud_sync_service.dart';
 import 'package:codeorbit/core/services/notification_service.dart';
 import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
@@ -53,6 +54,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final _leetCodeClient = LeetCodePublicClient();
   final _codeforcesClient = CodeforcesClient();
 
+  // Step C controller
+  final _cloudEmailController = TextEditingController();
+
   @override
   void initState() {
     super.initState();
@@ -75,6 +79,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _nameController.dispose();
     _leetCodeController.dispose();
     _codeforcesController.dispose();
+    _cloudEmailController.dispose();
     super.dispose();
   }
 
@@ -100,6 +105,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     await profileNotifier.updateOrbitRingStyle(_orbitRingStyle);
     await profileNotifier.updateReminderTime(
         _reminderTime.hour, _reminderTime.minute);
+
+    // Save optional Step C cloud sync
+    final cloudEmail = _cloudEmailController.text.trim();
+    if (cloudEmail.isNotEmpty && cloudEmail.contains('@')) {
+      await ref.read(cloudSyncProvider.notifier).signInOrCreate(cloudEmail);
+    }
+
     await profileNotifier.completeOnboarding();
 
     if (mounted) {
@@ -968,6 +980,20 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   ],
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg24),
+
+          // Email Input (Optional)
+          TextFormField(
+            controller: _cloudEmailController,
+            keyboardType: TextInputType.emailAddress,
+            style: AppTypography.bodyMedium
+                .copyWith(color: AppColors.darkTextPrimary),
+            decoration: const InputDecoration(
+              labelText: 'Email Address (Optional)',
+              hintText: 'you@example.com',
+              prefixIcon: Icon(Icons.email_outlined, color: AppColors.primary),
             ),
           ),
           const Spacer(),
