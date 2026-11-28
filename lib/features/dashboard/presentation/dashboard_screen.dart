@@ -281,6 +281,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
                       // Platform Filter Chips Bar
                       _buildPlatformFilterChips(currentFilter),
+                      if (currentFilter != 'all') ...[
+                        const SizedBox(height: AppSpacing.sm8),
+                        _buildActiveFilterLabel(currentFilter),
+                      ],
                       const SizedBox(height: AppSpacing.xl24),
 
                       // 2. Weekly Orbit Ring (Uses single source of truth from Settings)
@@ -588,6 +592,45 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           );
         }).toList(),
       ),
+    );
+  }
+
+  Widget _buildActiveFilterLabel(String selectedFilter) {
+    final label = switch (selectedFilter.toLowerCase()) {
+      'leetcode' => 'LeetCode',
+      'codeforces' => 'Codeforces',
+      'manual' => 'Manual',
+      _ => selectedFilter,
+    };
+
+    return Row(
+      children: [
+        const Icon(
+          Icons.filter_alt_outlined,
+          size: 16,
+          color: AppColors.primary,
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            'Showing: $label only',
+            style: AppTypography.labelMedium.copyWith(
+              color: AppColors.primary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        GestureDetector(
+          onTap: () => ref.read(platformFilterProvider.notifier).state = 'all',
+          child: Text(
+            'Show All',
+            style: AppTypography.labelSmall.copyWith(
+              color: AppColors.darkTextSecondary,
+              decoration: TextDecoration.underline,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
