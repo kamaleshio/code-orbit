@@ -29,10 +29,57 @@ class ActivityListTile extends StatelessWidget {
     await UrlValidator.launchWebUrl(context, url);
   }
 
+  Widget _buildActionPill({
+    required IconData icon,
+    required String label,
+    required String tooltip,
+    required Color color,
+    required VoidCallback? onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadii.pillRadius,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+          decoration: BoxDecoration(
+            color: onTap != null
+                ? color.withValues(alpha: 0.12)
+                : AppColors.darkSurfaceHigh.withValues(alpha: 0.5),
+            borderRadius: AppRadii.pillRadius,
+            border: Border.all(
+              color: onTap != null
+                  ? color.withValues(alpha: 0.35)
+                  : AppColors.darkBorderSubtle.withValues(alpha: 0.5),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 13, color: color),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: AppTypography.codeSmall.copyWith(
+                  color: color,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final platform = CodingPlatform.fromString(activity.platform);
     final difficulty = ProblemDifficulty.fromString(activity.difficulty);
+    final hasUrl =
+        activity.problemUrl != null && activity.problemUrl!.trim().isNotEmpty;
 
     return Dismissible(
       key: ValueKey(activity.id),
@@ -131,7 +178,7 @@ class ActivityListTile extends StatelessWidget {
                       const Spacer(),
                       // Optional Time Spent (Never show fake 0m)
                       if (activity.timeSpentMinutes != null &&
-                          activity.timeSpentMinutes! > 0) ...[
+                          activity.timeSpentMinutes! > 0)
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -150,43 +197,6 @@ class ActivityListTile extends StatelessWidget {
                             ),
                           ],
                         ),
-                        const SizedBox(width: 6),
-                      ],
-                      // Study Workspace Icon
-                      IconButton(
-                        icon: const Icon(
-                          Icons.draw_outlined,
-                          size: 17,
-                          color: AppColors.accent,
-                        ),
-                        style: IconButton.styleFrom(
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          minimumSize: const Size(28, 28),
-                          padding: const EdgeInsets.all(2),
-                        ),
-                        tooltip: 'Study Workspace',
-                        onPressed: () =>
-                            context.push('/study-workspace/${activity.id}'),
-                      ),
-                      // External Link Icon
-                      if (activity.problemUrl != null &&
-                          activity.problemUrl!.trim().isNotEmpty) ...[
-                        const SizedBox(width: 4),
-                        IconButton(
-                          icon: const Icon(
-                            Icons.open_in_new_rounded,
-                            size: 17,
-                            color: AppColors.primary,
-                          ),
-                          style: IconButton.styleFrom(
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            minimumSize: const Size(28, 28),
-                            padding: const EdgeInsets.all(2),
-                          ),
-                          tooltip: 'Open in browser',
-                          onPressed: () => _launchUrl(context),
-                        ),
-                      ],
                     ],
                   ),
                   const SizedBox(height: 5),
@@ -203,24 +213,28 @@ class ActivityListTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
 
-                  // Topic Tag & Notes snippet
-                  const SizedBox(height: 4),
+                  // Topic Tag & Consistent Palette Action Row
+                  const SizedBox(height: 5),
                   Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.darkSurfaceHigh,
-                          borderRadius: AppRadii.pillRadius,
-                        ),
-                        child: Text(
-                          activity.topic,
-                          style: AppTypography.bodySmall.copyWith(
-                            color: AppColors.darkTextSecondary,
-                            fontSize: 11,
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.darkSurfaceHigh,
+                            borderRadius: AppRadii.pillRadius,
+                          ),
+                          child: Text(
+                            activity.topic,
+                            style: AppTypography.bodySmall.copyWith(
+                              color: AppColors.darkTextSecondary,
+                              fontSize: 11,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ),
@@ -239,7 +253,30 @@ class ActivityListTile extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                      ],
+                      ] else
+                        const Spacer(),
+                      const SizedBox(width: 6),
+                      _buildActionPill(
+                        icon: Icons.edit_note_rounded,
+                        label: 'Study',
+                        tooltip: 'Open Study Workspace',
+                        color: AppColors.primary,
+                        onTap: () =>
+                            context.push('/study-workspace/${activity.id}'),
+                      ),
+                      const SizedBox(width: 6),
+                      _buildActionPill(
+                        icon: Icons.open_in_new_rounded,
+                        label: 'Link',
+                        tooltip: hasUrl
+                            ? 'Open problem link'
+                            : 'No problem link saved',
+                        color: hasUrl
+                            ? AppColors.darkTextPrimary
+                            : AppColors.darkTextTertiary
+                                .withValues(alpha: 0.45),
+                        onTap: hasUrl ? () => _launchUrl(context) : null,
+                      ),
                     ],
                   ),
                 ],

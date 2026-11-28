@@ -94,6 +94,39 @@ void main() {
           expect(box.size.height, lessThanOrEqualTo(115));
         }
       }
+
+      // Consistent labeled actions on every card (whether URL is present or absent)
+      expect(find.text('Study'), findsAtLeastNWidgets(6));
+      expect(find.text('Link'), findsAtLeastNWidgets(6));
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 50));
+    });
+
+    testWidgets('History renders cleanly at 320dp with consistent card icons',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const HistoryScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text('Study'), findsAtLeastNWidgets(1));
+      expect(find.text('Link'), findsAtLeastNWidgets(1));
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());
