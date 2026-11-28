@@ -333,8 +333,8 @@ class ActivityDao extends DatabaseAccessor<AppDatabase>
         COUNT(*) AS total_count,
         COALESCE(SUM(time_spent_minutes), 0) AS total_minutes,
         COALESCE(SUM(CASE WHEN LOWER(difficulty) LIKE '%easy%' THEN 1 ELSE 0 END), 0) AS easy_count,
-        COALESCE(SUM(CASE WHEN LOWER(difficulty) LIKE '%medium%' THEN 1 ELSE 0 END), 0) AS medium_count,
-        COALESCE(SUM(CASE WHEN LOWER(difficulty) LIKE '%hard%' THEN 1 ELSE 0 END), 0) AS hard_count
+        COALESCE(SUM(CASE WHEN LOWER(difficulty) NOT LIKE '%easy%' AND LOWER(difficulty) NOT LIKE '%hard%' THEN 1 ELSE 0 END), 0) AS medium_count,
+        COALESCE(SUM(CASE WHEN LOWER(difficulty) NOT LIKE '%easy%' AND LOWER(difficulty) LIKE '%hard%' THEN 1 ELSE 0 END), 0) AS hard_count
       FROM activities;
     ''').getSingle();
     sw.stop();

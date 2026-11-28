@@ -15,6 +15,8 @@ class StreakStats {
     this.headlineMediumCount,
     this.headlineHardCount,
     this.platformStreak,
+    this.platformCounts = const {},
+    this.topicCounts = const {},
     this.weekDaySolves = const [
       false,
       false,
@@ -42,6 +44,8 @@ class StreakStats {
   final int? headlineMediumCount;
   final int? headlineHardCount;
   final int? platformStreak;
+  final Map<String, int> platformCounts;
+  final Map<String, int> topicCounts;
 
   int get displayTotalSolved => headlineTotalSolved ?? totalSolved;
   int get displayEasyCount => headlineEasyCount ?? easyCount;

@@ -23,7 +23,7 @@ class InsightsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final activitiesAsync = ref.watch(allActivitiesStreamProvider);
-    final stats = ref.watch(dashboardStatsProvider);
+    final stats = ref.watch(allStatsProvider);
 
     return Scaffold(
       backgroundColor: AppColors.darkBackground,
@@ -57,17 +57,8 @@ class InsightsScreen extends ConsumerWidget {
                 );
               }
 
-              // Compute Topic Counts
-              final topicCounts = <String, int>{};
-              final platformCounts = <String, int>{};
-
-              for (final a in activities) {
-                topicCounts[a.topic] = (topicCounts[a.topic] ?? 0) + 1;
-                platformCounts[a.platform] =
-                    (platformCounts[a.platform] ?? 0) + 1;
-              }
-
-              final sortedTopics = topicCounts.entries.toList()
+              // Derived from the shared single-query stats provider
+              final sortedTopics = stats.topicCounts.entries.toList()
                 ..sort((a, b) => b.value.compareTo(a.value));
 
               return ListView(
@@ -93,8 +84,8 @@ class InsightsScreen extends ConsumerWidget {
                   // 3. Platform Distribution
                   StaggeredEntrance(
                     index: 2,
-                    child:
-                        _buildPlatformCard(platformCounts, activities.length),
+                    child: _buildPlatformCard(
+                        stats.platformCounts, stats.totalSolved),
                   ),
                   const SizedBox(height: AppSpacing.xl24),
 
@@ -102,7 +93,7 @@ class InsightsScreen extends ConsumerWidget {
                   StaggeredEntrance(
                     index: 3,
                     child:
-                        _buildTopicMasteryCard(sortedTopics, activities.length),
+                        _buildTopicMasteryCard(sortedTopics, stats.totalSolved),
                   ),
                   const SizedBox(height: AppSpacing.xl32),
                 ],
