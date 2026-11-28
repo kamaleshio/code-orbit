@@ -412,6 +412,9 @@ class InsightsScreen extends ConsumerWidget {
 
   Widget _buildTopicMasteryCard(
       List<MapEntry<String, int>> sortedTopics, int total) {
+    final maxTopicCount =
+        sortedTopics.isNotEmpty ? sortedTopics.first.value : 0;
+
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md16),
       decoration: BoxDecoration(
@@ -431,7 +434,7 @@ class InsightsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.md16),
           ...sortedTopics.take(6).map((e) {
-            final percent = total > 0 ? (e.value / total) : 0.0;
+            final percent = maxTopicCount > 0 ? (e.value / maxTopicCount) : 0.0;
             return Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.sm8),
               child: Column(
