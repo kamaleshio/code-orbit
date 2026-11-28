@@ -47,7 +47,8 @@ class StreakStats {
   int get displayEasyCount => headlineEasyCount ?? easyCount;
   int get displayMediumCount => headlineMediumCount ?? mediumCount;
   int get displayHardCount => headlineHardCount ?? hardCount;
-  int get displayStreak => platformStreak ?? currentStreak;
+  int get displayStreak => currentStreak;
+  int get daysInOrbit => currentStreak;
   bool get isPartialImport =>
       headlineTotalSolved != null && headlineTotalSolved! > totalSolved;
 
@@ -143,9 +144,11 @@ class StreakCalculator {
       prevDay = day;
     }
 
+    final safeBest = bestStreak < currentStreak ? currentStreak : bestStreak;
+
     return (
       currentStreak: currentStreak,
-      bestStreak: bestStreak,
+      bestStreak: safeBest,
       solvedToday: solvedToday,
     );
   }

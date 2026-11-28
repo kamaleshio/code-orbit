@@ -83,5 +83,53 @@ void main() {
           StreakCalculator.countSolvedThisWeek(dates: dates, now: now);
       expect(count, 3);
     });
+
+    test('bestStreak is always >= currentStreak across mixed histories', () {
+      final dates = [
+        DateTime(2026, 11, 10),
+        DateTime(2026, 11, 11),
+        DateTime(2026, 11, 12),
+        DateTime(2026, 11, 13),
+        DateTime(2026, 11, 14),
+        DateTime(2026, 11, 15),
+        DateTime(2026, 11, 16), // 7-day best streak ending Nov 16
+        DateTime(2026, 11, 19), // solved today after gap
+      ];
+      final res = StreakCalculator.calculateStreak(dates: dates, now: now);
+      expect(res.currentStreak, 1);
+      expect(res.bestStreak, 7);
+      expect(res.bestStreak >= res.currentStreak, isTrue);
+    });
+
+    test(
+        'displayStreak and daysInOrbit match computed currentStreak even when stale platformStreak exists',
+        () {
+      // Simulate Nov 17 last solve checked on Nov 28 (gap > 1 day)
+      final nov28 = DateTime(2026, 11, 28, 12, 0);
+      final nov11To17 = [
+        for (int d = 11; d <= 17; d++) DateTime(2026, 11, d, 10, 0),
+      ];
+      final res =
+          StreakCalculator.calculateStreak(dates: nov11To17, now: nov28);
+      final stats = StreakStats(
+        currentStreak: res.currentStreak,
+        bestStreak: res.bestStreak,
+        solvedToday: res.solvedToday,
+        solvedThisWeek: 0,
+        totalSolved: nov11To17.length,
+        totalMinutes: 0,
+        easyCount: nov11To17.length,
+        mediumCount: 0,
+        hardCount: 0,
+        datesWithSolves: const {},
+        platformStreak: 9, // stale synced value from connected account
+      );
+
+      expect(stats.currentStreak, 0);
+      expect(stats.bestStreak, 7);
+      expect(stats.displayStreak, 0);
+      expect(stats.daysInOrbit, 0);
+      expect(stats.bestStreak >= stats.currentStreak, isTrue);
+    });
   });
 }

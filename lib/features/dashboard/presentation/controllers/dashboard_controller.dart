@@ -44,11 +44,12 @@ final dashboardStatsProvider = Provider<StreakStats>((ref) {
     data: (allList) {
       DashboardRebuildTracker.calculationCount++;
       if (allList.isEmpty) {
+        final emptyStreak = StreakCalculator.calculateStreak(dates: const []);
         if (headlineTotal != null && headlineTotal > 0) {
           return StreakStats(
-            currentStreak: platformStreak ?? 0,
-            bestStreak: platformStreak ?? 0,
-            solvedToday: false,
+            currentStreak: emptyStreak.currentStreak,
+            bestStreak: emptyStreak.bestStreak,
+            solvedToday: emptyStreak.solvedToday,
             solvedThisWeek: 0,
             totalSolved: 0,
             totalMinutes: 0,
@@ -79,11 +80,12 @@ final dashboardStatsProvider = Provider<StreakStats>((ref) {
             }).toList();
 
       if (list.isEmpty) {
+        final emptyStreak = StreakCalculator.calculateStreak(dates: const []);
         if (headlineTotal != null && headlineTotal > 0) {
           return StreakStats(
-            currentStreak: platformStreak ?? 0,
-            bestStreak: platformStreak ?? 0,
-            solvedToday: false,
+            currentStreak: emptyStreak.currentStreak,
+            bestStreak: emptyStreak.bestStreak,
+            solvedToday: emptyStreak.solvedToday,
             solvedThisWeek: 0,
             totalSolved: 0,
             totalMinutes: 0,
