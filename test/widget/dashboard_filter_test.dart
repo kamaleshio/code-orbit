@@ -149,6 +149,7 @@ void main() {
 
       expect(find.text('Best Streak'), findsOneWidget);
       expect(find.text('Total Solved'), findsOneWidget);
+      expect(find.text('1 Total Solved'), findsNothing);
       expect(find.text('Time Spent'), findsNothing);
 
       await db.activityDao.insertActivity(

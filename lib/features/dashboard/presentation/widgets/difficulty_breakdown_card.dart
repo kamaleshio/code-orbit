@@ -32,25 +32,12 @@ class DifficultyBreakdownCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Difficulty Breakdown',
-                  style: AppTypography.headingSmall.copyWith(
-                    color: AppColors.darkTextPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm8),
-              Text(
-                '$totalSolved Total Solved',
-                style: AppTypography.codeSmall.copyWith(
-                  color: AppColors.darkTextSecondary,
-                ),
-              ),
-            ],
+          Text(
+            'Difficulty Breakdown',
+            style: AppTypography.headingSmall.copyWith(
+              color: AppColors.darkTextPrimary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: AppSpacing.md16),
 
