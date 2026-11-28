@@ -80,18 +80,18 @@ void main() {
       );
       await tester.pump();
 
-      // Platform Distribution has 1 LinearProgressIndicator (1.0),
-      // followed by 3 Top Practice Topics bars: Array (4/4=1.0), DP (2/4=0.5), Graph (1/4=0.25).
+      // Platform Distribution is hidden when only one platform has data;
+      // Top Practice Topics still renders 3 bars: Array (4/4=1.0), DP (2/4=0.5), Graph (1/4=0.25).
+      expect(find.text('Platform Distribution'), findsNothing);
       final bars = tester
           .widgetList<LinearProgressIndicator>(
               find.byType(LinearProgressIndicator))
           .toList();
-      expect(bars.length, greaterThanOrEqualTo(4));
+      expect(bars.length, 3);
 
-      final topicBars = bars.sublist(bars.length - 3);
-      expect(topicBars[0].value, closeTo(1.0, 0.001));
-      expect(topicBars[1].value, closeTo(0.5, 0.001));
-      expect(topicBars[2].value, closeTo(0.25, 0.001));
+      expect(bars[0].value, closeTo(1.0, 0.001));
+      expect(bars[1].value, closeTo(0.5, 0.001));
+      expect(bars[2].value, closeTo(0.25, 0.001));
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());

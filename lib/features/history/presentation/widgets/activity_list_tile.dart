@@ -15,11 +15,13 @@ class ActivityListTile extends StatelessWidget {
     required this.activity,
     required this.onTap,
     required this.onDelete,
+    this.showPlatformTag = true,
   });
 
   final ActivityEntry activity;
   final VoidCallback onTap;
   final VoidCallback onDelete;
+  final bool showPlatformTag;
 
   Future<void> _launchUrl(BuildContext context) async {
     final url = activity.problemUrl;
@@ -130,32 +132,34 @@ class ActivityListTile extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Top Row: Platform Chip + Difficulty Badge + Actions
+                  // Top Row: Platform Chip (when multi-platform) + Difficulty Badge + Time
                   Row(
                     children: [
-                      // Platform Tag
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: platform.color.withValues(alpha: 0.15),
-                          borderRadius: AppRadii.pillRadius,
-                          border: Border.all(
-                            color: platform.color.withValues(alpha: 0.4),
+                      if (showPlatformTag) ...[
+                        // Platform Tag
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: platform.color.withValues(alpha: 0.15),
+                            borderRadius: AppRadii.pillRadius,
+                            border: Border.all(
+                              color: platform.color.withValues(alpha: 0.4),
+                            ),
+                          ),
+                          child: Text(
+                            platform.displayName,
+                            style: AppTypography.codeSmall.copyWith(
+                              color: platform.color,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 11,
+                            ),
                           ),
                         ),
-                        child: Text(
-                          platform.displayName,
-                          style: AppTypography.codeSmall.copyWith(
-                            color: platform.color,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
+                        const SizedBox(width: 6),
+                      ],
                       // Difficulty Tag
                       Container(
                         padding: const EdgeInsets.symmetric(

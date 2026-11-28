@@ -282,7 +282,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       ],
 
                       // Platform Filter Chips Bar
-                      _buildPlatformFilterChips(currentFilter),
+                      _buildPlatformFilterChips(
+                        currentFilter,
+                        allPlatformCounts:
+                            ref.watch(allStatsProvider).platformCounts,
+                      ),
                       if (currentFilter != 'all') ...[
                         const SizedBox(height: AppSpacing.sm8),
                         _buildActiveFilterLabel(currentFilter),
@@ -452,8 +456,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       ),
                       const SizedBox(height: AppSpacing.sm8),
                       ...displayedActivities.take(3).map((act) {
+                        final showPlatformTag =
+                            ref.watch(allStatsProvider).platformCounts.length >
+                                1;
                         return ActivityListTile(
                           activity: act,
+                          showPlatformTag: showPlatformTag,
                           onTap: () => context.push('/activity/edit/${act.id}'),
                           onDelete: () async {
                             final undoService = ref.read(undoServiceProvider);
@@ -560,12 +568,20 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
-  Widget _buildPlatformFilterChips(String selectedFilter) {
-    const filters = [
+  Widget _buildPlatformFilterChips(
+    String selectedFilter, {
+    required Map<String, int> allPlatformCounts,
+  }) {
+    final hasMultiplePlatforms = allPlatformCounts.length > 1;
+    final singlePlatform = allPlatformCounts.keys.firstOrNull?.toLowerCase();
+
+    final filters = <(String, String)>[
       ('all', 'All'),
-      ('leetcode', 'LeetCode'),
-      ('codeforces', 'Codeforces'),
-      ('manual', 'Manual'),
+      if (hasMultiplePlatforms || singlePlatform == 'leetcode')
+        ('leetcode', 'LeetCode'),
+      if (hasMultiplePlatforms || singlePlatform == 'codeforces')
+        ('codeforces', 'Codeforces'),
+      if (hasMultiplePlatforms) ('manual', 'Manual'),
     ];
 
     return SingleChildScrollView(

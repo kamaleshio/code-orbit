@@ -81,13 +81,15 @@ class InsightsScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSpacing.xl24),
 
-                  // 3. Platform Distribution
-                  StaggeredEntrance(
-                    index: 2,
-                    child: _buildPlatformCard(
-                        stats.platformCounts, stats.totalSolved),
-                  ),
-                  const SizedBox(height: AppSpacing.xl24),
+                  // 3. Platform Distribution (only shown when > 1 platform has data)
+                  if (stats.platformCounts.length > 1) ...[
+                    StaggeredEntrance(
+                      index: 2,
+                      child: _buildPlatformCard(
+                          stats.platformCounts, stats.totalSolved),
+                    ),
+                    const SizedBox(height: AppSpacing.xl24),
+                  ],
 
                   // 4. Topic Mastery
                   StaggeredEntrance(

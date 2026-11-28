@@ -169,5 +169,50 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 50));
     });
+
+    testWidgets(
+        'hides Codeforces, Manual, and single-platform History tag until multiple platforms have data',
+        (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const DashboardScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text('All'), findsOneWidget);
+      expect(find.text('Codeforces'), findsNothing);
+      expect(find.text('Manual'), findsNothing);
+      // Recent Activity tile also hides redundant single-platform LeetCode tag
+      expect(find.text('LeetCode'), findsOneWidget); // only the filter chip
+
+      await db.activityDao.insertActivity(
+        ActivitiesCompanion.insert(
+          id: 'cf_1',
+          title: 'Watermelon',
+          platform: 'Codeforces',
+          topic: 'Math',
+          difficulty: 'Easy',
+          source: const Value('codeforces_api'),
+          completionDate: DateTime.now(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text('Codeforces'), findsAtLeastNWidgets(1));
+      expect(find.text('Manual'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 50));
+    });
   });
 }

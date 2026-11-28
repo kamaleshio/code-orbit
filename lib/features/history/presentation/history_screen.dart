@@ -15,6 +15,7 @@ import 'package:codeorbit/core/widgets/responsive_container.dart';
 import 'package:codeorbit/core/widgets/shimmer.dart';
 import 'package:codeorbit/core/widgets/staggered_entrance.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
+import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
 import 'package:codeorbit/features/history/presentation/widgets/activity_list_tile.dart';
 import 'package:codeorbit/features/history/presentation/widgets/history_filter_sheet.dart';
 import 'package:flutter/material.dart';
@@ -334,8 +335,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                 ),
                               ),
                               ...sectionItems.map((activity) {
+                                final showPlatformTag = ref
+                                        .watch(allStatsProvider)
+                                        .platformCounts
+                                        .length >
+                                    1;
                                 return ActivityListTile(
                                   activity: activity,
+                                  showPlatformTag: showPlatformTag,
                                   onTap: () => context
                                       .push('/activity/edit/${activity.id}'),
                                   onDelete: () => _deleteActivity(activity),
