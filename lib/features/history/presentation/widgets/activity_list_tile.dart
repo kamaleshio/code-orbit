@@ -61,7 +61,7 @@ class ActivityListTile extends StatelessWidget {
       ),
       onDismissed: (_) => onDelete(),
       child: Container(
-        margin: const EdgeInsets.only(bottom: AppSpacing.sm8),
+        margin: const EdgeInsets.only(bottom: 6),
         decoration: BoxDecoration(
           color: AppColors.darkSurface,
           borderRadius: AppRadii.cardRadius,
@@ -75,18 +75,22 @@ class ActivityListTile extends StatelessWidget {
             onTap: onTap,
             borderRadius: AppRadii.cardRadius,
             child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.md16),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md12,
+                vertical: AppSpacing.sm8,
+              ),
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Top Row: Platform Chip + Difficulty Badge + External URL
+                  // Top Row: Platform Chip + Difficulty Badge + Actions
                   Row(
                     children: [
                       // Platform Tag
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm8,
-                          vertical: 2,
+                          horizontal: 7,
+                          vertical: 1,
                         ),
                         decoration: BoxDecoration(
                           color: platform.color.withValues(alpha: 0.15),
@@ -100,15 +104,16 @@ class ActivityListTile extends StatelessWidget {
                           style: AppTypography.codeSmall.copyWith(
                             color: platform.color,
                             fontWeight: FontWeight.w600,
+                            fontSize: 11,
                           ),
                         ),
                       ),
-                      const SizedBox(width: AppSpacing.sm8),
+                      const SizedBox(width: 6),
                       // Difficulty Tag
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm8,
-                          vertical: 2,
+                          horizontal: 7,
+                          vertical: 1,
                         ),
                         decoration: BoxDecoration(
                           color: difficulty.color.withValues(alpha: 0.15),
@@ -119,6 +124,7 @@ class ActivityListTile extends StatelessWidget {
                           style: AppTypography.codeSmall.copyWith(
                             color: difficulty.color,
                             fontWeight: FontWeight.w600,
+                            fontSize: 11,
                           ),
                         ),
                       ),
@@ -131,71 +137,80 @@ class ActivityListTile extends StatelessWidget {
                           children: [
                             const Icon(
                               Icons.schedule_rounded,
-                              size: 14,
+                              size: 13,
                               color: AppColors.darkTextTertiary,
                             ),
-                            const SizedBox(width: 4),
+                            const SizedBox(width: 3),
                             Text(
                               '${activity.timeSpentMinutes}m',
                               style: AppTypography.codeSmall.copyWith(
                                 color: AppColors.darkTextTertiary,
+                                fontSize: 11,
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(width: AppSpacing.sm8),
+                        const SizedBox(width: 6),
                       ],
                       // Study Workspace Icon
                       IconButton(
                         icon: const Icon(
                           Icons.draw_outlined,
-                          size: 18,
+                          size: 17,
                           color: AppColors.accent,
                         ),
-                        constraints: const BoxConstraints(),
-                        padding: EdgeInsets.zero,
+                        style: IconButton.styleFrom(
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          minimumSize: const Size(28, 28),
+                          padding: const EdgeInsets.all(2),
+                        ),
                         tooltip: 'Study Workspace',
                         onPressed: () =>
                             context.push('/study-workspace/${activity.id}'),
                       ),
-                      const SizedBox(width: AppSpacing.sm8),
                       // External Link Icon
                       if (activity.problemUrl != null &&
-                          activity.problemUrl!.trim().isNotEmpty)
+                          activity.problemUrl!.trim().isNotEmpty) ...[
+                        const SizedBox(width: 4),
                         IconButton(
                           icon: const Icon(
                             Icons.open_in_new_rounded,
-                            size: 18,
+                            size: 17,
                             color: AppColors.primary,
                           ),
-                          constraints: const BoxConstraints(),
-                          padding: EdgeInsets.zero,
+                          style: IconButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            minimumSize: const Size(28, 28),
+                            padding: const EdgeInsets.all(2),
+                          ),
                           tooltip: 'Open in browser',
                           onPressed: () => _launchUrl(context),
                         ),
+                      ],
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.sm8),
+                  const SizedBox(height: 5),
 
                   // Problem Title
                   Text(
                     activity.title,
-                    style: AppTypography.headingSmall.copyWith(
+                    style: AppTypography.labelLarge.copyWith(
                       color: AppColors.darkTextPrimary,
                       fontWeight: FontWeight.w600,
+                      height: 1.2,
                     ),
-                    maxLines: 2,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
 
                   // Topic Tag & Notes snippet
-                  const SizedBox(height: AppSpacing.sm8),
+                  const SizedBox(height: 4),
                   Row(
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm8,
-                          vertical: 2,
+                          horizontal: 7,
+                          vertical: 1,
                         ),
                         decoration: BoxDecoration(
                           color: AppColors.darkSurfaceHigh,
@@ -205,18 +220,20 @@ class ActivityListTile extends StatelessWidget {
                           activity.topic,
                           style: AppTypography.bodySmall.copyWith(
                             color: AppColors.darkTextSecondary,
+                            fontSize: 11,
                           ),
                         ),
                       ),
                       if (activity.notes != null &&
                           activity.notes!.trim().isNotEmpty) ...[
-                        const SizedBox(width: AppSpacing.sm8),
+                        const SizedBox(width: 6),
                         Expanded(
                           child: Text(
                             activity.notes!,
                             style: AppTypography.bodySmall.copyWith(
                               color: AppColors.darkTextTertiary,
                               fontStyle: FontStyle.italic,
+                              fontSize: 11,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

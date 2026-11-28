@@ -285,7 +285,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       controller: _scrollController,
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.pageMargin,
-                        vertical: AppSpacing.md12,
+                        vertical: AppSpacing.sm8,
                       ),
                       itemCount: sectionCount + (pagedState.hasMore ? 1 : 0),
                       itemBuilder: (context, sectionIndex) {
@@ -308,15 +308,17 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: AppSpacing.sm8,
-                                  horizontal: AppSpacing.xs4,
+                                padding: const EdgeInsets.only(
+                                  top: 6,
+                                  bottom: 4,
+                                  left: AppSpacing.xs4,
+                                  right: AppSpacing.xs4,
                                 ),
                                 child: Row(
                                   children: [
                                     Text(
                                       header,
-                                      style: AppTypography.labelLarge.copyWith(
+                                      style: AppTypography.labelMedium.copyWith(
                                         color: AppColors.darkTextSecondary,
                                         fontWeight: FontWeight.w600,
                                       ),
@@ -339,7 +341,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                   onDelete: () => _deleteActivity(activity),
                                 );
                               }),
-                              const SizedBox(height: AppSpacing.sm8),
+                              const SizedBox(height: 4),
                             ],
                           ),
                         );

@@ -8,13 +8,15 @@ class DateFormatter {
   static final DateFormat _isoDate = DateFormat('yyyy-MM-dd');
   static final DateFormat _time12h = DateFormat('h:mm a');
 
-  static String formatFull(DateTime date) => _fullDate.format(date);
-  static String formatShort(DateTime date) => _shortDate.format(date);
-  static String formatIso(DateTime date) => _isoDate.format(date);
-  static String formatTime(DateTime date) => _time12h.format(date);
+  static String formatFull(DateTime date) => _fullDate.format(date.toLocal());
+  static String formatShort(DateTime date) => _shortDate.format(date.toLocal());
+  static String formatIso(DateTime date) => _isoDate.format(date.toLocal());
+  static String formatTime(DateTime date) => _time12h.format(date.toLocal());
 
   static bool isSameDay(DateTime a, DateTime b) {
-    return a.year == b.year && a.month == b.month && a.day == b.day;
+    final la = a.toLocal();
+    final lb = b.toLocal();
+    return la.year == lb.year && la.month == lb.month && la.day == lb.day;
   }
 
   static bool isToday(DateTime date) {
