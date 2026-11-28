@@ -47,6 +47,7 @@ void main() {
       addTearDown(container.dispose);
 
       expect(container.read(platformFilterProvider), 'all');
+      expect(find.byIcon(Icons.settings_outlined), findsNothing);
 
       await tester.pumpWidget(
         UncontrolledProviderScope(
@@ -75,6 +76,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       expect(container.read(platformFilterProvider), 'all');
+      expect(find.byIcon(Icons.settings_outlined), findsNothing);
       expect(find.text('Showing: LeetCode only'), findsNothing);
     });
 

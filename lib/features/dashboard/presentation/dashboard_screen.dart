@@ -159,11 +159,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
             const SizedBox(width: AppSpacing.xs4),
           ],
-          IconButton(
-            icon: const Icon(Icons.settings_outlined),
-            tooltip: 'Settings',
-            onPressed: () => context.push('/settings'),
-          ),
           const SizedBox(width: AppSpacing.sm8),
         ],
       ),
