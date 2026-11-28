@@ -289,31 +289,40 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         tooltip: 'Back',
                       )
                     else
-                      const SizedBox(width: 48),
+                      const SizedBox(width: 40),
                     // Step Badge
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md12,
-                        vertical: AppSpacing.xs4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.darkSurfaceHigh,
-                        borderRadius: AppRadii.pillRadius,
-                        border: Border.all(color: AppColors.darkBorderSubtle),
-                      ),
-                      child: Text(
-                        'Step ${_currentStep + 1} of 3',
-                        style: AppTypography.labelMedium.copyWith(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w600,
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm8 + 2,
+                          vertical: AppSpacing.xs4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.darkSurfaceHigh,
+                          borderRadius: AppRadii.pillRadius,
+                          border: Border.all(color: AppColors.darkBorderSubtle),
+                        ),
+                        child: Text(
+                          'Step ${_currentStep + 1} of 3',
+                          style: AppTypography.labelMedium.copyWith(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ),
                     // Skip button
                     TextButton(
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
                       onPressed: _finishOnboarding,
                       child: Text(
-                        'Skip for now',
+                        'Skip',
                         style: AppTypography.labelMedium.copyWith(
                           color: AppColors.darkTextSecondary,
                         ),
@@ -428,23 +437,31 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           }
                         : null,
                   ),
-                  Column(
-                    children: [
-                      Text(
-                        '$_weeklyGoal',
-                        style: AppTypography.displayLarge.copyWith(
-                          fontSize: 28,
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w800,
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '$_weeklyGoal',
+                          style: AppTypography.displayLarge.copyWith(
+                            fontSize: 28,
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
-                      ),
-                      Text(
-                        _weeklyGoal == 1 ? 'problem / week' : 'problems / week',
-                        style: AppTypography.bodySmall.copyWith(
-                          color: AppColors.darkTextSecondary,
+                        Text(
+                          _weeklyGoal == 1
+                              ? 'problem / week'
+                              : 'problems / week',
+                          style: AppTypography.bodySmall.copyWith(
+                            color: AppColors.darkTextSecondary,
+                          ),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   IconButton(
                     icon: const Icon(Icons.add_circle_outline_rounded),

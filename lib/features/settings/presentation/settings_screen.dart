@@ -864,27 +864,30 @@ class SettingsScreen extends ConsumerWidget {
                       const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
                   leading: const Icon(Icons.donut_large_rounded,
                       color: AppColors.primary),
-                  title: const Text('Orbit Ring Style'),
-                  trailing: DropdownButton<String>(
-                    value: profile.orbitRingStyle,
-                    underline: const SizedBox(),
-                    dropdownColor: AppColors.darkSurface,
-                    items: const [
-                      DropdownMenuItem(
-                          value: 'classic', child: Text('Classic (Gold)')),
-                      DropdownMenuItem(
-                          value: 'cosmic', child: Text('Cosmic (Aurora)')),
-                      DropdownMenuItem(
-                          value: 'minimal', child: Text('Minimal (Mono)')),
-                    ],
-                    onChanged: (val) {
-                      if (val != null) {
-                        ref
-                            .read(userProfileProvider.notifier)
-                            .updateOrbitRingStyle(val);
-                        Haptics.selectionClick();
-                      }
-                    },
+                  title: const Text('Orbit Ring Style',
+                      overflow: TextOverflow.ellipsis),
+                  trailing: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      isDense: true,
+                      value: profile.orbitRingStyle,
+                      dropdownColor: AppColors.darkSurface,
+                      items: const [
+                        DropdownMenuItem(
+                            value: 'classic', child: Text('Classic')),
+                        DropdownMenuItem(
+                            value: 'cosmic', child: Text('Cosmic')),
+                        DropdownMenuItem(
+                            value: 'minimal', child: Text('Minimal')),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) {
+                          ref
+                              .read(userProfileProvider.notifier)
+                              .updateOrbitRingStyle(val);
+                          Haptics.selectionClick();
+                        }
+                      },
+                    ),
                   ),
                 ),
                 const Divider(height: 1, indent: 56),
@@ -894,25 +897,27 @@ class SettingsScreen extends ConsumerWidget {
                       const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
                   leading: const Icon(Icons.palette_outlined,
                       color: AppColors.primary),
-                  title: const Text('Theme'),
-                  trailing: DropdownButton<String>(
-                    value: profile.themeMode,
-                    underline: const SizedBox(),
-                    dropdownColor: AppColors.darkSurface,
-                    items: const [
-                      DropdownMenuItem(
-                          value: 'dark', child: Text('Dark (Obsidian)')),
-                      DropdownMenuItem(value: 'system', child: Text('System')),
-                      DropdownMenuItem(value: 'light', child: Text('Light')),
-                    ],
-                    onChanged: (val) {
-                      if (val != null) {
-                        ref
-                            .read(userProfileProvider.notifier)
-                            .updateThemeMode(val);
-                        Haptics.selectionClick();
-                      }
-                    },
+                  title: const Text('Theme', overflow: TextOverflow.ellipsis),
+                  trailing: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      isDense: true,
+                      value: profile.themeMode,
+                      dropdownColor: AppColors.darkSurface,
+                      items: const [
+                        DropdownMenuItem(value: 'dark', child: Text('Dark')),
+                        DropdownMenuItem(
+                            value: 'system', child: Text('System')),
+                        DropdownMenuItem(value: 'light', child: Text('Light')),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) {
+                          ref
+                              .read(userProfileProvider.notifier)
+                              .updateThemeMode(val);
+                          Haptics.selectionClick();
+                        }
+                      },
+                    ),
                   ),
                 ),
                 const Divider(height: 1, indent: 56),

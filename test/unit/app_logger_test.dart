@@ -47,6 +47,20 @@ void main() {
       expect(msg.endsWith('...'), isTrue);
     });
 
+    test('redacts secrets and authorization tokens from log messages', () {
+      logger.info('auth_event',
+          message:
+              'Connecting with gho_1234567890abcdef1234567890 and Bearer secret_token_xyz');
+
+      final record = logger.recentLogs.first;
+      final decoded = jsonDecode(record.toJsonString()) as Map<String, dynamic>;
+      final msg = decoded['message'] as String;
+
+      expect(msg, contains('[REDACTED]'));
+      expect(msg.contains('gho_'), isFalse);
+      expect(msg.contains('secret_token_xyz'), isFalse);
+    });
+
     test('bounds buffer to maxBufferedRecords (100 items)', () {
       for (var i = 0; i < 120; i++) {
         logger.debug('bulk_event_$i');

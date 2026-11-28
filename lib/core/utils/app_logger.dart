@@ -52,12 +52,18 @@ class LogRecord {
 
   String toJsonString() => jsonEncode(toJson());
 
+  static final RegExp _secretPattern = RegExp(
+    r'(Bearer\s+[a-zA-Z0-9_\-\.]+|gh[op]_[a-zA-Z0-9]{20,}|github_pat_[a-zA-Z0-9_]{20,}|LEETCODE_SESSION=[a-zA-Z0-9_\-\.]+|csrftoken=[a-zA-Z0-9_\-\.]+)',
+    caseSensitive: false,
+  );
+
   static String _sanitize(String input) {
-    // Zero-PII guard: truncate any freeform text and strip potentially sensitive paths
-    if (input.length > 200) {
-      return '${input.substring(0, 197)}...';
+    // Zero-PII & Secrets guard: redact any credentials/tokens and truncate freeform text
+    var sanitized = input.replaceAll(_secretPattern, '[REDACTED]');
+    if (sanitized.length > 200) {
+      return '${sanitized.substring(0, 197)}...';
     }
-    return input;
+    return sanitized;
   }
 
   @override

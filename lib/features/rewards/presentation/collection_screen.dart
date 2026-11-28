@@ -55,10 +55,13 @@ class _CollectionScreenState extends ConsumerState<CollectionScreen>
           children: [
             const OrbitLogo(size: 26),
             const SizedBox(width: AppSpacing.sm8),
-            Text(
-              'Stellar Collection',
-              style: AppTypography.headingLarge.copyWith(
-                color: AppColors.darkTextPrimary,
+            Expanded(
+              child: Text(
+                'Stellar Collection',
+                style: AppTypography.headingLarge.copyWith(
+                  color: AppColors.darkTextPrimary,
+                ),
+                overflow: TextOverflow.ellipsis,
               ),
             ),
           ],
@@ -279,12 +282,16 @@ class _ConstellationsTab extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      Text(
-                        rem > 0
-                            ? '$rem more to ${nextTier.displayName}'
-                            : 'Maximum Stellar Alignment',
-                        style: AppTypography.labelSmall.copyWith(
-                          color: AppColors.darkTextSecondary,
+                      Flexible(
+                        child: Text(
+                          rem > 0
+                              ? '$rem more to ${nextTier.displayName}'
+                              : 'Maximum Stellar Alignment',
+                          style: AppTypography.labelSmall.copyWith(
+                            color: AppColors.darkTextSecondary,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
                         ),
                       ),
                     ],
