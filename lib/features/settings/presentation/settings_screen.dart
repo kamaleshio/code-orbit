@@ -424,40 +424,7 @@ class SettingsScreen extends ConsumerWidget {
   Future<void> _clearAllData(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.darkSurface,
-        shape: const RoundedRectangleBorder(
-          borderRadius: AppRadii.cardRadius,
-          side: BorderSide(color: AppColors.darkBorder),
-        ),
-        title: Text(
-          'Erase All Data?',
-          style: AppTypography.headingMedium
-              .copyWith(color: AppColors.darkTextPrimary),
-        ),
-        content: Text(
-          'This will reset your logged problems, streaks, and settings. You can undo this action for 10 seconds after clearing.',
-          style: AppTypography.bodyMedium
-              .copyWith(color: AppColors.darkTextSecondary),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            child: Text(
-              'Reset Data (10s Undo)',
-              style: AppTypography.labelLarge.copyWith(
-                color: AppColors.error,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
+      builder: (_) => const _EraseConfirmationDialog(),
     );
 
     if ((confirmed ?? false) && context.mounted) {
@@ -1024,20 +991,6 @@ class SettingsScreen extends ConsumerWidget {
                       const Text('Scrub tokens and reset sync connections'),
                   onTap: () => _disconnectAllAccounts(context, ref),
                 ),
-                const Divider(height: 1, indent: 56),
-                ListTile(
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
-                  leading: const Icon(Icons.delete_forever_rounded,
-                      color: AppColors.error),
-                  title: Text(
-                    'Erase All Local Data',
-                    style: AppTypography.labelLarge
-                        .copyWith(color: AppColors.error),
-                  ),
-                  subtitle: const Text('Permanently wipe database and restart'),
-                  onTap: () => _clearAllData(context, ref),
-                ),
               ]),
               const SizedBox(height: AppSpacing.xl24),
 
@@ -1085,6 +1038,45 @@ class SettingsScreen extends ConsumerWidget {
                   },
                 ),
               ]),
+              const SizedBox(height: AppSpacing.xl28),
+
+              // ==========================================
+              // 7. DANGER ZONE GROUP
+              // ==========================================
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: AppSpacing.sm8),
+                child: Text(
+                  'Danger zone',
+                  style: AppTypography.headingSmall.copyWith(
+                    color: AppColors.error,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Container(
+                decoration: BoxDecoration(
+                  color: AppColors.darkSurface,
+                  borderRadius: AppRadii.cardRadius,
+                  border: Border.all(
+                    color: AppColors.error.withValues(alpha: 0.45),
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
+                  leading: const Icon(Icons.delete_forever_rounded,
+                      color: AppColors.error),
+                  title: Text(
+                    'Erase All Local Data',
+                    style: AppTypography.labelLarge
+                        .copyWith(color: AppColors.error),
+                  ),
+                  subtitle: const Text('Permanently wipe database and restart'),
+                  onTap: () => _clearAllData(context, ref),
+                ),
+              ),
               const SizedBox(height: AppSpacing.xl32),
             ],
           ),
@@ -1118,6 +1110,109 @@ class SettingsScreen extends ConsumerWidget {
       child: Column(
         children: children,
       ),
+    );
+  }
+}
+
+class _EraseConfirmationDialog extends StatefulWidget {
+  const _EraseConfirmationDialog();
+
+  @override
+  State<_EraseConfirmationDialog> createState() =>
+      _EraseConfirmationDialogState();
+}
+
+class _EraseConfirmationDialogState extends State<_EraseConfirmationDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEraseTyped = _controller.text.trim() == 'ERASE';
+    return AlertDialog(
+      backgroundColor: AppColors.darkSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: AppRadii.cardRadius,
+        side: BorderSide(color: AppColors.error),
+      ),
+      title: Text(
+        'Erase All Local Data?',
+        style: AppTypography.headingMedium
+            .copyWith(color: AppColors.darkTextPrimary),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'This will permanently reset your logged problems, streaks, and settings. Type ERASE below to confirm.',
+            style: AppTypography.bodyMedium
+                .copyWith(color: AppColors.darkTextSecondary),
+          ),
+          const SizedBox(height: AppSpacing.md12),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            textCapitalization: TextCapitalization.characters,
+            style: AppTypography.bodyMedium.copyWith(
+              color: AppColors.darkTextPrimary,
+            ),
+            decoration: InputDecoration(
+              hintText: 'Type ERASE',
+              filled: true,
+              fillColor: AppColors.darkSurfaceHigh,
+              border: OutlineInputBorder(
+                borderRadius: AppRadii.inputRadius,
+                borderSide: const BorderSide(color: AppColors.darkBorder),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: AppRadii.inputRadius,
+                borderSide: const BorderSide(color: AppColors.darkBorder),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: AppRadii.inputRadius,
+                borderSide: const BorderSide(color: AppColors.error),
+              ),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed:
+              isEraseTyped ? () => Navigator.of(context).pop(true) : null,
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.error,
+            disabledForegroundColor:
+                AppColors.darkTextTertiary.withValues(alpha: 0.45),
+          ),
+          child: Text(
+            'Erase Data',
+            style: AppTypography.labelLarge.copyWith(
+              color: isEraseTyped
+                  ? AppColors.error
+                  : AppColors.darkTextTertiary.withValues(alpha: 0.45),
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
