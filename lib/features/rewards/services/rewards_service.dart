@@ -233,7 +233,8 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
     final streak = StreakCalculator.calculateStreak(
       dates: activities.map((a) => a.completionDate),
     );
-    if (streak.bestStreak >= 7 || streak.currentStreak >= 7) {
+    if (streak.bestStreak >= StreakFleetTier.orbitalShuttle.requiredStreak ||
+        streak.currentStreak >= StreakFleetTier.orbitalShuttle.requiredStreak) {
       unlockedTitles.add('title_solar_flare');
     }
     if (hasNightOwl) unlockedTitles.add('title_night_owl');

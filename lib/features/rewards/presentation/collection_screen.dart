@@ -10,6 +10,7 @@ import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/orbit_logo.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
+import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_catalog.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
 import 'package:codeorbit/features/rewards/presentation/widgets/companion_view.dart';
@@ -47,6 +48,7 @@ class _CollectionScreenState extends ConsumerState<CollectionScreen>
   @override
   Widget build(BuildContext context) {
     final rewards = ref.watch(rewardsProvider);
+    final stats = ref.watch(allStatsProvider);
 
     return Scaffold(
       backgroundColor: AppColors.darkBackground,
@@ -126,7 +128,7 @@ class _CollectionScreenState extends ConsumerState<CollectionScreen>
             controller: _tabController,
             children: [
               _ConstellationsTab(rewards: rewards),
-              _FleetTab(rewards: rewards),
+              _FleetTab(rewards: rewards, bestStreak: stats.bestStreak),
               _CompanionsTab(
                 rewards: rewards,
                 states: _companionStates,
@@ -382,8 +384,9 @@ class _ConstellationNodesPainter extends CustomPainter {
 // TAB 2: Orbital Fleet
 // -------------------------------------------------------------
 class _FleetTab extends StatelessWidget {
-  const _FleetTab({required this.rewards});
+  const _FleetTab({required this.rewards, required this.bestStreak});
   final UserRewardsState rewards;
+  final int bestStreak;
 
   @override
   Widget build(BuildContext context) {
@@ -422,6 +425,9 @@ class _FleetTab extends StatelessWidget {
         const SizedBox(height: AppSpacing.md16),
         ...StreakFleetTier.values.map((tier) {
           final isUnlocked = rewards.isFleetUnlocked(tier.id);
+          final progressCount = bestStreak.clamp(0, tier.requiredStreak);
+          final progressValue =
+              (progressCount / tier.requiredStreak).clamp(0.0, 1.0);
 
           return Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.md12),
@@ -485,15 +491,33 @@ class _FleetTab extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: AppSpacing.xs4),
-                        Text(
-                          '${tier.requiredStreak}-day streak required',
-                          style: AppTypography.labelSmall.copyWith(
-                            color: isUnlocked
-                                ? AppColors.success
-                                : AppColors.darkTextTertiary,
-                            fontWeight: FontWeight.w600,
+                        if (isUnlocked)
+                          Text(
+                            '${tier.requiredStreak}-day streak unlocked',
+                            style: AppTypography.labelSmall.copyWith(
+                              color: AppColors.success,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          )
+                        else ...[
+                          Text(
+                            '$progressCount / ${tier.requiredStreak} days',
+                            style: AppTypography.labelSmall.copyWith(
+                              color: AppColors.darkTextSecondary,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
+                          const SizedBox(height: 5),
+                          LinearProgressIndicator(
+                            value: progressValue,
+                            backgroundColor: AppColors.darkSurfaceHigh,
+                            valueColor: const AlwaysStoppedAnimation<Color>(
+                              AppColors.primary,
+                            ),
+                            borderRadius: AppRadii.pillRadius,
+                            minHeight: 5,
+                          ),
+                        ],
                       ],
                     ),
                   ),

@@ -96,6 +96,20 @@ enum StreakFleetTier {
   final int requiredStreak;
   final String description;
   final IconData icon;
+
+  /// Core milestone tiers shared across Insights and Orbital Fleet (3, 7, 14, 30, 60 days).
+  static List<StreakFleetTier> get insightsMilestones => const [
+        StreakFleetTier.scoutProbe,
+        StreakFleetTier.orbitalShuttle,
+        StreakFleetTier.solarCruiser,
+        StreakFleetTier.spaceStationAlpha,
+        StreakFleetTier.interplanetaryVoyager,
+      ];
+
+  /// Set of all streak day thresholds from the shared milestone list.
+  static Set<int> get milestoneDays => {
+        for (final tier in values) tier.requiredStreak,
+      };
 }
 
 /// Constellation Star levels for coding topics

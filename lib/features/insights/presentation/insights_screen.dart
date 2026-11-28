@@ -16,6 +16,7 @@ import 'package:codeorbit/core/widgets/shimmer.dart';
 import 'package:codeorbit/core/widgets/staggered_entrance.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
+import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
 
 class InsightsScreen extends ConsumerWidget {
   const InsightsScreen({super.key});
@@ -108,20 +109,7 @@ class InsightsScreen extends ConsumerWidget {
   }
 
   Widget _buildMilestonesCard(int bestStreak) {
-    const milestones = [
-      (days: 3, title: 'Orbit Initiate', icon: Icons.rocket_launch_rounded),
-      (days: 7, title: '1-Week Orbit', icon: Icons.military_tech_rounded),
-      (
-        days: 14,
-        title: 'Fortnight Orbit',
-        icon: Icons.local_fire_department_rounded
-      ),
-      (
-        days: 30,
-        title: 'Orbital Master',
-        icon: Icons.workspace_premium_rounded
-      ),
-    ];
+    final milestones = StreakFleetTier.insightsMilestones;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md16),
@@ -141,64 +129,91 @@ class InsightsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.md12),
-          Row(
-            children: milestones.map((m) {
-              final isUnlocked = bestStreak >= m.days;
-              return Expanded(
-                child: Column(
-                  children: [
-                    Container(
-                      width: 52,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        color: isUnlocked
-                            ? AppColors.primary.withValues(alpha: 0.15)
-                            : AppColors.darkSurfaceHigh,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: isUnlocked
-                              ? AppColors.primary
-                              : AppColors.darkBorderSubtle,
-                          width: 2,
-                        ),
-                      ),
-                      child: Center(
-                        child: Icon(
-                          m.icon,
-                          size: 24,
-                          color: isUnlocked
-                              ? AppColors.primary
-                              : AppColors.darkTextTertiary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${m.days}d',
-                      style: AppTypography.codeSmall.copyWith(
+          ...milestones.map((tier) {
+            final isUnlocked = bestStreak >= tier.requiredStreak;
+            final current = bestStreak.clamp(0, tier.requiredStreak);
+            final progress = (current / tier.requiredStreak).clamp(0.0, 1.0);
+
+            return Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: isUnlocked
+                          ? AppColors.primary.withValues(alpha: 0.15)
+                          : AppColors.darkSurfaceHigh,
+                      shape: BoxShape.circle,
+                      border: Border.all(
                         color: isUnlocked
                             ? AppColors.primary
-                            : AppColors.darkTextTertiary,
-                        fontWeight: FontWeight.w700,
+                            : AppColors.darkBorderSubtle,
+                        width: 1.5,
                       ),
                     ),
-                    Text(
-                      m.title,
-                      textAlign: TextAlign.center,
-                      style: AppTypography.bodySmall.copyWith(
-                        color: isUnlocked
-                            ? AppColors.darkTextPrimary
-                            : AppColors.darkTextTertiary,
-                        fontSize: 9,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    child: Icon(
+                      tier.icon,
+                      size: 20,
+                      color: isUnlocked
+                          ? AppColors.primary
+                          : AppColors.darkTextTertiary,
                     ),
-                  ],
-                ),
-              );
-            }).toList(),
-          ),
+                  ),
+                  const SizedBox(width: AppSpacing.md12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${tier.requiredStreak}d · ${tier.title}',
+                                style: AppTypography.labelMedium.copyWith(
+                                  color: isUnlocked
+                                      ? AppColors.darkTextPrimary
+                                      : AppColors.darkTextSecondary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm8),
+                            Text(
+                              isUnlocked
+                                  ? 'Unlocked'
+                                  : '$current / ${tier.requiredStreak} days',
+                              style: AppTypography.codeSmall.copyWith(
+                                color: isUnlocked
+                                    ? AppColors.primary
+                                    : AppColors.darkTextSecondary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (!isUnlocked) ...[
+                          const SizedBox(height: 5),
+                          LinearProgressIndicator(
+                            value: progress,
+                            backgroundColor: AppColors.darkSurfaceHigh,
+                            valueColor: const AlwaysStoppedAnimation<Color>(
+                              AppColors.primary,
+                            ),
+                            borderRadius: AppRadii.pillRadius,
+                            minHeight: 5,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
         ],
       ),
     );

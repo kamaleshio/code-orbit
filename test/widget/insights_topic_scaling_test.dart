@@ -81,17 +81,68 @@ void main() {
       await tester.pump();
 
       // Platform Distribution is hidden when only one platform has data;
-      // Top Practice Topics still renders 3 bars: Array (4/4=1.0), DP (2/4=0.5), Graph (1/4=0.25).
+      // Streak Milestones renders 5 locked progress bars, followed by
+      // 3 Top Practice Topics bars: Array (4/4=1.0), DP (2/4=0.5), Graph (1/4=0.25).
       expect(find.text('Platform Distribution'), findsNothing);
       final bars = tester
           .widgetList<LinearProgressIndicator>(
               find.byType(LinearProgressIndicator))
           .toList();
-      expect(bars.length, 3);
+      expect(bars.length, greaterThanOrEqualTo(3));
 
-      expect(bars[0].value, closeTo(1.0, 0.001));
-      expect(bars[1].value, closeTo(0.5, 0.001));
-      expect(bars[2].value, closeTo(0.25, 0.001));
+      final topicBars = bars.sublist(bars.length - 3);
+      expect(topicBars[0].value, closeTo(1.0, 0.001));
+      expect(topicBars[1].value, closeTo(0.5, 0.001));
+      expect(topicBars[2].value, closeTo(0.25, 0.001));
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 50));
+    });
+
+    testWidgets(
+        'Insights Streak Milestones shows shared 3/7/14/30/60 thresholds and progress bars for locked items',
+        (tester) async {
+      // Seed 9 consecutive days ending today -> bestStreak = 9
+      final streakDb = AppDatabase.forTesting(NativeDatabase.memory());
+      final now = DateTime.now();
+      await streakDb.batch((batch) {
+        batch.insertAll(streakDb.activities, [
+          for (int i = 0; i < 9; i++)
+            ActivitiesCompanion.insert(
+              id: 's_$i',
+              title: 'Streak Problem $i',
+              platform: 'LeetCode',
+              topic: 'Array',
+              difficulty: 'Easy',
+              completionDate: now.subtract(Duration(days: i)),
+            ),
+        ]);
+      });
+      addTearDown(streakDb.close);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(streakDb),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const InsightsScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text('3d · Scout Probe'), findsOneWidget);
+      expect(find.text('7d · Orbital Shuttle'), findsOneWidget);
+      expect(find.text('14d · Solar Cruiser'), findsOneWidget);
+      expect(find.text('30d · Station Alpha'), findsOneWidget);
+      expect(find.text('60d · Interplanetary Voyager'), findsOneWidget);
+      expect(find.text('9 / 14 days'), findsOneWidget);
+      expect(find.text('9 / 30 days'), findsOneWidget);
+      expect(find.text('9 / 60 days'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());

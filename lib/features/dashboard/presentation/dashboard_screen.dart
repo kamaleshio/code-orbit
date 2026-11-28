@@ -26,6 +26,7 @@ import 'package:codeorbit/features/dashboard/presentation/widgets/weekly_orbit_r
 import 'package:codeorbit/features/history/presentation/widgets/activity_list_tile.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_catalog.dart';
+import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
 import 'package:codeorbit/features/rewards/services/rewards_service.dart';
 import 'package:codeorbit/features/settings/presentation/controllers/settings_controller.dart';
 
@@ -55,8 +56,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   void _checkMilestones(int currentStreak, bool solvedToday) {
     if (_milestoneTriggered) return;
-    const milestones = [3, 7, 14, 30, 50, 100];
-    if (solvedToday && milestones.contains(currentStreak)) {
+    if (solvedToday && StreakFleetTier.milestoneDays.contains(currentStreak)) {
       _milestoneTriggered = true;
       _confettiController.play();
     }

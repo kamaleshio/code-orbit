@@ -244,10 +244,11 @@ class RewardsCatalog {
       criteria: 'Reach Apprentice tier (10 solves) in any topic',
       icon: Icons.hub_rounded,
     ),
-    const OrbitTitle(
+    OrbitTitle(
       id: 'title_solar_flare',
       title: 'Solar Flare',
-      criteria: 'Maintain a consecutive 7-day practice streak',
+      criteria:
+          'Maintain a consecutive ${StreakFleetTier.orbitalShuttle.requiredStreak}-day practice streak',
       icon: Icons.local_fire_department_rounded,
     ),
     const OrbitTitle(
