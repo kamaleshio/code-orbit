@@ -216,5 +216,44 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 50));
     });
+
+    testWidgets(
+        'Keep Your Orbit Alive banner renders as info banner without duplicate Log Now button',
+        (tester) async {
+      final yesterdayDb = AppDatabase.forTesting(NativeDatabase.memory());
+      await yesterdayDb.activityDao.insertActivity(
+        ActivitiesCompanion.insert(
+          id: 'y_1',
+          title: 'Two Sum',
+          platform: 'LeetCode',
+          topic: 'Array',
+          difficulty: 'Easy',
+          completionDate: DateTime.now().subtract(const Duration(days: 1)),
+        ),
+      );
+      addTearDown(yesterdayDb.close);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(yesterdayDb),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const DashboardScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text('Keep Your Orbit Alive!'), findsOneWidget);
+      expect(find.text('Log Now'), findsNothing);
+      expect(find.byType(FloatingActionButton), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 50));
+    });
   });
 }

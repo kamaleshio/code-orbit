@@ -740,31 +740,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   ),
                 ),
                 Text(
-                  'Log at least 1 solve today to protect your streak.',
+                  'Log at least 1 solve today using + to protect your streak.',
                   style: AppTypography.bodySmall.copyWith(
                     color: AppColors.darkTextSecondary,
                   ),
                 ),
               ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm8),
-          TextButton(
-            onPressed: () => context.push('/activity/add'),
-            style: TextButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.black,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md12,
-                vertical: AppSpacing.xs4,
-              ),
-            ),
-            child: Text(
-              'Log Now',
-              style: AppTypography.labelMedium.copyWith(
-                color: AppColors.black,
-                fontWeight: FontWeight.w700,
-              ),
             ),
           ),
         ],
