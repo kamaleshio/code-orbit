@@ -386,18 +386,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 suffix: '',
                               ),
                             ),
-                            const SizedBox(width: AppSpacing.md12),
-                            Expanded(
-                              child: _buildStatCard(
-                                icon: Icons.timer_outlined,
-                                iconColor: const Color(0xFF64B5F6),
-                                label: 'Time Spent',
-                                value: stats.totalMinutes,
-                                suffix: 'm',
-                                displayOverride:
-                                    stats.totalMinutes <= 0 ? '—' : null,
+                            if (stats.totalMinutes > 0) ...[
+                              const SizedBox(width: AppSpacing.md12),
+                              Expanded(
+                                child: _buildStatCard(
+                                  icon: Icons.timer_outlined,
+                                  iconColor: const Color(0xFF64B5F6),
+                                  label: 'Time Spent',
+                                  value: stats.totalMinutes,
+                                  suffix: 'm',
+                                ),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                       ),

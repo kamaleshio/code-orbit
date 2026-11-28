@@ -119,5 +119,55 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 50));
     });
+
+    testWidgets(
+        'Time Spent card is hidden when totalMinutes is 0 and shown when logged',
+        (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const DashboardScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      final scrollable = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(
+        find.text('Best Streak'),
+        200,
+        scrollable: scrollable,
+      );
+      await tester.pump();
+
+      expect(find.text('Best Streak'), findsOneWidget);
+      expect(find.text('Total Solved'), findsOneWidget);
+      expect(find.text('Time Spent'), findsNothing);
+
+      await db.activityDao.insertActivity(
+        ActivitiesCompanion.insert(
+          id: 'timed_1',
+          title: 'Binary Search',
+          platform: 'LeetCode',
+          topic: 'Binary Search',
+          difficulty: 'Easy',
+          timeSpentMinutes: const Value(45),
+          completionDate: DateTime.now(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text('Time Spent'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 50));
+    });
   });
 }
