@@ -77,5 +77,47 @@ void main() {
       expect(container.read(platformFilterProvider), 'all');
       expect(find.text('Showing: LeetCode only'), findsNothing);
     });
+
+    testWidgets('Dashboard bottom padding clears FAB at 320dp when scrolled',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const DashboardScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      final scrollable = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(
+        find.text('Two Sum'),
+        300,
+        scrollable: scrollable,
+      );
+      // Scroll all the way to the max extent so bottom padding lifts card above FAB
+      final state = tester.state<ScrollableState>(scrollable);
+      state.position.jumpTo(state.position.maxScrollExtent);
+      await tester.pump();
+
+      final fabRect = tester.getRect(find.byType(FloatingActionButton));
+      final cardRect = tester.getRect(find.text('Two Sum'));
+      expect(cardRect.bottom <= fabRect.top, isTrue);
+      expect(tester.takeException(), isNull);
+
+      // Flush Drift's 0ms StreamQueryStore cleanup timer on dispose
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 50));
+    });
   });
 }

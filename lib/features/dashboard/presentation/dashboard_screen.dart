@@ -228,9 +228,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         }).toList();
 
                   return ListView(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.pageMargin,
-                      vertical: AppSpacing.md16,
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.pageMargin,
+                      AppSpacing.md16,
+                      AppSpacing.pageMargin,
+                      104,
                     ),
                     children: [
                       // Greeting Header
@@ -426,13 +428,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       StaggeredEntrance(
                         index: 5,
                         child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'Recent Activity',
-                              style: AppTypography.headingSmall.copyWith(
-                                color: AppColors.darkTextPrimary,
-                                fontWeight: FontWeight.w600,
+                            Expanded(
+                              child: Text(
+                                'Recent Activity',
+                                style: AppTypography.headingSmall.copyWith(
+                                  color: AppColors.darkTextPrimary,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                             TextButton(
@@ -467,7 +470,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           },
                         );
                       }),
-                      const SizedBox(height: AppSpacing.xl32),
                     ],
                   );
                 },

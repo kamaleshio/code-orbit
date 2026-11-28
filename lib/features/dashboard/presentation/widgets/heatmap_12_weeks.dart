@@ -50,15 +50,17 @@ class Heatmap12Weeks extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                '12-Week Orbit Heatmap',
-                style: AppTypography.headingSmall.copyWith(
-                  color: AppColors.darkTextPrimary,
-                  fontWeight: FontWeight.w600,
+              Expanded(
+                child: Text(
+                  '12-Week Orbit Heatmap',
+                  style: AppTypography.headingSmall.copyWith(
+                    color: AppColors.darkTextPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
+              const SizedBox(width: AppSpacing.sm8),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
