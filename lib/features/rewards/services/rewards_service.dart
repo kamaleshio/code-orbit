@@ -230,7 +230,10 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
     if (activities.isNotEmpty) unlockedTitles.add('title_pioneer');
     if (hasMedium) unlockedTitles.add('title_ascending');
     if (hasHard) unlockedTitles.add('title_gravity');
-    if (stats.bestStreak >= 7 || stats.currentStreak >= 7) {
+    final streak = StreakCalculator.calculateStreak(
+      dates: activities.map((a) => a.completionDate),
+    );
+    if (streak.bestStreak >= 7 || streak.currentStreak >= 7) {
       unlockedTitles.add('title_solar_flare');
     }
     if (hasNightOwl) unlockedTitles.add('title_night_owl');
@@ -243,12 +246,10 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
       }
     }
 
-    final effectiveStreak = stats.bestStreak > stats.currentStreak
-        ? stats.bestStreak
-        : stats.currentStreak;
+    final effectiveBestStreak = streak.bestStreak;
     final unlockedFleet = <String>{};
     for (final tier in StreakFleetTier.values) {
-      if (effectiveStreak >= tier.requiredStreak) {
+      if (effectiveBestStreak >= tier.requiredStreak) {
         unlockedFleet.add(tier.id);
       }
     }
@@ -260,7 +261,7 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
     for (final companion in RewardsCatalog.companions) {
       if (companion.checkUnlocked(
         totalSolved: effectiveTotal,
-        bestStreak: effectiveStreak,
+        bestStreak: effectiveBestStreak,
         topicCounts: topicCounts,
         hasPerfectWeek: hasPerfectWeek,
       )) {
@@ -268,37 +269,11 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
       }
     }
 
-    String nextReward = '';
-    for (final tier in StreakFleetTier.values) {
-      if (!unlockedFleet.contains(tier.id)) {
-        final needed = tier.requiredStreak - effectiveStreak;
-        nextReward = '$needed days of streak to unlock ${tier.title}';
-        break;
-      }
-    }
-
-    if (nextReward.isEmpty) {
-      TopicConstellation? closestConstellation;
-      int minRemaining = 999;
-      for (final c in RewardsCatalog.constellations) {
-        final currentCount = topicCounts[c.topicKey] ?? 0;
-        final rem = c.problemsUntilNextTier(currentCount);
-        if (rem > 0 && rem < minRemaining) {
-          minRemaining = rem;
-          closestConstellation = c;
-        }
-      }
-      if (closestConstellation != null) {
-        final nextTier = closestConstellation
-            .nextTier(topicCounts[closestConstellation.topicKey] ?? 0);
-        nextReward =
-            '$minRemaining more ${closestConstellation.topicKey} solves to light ${nextTier.displayName} star';
-      }
-    }
-
-    if (nextReward.isEmpty) {
-      nextReward = 'All current stellar milestones achieved!';
-    }
+    final nextReward = _formatNextMilestoneSummary(
+      currentStreak: streak.currentStreak,
+      unlockedFleet: unlockedFleet,
+      topicCounts: topicCounts,
+    );
 
     state = state.copyWith(
       totalStardustEarned: totalStardust,
@@ -308,6 +283,63 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
       topicCounts: topicCounts,
       nextRewardSummary: nextReward,
     );
+  }
+
+  /// Computes next milestone summary from solve dates using [StreakCalculator.calculateStreak].
+  static String computeNextMilestoneSummary({
+    required Iterable<DateTime> solveDates,
+    Map<String, int> topicCounts = const {},
+    DateTime? now,
+  }) {
+    final dateList = solveDates.toList();
+    if (dateList.isEmpty) {
+      return 'Log your first problem to ignite your orbit';
+    }
+    final streak = StreakCalculator.calculateStreak(dates: dateList, now: now);
+    final unlockedFleet = <String>{};
+    for (final tier in StreakFleetTier.values) {
+      if (streak.bestStreak >= tier.requiredStreak) {
+        unlockedFleet.add(tier.id);
+      }
+    }
+    return _formatNextMilestoneSummary(
+      currentStreak: streak.currentStreak,
+      unlockedFleet: unlockedFleet,
+      topicCounts: topicCounts,
+    );
+  }
+
+  static String _formatNextMilestoneSummary({
+    required int currentStreak,
+    required Set<String> unlockedFleet,
+    required Map<String, int> topicCounts,
+  }) {
+    for (final tier in StreakFleetTier.values) {
+      if (!unlockedFleet.contains(tier.id)) {
+        final needed =
+            (tier.requiredStreak - currentStreak).clamp(1, tier.requiredStreak);
+        final unit = needed == 1 ? 'day' : 'days';
+        return '$needed $unit of streak to unlock ${tier.title}';
+      }
+    }
+
+    TopicConstellation? closestConstellation;
+    int minRemaining = 999;
+    for (final c in RewardsCatalog.constellations) {
+      final currentCount = topicCounts[c.topicKey] ?? 0;
+      final rem = c.problemsUntilNextTier(currentCount);
+      if (rem > 0 && rem < minRemaining) {
+        minRemaining = rem;
+        closestConstellation = c;
+      }
+    }
+    if (closestConstellation != null) {
+      final nextTier = closestConstellation
+          .nextTier(topicCounts[closestConstellation.topicKey] ?? 0);
+      return '$minRemaining more ${closestConstellation.topicKey} solves to light ${nextTier.displayName} star';
+    }
+
+    return 'All current stellar milestones achieved!';
   }
 
   Future<bool> purchaseSkin(RingSkinItem skin) async {

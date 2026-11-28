@@ -264,6 +264,46 @@ void main() {
       await notifier.equipSkin('classic_orbit');
       expect(container.read(rewardsProvider).equippedSkinId, 'classic_orbit');
     });
+
+    test(
+        'Next Milestone subtracts CURRENT streak from next locked threshold using StreakCalculator',
+        () {
+      // Historical 7-day best streak (unlocks 3d and 7d tiers), but current streak is 0 (gap since Nov 17).
+      expect(
+        RewardsNotifier.computeNextMilestoneSummary(
+          solveDates: [
+            for (int d = 11; d <= 17; d++) DateTime(2026, 11, d, 10, 0),
+          ],
+          now: DateTime(2026, 11, 28, 12, 0),
+        ),
+        '14 days of streak to unlock Solar Cruiser',
+      );
+
+      // Historical 7-day best streak + active 2-day current streak -> needs 14 - 2 = 12 days.
+      expect(
+        RewardsNotifier.computeNextMilestoneSummary(
+          solveDates: [
+            for (int d = 11; d <= 17; d++) DateTime(2026, 11, d, 10, 0),
+            DateTime(2026, 11, 27, 10, 0),
+            DateTime(2026, 11, 28, 10, 0),
+          ],
+          now: DateTime(2026, 11, 28, 12, 0),
+        ),
+        '12 days of streak to unlock Solar Cruiser',
+      );
+
+      // Active 2-day streak with bestStreak == 2 -> needs 3 - 2 = 1 day for Scout Probe.
+      expect(
+        RewardsNotifier.computeNextMilestoneSummary(
+          solveDates: [
+            DateTime(2026, 11, 27, 10, 0),
+            DateTime(2026, 11, 28, 10, 0),
+          ],
+          now: DateTime(2026, 11, 28, 12, 0),
+        ),
+        '1 day of streak to unlock Scout Probe',
+      );
+    });
   });
 
   group('Phase 4 Widget Tests', () {
