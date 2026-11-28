@@ -1,10 +1,11 @@
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/services/undo_service.dart';
+import 'package:codeorbit/core/theme/app_theme.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_catalog.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
@@ -284,6 +285,61 @@ void main() {
 
       expect(find.text('Recently Deleted'), findsOneWidget);
       expect(find.text('Trash is Empty'), findsOneWidget);
+    });
+
+    testWidgets(
+        'RecentlyDeletedScreen shows visible Restore button and restores item under AppTheme.darkTheme',
+        (tester) async {
+      await db.activityDao.insertActivity(
+        ActivitiesCompanion.insert(
+          id: 'restore_widget_1',
+          title: 'Two Sum',
+          platform: 'LeetCode',
+          topic: 'Array',
+          difficulty: 'Easy',
+          completionDate: DateTime(2026, 11, 20),
+          problemUrl: const Value('https://leetcode.com/problems/two-sum/'),
+        ),
+      );
+      final inserted =
+          (await db.activityDao.getActivityById('restore_widget_1'))!;
+      await undoService.softDeleteActivity(inserted);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            undoServiceProvider.overrideWithValue(undoService),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const RecentlyDeletedScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.text('Two Sum'), findsOneWidget);
+      expect(find.text('Delete Forever'), findsOneWidget);
+      final restoreFinder = find.text('Restore');
+      expect(restoreFinder, findsOneWidget);
+      expect(tester.getSize(restoreFinder).width, greaterThan(0));
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(restoreFinder);
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      final restored = await db.activityDao.getActivityById('restore_widget_1');
+      expect(restored?.title, 'Two Sum');
+      expect(restored?.problemUrl, 'https://leetcode.com/problems/two-sum/');
+      expect(find.text('Trash is Empty'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(Duration.zero);
     });
 
     testWidgets('CollectionScreen renders tabs and constellations',

@@ -243,6 +243,7 @@ class UndoService {
           difficulty: p['difficulty'] as String,
           completionDate:
               DateTime.fromMillisecondsSinceEpoch(p['completionDate'] as int),
+          problemUrl: drift.Value(p['problemUrl'] as String?),
           notes: drift.Value(p['notes'] as String?),
           timeSpentMinutes: drift.Value(p['timeSpentMinutes'] as int?),
           createdAt: drift.Value(p['createdAt'] != null

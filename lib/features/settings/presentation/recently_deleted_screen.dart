@@ -29,9 +29,9 @@ class RecentlyDeletedScreen extends ConsumerWidget {
     final success = await undoService.restore(item.id);
     if (context.mounted) {
       if (success) {
+        ref.invalidate(recentlyDeletedStreamProvider);
         await Haptics.lightImpact();
         if (!context.mounted) return;
-        ref.invalidate(recentlyDeletedStreamProvider);
         AppSnackbar.showSuccess(context, 'Restored "${item.title}" to orbit.');
       } else {
         AppSnackbar.showError(context, 'Could not restore "${item.title}".');
@@ -245,38 +245,53 @@ class RecentlyDeletedScreen extends ConsumerWidget {
                             ),
                           ),
                           const SizedBox(height: AppSpacing.md12),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              TextButton.icon(
-                                icon: const Icon(Icons.delete_forever_rounded,
-                                    size: 16),
-                                label: const Text('Delete Forever'),
-                                style: TextButton.styleFrom(
-                                  foregroundColor: AppColors.darkTextTertiary,
-                                  visualDensity: VisualDensity.compact,
-                                ),
-                                onPressed: () =>
-                                    _deleteForever(context, ref, item),
-                              ),
-                              const SizedBox(width: AppSpacing.sm8),
-                              ElevatedButton.icon(
-                                icon:
-                                    const Icon(Icons.restore_rounded, size: 16),
-                                label: const Text('Restore'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.primary,
-                                  foregroundColor: AppColors.black,
-                                  visualDensity: VisualDensity.compact,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpacing.md12,
-                                    vertical: AppSpacing.xs4,
+                          SizedBox(
+                            width: double.infinity,
+                            child: Wrap(
+                              alignment: WrapAlignment.end,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: AppSpacing.sm8,
+                              runSpacing: AppSpacing.xs4,
+                              children: [
+                                TextButton.icon(
+                                  icon: const Icon(
+                                    Icons.delete_forever_rounded,
+                                    size: 16,
+                                    color: AppColors.darkTextSecondary,
                                   ),
+                                  label: const Text('Delete Forever'),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor:
+                                        AppColors.darkTextSecondary,
+                                    minimumSize: const Size(0, 38),
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                  onPressed: () =>
+                                      _deleteForever(context, ref, item),
                                 ),
-                                onPressed: () =>
-                                    _restoreItem(context, ref, item),
-                              ),
-                            ],
+                                ElevatedButton.icon(
+                                  icon: const Icon(
+                                    Icons.restore_rounded,
+                                    size: 16,
+                                    color: AppColors.black,
+                                  ),
+                                  label: const Text('Restore'),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.primary,
+                                    foregroundColor: AppColors.black,
+                                    minimumSize: const Size(0, 38),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.md12,
+                                      vertical: AppSpacing.xs4,
+                                    ),
+                                  ),
+                                  onPressed: () =>
+                                      _restoreItem(context, ref, item),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),
