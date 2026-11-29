@@ -409,6 +409,28 @@ void main() {
       expect(find.text('Algorithmic Star Map'), findsOneWidget);
       expect(find.textContaining('Array • The Great Matrix'), findsOneWidget);
 
+      await tester.tap(find.byTooltip('Dismiss explainer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Algorithmic Star Map'), findsNothing);
+
+      await tester.tap(find.text('Orbital Fleet'));
+      await tester.pumpAndSettle();
+      expect(find.text('Orbital Streak Fleet'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Dismiss explainer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Orbital Streak Fleet'), findsNothing);
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getBool('collection_star_map_explainer_dismissed'),
+        isTrue,
+      );
+      expect(
+        prefs.getBool('collection_streak_fleet_explainer_dismissed'),
+        isTrue,
+      );
+
       // Clean up widget tree
       await tester.pumpWidget(const SizedBox());
       await tester.pump(Duration.zero);

@@ -17,6 +17,8 @@ class UserProfile {
     this.hasSeenOnboarding = false,
     this.onboardingStep = 0,
     this.profileBannerDismissed = false,
+    this.starMapExplainerDismissed = false,
+    this.streakFleetExplainerDismissed = false,
   });
 
   final String displayName;
@@ -32,6 +34,8 @@ class UserProfile {
   final bool hasSeenOnboarding;
   final int onboardingStep;
   final bool profileBannerDismissed;
+  final bool starMapExplainerDismissed;
+  final bool streakFleetExplainerDismissed;
 
   /// Human greeting based on real local time and user's chosen name.
   String greetingForHour(int hour) {
@@ -92,6 +96,8 @@ class UserProfile {
     bool? hasSeenOnboarding,
     int? onboardingStep,
     bool? profileBannerDismissed,
+    bool? starMapExplainerDismissed,
+    bool? streakFleetExplainerDismissed,
   }) {
     return UserProfile(
       displayName: displayName ?? this.displayName,
@@ -108,6 +114,10 @@ class UserProfile {
       onboardingStep: onboardingStep ?? this.onboardingStep,
       profileBannerDismissed:
           profileBannerDismissed ?? this.profileBannerDismissed,
+      starMapExplainerDismissed:
+          starMapExplainerDismissed ?? this.starMapExplainerDismissed,
+      streakFleetExplainerDismissed:
+          streakFleetExplainerDismissed ?? this.streakFleetExplainerDismissed,
     );
   }
 }
@@ -131,6 +141,10 @@ class UserProfileNotifier extends StateNotifier<UserProfile> {
   static const _kHasSeenOnboarding = 'has_seen_onboarding';
   static const _kOnboardingStep = 'onboarding_step';
   static const _kProfileBannerDismissed = 'profile_banner_dismissed';
+  static const _kStarMapExplainerDismissed =
+      'collection_star_map_explainer_dismissed';
+  static const _kStreakFleetExplainerDismissed =
+      'collection_streak_fleet_explainer_dismissed';
 
   Future<void> _load() async {
     try {
@@ -150,6 +164,10 @@ class UserProfileNotifier extends StateNotifier<UserProfile> {
         onboardingStep: prefs.getInt(_kOnboardingStep) ?? 0,
         profileBannerDismissed:
             prefs.getBool(_kProfileBannerDismissed) ?? false,
+        starMapExplainerDismissed:
+            prefs.getBool(_kStarMapExplainerDismissed) ?? false,
+        streakFleetExplainerDismissed:
+            prefs.getBool(_kStreakFleetExplainerDismissed) ?? false,
       );
     } catch (_) {}
   }
@@ -273,6 +291,22 @@ class UserProfileNotifier extends StateNotifier<UserProfile> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_kProfileBannerDismissed, true);
+    } catch (_) {}
+  }
+
+  Future<void> dismissStarMapExplainer() async {
+    state = state.copyWith(starMapExplainerDismissed: true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_kStarMapExplainerDismissed, true);
+    } catch (_) {}
+  }
+
+  Future<void> dismissStreakFleetExplainer() async {
+    state = state.copyWith(streakFleetExplainerDismissed: true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_kStreakFleetExplainerDismissed, true);
     } catch (_) {}
   }
 }

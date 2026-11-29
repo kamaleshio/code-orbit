@@ -10,6 +10,7 @@ import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/orbit_logo.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
+import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_catalog.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
@@ -149,45 +150,60 @@ class _CollectionScreenState extends ConsumerState<CollectionScreen>
 // -------------------------------------------------------------
 // TAB 1: Constellations
 // -------------------------------------------------------------
-class _ConstellationsTab extends StatelessWidget {
+class _ConstellationsTab extends ConsumerWidget {
   const _ConstellationsTab({required this.rewards});
   final UserRewardsState rewards;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profile = ref.watch(userProfileProvider);
+
     return ListView(
       padding: AppSpacing.pagePadding,
       children: [
-        AppCard(
-          child: Row(
-            children: [
-              const Icon(Icons.explore_outlined,
-                  color: AppColors.primary, size: 28),
-              const SizedBox(width: AppSpacing.md12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Algorithmic Star Map',
-                      style: AppTypography.headingSmall.copyWith(
-                        color: AppColors.darkTextPrimary,
+        if (!profile.starMapExplainerDismissed) ...[
+          AppCard(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.explore_outlined,
+                    color: AppColors.primary, size: 28),
+                const SizedBox(width: AppSpacing.md12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Algorithmic Star Map',
+                        style: AppTypography.headingSmall.copyWith(
+                          color: AppColors.darkTextPrimary,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs4),
-                    Text(
-                      'Topic stars light up automatically as you solve real problems. Novice (5), Apprentice (10), Adept (25), Master (50).',
-                      style: AppTypography.bodySmall.copyWith(
-                        color: AppColors.darkTextSecondary,
+                      const SizedBox(height: AppSpacing.xs4),
+                      Text(
+                        'Topic stars light up automatically as you solve real problems. Novice (5), Apprentice (10), Adept (25), Master (50).',
+                        style: AppTypography.bodySmall.copyWith(
+                          color: AppColors.darkTextSecondary,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  color: AppColors.darkTextSecondary,
+                  tooltip: 'Dismiss explainer',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  onPressed: () => ref
+                      .read(userProfileProvider.notifier)
+                      .dismissStarMapExplainer(),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.md16),
+          const SizedBox(height: AppSpacing.md16),
+        ],
         ...RewardsCatalog.constellations.map((c) {
           final count = rewards.topicCounts[c.topicKey] ?? 0;
           final tier = c.currentTier(count);
@@ -383,46 +399,61 @@ class _ConstellationNodesPainter extends CustomPainter {
 // -------------------------------------------------------------
 // TAB 2: Orbital Fleet
 // -------------------------------------------------------------
-class _FleetTab extends StatelessWidget {
+class _FleetTab extends ConsumerWidget {
   const _FleetTab({required this.rewards, required this.bestStreak});
   final UserRewardsState rewards;
   final int bestStreak;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profile = ref.watch(userProfileProvider);
+
     return ListView(
       padding: AppSpacing.pagePadding,
       children: [
-        AppCard(
-          child: Row(
-            children: [
-              const Icon(Icons.rocket_launch_outlined,
-                  color: AppColors.primary, size: 28),
-              const SizedBox(width: AppSpacing.md12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Orbital Streak Fleet',
-                      style: AppTypography.headingSmall.copyWith(
-                        color: AppColors.darkTextPrimary,
+        if (!profile.streakFleetExplainerDismissed) ...[
+          AppCard(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.rocket_launch_outlined,
+                    color: AppColors.primary, size: 28),
+                const SizedBox(width: AppSpacing.md12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Orbital Streak Fleet',
+                        style: AppTypography.headingSmall.copyWith(
+                          color: AppColors.darkTextPrimary,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs4),
-                    Text(
-                      'Vessels commission into service as your practice streak extends through unbroken days.',
-                      style: AppTypography.bodySmall.copyWith(
-                        color: AppColors.darkTextSecondary,
+                      const SizedBox(height: AppSpacing.xs4),
+                      Text(
+                        'Vessels commission into service as your practice streak extends through unbroken days.',
+                        style: AppTypography.bodySmall.copyWith(
+                          color: AppColors.darkTextSecondary,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  color: AppColors.darkTextSecondary,
+                  tooltip: 'Dismiss explainer',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  onPressed: () => ref
+                      .read(userProfileProvider.notifier)
+                      .dismissStreakFleetExplainer(),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.md16),
+          const SizedBox(height: AppSpacing.md16),
+        ],
         ...StreakFleetTier.values.map((tier) {
           final isUnlocked = rewards.isFleetUnlocked(tier.id);
           final progressCount = bestStreak.clamp(0, tier.requiredStreak);
