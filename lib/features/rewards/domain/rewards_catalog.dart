@@ -263,6 +263,12 @@ class RewardsCatalog {
       criteria: 'Complete a problem between 5:00 AM and 7:00 AM',
       icon: Icons.wb_sunny_rounded,
     ),
+    const OrbitTitle(
+      id: 'title_singularity_architect',
+      title: 'Singularity Architect',
+      criteria: 'Complete Full Stack and the 7-day Production Trial',
+      icon: Icons.blur_circular_rounded,
+    ),
   ];
 
   static const List<RingSkinItem> ringSkins = [

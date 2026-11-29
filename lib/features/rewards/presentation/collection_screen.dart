@@ -16,6 +16,8 @@ import 'package:codeorbit/features/rewards/domain/rewards_catalog.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
 import 'package:codeorbit/features/rewards/presentation/widgets/companion_view.dart';
 import 'package:codeorbit/features/rewards/services/rewards_service.dart';
+import 'package:codeorbit/features/stones/domain/stone_models.dart';
+import 'package:codeorbit/features/stones/presentation/controllers/stones_controller.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stones_tab.dart';
 
 class CollectionScreen extends ConsumerStatefulWidget {
@@ -849,6 +851,12 @@ class _TitlesTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final notifier = ref.read(rewardsProvider.notifier);
+    final singularityEarned = ref
+            .watch(stonesSnapshotProvider)
+            .valueOrNull
+            ?.badges[RarityBadgeId.singularityArchitect]
+            ?.earned ??
+        false;
 
     return ListView(
       padding: AppSpacing.pagePadding,
@@ -884,7 +892,8 @@ class _TitlesTab extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.md16),
         ...RewardsCatalog.titles.map((title) {
-          final isUnlocked = rewards.isTitleUnlocked(title.id);
+          final isUnlocked = rewards.isTitleUnlocked(title.id) ||
+              (title.id == 'title_singularity_architect' && singularityEarned);
           final isEquipped = rewards.equippedTitleId == title.id;
 
           return Padding(

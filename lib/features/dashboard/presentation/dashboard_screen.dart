@@ -30,6 +30,9 @@ import 'package:codeorbit/features/rewards/domain/rewards_catalog.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
 import 'package:codeorbit/features/rewards/services/rewards_service.dart';
 import 'package:codeorbit/features/settings/presentation/controllers/settings_controller.dart';
+import 'package:codeorbit/features/stones/domain/stone_models.dart';
+import 'package:codeorbit/features/stones/presentation/controllers/stones_controller.dart';
+import 'package:codeorbit/features/stones/presentation/widgets/singularity_avatar_frame.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -137,22 +140,32 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           if (userProfile.displayName.isNotEmpty) ...[
             GestureDetector(
               onTap: () => context.push('/settings'),
-              child: Container(
-                width: 32,
-                height: 32,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.15),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: AppColors.primary.withValues(alpha: 0.5),
+              child: SingularityAvatarFrame(
+                active: ref
+                        .watch(stonesSnapshotProvider)
+                        .valueOrNull
+                        ?.badges[RarityBadgeId.singularityArchitect]
+                        ?.earned ??
+                    false,
+                reduceMotion: userProfile.reduceMotion ||
+                    (MediaQuery.maybeDisableAnimationsOf(context) ?? false),
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.15),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: AppColors.primary.withValues(alpha: 0.5),
+                    ),
                   ),
-                ),
-                child: Text(
-                  userProfile.initials,
-                  style: AppTypography.labelSmall.copyWith(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w700,
+                  child: Text(
+                    userProfile.initials,
+                    style: AppTypography.labelSmall.copyWith(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),

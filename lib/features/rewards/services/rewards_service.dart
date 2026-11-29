@@ -7,6 +7,8 @@ import 'package:codeorbit/features/dashboard/domain/streak_calculator.dart';
 import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_catalog.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
+import 'package:codeorbit/features/stones/domain/stone_models.dart';
+import 'package:codeorbit/features/stones/presentation/controllers/stones_controller.dart';
 
 class UserRewardsState {
   const UserRewardsState({
@@ -136,6 +138,9 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
     _ref.listen(userProfileProvider, (prev, next) {
       _recompute();
     });
+    _ref.listen(stonesSnapshotProvider, (prev, next) {
+      _recompute();
+    });
     _recompute();
   }
 
@@ -245,6 +250,12 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
         unlockedTitles.add('title_weaver');
         break;
       }
+    }
+
+    final stonesSnap = _ref.read(stonesSnapshotProvider).valueOrNull;
+    if (stonesSnap?.badges[RarityBadgeId.singularityArchitect]?.earned ??
+        false) {
+      unlockedTitles.add('title_singularity_architect');
     }
 
     final effectiveBestStreak = streak.bestStreak;

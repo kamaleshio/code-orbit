@@ -12,6 +12,8 @@ import 'package:codeorbit/features/stones/presentation/services/stone_animation_
 import 'package:codeorbit/features/stones/presentation/widgets/deploy_finale_overlay.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/deploy_hold_button.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/exo_hand_showcase.dart';
+import 'package:codeorbit/features/stones/presentation/widgets/production_trial_card.dart';
+import 'package:codeorbit/features/stones/presentation/widgets/rarity_badge_emblem.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_detail_sheet.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_gem_painter.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_unlock_overlay.dart';
@@ -107,6 +109,10 @@ class _StonesTabState extends ConsumerState<StonesTab> {
                     )
                   : null,
             ),
+            if (snapshot.deployCompletedAt != null) ...[
+              const SizedBox(height: AppSpacing.md16),
+              ProductionTrialCard(trial: snapshot.trial),
+            ],
             const SizedBox(height: AppSpacing.md16),
 
             // 2x3 responsive Stone card grid (pair rows prevent overflow at 320dp @ 1.3x)
@@ -143,7 +149,10 @@ class _StonesTabState extends ConsumerState<StonesTab> {
               ),
             ),
             const SizedBox(height: AppSpacing.sm8),
-            _RarityBadgeRow(badges: snapshot.badges),
+            _RarityBadgeRow(
+              badges: snapshot.badges,
+              reduceMotion: reduceMotion,
+            ),
             const SizedBox(height: AppSpacing.xl24),
           ],
         );
@@ -271,9 +280,13 @@ class _StoneGridCard extends StatelessWidget {
 }
 
 class _RarityBadgeRow extends StatelessWidget {
-  const _RarityBadgeRow({required this.badges});
+  const _RarityBadgeRow({
+    required this.badges,
+    required this.reduceMotion,
+  });
 
   final Map<RarityBadgeId, BadgeEvaluation> badges;
+  final bool reduceMotion;
 
   @override
   Widget build(BuildContext context) {
@@ -282,51 +295,64 @@ class _RarityBadgeRow extends StatelessWidget {
       runSpacing: AppSpacing.sm8,
       children: RarityBadgeId.values.map((badgeId) {
         final earned = badges[badgeId]?.earned ?? false;
-        final ringColor = switch (badgeId) {
-          RarityBadgeId.singleStone => const Color(0xFFCD7F32),
-          RarityBadgeId.tripleStack => const Color(0xFFCBD5E1),
-          RarityBadgeId.fullStack => AppColors.primary,
-          RarityBadgeId.singularityArchitect => const Color(0xFFA855F7),
-        };
+        final ringColor = RarityBadgeEmblem.colorFor(badgeId);
         return Semantics(
-          label: '${badgeId.title} badge, ${earned ? 'earned' : 'locked'}',
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md12,
-              vertical: AppSpacing.sm8,
-            ),
-            decoration: BoxDecoration(
-              color: earned
-                  ? ringColor.withValues(alpha: 0.14)
-                  : AppColors.darkSurface,
-              borderRadius: AppRadii.cardRadius,
-              border: Border.all(
-                color: earned ? ringColor : AppColors.darkBorderSubtle,
+          button: true,
+          label:
+              '${badgeId.title} badge, ${earned ? 'earned' : 'locked'}, ${badgeId.criteria}',
+          child: InkWell(
+            onTap: () {
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  SnackBar(
+                    content: Text('${badgeId.title}: ${badgeId.criteria}'),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+            },
+            borderRadius: AppRadii.cardRadius,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md12,
+                vertical: AppSpacing.sm8,
               ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  earned ? Icons.workspace_premium_rounded : Icons.lock_outline,
-                  size: 18,
-                  color: earned ? ringColor : AppColors.darkTextSecondary,
+              decoration: BoxDecoration(
+                color: earned
+                    ? ringColor.withValues(alpha: 0.14)
+                    : AppColors.darkSurface,
+                borderRadius: AppRadii.cardRadius,
+                border: Border.all(
+                  color: earned ? ringColor : AppColors.darkBorderSubtle,
                 ),
-                const SizedBox(width: AppSpacing.xs4 + 2),
-                Flexible(
-                  child: Text(
-                    badgeId.title,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.labelMedium.copyWith(
-                      fontSize: 12,
-                      color: earned
-                          ? AppColors.darkTextPrimary
-                          : AppColors.darkTextSecondary,
-                      fontWeight: FontWeight.w600,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ExcludeSemantics(
+                    child: RarityBadgeEmblem(
+                      badgeId: badgeId,
+                      earned: earned,
+                      reduceMotion: reduceMotion,
+                      size: 22,
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: AppSpacing.sm8),
+                  Flexible(
+                    child: Text(
+                      badgeId.title,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.labelMedium.copyWith(
+                        fontSize: 12,
+                        color: earned
+                            ? AppColors.darkTextPrimary
+                            : AppColors.darkTextSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );
