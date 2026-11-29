@@ -152,7 +152,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   style: AppTypography.labelSmall.copyWith(
                     color: AppColors.primary,
                     fontWeight: FontWeight.w700,
-                    fontSize: 11,
                   ),
                 ),
               ),
@@ -795,7 +794,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             label,
             style: AppTypography.codeSmall.copyWith(
               color: AppColors.darkTextTertiary,
-              fontSize: 10,
             ),
             overflow: TextOverflow.ellipsis,
           ),

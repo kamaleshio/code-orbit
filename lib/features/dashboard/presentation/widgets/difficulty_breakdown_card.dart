@@ -104,10 +104,14 @@ class DifficultyBreakdownCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              Text(
-                label,
-                style: AppTypography.codeSmall.copyWith(
-                  color: AppColors.darkTextSecondary,
+              Flexible(
+                child: Text(
+                  label,
+                  style: AppTypography.codeSmall.copyWith(
+                    color: AppColors.darkTextSecondary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],

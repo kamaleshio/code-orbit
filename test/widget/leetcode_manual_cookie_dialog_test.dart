@@ -49,6 +49,8 @@ void main() {
       await tester.pumpWidget(buildTestWidget());
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(find.text('Verify & Connect'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Verify & Connect'));
       await tester.pumpAndSettle();
 
@@ -70,6 +72,8 @@ void main() {
         find.byType(TextField).first,
         'expired_or_invalid_cookie',
       );
+      await tester.ensureVisible(find.text('Verify & Connect'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Verify & Connect'));
       await tester.pump();
       await tester.pumpAndSettle();

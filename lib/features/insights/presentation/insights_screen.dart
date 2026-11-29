@@ -596,7 +596,6 @@ class InsightsScreen extends ConsumerWidget {
                         val.toInt().toString(),
                         style: AppTypography.codeSmall.copyWith(
                           color: AppColors.darkTextTertiary,
-                          fontSize: 10,
                         ),
                       ),
                     ),
@@ -623,7 +622,6 @@ class InsightsScreen extends ConsumerWidget {
                                 color: idx == 5
                                     ? AppColors.primary
                                     : AppColors.darkTextTertiary,
-                                fontSize: 10,
                                 fontWeight: idx == 5
                                     ? FontWeight.w700
                                     : FontWeight.w400,

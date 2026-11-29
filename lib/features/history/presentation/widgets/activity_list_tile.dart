@@ -65,7 +65,6 @@ class ActivityListTile extends StatelessWidget {
                 label,
                 style: AppTypography.codeSmall.copyWith(
                   color: color,
-                  fontSize: 10.5,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -154,7 +153,6 @@ class ActivityListTile extends StatelessWidget {
                             style: AppTypography.codeSmall.copyWith(
                               color: platform.color,
                               fontWeight: FontWeight.w600,
-                              fontSize: 11,
                             ),
                           ),
                         ),
@@ -175,7 +173,6 @@ class ActivityListTile extends StatelessWidget {
                           style: AppTypography.codeSmall.copyWith(
                             color: difficulty.color,
                             fontWeight: FontWeight.w600,
-                            fontSize: 11,
                           ),
                         ),
                       ),
@@ -196,7 +193,6 @@ class ActivityListTile extends StatelessWidget {
                               '${activity.timeSpentMinutes}m',
                               style: AppTypography.codeSmall.copyWith(
                                 color: AppColors.darkTextTertiary,
-                                fontSize: 11,
                               ),
                             ),
                           ],
@@ -235,7 +231,7 @@ class ActivityListTile extends StatelessWidget {
                             activity.topic,
                             style: AppTypography.bodySmall.copyWith(
                               color: AppColors.darkTextSecondary,
-                              fontSize: 11,
+                              fontSize: 12,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -251,7 +247,7 @@ class ActivityListTile extends StatelessWidget {
                             style: AppTypography.bodySmall.copyWith(
                               color: AppColors.darkTextTertiary,
                               fontStyle: FontStyle.italic,
-                              fontSize: 11,
+                              fontSize: 12,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -277,8 +273,7 @@ class ActivityListTile extends StatelessWidget {
                             : 'No problem link saved',
                         color: hasUrl
                             ? AppColors.darkTextPrimary
-                            : AppColors.darkTextTertiary
-                                .withValues(alpha: 0.45),
+                            : AppColors.darkTextTertiary,
                         onTap: hasUrl ? () => _launchUrl(context) : null,
                       ),
                     ],

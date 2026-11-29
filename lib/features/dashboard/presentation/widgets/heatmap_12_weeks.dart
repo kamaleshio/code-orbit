@@ -149,8 +149,8 @@ class Heatmap12Weeks extends StatelessWidget {
         text,
         style: AppTypography.codeSmall.copyWith(
           color: AppColors.darkTextTertiary,
-          fontSize: 9,
           fontWeight: FontWeight.w600,
+          height: 1.0,
         ),
       ),
     );

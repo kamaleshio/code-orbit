@@ -34,8 +34,8 @@ class AppColors {
 
   // Text
   static const Color darkTextPrimary = Color(0xFFFFFFFF);
-  static const Color darkTextSecondary = Color(0xFF9AA0AA);
-  static const Color darkTextTertiary = Color(0xFF676D79);
+  static const Color darkTextSecondary = Color(0xFFB4BAC5);
+  static const Color darkTextTertiary = Color(0xFF8E95A2);
 
   static const Color lightTextPrimary = Color(0xFF111317);
   static const Color lightTextSecondary = Color(0xFF676D79);

@@ -86,7 +86,7 @@ class AppTypography {
 
   static const TextStyle labelSmall = TextStyle(
     fontFamily: bodyFamily,
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: FontWeight.w600,
     letterSpacing: 0.3,
   );
@@ -108,7 +108,7 @@ class AppTypography {
 
   static const TextStyle codeSmall = TextStyle(
     fontFamily: monoFamily,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: FontWeight.w500,
     fontFeatures: [FontFeature.tabularFigures()],
   );
