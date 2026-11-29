@@ -88,71 +88,86 @@ class _ExoHandShowcaseState extends ConsumerState<ExoHandShowcase>
             final canvasWidth = constraints.maxWidth;
             final canvasHeight = canvasWidth < 340 ? 270.0 : 300.0;
 
+            final baseCenter = Offset(canvasWidth / 2, canvasHeight * 0.54);
+            final hexRadius = math.min(canvasWidth, canvasHeight) * 0.19;
+            final socketSize = canvasWidth < 340 ? 34.0 : 38.0;
+            final baseSocketCenters = List<Offset>.generate(6, (i) {
+              final angle = (math.pi / 3) * i - (math.pi / 2);
+              return Offset(
+                baseCenter.dx + hexRadius * math.cos(angle),
+                baseCenter.dy + hexRadius * math.sin(angle),
+              );
+            });
+
+            final staticSocketsLayer = Stack(
+              clipBehavior: Clip.none,
+              children: [
+                for (var i = 0; i < 6; i++)
+                  Positioned(
+                    left: baseSocketCenters[i].dx - socketSize / 2,
+                    top: baseSocketCenters[i].dy - socketSize / 2,
+                    width: socketSize,
+                    height: socketSize,
+                    child: _HexSocketButton(
+                      state: states[i],
+                      size: socketSize,
+                      pulseFactor: 0.75,
+                      onTap: () => widget.onSocketTap(states[i]),
+                    ),
+                  ),
+              ],
+            );
+
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SizedBox(
                   height: canvasHeight,
-                  child: AnimatedBuilder(
-                    animation: _ambientController,
-                    builder: (context, _) {
-                      final phase = reduceMotion
-                          ? 0.25
-                          : _ambientController.value * 2 * math.pi;
-                      final floatOffsetY =
-                          reduceMotion ? 0.0 : math.sin(phase) * 5.0;
-                      final pulseFactor =
-                          reduceMotion ? 0.65 : 0.45 + 0.35 * math.sin(phase);
+                  child: RepaintBoundary(
+                    child: AnimatedBuilder(
+                      animation: _ambientController,
+                      child: staticSocketsLayer,
+                      builder: (context, socketsChild) {
+                        final phase = reduceMotion
+                            ? 0.25
+                            : _ambientController.value * 2 * math.pi;
+                        final floatOffsetY =
+                            reduceMotion ? 0.0 : math.sin(phase) * 5.0;
+                        final pulseFactor =
+                            reduceMotion ? 0.65 : 0.45 + 0.35 * math.sin(phase);
 
-                      final center = Offset(
-                        canvasWidth / 2,
-                        canvasHeight * 0.54 + floatOffsetY,
-                      );
-                      final hexRadius =
-                          math.min(canvasWidth, canvasHeight) * 0.19;
-                      final socketSize = canvasWidth < 340 ? 34.0 : 38.0;
+                        final center = baseCenter.translate(0, floatOffsetY);
+                        final socketCenters = baseSocketCenters
+                            .map((p) => p.translate(0, floatOffsetY))
+                            .toList();
 
-                      final socketCenters = List<Offset>.generate(6, (i) {
-                        final angle = (math.pi / 3) * i - (math.pi / 2);
-                        return Offset(
-                          center.dx + hexRadius * math.cos(angle),
-                          center.dy + hexRadius * math.sin(angle),
+                        return Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Positioned.fill(
+                              child: CustomPaint(
+                                painter: ExoHandPainter(
+                                  handCenter: center,
+                                  hexRadius: hexRadius,
+                                  socketCenters: socketCenters,
+                                  stoneStates: states,
+                                  pulseFactor: pulseFactor,
+                                  starPhase: reduceMotion
+                                      ? 0.0
+                                      : _ambientController.value,
+                                ),
+                              ),
+                            ),
+                            Positioned.fill(
+                              child: Transform.translate(
+                                offset: Offset(0, floatOffsetY),
+                                child: socketsChild,
+                              ),
+                            ),
+                          ],
                         );
-                      });
-
-                      return Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Positioned.fill(
-                            child: CustomPaint(
-                              painter: ExoHandPainter(
-                                handCenter: center,
-                                hexRadius: hexRadius,
-                                socketCenters: socketCenters,
-                                stoneStates: states,
-                                pulseFactor: pulseFactor,
-                                starPhase: reduceMotion
-                                    ? 0.0
-                                    : _ambientController.value,
-                              ),
-                            ),
-                          ),
-                          for (var i = 0; i < 6; i++)
-                            Positioned(
-                              left: socketCenters[i].dx - socketSize / 2,
-                              top: socketCenters[i].dy - socketSize / 2,
-                              width: socketSize,
-                              height: socketSize,
-                              child: _HexSocketButton(
-                                state: states[i],
-                                size: socketSize,
-                                pulseFactor: pulseFactor,
-                                onTap: () => widget.onSocketTap(states[i]),
-                              ),
-                            ),
-                        ],
-                      );
-                    },
+                      },
+                    ),
                   ),
                 ),
                 if (widget.showDeployButton &&
@@ -339,13 +354,16 @@ class ExoHandPainter extends CustomPainter {
         ? _cyanCircuit
         : Color.lerp(_cyanCircuit, slottedColors.last, 0.45)!;
 
+    // Subtle outer cyan halo around the hand silhouette (wide translucent stroke avoids per-frame blur shader)
     canvas.drawPath(
       handPath,
       Paint()
         ..color = auraColor.withValues(
-          alpha: 0.08 + slottedColors.length * 0.025,
+          alpha: 0.12 + slottedColors.length * 0.03,
         )
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14),
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 7.0
+        ..strokeJoin = StrokeJoin.round,
     );
 
     // Matte-black titanium open hand fill
