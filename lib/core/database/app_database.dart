@@ -3,6 +3,7 @@ import 'package:codeorbit/core/database/daos/connected_account_dao.dart';
 import 'package:codeorbit/core/database/daos/reminder_settings_dao.dart';
 import 'package:codeorbit/core/database/daos/repo_settings_dao.dart';
 import 'package:codeorbit/core/database/daos/scratchpad_dao.dart';
+import 'package:codeorbit/core/database/daos/stone_dao.dart';
 import 'package:codeorbit/core/database/daos/study_workspace_dao.dart';
 import 'package:codeorbit/core/database/migration_manager.dart';
 import 'package:codeorbit/core/database/tables/activities_table.dart';
@@ -11,6 +12,7 @@ import 'package:codeorbit/core/database/tables/reminder_settings_table.dart';
 import 'package:codeorbit/core/database/tables/repo_settings_table.dart';
 import 'package:codeorbit/core/database/tables/scratchpad_notes_table.dart';
 import 'package:codeorbit/core/database/tables/sketches_table.dart';
+import 'package:codeorbit/core/database/tables/stone_tables.dart';
 import 'package:codeorbit/core/database/tables/topic_notes_table.dart';
 import 'package:codeorbit/core/database/tables/user_templates_table.dart';
 import 'package:drift/drift.dart';
@@ -28,6 +30,9 @@ part 'app_database.g.dart';
     TopicNotes,
     UserTemplates,
     RepoSettings,
+    StoneStates,
+    BadgeStates,
+    ExoStates,
   ],
   daos: [
     ActivityDao,
@@ -36,6 +41,7 @@ part 'app_database.g.dart';
     ScratchpadDao,
     StudyWorkspaceDao,
     RepoSettingsDao,
+    StoneDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -45,7 +51,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -219,6 +225,11 @@ class AppDatabase extends _$AppDatabase {
                   'INTEGER NOT NULL DEFAULT 0',
                 );
               }
+              if (from < 7 && to >= 7) {
+                await m.createTable(stoneStates);
+                await m.createTable(badgeStates);
+                await m.createTable(exoStates);
+              }
             },
           );
         },
@@ -228,6 +239,13 @@ class AppDatabase extends _$AppDatabase {
           await customStatement('PRAGMA synchronous = NORMAL;');
         },
       );
+
+  /// Reversible downgrade hook for v7 additive tables (`stone_state`, `badge_state`, `exo_state`).
+  Future<void> revertV7Tables() async {
+    await customStatement('DROP TABLE IF EXISTS stone_state;');
+    await customStatement('DROP TABLE IF EXISTS badge_state;');
+    await customStatement('DROP TABLE IF EXISTS exo_state;');
+  }
 
   Future<void> _addColumnIfMissing(
     String table,

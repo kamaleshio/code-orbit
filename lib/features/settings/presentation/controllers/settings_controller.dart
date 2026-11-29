@@ -92,6 +92,9 @@ class SettingsRepository {
       await _db.delete(_db.sketches).go();
       await _db.delete(_db.topicNotes).go();
       await _db.delete(_db.userTemplates).go();
+      await _db.delete(_db.stoneStates).go();
+      await _db.delete(_db.badgeStates).go();
+      await _db.delete(_db.exoStates).go();
     });
 
     for (final rawTable in const ['tombstones', 'deleted_entities']) {

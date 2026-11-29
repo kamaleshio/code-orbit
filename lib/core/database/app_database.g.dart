@@ -3958,7 +3958,7 @@ class $RepoSettingsTable extends RepoSettings
       'sync_folder', aliasedName, false,
       type: DriftSqlType.string,
       requiredDuringInsert: false,
-      defaultValue: const Constant('LeetCode'));
+      defaultValue: const Constant('solutions'));
   static const VerificationMeta _useDifficultyFoldersMeta =
       const VerificationMeta('useDifficultyFolders');
   @override
@@ -4598,6 +4598,723 @@ class RepoSettingsCompanion extends UpdateCompanion<RepoSettingsEntry> {
   }
 }
 
+class $StoneStatesTable extends StoneStates
+    with TableInfo<$StoneStatesTable, StoneStateEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $StoneStatesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _stoneIdMeta =
+      const VerificationMeta('stoneId');
+  @override
+  late final GeneratedColumn<String> stoneId = GeneratedColumn<String>(
+      'stone_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _unlockedAtMeta =
+      const VerificationMeta('unlockedAt');
+  @override
+  late final GeneratedColumn<int> unlockedAt = GeneratedColumn<int>(
+      'unlocked_at', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _stageSeenMeta =
+      const VerificationMeta('stageSeen');
+  @override
+  late final GeneratedColumn<int> stageSeen = GeneratedColumn<int>(
+      'stage_seen', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _unlockAnimationPlayedMeta =
+      const VerificationMeta('unlockAnimationPlayed');
+  @override
+  late final GeneratedColumn<int> unlockAnimationPlayed = GeneratedColumn<int>(
+      'unlock_animation_played', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  @override
+  List<GeneratedColumn> get $columns =>
+      [stoneId, unlockedAt, stageSeen, unlockAnimationPlayed];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'stone_state';
+  @override
+  VerificationContext validateIntegrity(Insertable<StoneStateEntry> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('stone_id')) {
+      context.handle(_stoneIdMeta,
+          stoneId.isAcceptableOrUnknown(data['stone_id']!, _stoneIdMeta));
+    } else if (isInserting) {
+      context.missing(_stoneIdMeta);
+    }
+    if (data.containsKey('unlocked_at')) {
+      context.handle(
+          _unlockedAtMeta,
+          unlockedAt.isAcceptableOrUnknown(
+              data['unlocked_at']!, _unlockedAtMeta));
+    }
+    if (data.containsKey('stage_seen')) {
+      context.handle(_stageSeenMeta,
+          stageSeen.isAcceptableOrUnknown(data['stage_seen']!, _stageSeenMeta));
+    }
+    if (data.containsKey('unlock_animation_played')) {
+      context.handle(
+          _unlockAnimationPlayedMeta,
+          unlockAnimationPlayed.isAcceptableOrUnknown(
+              data['unlock_animation_played']!, _unlockAnimationPlayedMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {stoneId};
+  @override
+  StoneStateEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return StoneStateEntry(
+      stoneId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}stone_id'])!,
+      unlockedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}unlocked_at']),
+      stageSeen: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}stage_seen'])!,
+      unlockAnimationPlayed: attachedDatabase.typeMapping.read(
+          DriftSqlType.int, data['${effectivePrefix}unlock_animation_played'])!,
+    );
+  }
+
+  @override
+  $StoneStatesTable createAlias(String alias) {
+    return $StoneStatesTable(attachedDatabase, alias);
+  }
+}
+
+class StoneStateEntry extends DataClass implements Insertable<StoneStateEntry> {
+  final String stoneId;
+  final int? unlockedAt;
+  final int stageSeen;
+  final int unlockAnimationPlayed;
+  const StoneStateEntry(
+      {required this.stoneId,
+      this.unlockedAt,
+      required this.stageSeen,
+      required this.unlockAnimationPlayed});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['stone_id'] = Variable<String>(stoneId);
+    if (!nullToAbsent || unlockedAt != null) {
+      map['unlocked_at'] = Variable<int>(unlockedAt);
+    }
+    map['stage_seen'] = Variable<int>(stageSeen);
+    map['unlock_animation_played'] = Variable<int>(unlockAnimationPlayed);
+    return map;
+  }
+
+  StoneStatesCompanion toCompanion(bool nullToAbsent) {
+    return StoneStatesCompanion(
+      stoneId: Value(stoneId),
+      unlockedAt: unlockedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unlockedAt),
+      stageSeen: Value(stageSeen),
+      unlockAnimationPlayed: Value(unlockAnimationPlayed),
+    );
+  }
+
+  factory StoneStateEntry.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return StoneStateEntry(
+      stoneId: serializer.fromJson<String>(json['stoneId']),
+      unlockedAt: serializer.fromJson<int?>(json['unlockedAt']),
+      stageSeen: serializer.fromJson<int>(json['stageSeen']),
+      unlockAnimationPlayed:
+          serializer.fromJson<int>(json['unlockAnimationPlayed']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'stoneId': serializer.toJson<String>(stoneId),
+      'unlockedAt': serializer.toJson<int?>(unlockedAt),
+      'stageSeen': serializer.toJson<int>(stageSeen),
+      'unlockAnimationPlayed': serializer.toJson<int>(unlockAnimationPlayed),
+    };
+  }
+
+  StoneStateEntry copyWith(
+          {String? stoneId,
+          Value<int?> unlockedAt = const Value.absent(),
+          int? stageSeen,
+          int? unlockAnimationPlayed}) =>
+      StoneStateEntry(
+        stoneId: stoneId ?? this.stoneId,
+        unlockedAt: unlockedAt.present ? unlockedAt.value : this.unlockedAt,
+        stageSeen: stageSeen ?? this.stageSeen,
+        unlockAnimationPlayed:
+            unlockAnimationPlayed ?? this.unlockAnimationPlayed,
+      );
+  StoneStateEntry copyWithCompanion(StoneStatesCompanion data) {
+    return StoneStateEntry(
+      stoneId: data.stoneId.present ? data.stoneId.value : this.stoneId,
+      unlockedAt:
+          data.unlockedAt.present ? data.unlockedAt.value : this.unlockedAt,
+      stageSeen: data.stageSeen.present ? data.stageSeen.value : this.stageSeen,
+      unlockAnimationPlayed: data.unlockAnimationPlayed.present
+          ? data.unlockAnimationPlayed.value
+          : this.unlockAnimationPlayed,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StoneStateEntry(')
+          ..write('stoneId: $stoneId, ')
+          ..write('unlockedAt: $unlockedAt, ')
+          ..write('stageSeen: $stageSeen, ')
+          ..write('unlockAnimationPlayed: $unlockAnimationPlayed')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(stoneId, unlockedAt, stageSeen, unlockAnimationPlayed);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is StoneStateEntry &&
+          other.stoneId == this.stoneId &&
+          other.unlockedAt == this.unlockedAt &&
+          other.stageSeen == this.stageSeen &&
+          other.unlockAnimationPlayed == this.unlockAnimationPlayed);
+}
+
+class StoneStatesCompanion extends UpdateCompanion<StoneStateEntry> {
+  final Value<String> stoneId;
+  final Value<int?> unlockedAt;
+  final Value<int> stageSeen;
+  final Value<int> unlockAnimationPlayed;
+  final Value<int> rowid;
+  const StoneStatesCompanion({
+    this.stoneId = const Value.absent(),
+    this.unlockedAt = const Value.absent(),
+    this.stageSeen = const Value.absent(),
+    this.unlockAnimationPlayed = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  StoneStatesCompanion.insert({
+    required String stoneId,
+    this.unlockedAt = const Value.absent(),
+    this.stageSeen = const Value.absent(),
+    this.unlockAnimationPlayed = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : stoneId = Value(stoneId);
+  static Insertable<StoneStateEntry> custom({
+    Expression<String>? stoneId,
+    Expression<int>? unlockedAt,
+    Expression<int>? stageSeen,
+    Expression<int>? unlockAnimationPlayed,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (stoneId != null) 'stone_id': stoneId,
+      if (unlockedAt != null) 'unlocked_at': unlockedAt,
+      if (stageSeen != null) 'stage_seen': stageSeen,
+      if (unlockAnimationPlayed != null)
+        'unlock_animation_played': unlockAnimationPlayed,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  StoneStatesCompanion copyWith(
+      {Value<String>? stoneId,
+      Value<int?>? unlockedAt,
+      Value<int>? stageSeen,
+      Value<int>? unlockAnimationPlayed,
+      Value<int>? rowid}) {
+    return StoneStatesCompanion(
+      stoneId: stoneId ?? this.stoneId,
+      unlockedAt: unlockedAt ?? this.unlockedAt,
+      stageSeen: stageSeen ?? this.stageSeen,
+      unlockAnimationPlayed:
+          unlockAnimationPlayed ?? this.unlockAnimationPlayed,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (stoneId.present) {
+      map['stone_id'] = Variable<String>(stoneId.value);
+    }
+    if (unlockedAt.present) {
+      map['unlocked_at'] = Variable<int>(unlockedAt.value);
+    }
+    if (stageSeen.present) {
+      map['stage_seen'] = Variable<int>(stageSeen.value);
+    }
+    if (unlockAnimationPlayed.present) {
+      map['unlock_animation_played'] =
+          Variable<int>(unlockAnimationPlayed.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StoneStatesCompanion(')
+          ..write('stoneId: $stoneId, ')
+          ..write('unlockedAt: $unlockedAt, ')
+          ..write('stageSeen: $stageSeen, ')
+          ..write('unlockAnimationPlayed: $unlockAnimationPlayed, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $BadgeStatesTable extends BadgeStates
+    with TableInfo<$BadgeStatesTable, BadgeStateEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BadgeStatesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _badgeIdMeta =
+      const VerificationMeta('badgeId');
+  @override
+  late final GeneratedColumn<String> badgeId = GeneratedColumn<String>(
+      'badge_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _earnedAtMeta =
+      const VerificationMeta('earnedAt');
+  @override
+  late final GeneratedColumn<int> earnedAt = GeneratedColumn<int>(
+      'earned_at', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [badgeId, earnedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'badge_state';
+  @override
+  VerificationContext validateIntegrity(Insertable<BadgeStateEntry> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('badge_id')) {
+      context.handle(_badgeIdMeta,
+          badgeId.isAcceptableOrUnknown(data['badge_id']!, _badgeIdMeta));
+    } else if (isInserting) {
+      context.missing(_badgeIdMeta);
+    }
+    if (data.containsKey('earned_at')) {
+      context.handle(_earnedAtMeta,
+          earnedAt.isAcceptableOrUnknown(data['earned_at']!, _earnedAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {badgeId};
+  @override
+  BadgeStateEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BadgeStateEntry(
+      badgeId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}badge_id'])!,
+      earnedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}earned_at']),
+    );
+  }
+
+  @override
+  $BadgeStatesTable createAlias(String alias) {
+    return $BadgeStatesTable(attachedDatabase, alias);
+  }
+}
+
+class BadgeStateEntry extends DataClass implements Insertable<BadgeStateEntry> {
+  final String badgeId;
+  final int? earnedAt;
+  const BadgeStateEntry({required this.badgeId, this.earnedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['badge_id'] = Variable<String>(badgeId);
+    if (!nullToAbsent || earnedAt != null) {
+      map['earned_at'] = Variable<int>(earnedAt);
+    }
+    return map;
+  }
+
+  BadgeStatesCompanion toCompanion(bool nullToAbsent) {
+    return BadgeStatesCompanion(
+      badgeId: Value(badgeId),
+      earnedAt: earnedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(earnedAt),
+    );
+  }
+
+  factory BadgeStateEntry.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BadgeStateEntry(
+      badgeId: serializer.fromJson<String>(json['badgeId']),
+      earnedAt: serializer.fromJson<int?>(json['earnedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'badgeId': serializer.toJson<String>(badgeId),
+      'earnedAt': serializer.toJson<int?>(earnedAt),
+    };
+  }
+
+  BadgeStateEntry copyWith(
+          {String? badgeId, Value<int?> earnedAt = const Value.absent()}) =>
+      BadgeStateEntry(
+        badgeId: badgeId ?? this.badgeId,
+        earnedAt: earnedAt.present ? earnedAt.value : this.earnedAt,
+      );
+  BadgeStateEntry copyWithCompanion(BadgeStatesCompanion data) {
+    return BadgeStateEntry(
+      badgeId: data.badgeId.present ? data.badgeId.value : this.badgeId,
+      earnedAt: data.earnedAt.present ? data.earnedAt.value : this.earnedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BadgeStateEntry(')
+          ..write('badgeId: $badgeId, ')
+          ..write('earnedAt: $earnedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(badgeId, earnedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BadgeStateEntry &&
+          other.badgeId == this.badgeId &&
+          other.earnedAt == this.earnedAt);
+}
+
+class BadgeStatesCompanion extends UpdateCompanion<BadgeStateEntry> {
+  final Value<String> badgeId;
+  final Value<int?> earnedAt;
+  final Value<int> rowid;
+  const BadgeStatesCompanion({
+    this.badgeId = const Value.absent(),
+    this.earnedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BadgeStatesCompanion.insert({
+    required String badgeId,
+    this.earnedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : badgeId = Value(badgeId);
+  static Insertable<BadgeStateEntry> custom({
+    Expression<String>? badgeId,
+    Expression<int>? earnedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (badgeId != null) 'badge_id': badgeId,
+      if (earnedAt != null) 'earned_at': earnedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BadgeStatesCompanion copyWith(
+      {Value<String>? badgeId, Value<int?>? earnedAt, Value<int>? rowid}) {
+    return BadgeStatesCompanion(
+      badgeId: badgeId ?? this.badgeId,
+      earnedAt: earnedAt ?? this.earnedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (badgeId.present) {
+      map['badge_id'] = Variable<String>(badgeId.value);
+    }
+    if (earnedAt.present) {
+      map['earned_at'] = Variable<int>(earnedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BadgeStatesCompanion(')
+          ..write('badgeId: $badgeId, ')
+          ..write('earnedAt: $earnedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ExoStatesTable extends ExoStates
+    with TableInfo<$ExoStatesTable, ExoStateEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ExoStatesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(1));
+  static const VerificationMeta _deployCompletedAtMeta =
+      const VerificationMeta('deployCompletedAt');
+  @override
+  late final GeneratedColumn<int> deployCompletedAt = GeneratedColumn<int>(
+      'deploy_completed_at', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _trialCompletedAtMeta =
+      const VerificationMeta('trialCompletedAt');
+  @override
+  late final GeneratedColumn<int> trialCompletedAt = GeneratedColumn<int>(
+      'trial_completed_at', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, deployCompletedAt, trialCompletedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'exo_state';
+  @override
+  VerificationContext validateIntegrity(Insertable<ExoStateEntry> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('deploy_completed_at')) {
+      context.handle(
+          _deployCompletedAtMeta,
+          deployCompletedAt.isAcceptableOrUnknown(
+              data['deploy_completed_at']!, _deployCompletedAtMeta));
+    }
+    if (data.containsKey('trial_completed_at')) {
+      context.handle(
+          _trialCompletedAtMeta,
+          trialCompletedAt.isAcceptableOrUnknown(
+              data['trial_completed_at']!, _trialCompletedAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ExoStateEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ExoStateEntry(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      deployCompletedAt: attachedDatabase.typeMapping.read(
+          DriftSqlType.int, data['${effectivePrefix}deploy_completed_at']),
+      trialCompletedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}trial_completed_at']),
+    );
+  }
+
+  @override
+  $ExoStatesTable createAlias(String alias) {
+    return $ExoStatesTable(attachedDatabase, alias);
+  }
+}
+
+class ExoStateEntry extends DataClass implements Insertable<ExoStateEntry> {
+  final int id;
+  final int? deployCompletedAt;
+  final int? trialCompletedAt;
+  const ExoStateEntry(
+      {required this.id, this.deployCompletedAt, this.trialCompletedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    if (!nullToAbsent || deployCompletedAt != null) {
+      map['deploy_completed_at'] = Variable<int>(deployCompletedAt);
+    }
+    if (!nullToAbsent || trialCompletedAt != null) {
+      map['trial_completed_at'] = Variable<int>(trialCompletedAt);
+    }
+    return map;
+  }
+
+  ExoStatesCompanion toCompanion(bool nullToAbsent) {
+    return ExoStatesCompanion(
+      id: Value(id),
+      deployCompletedAt: deployCompletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deployCompletedAt),
+      trialCompletedAt: trialCompletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(trialCompletedAt),
+    );
+  }
+
+  factory ExoStateEntry.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ExoStateEntry(
+      id: serializer.fromJson<int>(json['id']),
+      deployCompletedAt: serializer.fromJson<int?>(json['deployCompletedAt']),
+      trialCompletedAt: serializer.fromJson<int?>(json['trialCompletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'deployCompletedAt': serializer.toJson<int?>(deployCompletedAt),
+      'trialCompletedAt': serializer.toJson<int?>(trialCompletedAt),
+    };
+  }
+
+  ExoStateEntry copyWith(
+          {int? id,
+          Value<int?> deployCompletedAt = const Value.absent(),
+          Value<int?> trialCompletedAt = const Value.absent()}) =>
+      ExoStateEntry(
+        id: id ?? this.id,
+        deployCompletedAt: deployCompletedAt.present
+            ? deployCompletedAt.value
+            : this.deployCompletedAt,
+        trialCompletedAt: trialCompletedAt.present
+            ? trialCompletedAt.value
+            : this.trialCompletedAt,
+      );
+  ExoStateEntry copyWithCompanion(ExoStatesCompanion data) {
+    return ExoStateEntry(
+      id: data.id.present ? data.id.value : this.id,
+      deployCompletedAt: data.deployCompletedAt.present
+          ? data.deployCompletedAt.value
+          : this.deployCompletedAt,
+      trialCompletedAt: data.trialCompletedAt.present
+          ? data.trialCompletedAt.value
+          : this.trialCompletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExoStateEntry(')
+          ..write('id: $id, ')
+          ..write('deployCompletedAt: $deployCompletedAt, ')
+          ..write('trialCompletedAt: $trialCompletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, deployCompletedAt, trialCompletedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ExoStateEntry &&
+          other.id == this.id &&
+          other.deployCompletedAt == this.deployCompletedAt &&
+          other.trialCompletedAt == this.trialCompletedAt);
+}
+
+class ExoStatesCompanion extends UpdateCompanion<ExoStateEntry> {
+  final Value<int> id;
+  final Value<int?> deployCompletedAt;
+  final Value<int?> trialCompletedAt;
+  const ExoStatesCompanion({
+    this.id = const Value.absent(),
+    this.deployCompletedAt = const Value.absent(),
+    this.trialCompletedAt = const Value.absent(),
+  });
+  ExoStatesCompanion.insert({
+    this.id = const Value.absent(),
+    this.deployCompletedAt = const Value.absent(),
+    this.trialCompletedAt = const Value.absent(),
+  });
+  static Insertable<ExoStateEntry> custom({
+    Expression<int>? id,
+    Expression<int>? deployCompletedAt,
+    Expression<int>? trialCompletedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (deployCompletedAt != null) 'deploy_completed_at': deployCompletedAt,
+      if (trialCompletedAt != null) 'trial_completed_at': trialCompletedAt,
+    });
+  }
+
+  ExoStatesCompanion copyWith(
+      {Value<int>? id,
+      Value<int?>? deployCompletedAt,
+      Value<int?>? trialCompletedAt}) {
+    return ExoStatesCompanion(
+      id: id ?? this.id,
+      deployCompletedAt: deployCompletedAt ?? this.deployCompletedAt,
+      trialCompletedAt: trialCompletedAt ?? this.trialCompletedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (deployCompletedAt.present) {
+      map['deploy_completed_at'] = Variable<int>(deployCompletedAt.value);
+    }
+    if (trialCompletedAt.present) {
+      map['trial_completed_at'] = Variable<int>(trialCompletedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExoStatesCompanion(')
+          ..write('id: $id, ')
+          ..write('deployCompletedAt: $deployCompletedAt, ')
+          ..write('trialCompletedAt: $trialCompletedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4612,6 +5329,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $TopicNotesTable topicNotes = $TopicNotesTable(this);
   late final $UserTemplatesTable userTemplates = $UserTemplatesTable(this);
   late final $RepoSettingsTable repoSettings = $RepoSettingsTable(this);
+  late final $StoneStatesTable stoneStates = $StoneStatesTable(this);
+  late final $BadgeStatesTable badgeStates = $BadgeStatesTable(this);
+  late final $ExoStatesTable exoStates = $ExoStatesTable(this);
   late final Index idxActivitiesCompletionDate = Index(
       'idx_activities_completion_date',
       'CREATE INDEX idx_activities_completion_date ON activities (completion_date)');
@@ -4646,6 +5366,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       StudyWorkspaceDao(this as AppDatabase);
   late final RepoSettingsDao repoSettingsDao =
       RepoSettingsDao(this as AppDatabase);
+  late final StoneDao stoneDao = StoneDao(this as AppDatabase);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4659,6 +5380,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         topicNotes,
         userTemplates,
         repoSettings,
+        stoneStates,
+        badgeStates,
+        exoStates,
         idxActivitiesCompletionDate,
         idxActivitiesPlatform,
         idxActivitiesTopic,
@@ -6826,6 +7550,433 @@ typedef $$RepoSettingsTableProcessedTableManager = ProcessedTableManager<
     ),
     RepoSettingsEntry,
     PrefetchHooks Function()>;
+typedef $$StoneStatesTableCreateCompanionBuilder = StoneStatesCompanion
+    Function({
+  required String stoneId,
+  Value<int?> unlockedAt,
+  Value<int> stageSeen,
+  Value<int> unlockAnimationPlayed,
+  Value<int> rowid,
+});
+typedef $$StoneStatesTableUpdateCompanionBuilder = StoneStatesCompanion
+    Function({
+  Value<String> stoneId,
+  Value<int?> unlockedAt,
+  Value<int> stageSeen,
+  Value<int> unlockAnimationPlayed,
+  Value<int> rowid,
+});
+
+class $$StoneStatesTableFilterComposer
+    extends Composer<_$AppDatabase, $StoneStatesTable> {
+  $$StoneStatesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get stoneId => $composableBuilder(
+      column: $table.stoneId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get unlockedAt => $composableBuilder(
+      column: $table.unlockedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get stageSeen => $composableBuilder(
+      column: $table.stageSeen, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get unlockAnimationPlayed => $composableBuilder(
+      column: $table.unlockAnimationPlayed,
+      builder: (column) => ColumnFilters(column));
+}
+
+class $$StoneStatesTableOrderingComposer
+    extends Composer<_$AppDatabase, $StoneStatesTable> {
+  $$StoneStatesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get stoneId => $composableBuilder(
+      column: $table.stoneId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get unlockedAt => $composableBuilder(
+      column: $table.unlockedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get stageSeen => $composableBuilder(
+      column: $table.stageSeen, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get unlockAnimationPlayed => $composableBuilder(
+      column: $table.unlockAnimationPlayed,
+      builder: (column) => ColumnOrderings(column));
+}
+
+class $$StoneStatesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $StoneStatesTable> {
+  $$StoneStatesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get stoneId =>
+      $composableBuilder(column: $table.stoneId, builder: (column) => column);
+
+  GeneratedColumn<int> get unlockedAt => $composableBuilder(
+      column: $table.unlockedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get stageSeen =>
+      $composableBuilder(column: $table.stageSeen, builder: (column) => column);
+
+  GeneratedColumn<int> get unlockAnimationPlayed => $composableBuilder(
+      column: $table.unlockAnimationPlayed, builder: (column) => column);
+}
+
+class $$StoneStatesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $StoneStatesTable,
+    StoneStateEntry,
+    $$StoneStatesTableFilterComposer,
+    $$StoneStatesTableOrderingComposer,
+    $$StoneStatesTableAnnotationComposer,
+    $$StoneStatesTableCreateCompanionBuilder,
+    $$StoneStatesTableUpdateCompanionBuilder,
+    (
+      StoneStateEntry,
+      BaseReferences<_$AppDatabase, $StoneStatesTable, StoneStateEntry>
+    ),
+    StoneStateEntry,
+    PrefetchHooks Function()> {
+  $$StoneStatesTableTableManager(_$AppDatabase db, $StoneStatesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$StoneStatesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$StoneStatesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$StoneStatesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> stoneId = const Value.absent(),
+            Value<int?> unlockedAt = const Value.absent(),
+            Value<int> stageSeen = const Value.absent(),
+            Value<int> unlockAnimationPlayed = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              StoneStatesCompanion(
+            stoneId: stoneId,
+            unlockedAt: unlockedAt,
+            stageSeen: stageSeen,
+            unlockAnimationPlayed: unlockAnimationPlayed,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String stoneId,
+            Value<int?> unlockedAt = const Value.absent(),
+            Value<int> stageSeen = const Value.absent(),
+            Value<int> unlockAnimationPlayed = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              StoneStatesCompanion.insert(
+            stoneId: stoneId,
+            unlockedAt: unlockedAt,
+            stageSeen: stageSeen,
+            unlockAnimationPlayed: unlockAnimationPlayed,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$StoneStatesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $StoneStatesTable,
+    StoneStateEntry,
+    $$StoneStatesTableFilterComposer,
+    $$StoneStatesTableOrderingComposer,
+    $$StoneStatesTableAnnotationComposer,
+    $$StoneStatesTableCreateCompanionBuilder,
+    $$StoneStatesTableUpdateCompanionBuilder,
+    (
+      StoneStateEntry,
+      BaseReferences<_$AppDatabase, $StoneStatesTable, StoneStateEntry>
+    ),
+    StoneStateEntry,
+    PrefetchHooks Function()>;
+typedef $$BadgeStatesTableCreateCompanionBuilder = BadgeStatesCompanion
+    Function({
+  required String badgeId,
+  Value<int?> earnedAt,
+  Value<int> rowid,
+});
+typedef $$BadgeStatesTableUpdateCompanionBuilder = BadgeStatesCompanion
+    Function({
+  Value<String> badgeId,
+  Value<int?> earnedAt,
+  Value<int> rowid,
+});
+
+class $$BadgeStatesTableFilterComposer
+    extends Composer<_$AppDatabase, $BadgeStatesTable> {
+  $$BadgeStatesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get badgeId => $composableBuilder(
+      column: $table.badgeId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get earnedAt => $composableBuilder(
+      column: $table.earnedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$BadgeStatesTableOrderingComposer
+    extends Composer<_$AppDatabase, $BadgeStatesTable> {
+  $$BadgeStatesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get badgeId => $composableBuilder(
+      column: $table.badgeId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get earnedAt => $composableBuilder(
+      column: $table.earnedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$BadgeStatesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BadgeStatesTable> {
+  $$BadgeStatesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get badgeId =>
+      $composableBuilder(column: $table.badgeId, builder: (column) => column);
+
+  GeneratedColumn<int> get earnedAt =>
+      $composableBuilder(column: $table.earnedAt, builder: (column) => column);
+}
+
+class $$BadgeStatesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $BadgeStatesTable,
+    BadgeStateEntry,
+    $$BadgeStatesTableFilterComposer,
+    $$BadgeStatesTableOrderingComposer,
+    $$BadgeStatesTableAnnotationComposer,
+    $$BadgeStatesTableCreateCompanionBuilder,
+    $$BadgeStatesTableUpdateCompanionBuilder,
+    (
+      BadgeStateEntry,
+      BaseReferences<_$AppDatabase, $BadgeStatesTable, BadgeStateEntry>
+    ),
+    BadgeStateEntry,
+    PrefetchHooks Function()> {
+  $$BadgeStatesTableTableManager(_$AppDatabase db, $BadgeStatesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BadgeStatesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BadgeStatesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BadgeStatesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> badgeId = const Value.absent(),
+            Value<int?> earnedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              BadgeStatesCompanion(
+            badgeId: badgeId,
+            earnedAt: earnedAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String badgeId,
+            Value<int?> earnedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              BadgeStatesCompanion.insert(
+            badgeId: badgeId,
+            earnedAt: earnedAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$BadgeStatesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $BadgeStatesTable,
+    BadgeStateEntry,
+    $$BadgeStatesTableFilterComposer,
+    $$BadgeStatesTableOrderingComposer,
+    $$BadgeStatesTableAnnotationComposer,
+    $$BadgeStatesTableCreateCompanionBuilder,
+    $$BadgeStatesTableUpdateCompanionBuilder,
+    (
+      BadgeStateEntry,
+      BaseReferences<_$AppDatabase, $BadgeStatesTable, BadgeStateEntry>
+    ),
+    BadgeStateEntry,
+    PrefetchHooks Function()>;
+typedef $$ExoStatesTableCreateCompanionBuilder = ExoStatesCompanion Function({
+  Value<int> id,
+  Value<int?> deployCompletedAt,
+  Value<int?> trialCompletedAt,
+});
+typedef $$ExoStatesTableUpdateCompanionBuilder = ExoStatesCompanion Function({
+  Value<int> id,
+  Value<int?> deployCompletedAt,
+  Value<int?> trialCompletedAt,
+});
+
+class $$ExoStatesTableFilterComposer
+    extends Composer<_$AppDatabase, $ExoStatesTable> {
+  $$ExoStatesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get deployCompletedAt => $composableBuilder(
+      column: $table.deployCompletedAt,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get trialCompletedAt => $composableBuilder(
+      column: $table.trialCompletedAt,
+      builder: (column) => ColumnFilters(column));
+}
+
+class $$ExoStatesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ExoStatesTable> {
+  $$ExoStatesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get deployCompletedAt => $composableBuilder(
+      column: $table.deployCompletedAt,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get trialCompletedAt => $composableBuilder(
+      column: $table.trialCompletedAt,
+      builder: (column) => ColumnOrderings(column));
+}
+
+class $$ExoStatesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ExoStatesTable> {
+  $$ExoStatesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get deployCompletedAt => $composableBuilder(
+      column: $table.deployCompletedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get trialCompletedAt => $composableBuilder(
+      column: $table.trialCompletedAt, builder: (column) => column);
+}
+
+class $$ExoStatesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $ExoStatesTable,
+    ExoStateEntry,
+    $$ExoStatesTableFilterComposer,
+    $$ExoStatesTableOrderingComposer,
+    $$ExoStatesTableAnnotationComposer,
+    $$ExoStatesTableCreateCompanionBuilder,
+    $$ExoStatesTableUpdateCompanionBuilder,
+    (
+      ExoStateEntry,
+      BaseReferences<_$AppDatabase, $ExoStatesTable, ExoStateEntry>
+    ),
+    ExoStateEntry,
+    PrefetchHooks Function()> {
+  $$ExoStatesTableTableManager(_$AppDatabase db, $ExoStatesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ExoStatesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ExoStatesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ExoStatesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<int?> deployCompletedAt = const Value.absent(),
+            Value<int?> trialCompletedAt = const Value.absent(),
+          }) =>
+              ExoStatesCompanion(
+            id: id,
+            deployCompletedAt: deployCompletedAt,
+            trialCompletedAt: trialCompletedAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<int?> deployCompletedAt = const Value.absent(),
+            Value<int?> trialCompletedAt = const Value.absent(),
+          }) =>
+              ExoStatesCompanion.insert(
+            id: id,
+            deployCompletedAt: deployCompletedAt,
+            trialCompletedAt: trialCompletedAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$ExoStatesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $ExoStatesTable,
+    ExoStateEntry,
+    $$ExoStatesTableFilterComposer,
+    $$ExoStatesTableOrderingComposer,
+    $$ExoStatesTableAnnotationComposer,
+    $$ExoStatesTableCreateCompanionBuilder,
+    $$ExoStatesTableUpdateCompanionBuilder,
+    (
+      ExoStateEntry,
+      BaseReferences<_$AppDatabase, $ExoStatesTable, ExoStateEntry>
+    ),
+    ExoStateEntry,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -6846,4 +7997,10 @@ class $AppDatabaseManager {
       $$UserTemplatesTableTableManager(_db, _db.userTemplates);
   $$RepoSettingsTableTableManager get repoSettings =>
       $$RepoSettingsTableTableManager(_db, _db.repoSettings);
+  $$StoneStatesTableTableManager get stoneStates =>
+      $$StoneStatesTableTableManager(_db, _db.stoneStates);
+  $$BadgeStatesTableTableManager get badgeStates =>
+      $$BadgeStatesTableTableManager(_db, _db.badgeStates);
+  $$ExoStatesTableTableManager get exoStates =>
+      $$ExoStatesTableTableManager(_db, _db.exoStates);
 }
