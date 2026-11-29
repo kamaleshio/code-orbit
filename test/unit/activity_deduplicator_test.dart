@@ -89,7 +89,8 @@ void main() {
       expect(result.matchedEntry?.id, 'existing-1');
     });
 
-    test('treats different date on same problem as distinct solve', () {
+    test('deduplicates re-solve on same problem by titleSlug via updateSynced',
+        () {
       final result = ActivityDeduplicator.evaluate(
         existingActivities: [existingActivity],
         platform: 'LeetCode',
@@ -98,8 +99,8 @@ void main() {
         solvedAt: DateTime(2026, 11, 21, 10, 0),
       );
 
-      expect(result.action, DeduplicationAction.insertNew);
-      expect(result.matchedEntry, isNull);
+      expect(result.action, DeduplicationAction.updateSynced);
+      expect(result.matchedEntry?.id, 'existing-1');
     });
 
     test('treats different platform on same slug as distinct solve', () {

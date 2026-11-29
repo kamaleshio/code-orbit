@@ -1,11 +1,54 @@
-import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'dart:async';
+
 import 'package:codeorbit/app/router.dart';
 import 'package:codeorbit/core/constants/app_strings.dart';
 import 'package:codeorbit/core/theme/app_theme.dart';
+import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
+import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
+import 'package:codeorbit/main.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class CodeOrbitApp extends StatelessWidget {
+class CodeOrbitApp extends ConsumerStatefulWidget {
   const CodeOrbitApp({super.key});
+
+  @override
+  ConsumerState<CodeOrbitApp> createState() => _CodeOrbitAppState();
+}
+
+class _CodeOrbitAppState extends ConsumerState<CodeOrbitApp> {
+  bool _launchSyncTriggered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_runStartupSync());
+    });
+  }
+
+  Future<void> _runStartupSync() async {
+    if (_launchSyncTriggered || !mounted) return;
+    _launchSyncTriggered = true;
+
+    try {
+      final db = ref.read(databaseProvider);
+      final accounts = await db.connectedAccountDao.getAllAccounts();
+      final engine = ref.read(syncEngineProvider);
+      for (final account in accounts) {
+        if (account.username.trim().isNotEmpty) {
+          await engine.syncAccount(platform: account.platform);
+        }
+      }
+
+      // Retry any pending GitHub pushes if connected.
+      final pipeline = ref.read(githubSyncPipelineProvider);
+      await pipeline.pushAllPending();
+    } catch (_) {
+      // Non-blocking startup sync; errors are recorded on account rows cleanly.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

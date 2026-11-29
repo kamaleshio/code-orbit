@@ -112,7 +112,7 @@ void main() {
         );
         expect(companion.title.value, sub.first.problemTitle);
         expect(companion.platform.value, 'LeetCode');
-        expect(companion.source.value, 'leetcode');
+        expect(companion.source.value, 'synced');
       }
     });
 
@@ -146,6 +146,47 @@ void main() {
         () => client.fetchUserStats('any_user'),
         throwsA(isA<CircuitBreakerOpenException>()),
       );
+    });
+
+    test('retries HTTP 429 rate limits with backoff before succeeding',
+        () async {
+      final delays = <Duration>[];
+      final rateClient = LeetCodePublicClient(
+        dio: mockDio,
+        circuitBreaker: breaker,
+        delayFn: (d) async => delays.add(d),
+      );
+      final fixtureRaw =
+          File('test/integrations/fixtures/leetcode_profile.json')
+              .readAsStringSync();
+      final fixture = jsonDecode(fixtureRaw) as Map<String, dynamic>;
+
+      var attempt = 0;
+      when(() => mockDio.post<Map<String, dynamic>>(
+            '/graphql',
+            data: any(named: 'data'),
+          )).thenAnswer((_) async {
+        attempt++;
+        if (attempt == 1) {
+          throw DioException(
+            requestOptions: RequestOptions(path: '/graphql'),
+            response: Response(
+              requestOptions: RequestOptions(path: '/graphql'),
+              statusCode: 429,
+            ),
+          );
+        }
+        return Response<Map<String, dynamic>>(
+          data: fixture,
+          statusCode: 200,
+          requestOptions: RequestOptions(path: '/graphql'),
+        );
+      });
+
+      final isValid = await rateClient.validateUser('neal_wu');
+      expect(isValid, isTrue);
+      expect(attempt, 2);
+      expect(delays.length, 1);
     });
   });
 }

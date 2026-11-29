@@ -2,6 +2,7 @@ import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
 import 'package:codeorbit/features/integrations/domain/platform_provider.dart';
 import 'package:codeorbit/features/integrations/sync/sync_engine.dart';
+import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -131,7 +132,7 @@ void main() {
       expect(activities.length, 1);
       expect(activities.first.title, 'Two Sum');
       expect(activities.first.externalId, 'lc-1001');
-      expect(activities.first.source, 'leetcode');
+      expect(activities.first.source, 'synced');
     });
 
     test('re-sync is strictly idempotent and creates zero duplicates',
@@ -331,5 +332,132 @@ void main() {
       expect(activities.first.title, 'Manual Problem',
           reason: 'Manual entries must never be deleted by account disconnect');
     });
+
+    test(
+        'deduplicates multiple accepted submissions for the same titleSlug and preserves first/latest accepted dates',
+        () async {
+      final firstDate = DateTime.utc(2026, 11, 18, 22, 30);
+      final latestDate = DateTime.utc(2026, 11, 22, 9, 15);
+      final sub1 = PlatformSubmission(
+        id: 'sub-old',
+        platform: 'leetcode',
+        problemTitle: 'Two Sum',
+        problemSlug: 'two-sum',
+        problemNumber: '1',
+        difficulty: 'Easy',
+        solvedAt: firstDate,
+      );
+      final sub2 = PlatformSubmission(
+        id: 'sub-new',
+        platform: 'leetcode',
+        problemTitle: 'Two Sum',
+        problemSlug: 'two-sum',
+        problemNumber: '1',
+        difficulty: 'Easy',
+        solvedAt: latestDate,
+      );
+
+      final engine = SyncEngine(
+        db: db,
+        leetCodeClient: FakePlatformProvider(
+          platformId: 'leetcode',
+          submissions: [sub2, sub1],
+        ),
+        secureStore: fakeSecureStore,
+      );
+
+      final firstSync = await engine.connectAndInitialImport(
+        platform: 'leetcode',
+        username: 'coder',
+      );
+      expect(firstSync.success, isTrue);
+      expect(firstSync.importedCount, 1);
+
+      final activities = await db.activityDao.getAllActivities();
+      expect(activities.length, 1);
+      expect(activities.first.source, 'synced');
+      expect(activities.first.externalId, 'sub-new');
+      expect(activities.first.firstAcceptedAt, firstDate.toLocal());
+      expect(activities.first.solvedAt, latestDate.toLocal());
+
+      final account =
+          await db.connectedAccountDao.getAccountByPlatform('leetcode');
+      expect(account?.lastSyncedSubmissionId, 'sub-new');
+      expect(account?.lastSyncAddedCount, 1);
+
+      // Re-sync is idempotent and inserts 0 duplicates
+      final secondSync = await engine.syncAccount(platform: 'leetcode');
+      expect(secondSync.success, isTrue);
+      expect(secondSync.importedCount, 0);
+      expect((await db.activityDao.getAllActivities()).length, 1);
+    });
+
+    test(
+        'records friendly private-profile notice when totalSolved > 0 and recent list empty',
+        () async {
+      final engine = SyncEngine(
+        db: db,
+        leetCodeClient: _PrivateProfileFakeProvider(),
+        secureStore: fakeSecureStore,
+      );
+
+      final result = await engine.connectAndInitialImport(
+        platform: 'leetcode',
+        username: 'private_coder',
+      );
+
+      expect(result.success, isTrue);
+      expect(result.importedCount, 0);
+      expect(result.error, contains('private'));
+    });
+
+    test(
+        'records friendly offline message instead of raw exception when LeetCode unreachable',
+        () async {
+      final engine = SyncEngine(
+        db: db,
+        leetCodeClient: _OfflineFakeProvider(),
+        secureStore: fakeSecureStore,
+      );
+
+      final result = await engine.connectAndInitialImport(
+        platform: 'leetcode',
+        username: 'coder',
+      );
+
+      expect(result.success, isFalse);
+      expect(result.error, contains('Cannot reach LeetCode'));
+    });
   });
+}
+
+class _PrivateProfileFakeProvider extends FakePlatformProvider {
+  _PrivateProfileFakeProvider() : super(platformId: 'leetcode');
+
+  @override
+  Future<PlatformUserStats> fetchUserStats(String username,
+      {String? operationId}) async {
+    return PlatformUserStats(
+      username: username,
+      platform: 'LeetCode',
+      totalSolved: 42,
+      easySolved: 20,
+      mediumSolved: 20,
+      hardSolved: 2,
+      currentStreak: 3,
+      totalActiveDays: 10,
+    );
+  }
+}
+
+class _OfflineFakeProvider extends FakePlatformProvider {
+  _OfflineFakeProvider() : super(platformId: 'leetcode');
+
+  @override
+  Future<bool> validateUser(String username, {String? operationId}) async {
+    throw DioException(
+      requestOptions: RequestOptions(path: '/graphql'),
+      type: DioExceptionType.connectionError,
+    );
+  }
 }

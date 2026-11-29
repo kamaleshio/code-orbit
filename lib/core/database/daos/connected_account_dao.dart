@@ -34,6 +34,7 @@ class ConnectedAccountDao extends DatabaseAccessor<AppDatabase>
     String? errorCode,
     String? errorMessage,
     int? importedDelta,
+    String? lastSyncedSubmissionId,
   }) async {
     final account = await getAccountByPlatform(platform);
     if (account == null) return;
@@ -48,6 +49,11 @@ class ConnectedAccountDao extends DatabaseAccessor<AppDatabase>
         lastErrorCode: Value(errorCode),
         lastErrorMessage: Value(errorMessage),
         importedCount: Value(newCount),
+        lastSyncAddedCount:
+            importedDelta != null ? Value(importedDelta) : const Value.absent(),
+        lastSyncedSubmissionId: lastSyncedSubmissionId != null
+            ? Value(lastSyncedSubmissionId)
+            : const Value.absent(),
         updatedAt: Value(DateTime.now()),
       ),
     );

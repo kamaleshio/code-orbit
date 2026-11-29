@@ -144,7 +144,7 @@ class LeetCodeMapper {
             platform: 'LeetCode',
             problemTitle: title,
             problemSlug: titleSlug,
-            difficulty: 'Medium', // Default until problem details enrich it
+            difficulty: '', // Enriched via question detail GraphQL lookup
             solvedAt: solvedAt,
             problemUrl: 'https://leetcode.com/problems/$titleSlug/',
           ),
@@ -184,14 +184,20 @@ class LeetCodeMapper {
   static ActivitiesCompanion toActivityCompanion(
     PlatformSubmission sub, {
     PlatformProblemDetail? detail,
+    DateTime? firstAcceptedAt,
+    DateTime? latestAcceptedAt,
   }) {
+    final firstAt = firstAcceptedAt ?? sub.solvedAt;
+    final latestAt = latestAcceptedAt ?? sub.solvedAt;
+    final firstLocal = firstAt.toLocal();
     final completionDate = DateTime(
-      sub.solvedAt.toLocal().year,
-      sub.solvedAt.toLocal().month,
-      sub.solvedAt.toLocal().day,
+      firstLocal.year,
+      firstLocal.month,
+      firstLocal.day,
     );
 
-    final difficulty = detail?.difficulty ?? sub.difficulty;
+    final rawDiff = detail?.difficulty ?? sub.difficulty;
+    final difficulty = rawDiff.trim().isNotEmpty ? rawDiff : 'Unknown';
     final problemNumber = detail?.problemNumber ?? sub.problemNumber;
     final tags = detail != null && detail.tags.isNotEmpty
         ? jsonEncode(detail.tags)
@@ -202,17 +208,20 @@ class LeetCodeMapper {
 
     return ActivitiesCompanion.insert(
       id: _uuid.v4(),
-      title: sub.problemTitle,
+      title: (detail?.title.isNotEmpty ?? false)
+          ? detail!.title
+          : sub.problemTitle,
       platform: 'LeetCode',
       topic: primaryTopic,
       difficulty: difficulty,
       completionDate: completionDate,
       problemUrl: Value(sub.problemUrl),
-      source: const Value('leetcode'),
+      source: const Value('synced'),
       externalId: Value(sub.id),
       problemNumber: Value(problemNumber),
       slug: Value(sub.problemSlug),
-      solvedAt: Value(sub.solvedAt),
+      solvedAt: Value(latestAt.toLocal()),
+      firstAcceptedAt: Value(firstAt.toLocal()),
       language: Value(sub.language),
       runtimeMs: Value(sub.runtimeMs),
       runtimePercentile: Value(sub.runtimePercentile),

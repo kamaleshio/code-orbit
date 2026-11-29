@@ -33,6 +33,7 @@ class Activities extends Table {
   TextColumn get problemNumber => text().nullable()();
   TextColumn get slug => text().nullable()();
   DateTimeColumn get solvedAt => dateTime().nullable()();
+  DateTimeColumn get firstAcceptedAt => dateTime().nullable()();
   TextColumn get language => text().nullable()();
   IntColumn get runtimeMs => integer().nullable()();
   RealColumn get runtimePercentile => real().nullable()();
@@ -44,6 +45,7 @@ class Activities extends Table {
       'none'))(); // 'none', 'pending', 'synced', 'failed', 'no_code'
   TextColumn get githubPath => text().nullable()();
   TextColumn get githubCommitSha => text().nullable()();
+  TextColumn get githubCommitUrl => text().nullable()();
   TextColumn get lastPushedContentHash => text().nullable()();
 
   @override

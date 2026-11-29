@@ -45,7 +45,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -195,6 +195,20 @@ class AppDatabase extends _$AppDatabase {
                 // Remove only rows provably inserted by the template seeder.
                 await customStatement(
                   'DELETE FROM user_templates WHERE is_default = 1;',
+                );
+              }
+              if (from < 6) {
+                await customStatement(
+                  'ALTER TABLE activities ADD COLUMN first_accepted_at INTEGER;',
+                );
+                await customStatement(
+                  'ALTER TABLE activities ADD COLUMN github_commit_url TEXT;',
+                );
+                await customStatement(
+                  'ALTER TABLE connected_accounts ADD COLUMN last_synced_submission_id TEXT;',
+                );
+                await customStatement(
+                  'ALTER TABLE connected_accounts ADD COLUMN last_sync_added_count INTEGER NOT NULL DEFAULT 0;',
                 );
               }
             },

@@ -104,57 +104,71 @@ class LeetCodeAuthClient implements PlatformProvider {
         message: 'Variables: ${variables.keys.toList()}',
       );
 
-      try {
-        final headers = await _buildAuthHeaders(
-          sessionCookie: sessionCookie,
-          csrfToken: csrfToken,
-        );
+      const maxAttempts = 3;
+      for (var attempt = 0; attempt < maxAttempts; attempt++) {
+        try {
+          final headers = await _buildAuthHeaders(
+            sessionCookie: sessionCookie,
+            csrfToken: csrfToken,
+          );
 
-        final response = await _dio.post<Map<String, dynamic>>(
-          '/graphql',
-          data: <String, dynamic>{
-            'query': query,
-            'variables': variables,
-          },
-          options: Options(headers: headers),
-        );
+          final response = await _dio.post<Map<String, dynamic>>(
+            '/graphql',
+            data: <String, dynamic>{
+              'query': query,
+              'variables': variables,
+            },
+            options: Options(headers: headers),
+          );
 
-        sw.stop();
-        final body = response.data;
-        if (body == null) {
-          throw const FormatException('Empty response from LeetCode GraphQL');
+          sw.stop();
+          final body = response.data;
+          if (body == null) {
+            throw const FormatException('Empty response from LeetCode GraphQL');
+          }
+
+          final errors = body['errors'] as List<dynamic>?;
+          if (errors != null && errors.isNotEmpty) {
+            final first = errors.first;
+            final firstError =
+                (first is Map<String, dynamic> ? first['message'] : null)
+                        ?.toString() ??
+                    'GraphQL Error';
+            throw FormatException('LeetCode GraphQL error: $firstError');
+          }
+
+          final data =
+              body['data'] as Map<String, dynamic>? ?? <String, dynamic>{};
+          AppLogger.instance.info(
+            'leetcode_auth_graphql_success',
+            operationId: opId,
+            feature: 'leetcode_auth_client',
+            durationMs: sw.elapsedMilliseconds,
+          );
+          return data;
+        } on DioException catch (e) {
+          final status = e.response?.statusCode;
+          final isRetryableRateOrServer = status == 429 ||
+              (status != null && status >= 500 && status < 600);
+          if (isRetryableRateOrServer && attempt < maxAttempts - 1) {
+            await Future<void>.delayed(
+                Duration(milliseconds: 500 * (1 << attempt)));
+            continue;
+          }
+
+          sw.stop();
+          AppLogger.instance.error(
+            'leetcode_auth_network_error',
+            operationId: opId,
+            feature: 'leetcode_auth_client',
+            error: e.message,
+            durationMs: sw.elapsedMilliseconds,
+          );
+          rethrow;
         }
-
-        final errors = body['errors'] as List<dynamic>?;
-        if (errors != null && errors.isNotEmpty) {
-          final first = errors.first;
-          final firstError =
-              (first is Map<String, dynamic> ? first['message'] : null)
-                      ?.toString() ??
-                  'GraphQL Error';
-          throw FormatException('LeetCode GraphQL error: $firstError');
-        }
-
-        final data =
-            body['data'] as Map<String, dynamic>? ?? <String, dynamic>{};
-        AppLogger.instance.info(
-          'leetcode_auth_graphql_success',
-          operationId: opId,
-          feature: 'leetcode_auth_client',
-          durationMs: sw.elapsedMilliseconds,
-        );
-        return data;
-      } on DioException catch (e) {
-        sw.stop();
-        AppLogger.instance.error(
-          'leetcode_auth_network_error',
-          operationId: opId,
-          feature: 'leetcode_auth_client',
-          error: e.message,
-          durationMs: sw.elapsedMilliseconds,
-        );
-        rethrow;
       }
+
+      throw const FormatException('Exhausted LeetCode retry attempts');
     });
   }
 

@@ -57,7 +57,7 @@ class HealthService {
   final NotificationService? notificationService;
   final ErrorSpikeTracker? errorTracker;
 
-  static const int currentExpectedSchemaVersion = 5;
+  static const int currentExpectedSchemaVersion = 6;
 
   Future<HealthCheckResult> performHealthCheck() async {
     final now = DateTime.now();

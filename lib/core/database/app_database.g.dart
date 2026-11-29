@@ -100,6 +100,12 @@ class $ActivitiesTable extends Activities
   late final GeneratedColumn<DateTime> solvedAt = GeneratedColumn<DateTime>(
       'solved_at', aliasedName, true,
       type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _firstAcceptedAtMeta =
+      const VerificationMeta('firstAcceptedAt');
+  @override
+  late final GeneratedColumn<DateTime> firstAcceptedAt =
+      GeneratedColumn<DateTime>('first_accepted_at', aliasedName, true,
+          type: DriftSqlType.dateTime, requiredDuringInsert: false);
   static const VerificationMeta _languageMeta =
       const VerificationMeta('language');
   @override
@@ -161,6 +167,12 @@ class $ActivitiesTable extends Activities
   late final GeneratedColumn<String> githubCommitSha = GeneratedColumn<String>(
       'github_commit_sha', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _githubCommitUrlMeta =
+      const VerificationMeta('githubCommitUrl');
+  @override
+  late final GeneratedColumn<String> githubCommitUrl = GeneratedColumn<String>(
+      'github_commit_url', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _lastPushedContentHashMeta =
       const VerificationMeta('lastPushedContentHash');
   @override
@@ -184,6 +196,7 @@ class $ActivitiesTable extends Activities
         problemNumber,
         slug,
         solvedAt,
+        firstAcceptedAt,
         language,
         runtimeMs,
         runtimePercentile,
@@ -194,6 +207,7 @@ class $ActivitiesTable extends Activities
         githubSyncState,
         githubPath,
         githubCommitSha,
+        githubCommitUrl,
         lastPushedContentHash
       ];
   @override
@@ -289,6 +303,12 @@ class $ActivitiesTable extends Activities
       context.handle(_solvedAtMeta,
           solvedAt.isAcceptableOrUnknown(data['solved_at']!, _solvedAtMeta));
     }
+    if (data.containsKey('first_accepted_at')) {
+      context.handle(
+          _firstAcceptedAtMeta,
+          firstAcceptedAt.isAcceptableOrUnknown(
+              data['first_accepted_at']!, _firstAcceptedAtMeta));
+    }
     if (data.containsKey('language')) {
       context.handle(_languageMeta,
           language.isAcceptableOrUnknown(data['language']!, _languageMeta));
@@ -343,6 +363,12 @@ class $ActivitiesTable extends Activities
           githubCommitSha.isAcceptableOrUnknown(
               data['github_commit_sha']!, _githubCommitShaMeta));
     }
+    if (data.containsKey('github_commit_url')) {
+      context.handle(
+          _githubCommitUrlMeta,
+          githubCommitUrl.isAcceptableOrUnknown(
+              data['github_commit_url']!, _githubCommitUrlMeta));
+    }
     if (data.containsKey('last_pushed_content_hash')) {
       context.handle(
           _lastPushedContentHashMeta,
@@ -388,6 +414,8 @@ class $ActivitiesTable extends Activities
           .read(DriftSqlType.string, data['${effectivePrefix}slug']),
       solvedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}solved_at']),
+      firstAcceptedAt: attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime, data['${effectivePrefix}first_accepted_at']),
       language: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}language']),
       runtimeMs: attachedDatabase.typeMapping
@@ -408,6 +436,8 @@ class $ActivitiesTable extends Activities
           .read(DriftSqlType.string, data['${effectivePrefix}github_path']),
       githubCommitSha: attachedDatabase.typeMapping.read(
           DriftSqlType.string, data['${effectivePrefix}github_commit_sha']),
+      githubCommitUrl: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}github_commit_url']),
       lastPushedContentHash: attachedDatabase.typeMapping.read(
           DriftSqlType.string,
           data['${effectivePrefix}last_pushed_content_hash']),
@@ -436,6 +466,7 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
   final String? problemNumber;
   final String? slug;
   final DateTime? solvedAt;
+  final DateTime? firstAcceptedAt;
   final String? language;
   final int? runtimeMs;
   final double? runtimePercentile;
@@ -446,6 +477,7 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
   final String githubSyncState;
   final String? githubPath;
   final String? githubCommitSha;
+  final String? githubCommitUrl;
   final String? lastPushedContentHash;
   const ActivityEntry(
       {required this.id,
@@ -463,6 +495,7 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
       this.problemNumber,
       this.slug,
       this.solvedAt,
+      this.firstAcceptedAt,
       this.language,
       this.runtimeMs,
       this.runtimePercentile,
@@ -473,6 +506,7 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
       required this.githubSyncState,
       this.githubPath,
       this.githubCommitSha,
+      this.githubCommitUrl,
       this.lastPushedContentHash});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -506,6 +540,9 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
     if (!nullToAbsent || solvedAt != null) {
       map['solved_at'] = Variable<DateTime>(solvedAt);
     }
+    if (!nullToAbsent || firstAcceptedAt != null) {
+      map['first_accepted_at'] = Variable<DateTime>(firstAcceptedAt);
+    }
     if (!nullToAbsent || language != null) {
       map['language'] = Variable<String>(language);
     }
@@ -533,6 +570,9 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
     }
     if (!nullToAbsent || githubCommitSha != null) {
       map['github_commit_sha'] = Variable<String>(githubCommitSha);
+    }
+    if (!nullToAbsent || githubCommitUrl != null) {
+      map['github_commit_url'] = Variable<String>(githubCommitUrl);
     }
     if (!nullToAbsent || lastPushedContentHash != null) {
       map['last_pushed_content_hash'] = Variable<String>(lastPushedContentHash);
@@ -568,6 +608,9 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
       solvedAt: solvedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(solvedAt),
+      firstAcceptedAt: firstAcceptedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(firstAcceptedAt),
       language: language == null && nullToAbsent
           ? const Value.absent()
           : Value(language),
@@ -594,6 +637,9 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
       githubCommitSha: githubCommitSha == null && nullToAbsent
           ? const Value.absent()
           : Value(githubCommitSha),
+      githubCommitUrl: githubCommitUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(githubCommitUrl),
       lastPushedContentHash: lastPushedContentHash == null && nullToAbsent
           ? const Value.absent()
           : Value(lastPushedContentHash),
@@ -619,6 +665,7 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
       problemNumber: serializer.fromJson<String?>(json['problemNumber']),
       slug: serializer.fromJson<String?>(json['slug']),
       solvedAt: serializer.fromJson<DateTime?>(json['solvedAt']),
+      firstAcceptedAt: serializer.fromJson<DateTime?>(json['firstAcceptedAt']),
       language: serializer.fromJson<String?>(json['language']),
       runtimeMs: serializer.fromJson<int?>(json['runtimeMs']),
       runtimePercentile:
@@ -630,6 +677,7 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
       githubSyncState: serializer.fromJson<String>(json['githubSyncState']),
       githubPath: serializer.fromJson<String?>(json['githubPath']),
       githubCommitSha: serializer.fromJson<String?>(json['githubCommitSha']),
+      githubCommitUrl: serializer.fromJson<String?>(json['githubCommitUrl']),
       lastPushedContentHash:
           serializer.fromJson<String?>(json['lastPushedContentHash']),
     );
@@ -653,6 +701,7 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
       'problemNumber': serializer.toJson<String?>(problemNumber),
       'slug': serializer.toJson<String?>(slug),
       'solvedAt': serializer.toJson<DateTime?>(solvedAt),
+      'firstAcceptedAt': serializer.toJson<DateTime?>(firstAcceptedAt),
       'language': serializer.toJson<String?>(language),
       'runtimeMs': serializer.toJson<int?>(runtimeMs),
       'runtimePercentile': serializer.toJson<double?>(runtimePercentile),
@@ -663,6 +712,7 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
       'githubSyncState': serializer.toJson<String>(githubSyncState),
       'githubPath': serializer.toJson<String?>(githubPath),
       'githubCommitSha': serializer.toJson<String?>(githubCommitSha),
+      'githubCommitUrl': serializer.toJson<String?>(githubCommitUrl),
       'lastPushedContentHash':
           serializer.toJson<String?>(lastPushedContentHash),
     };
@@ -684,6 +734,7 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
           Value<String?> problemNumber = const Value.absent(),
           Value<String?> slug = const Value.absent(),
           Value<DateTime?> solvedAt = const Value.absent(),
+          Value<DateTime?> firstAcceptedAt = const Value.absent(),
           Value<String?> language = const Value.absent(),
           Value<int?> runtimeMs = const Value.absent(),
           Value<double?> runtimePercentile = const Value.absent(),
@@ -694,6 +745,7 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
           String? githubSyncState,
           Value<String?> githubPath = const Value.absent(),
           Value<String?> githubCommitSha = const Value.absent(),
+          Value<String?> githubCommitUrl = const Value.absent(),
           Value<String?> lastPushedContentHash = const Value.absent()}) =>
       ActivityEntry(
         id: id ?? this.id,
@@ -714,6 +766,9 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
             problemNumber.present ? problemNumber.value : this.problemNumber,
         slug: slug.present ? slug.value : this.slug,
         solvedAt: solvedAt.present ? solvedAt.value : this.solvedAt,
+        firstAcceptedAt: firstAcceptedAt.present
+            ? firstAcceptedAt.value
+            : this.firstAcceptedAt,
         language: language.present ? language.value : this.language,
         runtimeMs: runtimeMs.present ? runtimeMs.value : this.runtimeMs,
         runtimePercentile: runtimePercentile.present
@@ -731,6 +786,9 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
         githubCommitSha: githubCommitSha.present
             ? githubCommitSha.value
             : this.githubCommitSha,
+        githubCommitUrl: githubCommitUrl.present
+            ? githubCommitUrl.value
+            : this.githubCommitUrl,
         lastPushedContentHash: lastPushedContentHash.present
             ? lastPushedContentHash.value
             : this.lastPushedContentHash,
@@ -761,6 +819,9 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
           : this.problemNumber,
       slug: data.slug.present ? data.slug.value : this.slug,
       solvedAt: data.solvedAt.present ? data.solvedAt.value : this.solvedAt,
+      firstAcceptedAt: data.firstAcceptedAt.present
+          ? data.firstAcceptedAt.value
+          : this.firstAcceptedAt,
       language: data.language.present ? data.language.value : this.language,
       runtimeMs: data.runtimeMs.present ? data.runtimeMs.value : this.runtimeMs,
       runtimePercentile: data.runtimePercentile.present
@@ -783,6 +844,9 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
       githubCommitSha: data.githubCommitSha.present
           ? data.githubCommitSha.value
           : this.githubCommitSha,
+      githubCommitUrl: data.githubCommitUrl.present
+          ? data.githubCommitUrl.value
+          : this.githubCommitUrl,
       lastPushedContentHash: data.lastPushedContentHash.present
           ? data.lastPushedContentHash.value
           : this.lastPushedContentHash,
@@ -807,6 +871,7 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
           ..write('problemNumber: $problemNumber, ')
           ..write('slug: $slug, ')
           ..write('solvedAt: $solvedAt, ')
+          ..write('firstAcceptedAt: $firstAcceptedAt, ')
           ..write('language: $language, ')
           ..write('runtimeMs: $runtimeMs, ')
           ..write('runtimePercentile: $runtimePercentile, ')
@@ -817,6 +882,7 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
           ..write('githubSyncState: $githubSyncState, ')
           ..write('githubPath: $githubPath, ')
           ..write('githubCommitSha: $githubCommitSha, ')
+          ..write('githubCommitUrl: $githubCommitUrl, ')
           ..write('lastPushedContentHash: $lastPushedContentHash')
           ..write(')'))
         .toString();
@@ -839,6 +905,7 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
         problemNumber,
         slug,
         solvedAt,
+        firstAcceptedAt,
         language,
         runtimeMs,
         runtimePercentile,
@@ -849,6 +916,7 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
         githubSyncState,
         githubPath,
         githubCommitSha,
+        githubCommitUrl,
         lastPushedContentHash
       ]);
   @override
@@ -870,6 +938,7 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
           other.problemNumber == this.problemNumber &&
           other.slug == this.slug &&
           other.solvedAt == this.solvedAt &&
+          other.firstAcceptedAt == this.firstAcceptedAt &&
           other.language == this.language &&
           other.runtimeMs == this.runtimeMs &&
           other.runtimePercentile == this.runtimePercentile &&
@@ -880,6 +949,7 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
           other.githubSyncState == this.githubSyncState &&
           other.githubPath == this.githubPath &&
           other.githubCommitSha == this.githubCommitSha &&
+          other.githubCommitUrl == this.githubCommitUrl &&
           other.lastPushedContentHash == this.lastPushedContentHash);
 }
 
@@ -899,6 +969,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
   final Value<String?> problemNumber;
   final Value<String?> slug;
   final Value<DateTime?> solvedAt;
+  final Value<DateTime?> firstAcceptedAt;
   final Value<String?> language;
   final Value<int?> runtimeMs;
   final Value<double?> runtimePercentile;
@@ -909,6 +980,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
   final Value<String> githubSyncState;
   final Value<String?> githubPath;
   final Value<String?> githubCommitSha;
+  final Value<String?> githubCommitUrl;
   final Value<String?> lastPushedContentHash;
   final Value<int> rowid;
   const ActivitiesCompanion({
@@ -927,6 +999,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
     this.problemNumber = const Value.absent(),
     this.slug = const Value.absent(),
     this.solvedAt = const Value.absent(),
+    this.firstAcceptedAt = const Value.absent(),
     this.language = const Value.absent(),
     this.runtimeMs = const Value.absent(),
     this.runtimePercentile = const Value.absent(),
@@ -937,6 +1010,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
     this.githubSyncState = const Value.absent(),
     this.githubPath = const Value.absent(),
     this.githubCommitSha = const Value.absent(),
+    this.githubCommitUrl = const Value.absent(),
     this.lastPushedContentHash = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -956,6 +1030,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
     this.problemNumber = const Value.absent(),
     this.slug = const Value.absent(),
     this.solvedAt = const Value.absent(),
+    this.firstAcceptedAt = const Value.absent(),
     this.language = const Value.absent(),
     this.runtimeMs = const Value.absent(),
     this.runtimePercentile = const Value.absent(),
@@ -966,6 +1041,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
     this.githubSyncState = const Value.absent(),
     this.githubPath = const Value.absent(),
     this.githubCommitSha = const Value.absent(),
+    this.githubCommitUrl = const Value.absent(),
     this.lastPushedContentHash = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
@@ -990,6 +1066,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
     Expression<String>? problemNumber,
     Expression<String>? slug,
     Expression<DateTime>? solvedAt,
+    Expression<DateTime>? firstAcceptedAt,
     Expression<String>? language,
     Expression<int>? runtimeMs,
     Expression<double>? runtimePercentile,
@@ -1000,6 +1077,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
     Expression<String>? githubSyncState,
     Expression<String>? githubPath,
     Expression<String>? githubCommitSha,
+    Expression<String>? githubCommitUrl,
     Expression<String>? lastPushedContentHash,
     Expression<int>? rowid,
   }) {
@@ -1019,6 +1097,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
       if (problemNumber != null) 'problem_number': problemNumber,
       if (slug != null) 'slug': slug,
       if (solvedAt != null) 'solved_at': solvedAt,
+      if (firstAcceptedAt != null) 'first_accepted_at': firstAcceptedAt,
       if (language != null) 'language': language,
       if (runtimeMs != null) 'runtime_ms': runtimeMs,
       if (runtimePercentile != null) 'runtime_percentile': runtimePercentile,
@@ -1029,6 +1108,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
       if (githubSyncState != null) 'github_sync_state': githubSyncState,
       if (githubPath != null) 'github_path': githubPath,
       if (githubCommitSha != null) 'github_commit_sha': githubCommitSha,
+      if (githubCommitUrl != null) 'github_commit_url': githubCommitUrl,
       if (lastPushedContentHash != null)
         'last_pushed_content_hash': lastPushedContentHash,
       if (rowid != null) 'rowid': rowid,
@@ -1051,6 +1131,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
       Value<String?>? problemNumber,
       Value<String?>? slug,
       Value<DateTime?>? solvedAt,
+      Value<DateTime?>? firstAcceptedAt,
       Value<String?>? language,
       Value<int?>? runtimeMs,
       Value<double?>? runtimePercentile,
@@ -1061,6 +1142,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
       Value<String>? githubSyncState,
       Value<String?>? githubPath,
       Value<String?>? githubCommitSha,
+      Value<String?>? githubCommitUrl,
       Value<String?>? lastPushedContentHash,
       Value<int>? rowid}) {
     return ActivitiesCompanion(
@@ -1079,6 +1161,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
       problemNumber: problemNumber ?? this.problemNumber,
       slug: slug ?? this.slug,
       solvedAt: solvedAt ?? this.solvedAt,
+      firstAcceptedAt: firstAcceptedAt ?? this.firstAcceptedAt,
       language: language ?? this.language,
       runtimeMs: runtimeMs ?? this.runtimeMs,
       runtimePercentile: runtimePercentile ?? this.runtimePercentile,
@@ -1089,6 +1172,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
       githubSyncState: githubSyncState ?? this.githubSyncState,
       githubPath: githubPath ?? this.githubPath,
       githubCommitSha: githubCommitSha ?? this.githubCommitSha,
+      githubCommitUrl: githubCommitUrl ?? this.githubCommitUrl,
       lastPushedContentHash:
           lastPushedContentHash ?? this.lastPushedContentHash,
       rowid: rowid ?? this.rowid,
@@ -1143,6 +1227,9 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
     if (solvedAt.present) {
       map['solved_at'] = Variable<DateTime>(solvedAt.value);
     }
+    if (firstAcceptedAt.present) {
+      map['first_accepted_at'] = Variable<DateTime>(firstAcceptedAt.value);
+    }
     if (language.present) {
       map['language'] = Variable<String>(language.value);
     }
@@ -1173,6 +1260,9 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
     if (githubCommitSha.present) {
       map['github_commit_sha'] = Variable<String>(githubCommitSha.value);
     }
+    if (githubCommitUrl.present) {
+      map['github_commit_url'] = Variable<String>(githubCommitUrl.value);
+    }
     if (lastPushedContentHash.present) {
       map['last_pushed_content_hash'] =
           Variable<String>(lastPushedContentHash.value);
@@ -1201,6 +1291,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
           ..write('problemNumber: $problemNumber, ')
           ..write('slug: $slug, ')
           ..write('solvedAt: $solvedAt, ')
+          ..write('firstAcceptedAt: $firstAcceptedAt, ')
           ..write('language: $language, ')
           ..write('runtimeMs: $runtimeMs, ')
           ..write('runtimePercentile: $runtimePercentile, ')
@@ -1211,6 +1302,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
           ..write('githubSyncState: $githubSyncState, ')
           ..write('githubPath: $githubPath, ')
           ..write('githubCommitSha: $githubCommitSha, ')
+          ..write('githubCommitUrl: $githubCommitUrl, ')
           ..write('lastPushedContentHash: $lastPushedContentHash, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -1603,6 +1695,20 @@ class $ConnectedAccountsTable extends ConnectedAccounts
   late final GeneratedColumn<DateTime> lastSyncAt = GeneratedColumn<DateTime>(
       'last_sync_at', aliasedName, true,
       type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _lastSyncedSubmissionIdMeta =
+      const VerificationMeta('lastSyncedSubmissionId');
+  @override
+  late final GeneratedColumn<String> lastSyncedSubmissionId =
+      GeneratedColumn<String>('last_synced_submission_id', aliasedName, true,
+          type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _lastSyncAddedCountMeta =
+      const VerificationMeta('lastSyncAddedCount');
+  @override
+  late final GeneratedColumn<int> lastSyncAddedCount = GeneratedColumn<int>(
+      'last_sync_added_count', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
   static const VerificationMeta _lastErrorCodeMeta =
       const VerificationMeta('lastErrorCode');
   @override
@@ -1683,6 +1789,8 @@ class $ConnectedAccountsTable extends ConnectedAccounts
         mode,
         status,
         lastSyncAt,
+        lastSyncedSubmissionId,
+        lastSyncAddedCount,
         lastErrorCode,
         lastErrorMessage,
         importedCount,
@@ -1736,6 +1844,18 @@ class $ConnectedAccountsTable extends ConnectedAccounts
           _lastSyncAtMeta,
           lastSyncAt.isAcceptableOrUnknown(
               data['last_sync_at']!, _lastSyncAtMeta));
+    }
+    if (data.containsKey('last_synced_submission_id')) {
+      context.handle(
+          _lastSyncedSubmissionIdMeta,
+          lastSyncedSubmissionId.isAcceptableOrUnknown(
+              data['last_synced_submission_id']!, _lastSyncedSubmissionIdMeta));
+    }
+    if (data.containsKey('last_sync_added_count')) {
+      context.handle(
+          _lastSyncAddedCountMeta,
+          lastSyncAddedCount.isAcceptableOrUnknown(
+              data['last_sync_added_count']!, _lastSyncAddedCountMeta));
     }
     if (data.containsKey('last_error_code')) {
       context.handle(
@@ -1820,6 +1940,11 @@ class $ConnectedAccountsTable extends ConnectedAccounts
           .read(DriftSqlType.string, data['${effectivePrefix}status'])!,
       lastSyncAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}last_sync_at']),
+      lastSyncedSubmissionId: attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}last_synced_submission_id']),
+      lastSyncAddedCount: attachedDatabase.typeMapping.read(
+          DriftSqlType.int, data['${effectivePrefix}last_sync_added_count'])!,
       lastErrorCode: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}last_error_code']),
       lastErrorMessage: attachedDatabase.typeMapping.read(
@@ -1859,6 +1984,8 @@ class ConnectedAccountEntry extends DataClass
   final String mode;
   final String status;
   final DateTime? lastSyncAt;
+  final String? lastSyncedSubmissionId;
+  final int lastSyncAddedCount;
   final String? lastErrorCode;
   final String? lastErrorMessage;
   final int importedCount;
@@ -1877,6 +2004,8 @@ class ConnectedAccountEntry extends DataClass
       required this.mode,
       required this.status,
       this.lastSyncAt,
+      this.lastSyncedSubmissionId,
+      required this.lastSyncAddedCount,
       this.lastErrorCode,
       this.lastErrorMessage,
       required this.importedCount,
@@ -1899,6 +2028,11 @@ class ConnectedAccountEntry extends DataClass
     if (!nullToAbsent || lastSyncAt != null) {
       map['last_sync_at'] = Variable<DateTime>(lastSyncAt);
     }
+    if (!nullToAbsent || lastSyncedSubmissionId != null) {
+      map['last_synced_submission_id'] =
+          Variable<String>(lastSyncedSubmissionId);
+    }
+    map['last_sync_added_count'] = Variable<int>(lastSyncAddedCount);
     if (!nullToAbsent || lastErrorCode != null) {
       map['last_error_code'] = Variable<String>(lastErrorCode);
     }
@@ -1939,6 +2073,10 @@ class ConnectedAccountEntry extends DataClass
       lastSyncAt: lastSyncAt == null && nullToAbsent
           ? const Value.absent()
           : Value(lastSyncAt),
+      lastSyncedSubmissionId: lastSyncedSubmissionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSyncedSubmissionId),
+      lastSyncAddedCount: Value(lastSyncAddedCount),
       lastErrorCode: lastErrorCode == null && nullToAbsent
           ? const Value.absent()
           : Value(lastErrorCode),
@@ -1979,6 +2117,9 @@ class ConnectedAccountEntry extends DataClass
       mode: serializer.fromJson<String>(json['mode']),
       status: serializer.fromJson<String>(json['status']),
       lastSyncAt: serializer.fromJson<DateTime?>(json['lastSyncAt']),
+      lastSyncedSubmissionId:
+          serializer.fromJson<String?>(json['lastSyncedSubmissionId']),
+      lastSyncAddedCount: serializer.fromJson<int>(json['lastSyncAddedCount']),
       lastErrorCode: serializer.fromJson<String?>(json['lastErrorCode']),
       lastErrorMessage: serializer.fromJson<String?>(json['lastErrorMessage']),
       importedCount: serializer.fromJson<int>(json['importedCount']),
@@ -2004,6 +2145,9 @@ class ConnectedAccountEntry extends DataClass
       'mode': serializer.toJson<String>(mode),
       'status': serializer.toJson<String>(status),
       'lastSyncAt': serializer.toJson<DateTime?>(lastSyncAt),
+      'lastSyncedSubmissionId':
+          serializer.toJson<String?>(lastSyncedSubmissionId),
+      'lastSyncAddedCount': serializer.toJson<int>(lastSyncAddedCount),
       'lastErrorCode': serializer.toJson<String?>(lastErrorCode),
       'lastErrorMessage': serializer.toJson<String?>(lastErrorMessage),
       'importedCount': serializer.toJson<int>(importedCount),
@@ -2025,6 +2169,8 @@ class ConnectedAccountEntry extends DataClass
           String? mode,
           String? status,
           Value<DateTime?> lastSyncAt = const Value.absent(),
+          Value<String?> lastSyncedSubmissionId = const Value.absent(),
+          int? lastSyncAddedCount,
           Value<String?> lastErrorCode = const Value.absent(),
           Value<String?> lastErrorMessage = const Value.absent(),
           int? importedCount,
@@ -2043,6 +2189,10 @@ class ConnectedAccountEntry extends DataClass
         mode: mode ?? this.mode,
         status: status ?? this.status,
         lastSyncAt: lastSyncAt.present ? lastSyncAt.value : this.lastSyncAt,
+        lastSyncedSubmissionId: lastSyncedSubmissionId.present
+            ? lastSyncedSubmissionId.value
+            : this.lastSyncedSubmissionId,
+        lastSyncAddedCount: lastSyncAddedCount ?? this.lastSyncAddedCount,
         lastErrorCode:
             lastErrorCode.present ? lastErrorCode.value : this.lastErrorCode,
         lastErrorMessage: lastErrorMessage.present
@@ -2078,6 +2228,12 @@ class ConnectedAccountEntry extends DataClass
       status: data.status.present ? data.status.value : this.status,
       lastSyncAt:
           data.lastSyncAt.present ? data.lastSyncAt.value : this.lastSyncAt,
+      lastSyncedSubmissionId: data.lastSyncedSubmissionId.present
+          ? data.lastSyncedSubmissionId.value
+          : this.lastSyncedSubmissionId,
+      lastSyncAddedCount: data.lastSyncAddedCount.present
+          ? data.lastSyncAddedCount.value
+          : this.lastSyncAddedCount,
       lastErrorCode: data.lastErrorCode.present
           ? data.lastErrorCode.value
           : this.lastErrorCode,
@@ -2119,6 +2275,8 @@ class ConnectedAccountEntry extends DataClass
           ..write('mode: $mode, ')
           ..write('status: $status, ')
           ..write('lastSyncAt: $lastSyncAt, ')
+          ..write('lastSyncedSubmissionId: $lastSyncedSubmissionId, ')
+          ..write('lastSyncAddedCount: $lastSyncAddedCount, ')
           ..write('lastErrorCode: $lastErrorCode, ')
           ..write('lastErrorMessage: $lastErrorMessage, ')
           ..write('importedCount: $importedCount, ')
@@ -2142,6 +2300,8 @@ class ConnectedAccountEntry extends DataClass
       mode,
       status,
       lastSyncAt,
+      lastSyncedSubmissionId,
+      lastSyncAddedCount,
       lastErrorCode,
       lastErrorMessage,
       importedCount,
@@ -2163,6 +2323,8 @@ class ConnectedAccountEntry extends DataClass
           other.mode == this.mode &&
           other.status == this.status &&
           other.lastSyncAt == this.lastSyncAt &&
+          other.lastSyncedSubmissionId == this.lastSyncedSubmissionId &&
+          other.lastSyncAddedCount == this.lastSyncAddedCount &&
           other.lastErrorCode == this.lastErrorCode &&
           other.lastErrorMessage == this.lastErrorMessage &&
           other.importedCount == this.importedCount &&
@@ -2184,6 +2346,8 @@ class ConnectedAccountsCompanion
   final Value<String> mode;
   final Value<String> status;
   final Value<DateTime?> lastSyncAt;
+  final Value<String?> lastSyncedSubmissionId;
+  final Value<int> lastSyncAddedCount;
   final Value<String?> lastErrorCode;
   final Value<String?> lastErrorMessage;
   final Value<int> importedCount;
@@ -2203,6 +2367,8 @@ class ConnectedAccountsCompanion
     this.mode = const Value.absent(),
     this.status = const Value.absent(),
     this.lastSyncAt = const Value.absent(),
+    this.lastSyncedSubmissionId = const Value.absent(),
+    this.lastSyncAddedCount = const Value.absent(),
     this.lastErrorCode = const Value.absent(),
     this.lastErrorMessage = const Value.absent(),
     this.importedCount = const Value.absent(),
@@ -2223,6 +2389,8 @@ class ConnectedAccountsCompanion
     this.mode = const Value.absent(),
     this.status = const Value.absent(),
     this.lastSyncAt = const Value.absent(),
+    this.lastSyncedSubmissionId = const Value.absent(),
+    this.lastSyncAddedCount = const Value.absent(),
     this.lastErrorCode = const Value.absent(),
     this.lastErrorMessage = const Value.absent(),
     this.importedCount = const Value.absent(),
@@ -2245,6 +2413,8 @@ class ConnectedAccountsCompanion
     Expression<String>? mode,
     Expression<String>? status,
     Expression<DateTime>? lastSyncAt,
+    Expression<String>? lastSyncedSubmissionId,
+    Expression<int>? lastSyncAddedCount,
     Expression<String>? lastErrorCode,
     Expression<String>? lastErrorMessage,
     Expression<int>? importedCount,
@@ -2265,6 +2435,10 @@ class ConnectedAccountsCompanion
       if (mode != null) 'mode': mode,
       if (status != null) 'status': status,
       if (lastSyncAt != null) 'last_sync_at': lastSyncAt,
+      if (lastSyncedSubmissionId != null)
+        'last_synced_submission_id': lastSyncedSubmissionId,
+      if (lastSyncAddedCount != null)
+        'last_sync_added_count': lastSyncAddedCount,
       if (lastErrorCode != null) 'last_error_code': lastErrorCode,
       if (lastErrorMessage != null) 'last_error_message': lastErrorMessage,
       if (importedCount != null) 'imported_count': importedCount,
@@ -2290,6 +2464,8 @@ class ConnectedAccountsCompanion
       Value<String>? mode,
       Value<String>? status,
       Value<DateTime?>? lastSyncAt,
+      Value<String?>? lastSyncedSubmissionId,
+      Value<int>? lastSyncAddedCount,
       Value<String?>? lastErrorCode,
       Value<String?>? lastErrorMessage,
       Value<int>? importedCount,
@@ -2309,6 +2485,9 @@ class ConnectedAccountsCompanion
       mode: mode ?? this.mode,
       status: status ?? this.status,
       lastSyncAt: lastSyncAt ?? this.lastSyncAt,
+      lastSyncedSubmissionId:
+          lastSyncedSubmissionId ?? this.lastSyncedSubmissionId,
+      lastSyncAddedCount: lastSyncAddedCount ?? this.lastSyncAddedCount,
       lastErrorCode: lastErrorCode ?? this.lastErrorCode,
       lastErrorMessage: lastErrorMessage ?? this.lastErrorMessage,
       importedCount: importedCount ?? this.importedCount,
@@ -2344,6 +2523,13 @@ class ConnectedAccountsCompanion
     }
     if (lastSyncAt.present) {
       map['last_sync_at'] = Variable<DateTime>(lastSyncAt.value);
+    }
+    if (lastSyncedSubmissionId.present) {
+      map['last_synced_submission_id'] =
+          Variable<String>(lastSyncedSubmissionId.value);
+    }
+    if (lastSyncAddedCount.present) {
+      map['last_sync_added_count'] = Variable<int>(lastSyncAddedCount.value);
     }
     if (lastErrorCode.present) {
       map['last_error_code'] = Variable<String>(lastErrorCode.value);
@@ -2393,6 +2579,8 @@ class ConnectedAccountsCompanion
           ..write('mode: $mode, ')
           ..write('status: $status, ')
           ..write('lastSyncAt: $lastSyncAt, ')
+          ..write('lastSyncedSubmissionId: $lastSyncedSubmissionId, ')
+          ..write('lastSyncAddedCount: $lastSyncAddedCount, ')
           ..write('lastErrorCode: $lastErrorCode, ')
           ..write('lastErrorMessage: $lastErrorMessage, ')
           ..write('importedCount: $importedCount, ')
@@ -4501,6 +4689,7 @@ typedef $$ActivitiesTableCreateCompanionBuilder = ActivitiesCompanion Function({
   Value<String?> problemNumber,
   Value<String?> slug,
   Value<DateTime?> solvedAt,
+  Value<DateTime?> firstAcceptedAt,
   Value<String?> language,
   Value<int?> runtimeMs,
   Value<double?> runtimePercentile,
@@ -4511,6 +4700,7 @@ typedef $$ActivitiesTableCreateCompanionBuilder = ActivitiesCompanion Function({
   Value<String> githubSyncState,
   Value<String?> githubPath,
   Value<String?> githubCommitSha,
+  Value<String?> githubCommitUrl,
   Value<String?> lastPushedContentHash,
   Value<int> rowid,
 });
@@ -4530,6 +4720,7 @@ typedef $$ActivitiesTableUpdateCompanionBuilder = ActivitiesCompanion Function({
   Value<String?> problemNumber,
   Value<String?> slug,
   Value<DateTime?> solvedAt,
+  Value<DateTime?> firstAcceptedAt,
   Value<String?> language,
   Value<int?> runtimeMs,
   Value<double?> runtimePercentile,
@@ -4540,6 +4731,7 @@ typedef $$ActivitiesTableUpdateCompanionBuilder = ActivitiesCompanion Function({
   Value<String> githubSyncState,
   Value<String?> githubPath,
   Value<String?> githubCommitSha,
+  Value<String?> githubCommitUrl,
   Value<String?> lastPushedContentHash,
   Value<int> rowid,
 });
@@ -4600,6 +4792,10 @@ class $$ActivitiesTableFilterComposer
   ColumnFilters<DateTime> get solvedAt => $composableBuilder(
       column: $table.solvedAt, builder: (column) => ColumnFilters(column));
 
+  ColumnFilters<DateTime> get firstAcceptedAt => $composableBuilder(
+      column: $table.firstAcceptedAt,
+      builder: (column) => ColumnFilters(column));
+
   ColumnFilters<String> get language => $composableBuilder(
       column: $table.language, builder: (column) => ColumnFilters(column));
 
@@ -4632,6 +4828,10 @@ class $$ActivitiesTableFilterComposer
 
   ColumnFilters<String> get githubCommitSha => $composableBuilder(
       column: $table.githubCommitSha,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get githubCommitUrl => $composableBuilder(
+      column: $table.githubCommitUrl,
       builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get lastPushedContentHash => $composableBuilder(
@@ -4696,6 +4896,10 @@ class $$ActivitiesTableOrderingComposer
   ColumnOrderings<DateTime> get solvedAt => $composableBuilder(
       column: $table.solvedAt, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<DateTime> get firstAcceptedAt => $composableBuilder(
+      column: $table.firstAcceptedAt,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get language => $composableBuilder(
       column: $table.language, builder: (column) => ColumnOrderings(column));
 
@@ -4729,6 +4933,10 @@ class $$ActivitiesTableOrderingComposer
 
   ColumnOrderings<String> get githubCommitSha => $composableBuilder(
       column: $table.githubCommitSha,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get githubCommitUrl => $composableBuilder(
+      column: $table.githubCommitUrl,
       builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<String> get lastPushedContentHash => $composableBuilder(
@@ -4790,6 +4998,9 @@ class $$ActivitiesTableAnnotationComposer
   GeneratedColumn<DateTime> get solvedAt =>
       $composableBuilder(column: $table.solvedAt, builder: (column) => column);
 
+  GeneratedColumn<DateTime> get firstAcceptedAt => $composableBuilder(
+      column: $table.firstAcceptedAt, builder: (column) => column);
+
   GeneratedColumn<String> get language =>
       $composableBuilder(column: $table.language, builder: (column) => column);
 
@@ -4819,6 +5030,9 @@ class $$ActivitiesTableAnnotationComposer
 
   GeneratedColumn<String> get githubCommitSha => $composableBuilder(
       column: $table.githubCommitSha, builder: (column) => column);
+
+  GeneratedColumn<String> get githubCommitUrl => $composableBuilder(
+      column: $table.githubCommitUrl, builder: (column) => column);
 
   GeneratedColumn<String> get lastPushedContentHash => $composableBuilder(
       column: $table.lastPushedContentHash, builder: (column) => column);
@@ -4865,6 +5079,7 @@ class $$ActivitiesTableTableManager extends RootTableManager<
             Value<String?> problemNumber = const Value.absent(),
             Value<String?> slug = const Value.absent(),
             Value<DateTime?> solvedAt = const Value.absent(),
+            Value<DateTime?> firstAcceptedAt = const Value.absent(),
             Value<String?> language = const Value.absent(),
             Value<int?> runtimeMs = const Value.absent(),
             Value<double?> runtimePercentile = const Value.absent(),
@@ -4875,6 +5090,7 @@ class $$ActivitiesTableTableManager extends RootTableManager<
             Value<String> githubSyncState = const Value.absent(),
             Value<String?> githubPath = const Value.absent(),
             Value<String?> githubCommitSha = const Value.absent(),
+            Value<String?> githubCommitUrl = const Value.absent(),
             Value<String?> lastPushedContentHash = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
@@ -4894,6 +5110,7 @@ class $$ActivitiesTableTableManager extends RootTableManager<
             problemNumber: problemNumber,
             slug: slug,
             solvedAt: solvedAt,
+            firstAcceptedAt: firstAcceptedAt,
             language: language,
             runtimeMs: runtimeMs,
             runtimePercentile: runtimePercentile,
@@ -4904,6 +5121,7 @@ class $$ActivitiesTableTableManager extends RootTableManager<
             githubSyncState: githubSyncState,
             githubPath: githubPath,
             githubCommitSha: githubCommitSha,
+            githubCommitUrl: githubCommitUrl,
             lastPushedContentHash: lastPushedContentHash,
             rowid: rowid,
           ),
@@ -4923,6 +5141,7 @@ class $$ActivitiesTableTableManager extends RootTableManager<
             Value<String?> problemNumber = const Value.absent(),
             Value<String?> slug = const Value.absent(),
             Value<DateTime?> solvedAt = const Value.absent(),
+            Value<DateTime?> firstAcceptedAt = const Value.absent(),
             Value<String?> language = const Value.absent(),
             Value<int?> runtimeMs = const Value.absent(),
             Value<double?> runtimePercentile = const Value.absent(),
@@ -4933,6 +5152,7 @@ class $$ActivitiesTableTableManager extends RootTableManager<
             Value<String> githubSyncState = const Value.absent(),
             Value<String?> githubPath = const Value.absent(),
             Value<String?> githubCommitSha = const Value.absent(),
+            Value<String?> githubCommitUrl = const Value.absent(),
             Value<String?> lastPushedContentHash = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
@@ -4952,6 +5172,7 @@ class $$ActivitiesTableTableManager extends RootTableManager<
             problemNumber: problemNumber,
             slug: slug,
             solvedAt: solvedAt,
+            firstAcceptedAt: firstAcceptedAt,
             language: language,
             runtimeMs: runtimeMs,
             runtimePercentile: runtimePercentile,
@@ -4962,6 +5183,7 @@ class $$ActivitiesTableTableManager extends RootTableManager<
             githubSyncState: githubSyncState,
             githubPath: githubPath,
             githubCommitSha: githubCommitSha,
+            githubCommitUrl: githubCommitUrl,
             lastPushedContentHash: lastPushedContentHash,
             rowid: rowid,
           ),
@@ -5181,6 +5403,8 @@ typedef $$ConnectedAccountsTableCreateCompanionBuilder
   Value<String> mode,
   Value<String> status,
   Value<DateTime?> lastSyncAt,
+  Value<String?> lastSyncedSubmissionId,
+  Value<int> lastSyncAddedCount,
   Value<String?> lastErrorCode,
   Value<String?> lastErrorMessage,
   Value<int> importedCount,
@@ -5202,6 +5426,8 @@ typedef $$ConnectedAccountsTableUpdateCompanionBuilder
   Value<String> mode,
   Value<String> status,
   Value<DateTime?> lastSyncAt,
+  Value<String?> lastSyncedSubmissionId,
+  Value<int> lastSyncAddedCount,
   Value<String?> lastErrorCode,
   Value<String?> lastErrorMessage,
   Value<int> importedCount,
@@ -5242,6 +5468,14 @@ class $$ConnectedAccountsTableFilterComposer
 
   ColumnFilters<DateTime> get lastSyncAt => $composableBuilder(
       column: $table.lastSyncAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get lastSyncedSubmissionId => $composableBuilder(
+      column: $table.lastSyncedSubmissionId,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get lastSyncAddedCount => $composableBuilder(
+      column: $table.lastSyncAddedCount,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get lastErrorCode => $composableBuilder(
       column: $table.lastErrorCode, builder: (column) => ColumnFilters(column));
@@ -5310,6 +5544,14 @@ class $$ConnectedAccountsTableOrderingComposer
 
   ColumnOrderings<DateTime> get lastSyncAt => $composableBuilder(
       column: $table.lastSyncAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get lastSyncedSubmissionId => $composableBuilder(
+      column: $table.lastSyncedSubmissionId,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get lastSyncAddedCount => $composableBuilder(
+      column: $table.lastSyncAddedCount,
+      builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<String> get lastErrorCode => $composableBuilder(
       column: $table.lastErrorCode,
@@ -5381,6 +5623,12 @@ class $$ConnectedAccountsTableAnnotationComposer
   GeneratedColumn<DateTime> get lastSyncAt => $composableBuilder(
       column: $table.lastSyncAt, builder: (column) => column);
 
+  GeneratedColumn<String> get lastSyncedSubmissionId => $composableBuilder(
+      column: $table.lastSyncedSubmissionId, builder: (column) => column);
+
+  GeneratedColumn<int> get lastSyncAddedCount => $composableBuilder(
+      column: $table.lastSyncAddedCount, builder: (column) => column);
+
   GeneratedColumn<String> get lastErrorCode => $composableBuilder(
       column: $table.lastErrorCode, builder: (column) => column);
 
@@ -5450,6 +5698,8 @@ class $$ConnectedAccountsTableTableManager extends RootTableManager<
             Value<String> mode = const Value.absent(),
             Value<String> status = const Value.absent(),
             Value<DateTime?> lastSyncAt = const Value.absent(),
+            Value<String?> lastSyncedSubmissionId = const Value.absent(),
+            Value<int> lastSyncAddedCount = const Value.absent(),
             Value<String?> lastErrorCode = const Value.absent(),
             Value<String?> lastErrorMessage = const Value.absent(),
             Value<int> importedCount = const Value.absent(),
@@ -5470,6 +5720,8 @@ class $$ConnectedAccountsTableTableManager extends RootTableManager<
             mode: mode,
             status: status,
             lastSyncAt: lastSyncAt,
+            lastSyncedSubmissionId: lastSyncedSubmissionId,
+            lastSyncAddedCount: lastSyncAddedCount,
             lastErrorCode: lastErrorCode,
             lastErrorMessage: lastErrorMessage,
             importedCount: importedCount,
@@ -5490,6 +5742,8 @@ class $$ConnectedAccountsTableTableManager extends RootTableManager<
             Value<String> mode = const Value.absent(),
             Value<String> status = const Value.absent(),
             Value<DateTime?> lastSyncAt = const Value.absent(),
+            Value<String?> lastSyncedSubmissionId = const Value.absent(),
+            Value<int> lastSyncAddedCount = const Value.absent(),
             Value<String?> lastErrorCode = const Value.absent(),
             Value<String?> lastErrorMessage = const Value.absent(),
             Value<int> importedCount = const Value.absent(),
@@ -5510,6 +5764,8 @@ class $$ConnectedAccountsTableTableManager extends RootTableManager<
             mode: mode,
             status: status,
             lastSyncAt: lastSyncAt,
+            lastSyncedSubmissionId: lastSyncedSubmissionId,
+            lastSyncAddedCount: lastSyncAddedCount,
             lastErrorCode: lastErrorCode,
             lastErrorMessage: lastErrorMessage,
             importedCount: importedCount,

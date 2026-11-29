@@ -607,11 +607,23 @@ class _ConnectedAccountsScreenState
             ),
             const SizedBox(height: AppSpacing.xs4),
             Text(
-              'Last synced: ${account.lastSyncAt != null ? _formatDateTime(account.lastSyncAt!) : 'Never'}',
+              'Last synced: ${account.lastSyncAt != null ? _formatDateTime(account.lastSyncAt!) : 'Never'} · +${account.lastSyncAddedCount} added',
               style: AppTypography.codeSmall.copyWith(
                 color: AppColors.darkTextSecondary,
               ),
             ),
+            if (account.lastErrorMessage != null &&
+                account.lastErrorMessage!.trim().isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.xs4),
+              Text(
+                account.lastErrorMessage!,
+                style: AppTypography.bodySmall.copyWith(
+                  color: account.status == 'needs_attention'
+                      ? AppColors.error
+                      : AppColors.warning,
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpacing.md12),
             Row(
               children: [
