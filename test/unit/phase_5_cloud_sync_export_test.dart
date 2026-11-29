@@ -57,7 +57,7 @@ void main() {
       expect(state.isSignedIn, true);
       expect(state.email, 'coder@codeorbit.app');
       expect(state.lastSyncedAt, isNotNull);
-      expect(state.connectedDevices.length, 2);
+      expect(state.connectedDevices, ['This Device (Android)']);
 
       // Sign out
       await notifier.signOut();

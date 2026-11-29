@@ -45,7 +45,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -189,6 +189,12 @@ class AppDatabase extends _$AppDatabase {
                 );
                 await customStatement(
                   'ALTER TABLE connected_accounts ADD COLUMN platform_active_days INTEGER;',
+                );
+              }
+              if (from < 5) {
+                // Remove only rows provably inserted by the template seeder.
+                await customStatement(
+                  'DELETE FROM user_templates WHERE is_default = 1;',
                 );
               }
             },

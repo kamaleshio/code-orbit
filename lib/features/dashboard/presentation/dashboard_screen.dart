@@ -200,12 +200,49 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 ),
                 data: (activities) {
                   if (activities.isEmpty && stats.displayTotalSolved == 0) {
-                    return EmptyState(
-                      title: AppStrings.emptyDashboardTitle,
-                      message: AppStrings.emptyDashboardMessage,
-                      actionLabel: AppStrings.logProblem,
-                      actionIcon: Icons.add_rounded,
-                      onAction: () => context.push('/activity/add'),
+                    return Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.pageMargin,
+                            AppSpacing.md16,
+                            AppSpacing.pageMargin,
+                            0,
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: _buildStatCard(
+                                  icon: Icons.local_fire_department_rounded,
+                                  iconColor: AppColors.primary,
+                                  value: 0,
+                                  suffix: ' streak',
+                                  label: 'Current Streak',
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.md12),
+                              Expanded(
+                                child: _buildStatCard(
+                                  icon: Icons.task_alt_rounded,
+                                  iconColor: AppColors.success,
+                                  value: 0,
+                                  suffix: ' solved',
+                                  label: 'Total Solved',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Expanded(
+                          child: EmptyState(
+                            title: AppStrings.emptyDashboardTitle,
+                            message: AppStrings.emptyDashboardMessage,
+                            actionLabel: AppStrings.logProblem,
+                            actionIcon: Icons.add_rounded,
+                            onAction: () => context.push('/activity/add'),
+                          ),
+                        ),
+                      ],
                     );
                   }
 

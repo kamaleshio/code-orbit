@@ -388,7 +388,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             TextFormField(
               controller: _nameController,
               decoration: const InputDecoration(
-                hintText: 'e.g. Kamalesh',
+                hintText: 'e.g. Alex',
                 prefixIcon: Icon(Icons.person_outline_rounded),
                 helperText: 'Shows in your daily greetings and profile header.',
               ),
@@ -696,7 +696,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       child: TextFormField(
                         controller: _leetCodeController,
                         decoration: const InputDecoration(
-                          hintText: 'Username (e.g. kamalesh57)',
+                          hintText: 'Username (e.g. your_handle)',
                           contentPadding: EdgeInsets.symmetric(
                               horizontal: 12, vertical: 10),
                         ),

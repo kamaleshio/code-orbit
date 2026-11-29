@@ -264,6 +264,19 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     }
 
                     if (pagedState.items.isEmpty) {
+                      final hasFilterOrSearch =
+                          _searchController.text.trim().isNotEmpty ||
+                              filterState.hasActiveFilters;
+                      if (!hasFilterOrSearch) {
+                        return EmptyState(
+                          title: 'No solves yet. Add your first problem',
+                          message:
+                              'Log a manual solve or sync your LeetCode account to build your history.',
+                          actionLabel: AppStrings.logProblem,
+                          actionIcon: Icons.add_rounded,
+                          onAction: () => context.push('/activity/add'),
+                        );
+                      }
                       return EmptyState(
                         title: 'No matching problems',
                         message:

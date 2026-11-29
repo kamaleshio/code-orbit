@@ -85,8 +85,18 @@ class CloudSyncNotifier extends StateNotifier<CloudAccountState> {
       final email = prefs.getString(_kEmail);
       final accountId = prefs.getString(_kAccountId);
       final lastSyncedMs = prefs.getInt(_kLastSynced);
-      final devices = prefs.getStringList(_kDevices) ??
-          ['This Device (Android)', 'Code Orbit Web Preview'];
+      final rawDevices =
+          prefs.getStringList(_kDevices) ?? ['This Device (Android)'];
+      final devices = rawDevices
+          .where(
+            (d) =>
+                d != 'Code Orbit Secondary (Tablet)' &&
+                d != 'Code Orbit Web Preview',
+          )
+          .toList();
+      if (devices.isEmpty) {
+        devices.add('This Device (Android)');
+      }
 
       state = CloudAccountState(
         isSignedIn: true,
@@ -117,7 +127,6 @@ class CloudSyncNotifier extends StateNotifier<CloudAccountState> {
       final accountId = 'acc_${_uuid.v4().substring(0, 8)}';
       final defaultDevices = [
         'This Device (Android)',
-        'Code Orbit Secondary (Tablet)',
       ];
       final now = DateTime.now();
 

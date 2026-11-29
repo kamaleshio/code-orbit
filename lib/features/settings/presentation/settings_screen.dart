@@ -429,6 +429,8 @@ class SettingsScreen extends ConsumerWidget {
 
     if ((confirmed ?? false) && context.mounted) {
       await ref.read(settingsRepositoryProvider).clearAllData();
+      await ref.read(cloudSyncProvider.notifier).signOut();
+      ref.invalidate(userProfileProvider);
       await Haptics.heavyImpact();
       if (context.mounted) {
         AppSnackbar.showInfo(context, 'All practice data has been reset.');

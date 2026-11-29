@@ -39,8 +39,8 @@ void main() {
 
       expect(result.isHealthy, isTrue);
       expect(result.dbIntegrity, 'ok');
-      expect(result.schemaVersion, 4);
-      expect(result.expectedSchemaVersion, 4);
+      expect(result.schemaVersion, 5);
+      expect(result.expectedSchemaVersion, 5);
       expect(result.sessionStats.totalSessions, 1);
       expect(result.hasErrorSpike, isFalse);
     });
