@@ -148,5 +148,90 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 50));
     });
+
+    testWidgets(
+        'displays Weakest topics, Suggested next, and This week vs last week comparison',
+        (tester) async {
+      final coachDb = AppDatabase.forTesting(NativeDatabase.memory());
+      // Use fixed Wednesday this week (Nov 25, 2026) and last week (Nov 18, 2026)
+      // relative to DateTime.now() so calendar week counts are deterministic
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day, 12, 0);
+      final thisMonday = today.subtract(Duration(days: now.weekday - 1));
+      final lastMonday = thisMonday.subtract(const Duration(days: 7));
+
+      await coachDb.batch((batch) {
+        batch.insertAll(coachDb.activities, [
+          ActivitiesCompanion.insert(
+            id: 'c1',
+            title: 'Two Sum',
+            platform: 'LeetCode',
+            topic: 'Array',
+            difficulty: 'Easy',
+            completionDate: thisMonday,
+          ),
+          ActivitiesCompanion.insert(
+            id: 'c2',
+            title: '3Sum',
+            platform: 'LeetCode',
+            topic: 'Array',
+            difficulty: 'Medium',
+            completionDate: today,
+          ),
+          ActivitiesCompanion.insert(
+            id: 'c3',
+            title: 'Climbing Stairs',
+            platform: 'LeetCode',
+            topic: 'Dynamic Programming',
+            difficulty: 'Easy',
+            completionDate: lastMonday,
+          ),
+        ]);
+      });
+      addTearDown(coachDb.close);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(coachDb),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const InsightsScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      final scrollable = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(
+        find.text('This week vs last week'),
+        200,
+        scrollable: scrollable,
+      );
+      await tester.pump();
+
+      expect(find.text('This week vs last week'), findsOneWidget);
+      expect(find.text('+1 vs last week'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Suggested next'),
+        200,
+        scrollable: scrollable,
+      );
+      await tester.pump();
+
+      expect(find.text('Weakest topics'), findsOneWidget);
+      expect(find.text('Suggested next'), findsOneWidget);
+      expect(
+        find.textContaining('Practice 1 Dynamic Programming problem next'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 50));
+    });
   });
 }

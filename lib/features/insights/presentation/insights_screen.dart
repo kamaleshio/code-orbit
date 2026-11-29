@@ -9,6 +9,7 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
+import 'package:codeorbit/core/utils/date_formatter.dart';
 import 'package:codeorbit/core/widgets/empty_state.dart';
 import 'package:codeorbit/core/widgets/error_view.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
@@ -17,6 +18,93 @@ import 'package:codeorbit/core/widgets/staggered_entrance.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
+
+class TopicWeaknessSummary {
+  const TopicWeaknessSummary({
+    required this.topic,
+    required this.count,
+    required this.lastSolveDate,
+  });
+
+  final String topic;
+  final int count;
+  final DateTime lastSolveDate;
+}
+
+class InsightsCoachSummary {
+  const InsightsCoachSummary({
+    required this.thisWeekCount,
+    required this.lastWeekCount,
+    required this.weakestTopics,
+    required this.suggestedNext,
+  });
+
+  factory InsightsCoachSummary.fromActivities(
+    List<ActivityEntry> activities, {
+    DateTime? now,
+  }) {
+    final refNow = (now ?? DateTime.now()).toLocal();
+    final today = DateTime(refNow.year, refNow.month, refNow.day);
+    final thisMonday = today.subtract(Duration(days: refNow.weekday - 1));
+    final nextMonday = thisMonday.add(const Duration(days: 7));
+    final lastMonday = thisMonday.subtract(const Duration(days: 7));
+
+    var thisWeek = 0;
+    var lastWeek = 0;
+    final topicCounts = <String, int>{};
+    final topicLastSolve = <String, DateTime>{};
+
+    for (final act in activities) {
+      final local = act.completionDate.toLocal();
+      final day = DateTime(local.year, local.month, local.day);
+      if (!day.isBefore(thisMonday) && day.isBefore(nextMonday)) {
+        thisWeek++;
+      } else if (!day.isBefore(lastMonday) && day.isBefore(thisMonday)) {
+        lastWeek++;
+      }
+
+      final topic = act.topic.trim();
+      if (topic.isEmpty) continue;
+      topicCounts[topic] = (topicCounts[topic] ?? 0) + 1;
+      final prevLast = topicLastSolve[topic];
+      if (prevLast == null || local.isAfter(prevLast)) {
+        topicLastSolve[topic] = local;
+      }
+    }
+
+    final weakest = topicCounts.entries.map((e) {
+      return TopicWeaknessSummary(
+        topic: e.key,
+        count: e.value,
+        lastSolveDate: topicLastSolve[e.key]!,
+      );
+    }).toList()
+      ..sort((a, b) {
+        final countCmp = a.count.compareTo(b.count);
+        if (countCmp != 0) return countCmp;
+        return a.lastSolveDate.compareTo(b.lastSolveDate);
+      });
+
+    final topWeakest = weakest.take(3).toList();
+    final suggestion = topWeakest.isEmpty
+        ? 'Log your next problem to get personalized topic suggestions.'
+        : 'Practice 1 ${topWeakest.first.topic} problem next (${topWeakest.first.count} solved, last ${DateFormatter.relativeDate(topWeakest.first.lastSolveDate)}).';
+
+    return InsightsCoachSummary(
+      thisWeekCount: thisWeek,
+      lastWeekCount: lastWeek,
+      weakestTopics: topWeakest,
+      suggestedNext: suggestion,
+    );
+  }
+
+  final int thisWeekCount;
+  final int lastWeekCount;
+  final List<TopicWeaknessSummary> weakestTopics;
+  final String suggestedNext;
+
+  int get weekDelta => thisWeekCount - lastWeekCount;
+}
 
 class InsightsScreen extends ConsumerWidget {
   const InsightsScreen({super.key});
@@ -61,6 +149,8 @@ class InsightsScreen extends ConsumerWidget {
               // Derived from the shared single-query stats provider
               final sortedTopics = stats.topicCounts.entries.toList()
                 ..sort((a, b) => b.value.compareTo(a.value));
+              final coachSummary =
+                  InsightsCoachSummary.fromActivities(activities);
 
               return ListView(
                 padding: const EdgeInsets.symmetric(
@@ -75,26 +165,40 @@ class InsightsScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSpacing.xl24),
 
-                  // 2. Weekly Trend Chart
+                  // 2. This Week vs Last Week Comparison
                   StaggeredEntrance(
                     index: 1,
+                    child: _buildWeekComparisonCard(coachSummary),
+                  ),
+                  const SizedBox(height: AppSpacing.xl24),
+
+                  // 3. Weakest Topics & Suggested Next
+                  StaggeredEntrance(
+                    index: 2,
+                    child: _buildWeakestAndSuggestedCard(coachSummary),
+                  ),
+                  const SizedBox(height: AppSpacing.xl24),
+
+                  // 4. Weekly Trend Chart
+                  StaggeredEntrance(
+                    index: 3,
                     child: _buildWeeklyTrendCard(activities),
                   ),
                   const SizedBox(height: AppSpacing.xl24),
 
-                  // 3. Platform Distribution (only shown when > 1 platform has data)
+                  // 5. Platform Distribution (only shown when > 1 platform has data)
                   if (stats.platformCounts.length > 1) ...[
                     StaggeredEntrance(
-                      index: 2,
+                      index: 4,
                       child: _buildPlatformCard(
                           stats.platformCounts, stats.totalSolved),
                     ),
                     const SizedBox(height: AppSpacing.xl24),
                   ],
 
-                  // 4. Topic Mastery
+                  // 6. Topic Mastery
                   StaggeredEntrance(
-                    index: 3,
+                    index: 5,
                     child:
                         _buildTopicMasteryCard(sortedTopics, stats.totalSolved),
                   ),
@@ -214,6 +318,204 @@ class InsightsScreen extends ConsumerWidget {
               ),
             );
           }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWeekComparisonCard(InsightsCoachSummary summary) {
+    final delta = summary.weekDelta;
+    final deltaText = delta > 0
+        ? '+$delta vs last week'
+        : delta < 0
+            ? '$delta vs last week'
+            : 'Same as last week';
+    final deltaColor = delta > 0
+        ? AppColors.success
+        : delta < 0
+            ? AppColors.warning
+            : AppColors.darkTextSecondary;
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md16),
+      decoration: BoxDecoration(
+        color: AppColors.darkSurface,
+        borderRadius: AppRadii.cardRadius,
+        border: Border.all(color: AppColors.darkBorderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'This week vs last week',
+                  style: AppTypography.headingSmall.copyWith(
+                    color: AppColors.darkTextPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: deltaColor.withValues(alpha: 0.14),
+                  borderRadius: AppRadii.pillRadius,
+                ),
+                child: Text(
+                  deltaText,
+                  style: AppTypography.codeSmall.copyWith(
+                    color: deltaColor,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md12),
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(AppSpacing.md12),
+                  decoration: BoxDecoration(
+                    color: AppColors.darkSurfaceHigh,
+                    borderRadius: AppRadii.mdBorder,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${summary.thisWeekCount}',
+                        style: AppTypography.headingLarge.copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'This week',
+                        style: AppTypography.bodySmall.copyWith(
+                          color: AppColors.darkTextSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md12),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(AppSpacing.md12),
+                  decoration: BoxDecoration(
+                    color: AppColors.darkSurfaceHigh,
+                    borderRadius: AppRadii.mdBorder,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${summary.lastWeekCount}',
+                        style: AppTypography.headingLarge.copyWith(
+                          color: AppColors.darkTextPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Last week',
+                        style: AppTypography.bodySmall.copyWith(
+                          color: AppColors.darkTextSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWeakestAndSuggestedCard(InsightsCoachSummary summary) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md16),
+      decoration: BoxDecoration(
+        color: AppColors.darkSurface,
+        borderRadius: AppRadii.cardRadius,
+        border: Border.all(color: AppColors.darkBorderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Weakest topics',
+            style: AppTypography.headingSmall.copyWith(
+              color: AppColors.darkTextPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md12),
+          ...summary.weakestTopics.map((item) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      item.topic,
+                      style: AppTypography.bodyMedium.copyWith(
+                        color: AppColors.darkTextPrimary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm8),
+                  Text(
+                    '${item.count} solved · ${DateFormatter.relativeDate(item.lastSolveDate)}',
+                    style: AppTypography.codeSmall.copyWith(
+                      color: AppColors.darkTextSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+          const SizedBox(height: AppSpacing.xs4),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(AppSpacing.md12),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.10),
+              borderRadius: AppRadii.mdBorder,
+              border: Border.all(
+                color: AppColors.primary.withValues(alpha: 0.3),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Suggested next',
+                  style: AppTypography.labelMedium.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  summary.suggestedNext,
+                  style: AppTypography.bodySmall.copyWith(
+                    color: AppColors.darkTextPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
