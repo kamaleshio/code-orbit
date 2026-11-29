@@ -72,24 +72,43 @@ void main() {
       await tester.ensureVisible(find.text('Stones'));
       await tester.tap(find.text('Stones'));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
 
       expect(find.text('Kernel Stone'), findsOneWidget);
       expect(find.text('Pointer Stone'), findsOneWidget);
+      expect(find.text('1 / 25 Hard'), findsOneWidget);
+
+      final stonesScrollable = find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        find.text('Daemon Stone'),
+        200,
+        scrollable: stonesScrollable,
+      );
       expect(find.text('Uptime Stone'), findsOneWidget);
       expect(find.text('Compiler Stone'), findsOneWidget);
       expect(find.text('Daemon Stone'), findsOneWidget);
       expect(find.text('Runtime Stone'), findsOneWidget);
-      expect(find.text('1 / 25 Hard'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       // Tap Kernel Stone to verify Detail Sheet & hidden Beta condition
-      await tester.ensureVisible(find.text('Kernel Stone'));
+      await tester.scrollUntilVisible(
+        find.text('Kernel Stone'),
+        -200,
+        scrollable: stonesScrollable,
+      );
       await tester.tap(find.text('Kernel Stone'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
 
       expect(find.textContaining(StoneCatalog.kernel.lore), findsOneWidget);
       expect(find.text('Unlock Conditions'), findsOneWidget);
@@ -98,6 +117,24 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('Buy'), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      // Dismiss detail sheet cleanly, scroll back up to Exo-Hand, and tap Uptime socket!
+      await tester.ensureVisible(find.text('Close'));
+      await tester.tap(find.text('Close'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      await tester.scrollUntilVisible(
+        find.bySemanticsLabel('Uptime Stone socket, Locked'),
+        -250,
+        scrollable: stonesScrollable,
+      );
+      await tester.tap(find.bySemanticsLabel('Uptime Stone socket, Locked'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.textContaining(StoneCatalog.uptime.lore), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

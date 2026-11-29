@@ -2,10 +2,10 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
-import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
 import 'package:codeorbit/features/stones/domain/stone_models.dart';
 import 'package:codeorbit/features/stones/presentation/controllers/stones_controller.dart';
+import 'package:codeorbit/features/stones/presentation/widgets/exo_hand_showcase.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_detail_sheet.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_gem_painter.dart';
 import 'package:codeorbit/features/stones/services/stone_reconciliation_service.dart';
@@ -41,50 +41,11 @@ class StonesTab extends ConsumerWidget {
         return ListView(
           padding: AppSpacing.pagePadding,
           children: [
-            // Exo-Hand showcase header (Step 4 upgrades this to full Exo-Hand CustomPainter canvas)
-            AppCard(
-              child: Row(
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: AppColors.darkSurfaceHigh,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: const Color(0xFF22D3EE).withValues(alpha: 0.45),
-                      ),
-                    ),
-                    child: const Icon(
-                      Icons.hexagon_outlined,
-                      color: Color(0xFF22D3EE),
-                      size: 26,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Exo-Hand Core',
-                          style: AppTypography.headingSmall.copyWith(
-                            color: AppColors.darkTextPrimary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs4),
-                        Text(
-                          '${snapshot.unlockedCount} / 6 Stones slotted · Derived from verified solves',
-                          style: AppTypography.bodySmall.copyWith(
-                            fontSize: 12,
-                            color: AppColors.darkTextSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+            ExoHandShowcase(
+              snapshot: snapshot,
+              onSocketTap: (stoneState) => StoneDetailSheet.show(
+                context,
+                state: stoneState,
               ),
             ),
             const SizedBox(height: AppSpacing.md16),
