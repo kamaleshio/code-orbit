@@ -33,7 +33,7 @@ class FakeDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState>
   Future<void> disconnect() async {}
 
   @override
-  Future<void> startFlow({String? clientId}) async {}
+  Future<void> startFlow({String? clientId, bool publicOnly = false}) async {}
 }
 
 void main() {
@@ -159,8 +159,8 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 
-        expect(find.text('GitHub Auto-Push'), findsOneWidget);
-        expect(find.text('GitHub Device Flow'), findsOneWidget);
+        expect(find.text('Connect GitHub'), findsOneWidget);
+        expect(find.text('Sign in with GitHub'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
 

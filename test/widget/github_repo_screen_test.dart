@@ -68,10 +68,12 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.text('GitHub Auto-Push'), findsOneWidget);
-      expect(find.text('GitHub Device Flow'), findsOneWidget);
-      expect(find.text('GitHub OAuth Client ID'), findsOneWidget);
-      expect(find.text('Begin Device Flow Authorization'), findsOneWidget);
+      expect(find.text('Connect GitHub'), findsOneWidget);
+      expect(find.text('Sign in to GitHub'), findsOneWidget);
+      expect(find.text('GitHub OAuth Client ID'), findsNothing);
+      expect(find.text('Sign in with GitHub'), findsOneWidget);
+      expect(
+          find.textContaining('Private repo is recommended'), findsOneWidget);
     });
 
     testWidgets('renders user code and copy button during device authorization',
@@ -97,13 +99,14 @@ void main() {
 
       expect(find.text('Enter Code on GitHub'), findsOneWidget);
       expect(find.text('WDJB-MJHT'), findsOneWidget);
-      expect(find.text('Copy Code & Open GitHub'), findsOneWidget);
+      expect(find.text('Copy Code'), findsOneWidget);
+      expect(find.text('Open github.com/login/device'), findsOneWidget);
       expect(find.text('Waiting for authorization...'), findsOneWidget);
       expect(find.text('Cancel'), findsOneWidget);
     });
 
     testWidgets(
-        'renders connected view with profile and repo controls when authenticated',
+        'renders connected view with read-only username, existing/new repo tabs, and test/disconnect controls',
         (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
@@ -119,12 +122,25 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(find.text('The Octocat'), findsOneWidget);
-      expect(find.text('@octocat'), findsOneWidget);
-      expect(find.text('Target Repository'), findsOneWidget);
-      expect(find.text('Repository Layout & Preferences'), findsOneWidget);
-      expect(find.text('Difficulty Folders'), findsOneWidget);
-      expect(find.text('Sync Problem README.md'), findsOneWidget);
-      expect(find.text('Sync Notes & Sketches'), findsOneWidget);
+      expect(find.text('GitHub Username (Detected)'), findsOneWidget);
+      final usernameField = tester.widget<TextField>(
+        find.descendant(
+          of: find.byKey(const ValueKey('gh_user_octocat')),
+          matching: find.byType(TextField),
+        ),
+      );
+      expect(usernameField.readOnly, isTrue);
+
+      expect(find.text('Connected'), findsOneWidget);
+      expect(find.text('Test connection'), findsOneWidget);
+      expect(find.text('Disconnect'), findsOneWidget);
+      expect(find.text('Use existing repo'), findsOneWidget);
+      expect(find.text('Create new repo'), findsOneWidget);
+
+      await tester.tap(find.text('Create new repo'));
+      await tester.pumpAndSettle();
+      expect(find.text('New Repository Name'), findsOneWidget);
+      expect(find.text('Private repository (Recommended)'), findsOneWidget);
       expect(find.text('Push Pending Solves Now'), findsOneWidget);
     });
   });
@@ -146,5 +162,5 @@ class _FakeDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState>
   Future<void> disconnect() async {}
 
   @override
-  Future<void> startFlow({String? clientId}) async {}
+  Future<void> startFlow({String? clientId, bool publicOnly = false}) async {}
 }

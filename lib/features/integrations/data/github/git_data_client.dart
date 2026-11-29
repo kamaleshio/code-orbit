@@ -36,9 +36,11 @@ class GitHubRepoSummary {
     required this.isPrivate,
     required this.defaultBranch,
     this.description,
+    this.canPush = true,
   });
 
   factory GitHubRepoSummary.fromJson(Map<String, dynamic> json) {
+    final perms = json['permissions'] as Map<String, dynamic>?;
     return GitHubRepoSummary(
       id: json['id'] as int,
       name: json['name'] as String,
@@ -46,6 +48,7 @@ class GitHubRepoSummary {
       isPrivate: json['private'] as bool? ?? false,
       defaultBranch: json['default_branch'] as String? ?? 'main',
       description: json['description'] as String?,
+      canPush: perms == null || (perms['push'] as bool? ?? false),
     );
   }
 
@@ -55,6 +58,15 @@ class GitHubRepoSummary {
   final bool isPrivate;
   final String defaultBranch;
   final String? description;
+  final bool canPush;
+}
+
+class GitHubRepoAlreadyExistsException implements Exception {
+  const GitHubRepoAlreadyExistsException(this.repoName);
+  final String repoName;
+
+  @override
+  String toString() => 'Repository "$repoName" already exists.';
 }
 
 class GitDataException implements Exception {
@@ -64,7 +76,7 @@ class GitDataException implements Exception {
   final dynamic responseBody;
 
   @override
-  String toString() => 'GitDataException: $message ($statusCode)';
+  String toString() => message;
 }
 
 /// Low-level Git Data API Client for atomic commits and repository management.
@@ -144,7 +156,7 @@ class GitDataClient {
     });
   }
 
-  /// Fetches repository metadata including default branch.
+  /// Fetches repository metadata including default branch and push permission.
   Future<GitHubRepoSummary> getRepository(
     String owner,
     String repo, {
@@ -157,6 +169,163 @@ class GitDataClient {
         options: opts,
       );
       return GitHubRepoSummary.fromJson(response.data!);
+    });
+  }
+
+  /// Verifies the repository exists and the signed-in user has push permission.
+  Future<GitHubRepoSummary> verifyRepoAccess(
+    String owner,
+    String repo, {
+    String? operationId,
+  }) async {
+    final summary = await getRepository(owner, repo, operationId: operationId);
+    if (!summary.canPush) {
+      throw const GitDataException(
+        'No permission — push access is required for this repository.',
+        statusCode: 403,
+      );
+    }
+    return summary;
+  }
+
+  /// Creates a new repository on the authenticated user's account with a generated README.md.
+  Future<GitHubRepoSummary> createRepository({
+    required String name,
+    bool isPrivate = true,
+    String? operationId,
+  }) async {
+    return _breaker.execute(() async {
+      final opts = await _authOptions();
+      try {
+        final response = await _dio.post<Map<String, dynamic>>(
+          '/user/repos',
+          data: {
+            'name': name,
+            'private': isPrivate,
+            'auto_init': true,
+            'description': 'Coding practice solutions synced by Code Orbit',
+          },
+          options: opts,
+        );
+        final summary = GitHubRepoSummary.fromJson(response.data!);
+        final parts = summary.fullName.split('/');
+        if (parts.length == 2) {
+          final readme = '# ${summary.name}\n\n'
+              'Coding practice solutions archived automatically by Code Orbit.\n\n'
+              '| # | Problem | Difficulty | Language | Date |\n'
+              '|---|---|---|---|---|\n';
+          try {
+            await putFileContent(
+              owner: parts[0],
+              repo: parts[1],
+              branch: summary.defaultBranch,
+              path: 'README.md',
+              content: readme,
+              message: 'Initialize Code Orbit repository README',
+            );
+          } catch (_) {
+            // Repository was still initialized with GitHub's auto_init README.
+          }
+        }
+        return summary;
+      } on DioException catch (e) {
+        if (e.response?.statusCode == 422) {
+          final bodyText = e.response?.data?.toString().toLowerCase() ?? '';
+          if (bodyText.contains('already exists')) {
+            throw GitHubRepoAlreadyExistsException(name);
+          }
+        }
+        rethrow;
+      }
+    });
+  }
+
+  /// Fetches existing file content + SHA from the GitHub Contents API (`null` on 404).
+  Future<({String sha, String content})?> getFileContent({
+    required String owner,
+    required String repo,
+    required String branch,
+    required String path,
+  }) async {
+    try {
+      final opts = await _authOptions();
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/repos/$owner/$repo/contents/$path',
+        queryParameters: {'ref': branch},
+        options: opts,
+      );
+      final data = response.data;
+      if (data == null) return null;
+      final sha = data['sha'] as String?;
+      if (sha == null) return null;
+      final rawContent = data['content'] as String? ?? '';
+      final sanitized = rawContent.replaceAll('\n', '').replaceAll('\r', '');
+      final decoded =
+          sanitized.isEmpty ? '' : utf8.decode(base64.decode(sanitized));
+      return (sha: sha, content: decoded);
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) {
+        return null;
+      }
+      rethrow;
+    }
+  }
+
+  /// Creates or updates a single file via GitHub Contents API
+  /// (`PUT /repos/{owner}/{repo}/contents/{path}`).
+  Future<({String commitSha, String? commitUrl, String? contentSha})>
+      putFileContent({
+    required String owner,
+    required String repo,
+    required String branch,
+    required String path,
+    required String content,
+    required String message,
+    String? sha,
+    String? authorName,
+    String? authorEmail,
+  }) async {
+    return _breaker.execute(() async {
+      final opts = await _authOptions();
+      String? resolvedSha = sha;
+      if (resolvedSha == null) {
+        final existing = await getFileContent(
+          owner: owner,
+          repo: repo,
+          branch: branch,
+          path: path,
+        );
+        resolvedSha = existing?.sha;
+      }
+
+      final payload = <String, dynamic>{
+        'message': message,
+        'content': base64Encode(utf8.encode(content)),
+        'branch': branch,
+        if (resolvedSha != null) 'sha': resolvedSha,
+        if (authorName != null &&
+            authorName.trim().isNotEmpty &&
+            authorEmail != null &&
+            authorEmail.trim().isNotEmpty)
+          'committer': {
+            'name': authorName.trim(),
+            'email': authorEmail.trim(),
+          },
+      };
+
+      final response = await _dio.put<Map<String, dynamic>>(
+        '/repos/$owner/$repo/contents/$path',
+        data: payload,
+        options: opts,
+      );
+      final data = response.data ?? <String, dynamic>{};
+      final commitObj = data['commit'] as Map<String, dynamic>?;
+      final contentObj = data['content'] as Map<String, dynamic>?;
+      return (
+        commitSha: (commitObj?['sha'] as String?) ?? '',
+        commitUrl: commitObj?['html_url'] as String?,
+        contentSha: contentObj?['sha'] as String?,
+      );
     });
   }
 

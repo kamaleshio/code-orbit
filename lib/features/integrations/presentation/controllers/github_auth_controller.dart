@@ -4,6 +4,7 @@ import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/features/integrations/data/github/git_data_client.dart';
 import 'package:codeorbit/features/integrations/data/github/github_auth_client.dart';
 import 'package:codeorbit/features/integrations/data/github/github_repo_importer.dart';
+import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
 import 'package:codeorbit/features/integrations/sync/github_sync_pipeline.dart';
 import 'package:codeorbit/main.dart';
@@ -79,21 +80,26 @@ class GitHubDeviceFlowState {
     this.status = DeviceFlowStatus.idle,
     this.deviceCodeResponse,
     this.errorMessage,
+    this.pollingStatus,
   });
 
   final DeviceFlowStatus status;
   final DeviceCodeResponse? deviceCodeResponse;
   final String? errorMessage;
+  final String? pollingStatus;
 
   GitHubDeviceFlowState copyWith({
     DeviceFlowStatus? status,
     DeviceCodeResponse? deviceCodeResponse,
     String? errorMessage,
+    String? pollingStatus,
+    bool clearError = false,
   }) {
     return GitHubDeviceFlowState(
       status: status ?? this.status,
       deviceCodeResponse: deviceCodeResponse ?? this.deviceCodeResponse,
-      errorMessage: errorMessage ?? this.errorMessage,
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      pollingStatus: pollingStatus ?? this.pollingStatus,
     );
   }
 }
@@ -104,20 +110,26 @@ class GitHubDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState> {
   final Ref ref;
   bool _cancelled = false;
 
-  Future<void> startFlow({String? clientId}) async {
+  Future<void> startFlow({String? clientId, bool publicOnly = false}) async {
     _cancelled = false;
     state = state.copyWith(
       status: DeviceFlowStatus.requesting,
-      errorMessage: null,
+      clearError: true,
+      pollingStatus: null,
     );
 
     try {
       final authClient = ref.read(githubAuthClientProvider);
-      final response = await authClient.requestDeviceCode(clientId: clientId);
+      final response = await authClient.requestDeviceCode(
+        clientId: clientId,
+        publicOnly: publicOnly,
+      );
 
       state = state.copyWith(
         status: DeviceFlowStatus.codeReceived,
         deviceCodeResponse: response,
+        pollingStatus: 'Waiting for authorization on GitHub...',
+        clearError: true,
       );
 
       // Immediately begin polling in background
@@ -125,7 +137,7 @@ class GitHubDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState> {
     } catch (e) {
       state = state.copyWith(
         status: DeviceFlowStatus.error,
-        errorMessage: e.toString(),
+        errorMessage: GitHubErrorMapper.toFriendlyMessage(e),
       );
     }
   }
@@ -140,19 +152,28 @@ class GitHubDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState> {
         expiresIn: response.expiresIn,
         clientId: clientId,
         isCancelled: () => _cancelled,
+        onStatus: (statusMessage) {
+          if (!_cancelled && mounted) {
+            state = state.copyWith(
+              status: DeviceFlowStatus.polling,
+              pollingStatus: statusMessage,
+            );
+          }
+        },
       );
 
       // Save token securely
       final store = ref.read(secureStoreProvider);
       await store.saveGitHubToken(token);
 
-      state = state.copyWith(status: DeviceFlowStatus.success);
+      state =
+          state.copyWith(status: DeviceFlowStatus.success, clearError: true);
       ref.invalidate(gitHubUserFutureProvider);
     } catch (e) {
       if (!_cancelled) {
         state = state.copyWith(
           status: DeviceFlowStatus.error,
-          errorMessage: e.toString(),
+          errorMessage: GitHubErrorMapper.toFriendlyMessage(e),
         );
       }
     }

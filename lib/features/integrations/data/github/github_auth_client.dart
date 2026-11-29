@@ -2,8 +2,14 @@ import 'dart:async';
 
 import 'package:codeorbit/core/services/circuit_breaker.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
+import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
 import 'package:dio/dio.dart';
 import 'package:uuid/uuid.dart';
+
+/// App-level GitHub OAuth Client ID for Device Flow.
+/// Provide via `--dart-define=GITHUB_CLIENT_ID=...` or set the placeholder value here.
+const String kGithubClientId =
+    String.fromEnvironment('GITHUB_CLIENT_ID', defaultValue: '');
 
 /// Response payload from GitHub OAuth Device Code request.
 class DeviceCodeResponse {
@@ -39,6 +45,7 @@ class GitHubUser {
     required this.login,
     this.name,
     this.avatarUrl,
+    this.email,
   });
 
   factory GitHubUser.fromJson(Map<String, dynamic> json) {
@@ -46,12 +53,14 @@ class GitHubUser {
       login: json['login'] as String,
       name: json['name'] as String?,
       avatarUrl: json['avatar_url'] as String?,
+      email: json['email'] as String?,
     );
   }
 
   final String login;
   final String? name;
   final String? avatarUrl;
+  final String? email;
 }
 
 class GitHubAuthException implements Exception {
@@ -97,8 +106,7 @@ class GitHubAuthClient {
               failureThreshold: 3,
               resetTimeout: const Duration(seconds: 30),
             ),
-        _configuredClientId = clientId ??
-            const String.fromEnvironment('GITHUB_CLIENT_ID', defaultValue: '');
+        _configuredClientId = clientId ?? kGithubClientId;
 
   final Dio _dio;
   final CircuitBreaker _breaker;
@@ -108,12 +116,13 @@ class GitHubAuthClient {
   /// Initiates the OAuth Device Flow by requesting user and device verification codes.
   Future<DeviceCodeResponse> requestDeviceCode({
     String? clientId,
+    bool publicOnly = false,
     String? operationId,
   }) async {
-    final effectiveClientId = clientId ?? _configuredClientId;
+    final effectiveClientId = (clientId ?? _configuredClientId).trim();
     if (effectiveClientId.isEmpty) {
       throw const GitHubAuthException(
-        'GitHub Client ID is required. Pass --dart-define=GITHUB_CLIENT_ID=... or configure it in settings.',
+        'GitHub sign-in is not configured in this build yet (kGithubClientId is empty).',
         errorCode: 'MISSING_CLIENT_ID',
       );
     }
@@ -132,7 +141,7 @@ class GitHubAuthClient {
           'https://github.com/login/device/code',
           data: {
             'client_id': effectiveClientId,
-            'scope': 'repo',
+            'scope': publicOnly ? 'public_repo' : 'repo',
           },
           options: Options(
             headers: {'Accept': 'application/json'},
@@ -142,7 +151,7 @@ class GitHubAuthClient {
         final data = response.data;
         if (data == null) {
           throw const GitHubAuthException(
-            'Received empty response from GitHub device auth endpoint.',
+            'Could not read device verification code from GitHub.',
             errorCode: 'EMPTY_RESPONSE',
           );
         }
@@ -157,7 +166,7 @@ class GitHubAuthClient {
         return DeviceCodeResponse.fromJson(data);
       } on DioException catch (e) {
         throw GitHubAuthException(
-          e.message ?? 'Network error connecting to GitHub',
+          GitHubErrorMapper.toFriendlyMessage(e),
           errorCode: 'NETWORK_ERROR',
         );
       }
@@ -172,8 +181,9 @@ class GitHubAuthClient {
     String? clientId,
     String? operationId,
     bool Function()? isCancelled,
+    void Function(String statusMessage)? onStatus,
   }) async {
-    final effectiveClientId = clientId ?? _configuredClientId;
+    final effectiveClientId = (clientId ?? _configuredClientId).trim();
     final opId = operationId ?? _uuid.v4();
     final deadline = DateTime.now().add(Duration(seconds: expiresIn));
     var currentInterval = interval;
@@ -187,13 +197,19 @@ class GitHubAuthClient {
 
     while (DateTime.now().isBefore(deadline)) {
       if (isCancelled?.call() ?? false) {
-        throw const GitHubAuthException('Authorization was cancelled.');
+        throw const GitHubAuthException(
+          'Sign-in cancelled.',
+          errorCode: 'CANCELLED',
+        );
       }
 
       await Future<void>.delayed(Duration(seconds: currentInterval));
 
       if (isCancelled?.call() ?? false) {
-        throw const GitHubAuthException('Authorization was cancelled.');
+        throw const GitHubAuthException(
+          'Sign-in cancelled.',
+          errorCode: 'CANCELLED',
+        );
       }
 
       try {
@@ -225,11 +241,13 @@ class GitHubAuthClient {
         final error = data['error'] as String?;
         switch (error) {
           case 'authorization_pending':
-            // User hasn't completed flow yet. Keep polling.
+            onStatus?.call('Waiting for you to confirm access on GitHub...');
             continue;
           case 'slow_down':
             // Add 5 seconds to polling interval as per RFC 8628
             currentInterval += 5;
+            onStatus
+                ?.call('Slowing down check interval (${currentInterval}s)...');
             continue;
           case 'expired_token':
             throw const GitHubAuthExpiredException();
@@ -237,16 +255,20 @@ class GitHubAuthClient {
             throw const GitHubAuthDeniedException();
           default:
             final desc =
-                data['error_description'] as String? ?? 'Authentication error';
+                data['error_description'] as String? ?? 'Authorization error';
             throw GitHubAuthException(desc, errorCode: error);
         }
       } on DioException catch (e) {
         if (e.type == DioExceptionType.connectionTimeout ||
             e.type == DioExceptionType.receiveTimeout) {
           // Transient network hiccup, retry next interval
+          onStatus?.call('No internet. Will retry');
           continue;
         }
-        rethrow;
+        throw GitHubAuthException(
+          GitHubErrorMapper.toFriendlyMessage(e),
+          errorCode: 'NETWORK_ERROR',
+        );
       }
     }
 
@@ -290,8 +312,8 @@ class GitHubAuthClient {
         return user;
       } on DioException catch (e) {
         throw GitHubAuthException(
-          e.message ?? 'Failed to authenticate user profile',
-          errorCode: 'USER_PROFILE_ERROR',
+          GitHubErrorMapper.toFriendlyMessage(e),
+          errorCode: e.response?.statusCode?.toString() ?? 'USER_PROFILE_ERROR',
         );
       }
     });
