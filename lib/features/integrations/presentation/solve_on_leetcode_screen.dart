@@ -22,6 +22,7 @@ import 'package:codeorbit/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Opens a LeetCode problem inside an in-app WebView, observes Accepted
 /// submissions (primary network/DOM observer + fallback GraphQL poller),
@@ -195,11 +196,12 @@ class _SolveOnLeetCodeScreenState extends ConsumerState<SolveOnLeetCodeScreen> {
   Future<void> _captureBaselineSubmission(String slug) async {
     try {
       final db = ref.read(databaseProvider);
-      final account = await db.connectedAccountDao.getAccountByPlatform('leetcode');
+      final account =
+          await db.connectedAccountDao.getAccountByPlatform('leetcode');
       if (account == null) return;
       final client = ref.read(leetCodePublicClientProvider);
-      final recent =
-          await client.fetchRecentAcceptedSubmissions(account.username, limit: 5);
+      final recent = await client
+          .fetchRecentAcceptedSubmissions(account.username, limit: 5);
       final matching = recent.where((s) => s.problemSlug == slug).toList();
       if (matching.isNotEmpty) {
         _baselineLatestSubmissionId = matching.first.id;
@@ -227,7 +229,8 @@ class _SolveOnLeetCodeScreenState extends ConsumerState<SolveOnLeetCodeScreen> {
       username = account?.username;
 
       // Also check WebView logged-in user if no synced username is stored.
-      if ((username == null || username.isEmpty) && _webViewController != null) {
+      if ((username == null || username.isEmpty) &&
+          _webViewController != null) {
         final res = await _webViewController!.evaluateJavascript(
           source: '''
             (async function() {
@@ -278,7 +281,8 @@ class _SolveOnLeetCodeScreenState extends ConsumerState<SolveOnLeetCodeScreen> {
             submissionId: latestMatch.id,
             language: editorInfo.lang ?? latestMatch.language,
             code: editorInfo.code,
-            timestampSeconds: latestMatch.solvedAt.millisecondsSinceEpoch ~/ 1000,
+            timestampSeconds:
+                latestMatch.solvedAt.millisecondsSinceEpoch ~/ 1000,
           ),
         );
       } else if (manual && mounted) {
@@ -320,7 +324,8 @@ class _SolveOnLeetCodeScreenState extends ConsumerState<SolveOnLeetCodeScreen> {
     return (code: null, lang: null);
   }
 
-  Future<void> _handleSubmissionCheck(LeetCodeSubmissionCheckEvent event) async {
+  Future<void> _handleSubmissionCheck(
+      LeetCodeSubmissionCheckEvent event) async {
     if (!event.isCompleted || !mounted || _problem == null) return;
 
     if (!event.isAccepted) {
@@ -339,10 +344,63 @@ class _SolveOnLeetCodeScreenState extends ConsumerState<SolveOnLeetCodeScreen> {
     _fallbackPollTimer?.cancel();
 
     final attemptNumber = _attemptCount + 1;
-    setState(() {
-      _submissionBanner = 'Accepted! Saving solve and pushing to GitHub...';
-      _bannerIsError = false;
-    });
+    var shouldPushNow = _autoPushConsent;
+    final repoSettings = ref.read(repoSettingsStreamProvider).valueOrNull;
+    final hasRepo = repoSettings != null &&
+        repoSettings.repoOwner.isNotEmpty &&
+        repoSettings.repoName.isNotEmpty;
+
+    if (shouldPushNow && hasRepo && mounted) {
+      final prefs = await SharedPreferences.getInstance();
+      final consented = prefs.getBool('github_push_consent_granted') ?? false;
+      if (!consented && mounted) {
+        final decision = await showDialog<String>(
+          context: context,
+          barrierDismissible: false,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: AppColors.darkSurface,
+            title: Text(
+              'Push to your GitHub repo?',
+              style: AppTypography.headingMedium
+                  .copyWith(color: AppColors.darkTextPrimary),
+            ),
+            content: Text(
+              'Accepted code and README for "${_problem!.title}" will be uploaded ONLY to your own GitHub repository ${repoSettings.repoOwner}/${repoSettings.repoName}.',
+              style: AppTypography.bodyMedium
+                  .copyWith(color: AppColors.darkTextSecondary),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop('local'),
+                child: const Text('Save Locally'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop('once'),
+                child: const Text('Push Once'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.of(ctx).pop('always'),
+                child: const Text('Always Allow'),
+              ),
+            ],
+          ),
+        );
+        if (decision == 'always') {
+          await prefs.setBool('github_push_consent_granted', true);
+        } else if (decision != 'once') {
+          shouldPushNow = false;
+        }
+      }
+    }
+
+    if (mounted) {
+      setState(() {
+        _submissionBanner = shouldPushNow
+            ? 'Accepted! Saving solve and pushing to GitHub...'
+            : 'Accepted! Saving solve locally...';
+        _bannerIsError = false;
+      });
+    }
 
     final db = ref.read(databaseProvider);
     final pipeline = ref.read(githubSyncPipelineProvider);
@@ -355,7 +413,7 @@ class _SolveOnLeetCodeScreenState extends ConsumerState<SolveOnLeetCodeScreen> {
       problem: _problem!,
       submission: event,
       attemptNumber: attemptNumber,
-      autoPushToGitHub: _autoPushConsent,
+      autoPushToGitHub: shouldPushNow,
     );
 
     ref.invalidate(allActivitiesStreamProvider);
@@ -503,7 +561,8 @@ class _SolveOnLeetCodeScreenState extends ConsumerState<SolveOnLeetCodeScreen> {
                 ),
                 const SizedBox(height: AppSpacing.md16),
                 AppButton(
-                  text: _isResolving ? 'Finding problem...' : 'Open on LeetCode',
+                  text:
+                      _isResolving ? 'Finding problem...' : 'Open on LeetCode',
                   isLoading: _isResolving,
                   icon: Icons.open_in_browser_rounded,
                   onPressed: _isResolving ? null : _openProblem,

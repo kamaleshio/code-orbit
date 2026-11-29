@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/services/notification_service.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
+import 'package:codeorbit/features/integrations/data/secure_store/session_wipe_service.dart';
 import 'package:codeorbit/main.dart';
 
 final reminderSettingsStreamProvider =
@@ -101,6 +102,7 @@ class SettingsRepository {
 
     try {
       await SecureStore().deleteAllCredentials();
+      await const SessionWipeService().clearWebViewData();
     } catch (_) {}
 
     try {
@@ -121,6 +123,7 @@ class SettingsRepository {
         'collection_star_map_explainer_dismissed',
         'collection_streak_fleet_explainer_dismissed',
         'profile_banner_dismissed',
+        'github_push_consent_granted',
       ]) {
         await prefs.remove(key);
       }

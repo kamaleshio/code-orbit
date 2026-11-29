@@ -45,25 +45,39 @@ class LogRecord {
       if (feature != null) 'feature': feature,
       if (durationMs != null) 'durationMs': durationMs,
       if (errorType != null) 'errorType': errorType,
-      if (message != null) 'message': _sanitize(message!),
-      if (stackTrace != null) 'stackTrace': _sanitize(stackTrace!),
+      if (message != null) 'message': sanitize(message!),
+      if (stackTrace != null) 'stackTrace': sanitize(stackTrace!),
     };
   }
 
   String toJsonString() => jsonEncode(toJson());
 
   static final RegExp _secretPattern = RegExp(
-    r'(Bearer\s+[a-zA-Z0-9_\-\.]+|gh[op]_[a-zA-Z0-9]{20,}|github_pat_[a-zA-Z0-9_]{20,}|LEETCODE_SESSION=[a-zA-Z0-9_\-\.]+|csrftoken=[a-zA-Z0-9_\-\.]+)',
+    r'''(Bearer\s+[^\s"';]+|gh[opurs]_[a-zA-Z0-9_]{10,}|github_pat_[a-zA-Z0-9_]{10,}|(?:LEETCODE_SESSION|csrftoken)\s*[:=]\s*[^\s;,"']+)''',
     caseSensitive: false,
   );
 
-  static String _sanitize(String input) {
+  static String sanitize(String input) {
     // Zero-PII & Secrets guard: redact any credentials/tokens and truncate freeform text
-    var sanitized = input.replaceAll(_secretPattern, '[REDACTED]');
+    final sanitized = input.replaceAll(_secretPattern, '[REDACTED]');
     if (sanitized.length > 200) {
       return '${sanitized.substring(0, 197)}...';
     }
     return sanitized;
+  }
+
+  LogRecord redactedCopy() {
+    return LogRecord(
+      timestamp: timestamp,
+      level: level,
+      event: event,
+      operationId: operationId,
+      feature: feature,
+      message: message != null ? sanitize(message!) : null,
+      durationMs: durationMs,
+      errorType: errorType,
+      stackTrace: stackTrace != null ? sanitize(stackTrace!) : null,
+    );
   }
 
   @override
@@ -95,14 +109,15 @@ class AppLogger {
   }
 
   void log(LogRecord record) {
+    final safeRecord = record.redactedCopy();
     if (_buffer.length >= maxBufferedRecords) {
       _buffer.removeFirst();
     }
-    _buffer.addLast(record);
+    _buffer.addLast(safeRecord);
 
     for (final listener in _listeners) {
       try {
-        listener(record);
+        listener(safeRecord);
       } catch (_) {
         // Listener failure must never crash logging
       }

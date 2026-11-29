@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:codeorbit/core/constants/app_strings.dart';
 import 'package:codeorbit/core/services/background_sync_service.dart';
 import 'package:codeorbit/core/services/cloud_sync_service.dart';
@@ -20,7 +21,7 @@ import 'package:codeorbit/core/widgets/orbit_logo.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
-import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
+import 'package:codeorbit/features/integrations/data/secure_store/session_wipe_service.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
 import 'package:codeorbit/features/settings/presentation/controllers/settings_controller.dart';
@@ -128,10 +129,10 @@ class SettingsScreen extends ConsumerWidget {
               const SizedBox(height: 6),
               Text(
                 'Code Orbit is designed local-first. All your solved problems, scratchpad notes, sketches, and practice metrics are stored directly on your device in SQLite.\n\n'
-                '• No advertising trackers\n'
-                '• No analytics sold to third parties\n'
-                '• Authentication tokens and session cookies are kept exclusively in hardware-backed secure storage on your phone.\n\n'
-                'Network calls are made only to fetch public statistics from platforms you explicitly connect (LeetCode, Codeforces) or to push to your designated GitHub repository.',
+                '• No advertising trackers or third-party analytics\n'
+                '• Your solution code, notes, and READMEs are sent ONLY to your own connected GitHub repository when you authorize a push — never to any developer or third-party server.\n'
+                '• Authentication tokens and session cookies are kept exclusively in hardware-backed secure storage (Android KeyStore / iOS Keychain) and are never logged or included in JSON/CSV exports.\n\n'
+                'Network calls are made only to platforms you explicitly connect (GitHub, LeetCode, Codeforces). You can scrub all tokens, cookies, and WebView storage at any time via Settings -> Disconnect All Accounts.',
                 style: AppTypography.bodySmall.copyWith(
                   color: AppColors.darkTextSecondary,
                   height: 1.5,
@@ -454,7 +455,7 @@ class SettingsScreen extends ConsumerWidget {
               .copyWith(color: AppColors.darkTextPrimary),
         ),
         content: Text(
-          'This will disconnect all linked platforms (LeetCode, Codeforces), wipe all stored tokens and session cookies from secure storage, and pause background synchronization.',
+          'This will disconnect all linked platforms (GitHub, LeetCode, Codeforces), wipe all stored tokens and session cookies from secure storage, clear in-app WebView cookies and storage, and pause background synchronization.',
           style: AppTypography.bodyMedium
               .copyWith(color: AppColors.darkTextSecondary),
         ),
@@ -482,15 +483,18 @@ class SettingsScreen extends ConsumerWidget {
           platform: 'leetcode', deleteImportedData: true);
       await syncEngine.disconnectAccount(
           platform: 'codeforces', deleteImportedData: true);
-      final secureStore = SecureStore();
-      await secureStore.deleteGitHubToken();
-      await secureStore.deleteLeetCodeSession();
+      await ref.read(githubDeviceFlowProvider.notifier).disconnect();
+      await const SessionWipeService().wipeAllSessionsAndCredentials();
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove('github_push_consent_granted');
+      } catch (_) {}
       await BackgroundSyncService().cancelAll();
       ref.invalidate(connectedAccountsStreamProvider);
 
       if (context.mounted) {
         AppSnackbar.showSuccess(context,
-            'All accounts disconnected and credentials scrubbed from device.');
+            'All accounts disconnected and credentials & cookies scrubbed.');
       }
     }
   }
