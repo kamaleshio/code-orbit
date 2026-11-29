@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
@@ -5,6 +7,7 @@ import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
 import 'package:codeorbit/features/stones/domain/stone_models.dart';
 import 'package:codeorbit/features/stones/presentation/controllers/stones_controller.dart';
+import 'package:codeorbit/features/stones/presentation/services/stone_animation_coordinator.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/exo_hand_showcase.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_detail_sheet.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_gem_painter.dart';
@@ -14,11 +17,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Collection > Stones tab showing Exo-Hand header, 2x3 Stone grid, and Rarity Badge row.
-class StonesTab extends ConsumerWidget {
+class StonesTab extends ConsumerStatefulWidget {
   const StonesTab({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<StonesTab> createState() => _StonesTabState();
+}
+
+class _StonesTabState extends ConsumerState<StonesTab> {
+  final _queuePlayer = StoneAnimationQueuePlayer();
+
+  @override
+  Widget build(BuildContext context) {
     final snapshotAsync = ref.watch(stonesSnapshotProvider);
 
     return snapshotAsync.when(
@@ -35,6 +45,20 @@ class StonesTab extends ConsumerWidget {
         ),
       ),
       data: (snapshot) {
+        if (snapshot.pendingAnimations.isNotEmpty) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              unawaited(
+                _queuePlayer.consumeQueue(
+                  context,
+                  ref,
+                  snapshot.pendingAnimations,
+                ),
+              );
+            }
+          });
+        }
+
         final stoneList = StoneCatalog.all
             .map((def) => snapshot.stones[def.stoneId]!)
             .toList();
