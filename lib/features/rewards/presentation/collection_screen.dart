@@ -466,7 +466,7 @@ class _FleetTab extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.md16),
         ],
-        ...StreakFleetTier.values.map((tier) {
+        ...StreakFleetTier.sharedMilestones.map((tier) {
           final isUnlocked = rewards.isFleetUnlocked(tier.id);
           final progressCount = bestStreak.clamp(0, tier.requiredStreak);
           final progressValue =

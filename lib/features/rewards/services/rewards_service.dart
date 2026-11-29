@@ -249,7 +249,7 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
 
     final effectiveBestStreak = streak.bestStreak;
     final unlockedFleet = <String>{};
-    for (final tier in StreakFleetTier.values) {
+    for (final tier in StreakFleetTier.sharedMilestones) {
       if (effectiveBestStreak >= tier.requiredStreak) {
         unlockedFleet.add(tier.id);
       }
@@ -298,7 +298,7 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
     }
     final streak = StreakCalculator.calculateStreak(dates: dateList, now: now);
     final unlockedFleet = <String>{};
-    for (final tier in StreakFleetTier.values) {
+    for (final tier in StreakFleetTier.sharedMilestones) {
       if (streak.bestStreak >= tier.requiredStreak) {
         unlockedFleet.add(tier.id);
       }
@@ -315,7 +315,7 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
     required Set<String> unlockedFleet,
     required Map<String, int> topicCounts,
   }) {
-    for (final tier in StreakFleetTier.values) {
+    for (final tier in StreakFleetTier.sharedMilestones) {
       if (!unlockedFleet.contains(tier.id)) {
         final needed =
             (tier.requiredStreak - currentStreak).clamp(1, tier.requiredStreak);

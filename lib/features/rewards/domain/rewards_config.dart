@@ -97,18 +97,23 @@ enum StreakFleetTier {
   final String description;
   final IconData icon;
 
-  /// Core milestone tiers shared across Insights and Orbital Fleet (3, 7, 14, 30, 60 days).
-  static List<StreakFleetTier> get insightsMilestones => const [
+  /// Shared milestone tiers across Fleet, Insights, Titles, and Next Milestone
+  /// (3 / 7 / 14 / 30 / 60 / 100 days).
+  static List<StreakFleetTier> get sharedMilestones => const [
         StreakFleetTier.scoutProbe,
         StreakFleetTier.orbitalShuttle,
         StreakFleetTier.solarCruiser,
         StreakFleetTier.spaceStationAlpha,
         StreakFleetTier.interplanetaryVoyager,
+        StreakFleetTier.dreadnoughtStarship,
       ];
+
+  /// Alias used by Insights.
+  static List<StreakFleetTier> get insightsMilestones => sharedMilestones;
 
   /// Set of all streak day thresholds from the shared milestone list.
   static Set<int> get milestoneDays => {
-        for (final tier in values) tier.requiredStreak,
+        for (final tier in sharedMilestones) tier.requiredStreak,
       };
 }
 

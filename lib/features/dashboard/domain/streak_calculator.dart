@@ -87,6 +87,20 @@ class StreakCalculator {
     return '$y-$m-$d';
   }
 
+  /// Returns the current consecutive-day streak from [dates] using [now].
+  static int currentStreak({
+    required Iterable<DateTime> dates,
+    DateTime? now,
+  }) =>
+      calculateStreak(dates: dates, now: now).currentStreak;
+
+  /// Returns the all-time best consecutive-day streak from [dates].
+  static int bestStreak({
+    required Iterable<DateTime> dates,
+    DateTime? now,
+  }) =>
+      calculateStreak(dates: dates, now: now).bestStreak;
+
   /// Calculates consecutive day streaks.
   /// [now] can be passed explicitly for deterministic testing.
   static ({int currentStreak, int bestStreak, bool solvedToday})

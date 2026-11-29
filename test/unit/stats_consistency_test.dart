@@ -1,7 +1,9 @@
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
+import 'package:codeorbit/features/dashboard/domain/streak_calculator.dart';
 import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
+import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
 import 'package:codeorbit/main.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
@@ -138,6 +140,44 @@ void main() {
       expect(summary.easyCount + summary.mediumCount + summary.hardCount,
           summary.totalCount);
       expect(platformTotal, summary.totalCount);
+    });
+
+    test(
+        'Shared milestone list is [3, 7, 14, 30, 60, 100] and shared streak guarantees best >= current',
+        () {
+      expect(
+        StreakFleetTier.sharedMilestones.map((t) => t.requiredStreak).toList(),
+        [3, 7, 14, 30, 60, 100],
+      );
+      expect(
+        StreakFleetTier.insightsMilestones,
+        StreakFleetTier.sharedMilestones,
+      );
+      expect(
+        StreakFleetTier.milestoneDays,
+        {3, 7, 14, 30, 60, 100},
+      );
+
+      final today = DateTime(2026, 11, 29, 12, 0);
+      final current = StreakCalculator.currentStreak(
+        dates: [
+          today.subtract(const Duration(days: 3)),
+          today.subtract(const Duration(days: 4)),
+          today.subtract(const Duration(days: 5)),
+        ],
+        now: today,
+      );
+      final best = StreakCalculator.bestStreak(
+        dates: [
+          today.subtract(const Duration(days: 3)),
+          today.subtract(const Duration(days: 4)),
+          today.subtract(const Duration(days: 5)),
+        ],
+        now: today,
+      );
+      expect(current, 0);
+      expect(best, 3);
+      expect(best >= current, isTrue);
     });
   });
 }
