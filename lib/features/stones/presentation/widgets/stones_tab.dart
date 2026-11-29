@@ -8,6 +8,7 @@ import 'package:codeorbit/features/stones/presentation/controllers/stones_contro
 import 'package:codeorbit/features/stones/presentation/widgets/exo_hand_showcase.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_detail_sheet.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_gem_painter.dart';
+import 'package:codeorbit/features/stones/presentation/widgets/stone_unlock_overlay.dart';
 import 'package:codeorbit/features/stones/services/stone_reconciliation_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,15 +39,26 @@ class StonesTab extends ConsumerWidget {
             .map((def) => snapshot.stones[def.stoneId]!)
             .toList();
 
+        void openDetail(ReconciledStoneState stoneState) {
+          StoneDetailSheet.show(
+            context,
+            state: stoneState,
+            onReplayAnimation: () {
+              Navigator.of(context).pop();
+              StoneUnlockOverlay.show(
+                context,
+                evaluation: stoneState.evaluation,
+              );
+            },
+          );
+        }
+
         return ListView(
           padding: AppSpacing.pagePadding,
           children: [
             ExoHandShowcase(
               snapshot: snapshot,
-              onSocketTap: (stoneState) => StoneDetailSheet.show(
-                context,
-                state: stoneState,
-              ),
+              onSocketTap: openDetail,
             ),
             const SizedBox(height: AppSpacing.md16),
 
@@ -59,20 +71,14 @@ class StonesTab extends ConsumerWidget {
                     Expanded(
                       child: _StoneGridCard(
                         state: stoneList[rowIdx * 2],
-                        onTap: () => StoneDetailSheet.show(
-                          context,
-                          state: stoneList[rowIdx * 2],
-                        ),
+                        onTap: () => openDetail(stoneList[rowIdx * 2]),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.sm8),
                     Expanded(
                       child: _StoneGridCard(
                         state: stoneList[rowIdx * 2 + 1],
-                        onTap: () => StoneDetailSheet.show(
-                          context,
-                          state: stoneList[rowIdx * 2 + 1],
-                        ),
+                        onTap: () => openDetail(stoneList[rowIdx * 2 + 1]),
                       ),
                     ),
                   ],
