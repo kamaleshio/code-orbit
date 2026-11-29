@@ -10,6 +10,7 @@ import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/orbit_logo.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
+import 'package:codeorbit/features/rewards/presentation/accepted_and_pushed_overlay.dart';
 import 'package:codeorbit/features/rewards/services/rewards_service.dart';
 
 class SuccessMomentSheet extends ConsumerStatefulWidget {
@@ -45,6 +46,19 @@ class SuccessMomentSheet extends ConsumerStatefulWidget {
     bool pendingPush = false,
     int? streakDays,
   }) async {
+    if (pushedToRepo != null || pendingPush) {
+      await AcceptedAndPushedOverlay.show(
+        context,
+        problemTitle: problemTitle,
+        difficulty: difficulty,
+        pushedToRepo: pushedToRepo,
+        commitUrl: commitUrl,
+        pendingPush: pendingPush,
+        streakDays: streakDays ?? 0,
+      );
+      return;
+    }
+
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
