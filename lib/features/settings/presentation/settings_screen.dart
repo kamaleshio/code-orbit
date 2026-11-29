@@ -971,19 +971,6 @@ class SettingsScreen extends ConsumerWidget {
                 ListTile(
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
-                  leading: const Icon(Icons.monitor_heart_outlined,
-                      color: AppColors.primary),
-                  title: const Text('App Health & Diagnostics'),
-                  subtitle: const Text(
-                      'Integrity checks, latency profiler, and logs'),
-                  trailing: const Icon(Icons.chevron_right_rounded,
-                      color: AppColors.darkTextTertiary),
-                  onTap: () => context.push('/settings/diagnostics'),
-                ),
-                const Divider(height: 1, indent: 56),
-                ListTile(
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
                   leading: const Icon(Icons.link_off_rounded,
                       color: AppColors.warning),
                   title: const Text('Disconnect All Accounts'),
@@ -995,32 +982,10 @@ class SettingsScreen extends ConsumerWidget {
               const SizedBox(height: AppSpacing.xl24),
 
               // ==========================================
-              // 6. ABOUT GROUP
+              // 6. HELP GROUP
               // ==========================================
-              _buildSectionHeader('About'),
+              _buildSectionHeader('Help'),
               _buildGroupedCard([
-                ListTile(
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
-                  leading: const OrbitLogo(size: 28),
-                  title: const Text(AppStrings.appName),
-                  subtitle: const Text(
-                      'v${AppStrings.appVersion} · Local-first practice orbit'),
-                ),
-                const Divider(height: 1, indent: 56),
-                ListTile(
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
-                  leading: const Icon(Icons.shield_outlined,
-                      color: AppColors.primary),
-                  title: const Text('Privacy Policy'),
-                  subtitle:
-                      const Text('Zero ads, zero telemetry, local storage'),
-                  trailing: const Icon(Icons.chevron_right_rounded,
-                      color: AppColors.darkTextTertiary),
-                  onTap: () => _showPrivacyPolicy(context),
-                ),
-                const Divider(height: 1, indent: 56),
                 ListTile(
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
@@ -1038,6 +1003,16 @@ class SettingsScreen extends ConsumerWidget {
                   },
                 ),
               ]),
+              const SizedBox(height: AppSpacing.xl24),
+
+              // ==========================================
+              // 7. ABOUT & HIDDEN DEVELOPER GROUP
+              // ==========================================
+              _AboutAndDeveloperSection(
+                onShowPrivacyPolicy: () => _showPrivacyPolicy(context),
+                buildSectionHeader: _buildSectionHeader,
+                buildGroupedCard: _buildGroupedCard,
+              ),
               const SizedBox(height: AppSpacing.xl28),
 
               // ==========================================
@@ -1110,6 +1085,91 @@ class SettingsScreen extends ConsumerWidget {
       child: Column(
         children: children,
       ),
+    );
+  }
+}
+
+class _AboutAndDeveloperSection extends StatefulWidget {
+  const _AboutAndDeveloperSection({
+    required this.onShowPrivacyPolicy,
+    required this.buildSectionHeader,
+    required this.buildGroupedCard,
+  });
+
+  final VoidCallback onShowPrivacyPolicy;
+  final Widget Function(String title) buildSectionHeader;
+  final Widget Function(List<Widget> children) buildGroupedCard;
+
+  @override
+  State<_AboutAndDeveloperSection> createState() =>
+      _AboutAndDeveloperSectionState();
+}
+
+class _AboutAndDeveloperSectionState extends State<_AboutAndDeveloperSection> {
+  int _versionTapCount = 0;
+  bool _developerMenuUnlocked = false;
+
+  void _onVersionTap() {
+    if (_developerMenuUnlocked) return;
+    setState(() {
+      _versionTapCount++;
+      if (_versionTapCount >= 7) {
+        _developerMenuUnlocked = true;
+      }
+    });
+    if (_developerMenuUnlocked) {
+      AppSnackbar.showInfo(context, 'Developer options unlocked.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        widget.buildSectionHeader('About'),
+        widget.buildGroupedCard([
+          ListTile(
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
+            leading: const OrbitLogo(size: 28),
+            title: const Text(AppStrings.appName),
+            subtitle: const Text(
+                'v${AppStrings.appVersion} · Local-first practice orbit'),
+            onTap: _onVersionTap,
+          ),
+          const Divider(height: 1, indent: 56),
+          ListTile(
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
+            leading:
+                const Icon(Icons.shield_outlined, color: AppColors.primary),
+            title: const Text('Privacy Policy'),
+            subtitle: const Text('Zero ads, zero telemetry, local storage'),
+            trailing: const Icon(Icons.chevron_right_rounded,
+                color: AppColors.darkTextTertiary),
+            onTap: widget.onShowPrivacyPolicy,
+          ),
+        ]),
+        if (_developerMenuUnlocked) ...[
+          const SizedBox(height: AppSpacing.xl24),
+          widget.buildSectionHeader('Developer'),
+          widget.buildGroupedCard([
+            ListTile(
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
+              leading: const Icon(Icons.monitor_heart_outlined,
+                  color: AppColors.primary),
+              title: const Text('App Health & Diagnostics'),
+              subtitle:
+                  const Text('Integrity checks, latency profiler, and logs'),
+              trailing: const Icon(Icons.chevron_right_rounded,
+                  color: AppColors.darkTextTertiary),
+              onTap: () => context.push('/settings/diagnostics'),
+            ),
+          ]),
+        ],
+      ],
     );
   }
 }

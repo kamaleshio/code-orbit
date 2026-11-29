@@ -198,6 +198,7 @@ void main() {
       expect(find.text('Accounts & Sync'), findsOneWidget);
       expect(find.text('Appearance & Feedback'), findsOneWidget);
       expect(find.text('Data & Storage'), findsOneWidget);
+      expect(find.text('Help'), findsOneWidget);
       expect(find.text('About'), findsOneWidget);
 
       // Practice elements
@@ -210,14 +211,25 @@ void main() {
       expect(find.text('Reduce Motion'), findsOneWidget);
       expect(find.text('Haptic Feedback'), findsOneWidget);
 
-      // Data elements
+      // Data elements (App Health & Diagnostics hidden behind 7-tap developer menu)
       expect(find.text('Export Practice History'), findsOneWidget);
-      expect(find.text('App Health & Diagnostics'), findsOneWidget);
+      expect(find.text('App Health & Diagnostics'), findsNothing);
       expect(find.text('Disconnect All Accounts'), findsOneWidget);
 
-      // About elements
-      expect(find.text('Privacy Policy'), findsOneWidget);
+      // Help & About elements
       expect(find.text('Replay Setup'), findsOneWidget);
+      expect(find.text('Privacy Policy'), findsOneWidget);
+
+      // Tapping version 7 times reveals Developer -> App Health & Diagnostics
+      final versionTile = find.text('v1.0.0 · Local-first practice orbit');
+      await tester.ensureVisible(versionTile);
+      for (int i = 0; i < 7; i++) {
+        await tester.tap(versionTile);
+        await tester.pump();
+      }
+      await tester.pump();
+      expect(find.text('Developer'), findsOneWidget);
+      expect(find.text('App Health & Diagnostics'), findsOneWidget);
     });
   });
 
