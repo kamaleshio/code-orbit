@@ -256,25 +256,66 @@ class ActivityListTile extends StatelessWidget {
                       ] else
                         const Spacer(),
                       const SizedBox(width: 6),
-                      _buildActionPill(
-                        icon: Icons.edit_note_rounded,
-                        label: 'Study',
-                        tooltip: 'Open Study Workspace',
-                        color: AppColors.primary,
-                        onTap: () =>
-                            context.push('/study-workspace/${activity.id}'),
-                      ),
-                      const SizedBox(width: 6),
-                      _buildActionPill(
-                        icon: Icons.open_in_new_rounded,
-                        label: 'Link',
-                        tooltip: hasUrl
-                            ? 'Open problem link'
-                            : 'No problem link saved',
-                        color: hasUrl
-                            ? AppColors.darkTextPrimary
-                            : AppColors.darkTextTertiary,
-                        onTap: hasUrl ? () => _launchUrl(context) : null,
+                      Flexible(
+                        flex: 0,
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          alignment: WrapAlignment.end,
+                          children: [
+                            if (activity.githubSyncState == 'pending_push' ||
+                                activity.githubSyncState == 'pending')
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color:
+                                      AppColors.warning.withValues(alpha: 0.14),
+                                  borderRadius: AppRadii.smBorder,
+                                ),
+                                child: Text(
+                                  'Pending push',
+                                  style: AppTypography.codeSmall.copyWith(
+                                    color: AppColors.warning,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            if (activity.githubCommitUrl != null &&
+                                activity.githubCommitUrl!.trim().isNotEmpty)
+                              _buildActionPill(
+                                icon: Icons.code_rounded,
+                                label: 'View on GitHub',
+                                tooltip: 'View on GitHub',
+                                color: AppColors.success,
+                                onTap: () => UrlValidator.launchWebUrl(
+                                  context,
+                                  activity.githubCommitUrl!,
+                                ),
+                              ),
+                            _buildActionPill(
+                              icon: Icons.edit_note_rounded,
+                              label: 'Study',
+                              tooltip: 'Open Study Workspace',
+                              color: AppColors.primary,
+                              onTap: () =>
+                                  context.push('/study-workspace/${activity.id}'),
+                            ),
+                            _buildActionPill(
+                              icon: Icons.open_in_new_rounded,
+                              label: 'Link',
+                              tooltip: hasUrl
+                                  ? 'Open problem link'
+                                  : 'No problem link saved',
+                              color: hasUrl
+                                  ? AppColors.darkTextPrimary
+                                  : AppColors.darkTextTertiary,
+                              onTap: hasUrl ? () => _launchUrl(context) : null,
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),

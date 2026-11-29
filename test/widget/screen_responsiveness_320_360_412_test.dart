@@ -77,6 +77,7 @@ void main() {
                     status: 'connected',
                     mode: 'authenticated',
                     importedCount: 42,
+                    lastSyncAddedCount: 0,
                     lastSyncAt: DateTime(2026, 11, 21),
                     createdAt: DateTime(2026, 11, 20),
                     updatedAt: DateTime(2026, 11, 21),

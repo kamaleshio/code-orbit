@@ -14,6 +14,7 @@ import 'package:codeorbit/features/history/presentation/history_screen.dart';
 import 'package:codeorbit/features/insights/presentation/insights_screen.dart';
 import 'package:codeorbit/features/integrations/presentation/connected_accounts_screen.dart';
 import 'package:codeorbit/features/integrations/presentation/github_repo_screen.dart';
+import 'package:codeorbit/features/integrations/presentation/solve_on_leetcode_screen.dart';
 import 'package:codeorbit/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:codeorbit/features/rewards/presentation/collection_screen.dart';
 import 'package:codeorbit/features/settings/presentation/diagnostics_screen.dart';
@@ -129,6 +130,12 @@ final GoRouter appRouter = GoRouter(
       path: '/activity/add',
       name: 'add-activity',
       builder: (context, state) => const AddEditActivityScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: _rootNavigatorKey,
+      path: '/activity/solve-leetcode',
+      name: 'solve-on-leetcode',
+      builder: (context, state) => const SolveOnLeetCodeScreen(),
     ),
     GoRoute(
       parentNavigatorKey: _rootNavigatorKey,

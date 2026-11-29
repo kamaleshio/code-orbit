@@ -193,4 +193,78 @@ class LeetCodePublicClient implements PlatformProvider {
       return null;
     }
   }
+
+  /// Resolves a LeetCode URL, slug, numeric problem ID, or title search query
+  /// into a matching [PlatformProblemDetail].
+  Future<PlatformProblemDetail?> resolveProblem(
+    String rawInput, {
+    String? operationId,
+  }) async {
+    final directSlug = extractSlugFromInput(rawInput);
+    if (directSlug != null) {
+      final detail =
+          await fetchProblemDetail(directSlug, operationId: operationId);
+      if (detail != null) return detail;
+    }
+
+    final trimmed = rawInput.trim();
+    if (trimmed.isEmpty) return null;
+
+    final data = await _postGraphQL(
+      LeetCodeQueries.searchProblemset,
+      <String, dynamic>{
+        'categorySlug': '',
+        'skip': 0,
+        'limit': 10,
+        'filters': {'searchKeywords': trimmed},
+      },
+      operationId: operationId,
+    );
+    final listWrapper =
+        data['problemsetQuestionList'] as Map<String, dynamic>?;
+    final questions =
+        (listWrapper?['questions'] as List<dynamic>? ?? <dynamic>[])
+            .whereType<Map<String, dynamic>>()
+            .toList();
+    if (questions.isEmpty) return null;
+
+    final exact = questions.firstWhere(
+      (q) =>
+          q['questionFrontendId']?.toString() == trimmed ||
+          (q['titleSlug'] as String?)?.toLowerCase() ==
+              trimmed.toLowerCase() ||
+          (q['title'] as String?)?.toLowerCase() == trimmed.toLowerCase(),
+      orElse: () => questions.first,
+    );
+    final slug = exact['titleSlug'] as String?;
+    if (slug == null || slug.isEmpty) return null;
+    return fetchProblemDetail(slug, operationId: operationId);
+  }
+
+  /// Extracts a LeetCode `titleSlug` from a full problem URL or slug-like text.
+  static String? extractSlugFromInput(String rawInput) {
+    final trimmed = rawInput.trim();
+    if (trimmed.isEmpty) return null;
+
+    final uri = Uri.tryParse(trimmed);
+    if (uri != null &&
+        uri.host.toLowerCase().contains('leetcode.com') &&
+        uri.pathSegments.length >= 2 &&
+        uri.pathSegments[0] == 'problems') {
+      final seg = uri.pathSegments[1].trim().toLowerCase();
+      return seg.isNotEmpty ? seg : null;
+    }
+
+    // Pure numeric frontend id or multi-word search goes through GraphQL search
+    if (RegExp(r'^\d+$').hasMatch(trimmed)) {
+      return null;
+    }
+
+    final slugCandidate = trimmed
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9\s-]'), '')
+        .trim()
+        .replaceAll(RegExp(r'\s+'), '-');
+    return slugCandidate.isNotEmpty ? slugCandidate : null;
+  }
 }

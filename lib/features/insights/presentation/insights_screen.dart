@@ -1,7 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:codeorbit/core/constants/app_strings.dart';
 import 'package:codeorbit/core/constants/platforms.dart';
 import 'package:codeorbit/core/database/app_database.dart';
@@ -15,6 +14,7 @@ import 'package:codeorbit/core/widgets/error_view.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
 import 'package:codeorbit/core/widgets/shimmer.dart';
 import 'package:codeorbit/core/widgets/staggered_entrance.dart';
+import 'package:codeorbit/features/activity/presentation/add_problem_chooser.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
@@ -142,7 +142,7 @@ class InsightsScreen extends ConsumerWidget {
                       'Solve problems to unlock topic mastery, platform breakdown, and streak milestones.',
                   actionLabel: AppStrings.logProblem,
                   actionIcon: Icons.add_rounded,
-                  onAction: () => context.push('/activity/add'),
+                  onAction: () => showAddProblemOptionsSheet(context),
                 );
               }
 

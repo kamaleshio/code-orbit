@@ -16,6 +16,7 @@ import 'package:codeorbit/core/widgets/orbit_logo.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
 import 'package:codeorbit/core/widgets/shimmer.dart';
 import 'package:codeorbit/core/widgets/staggered_entrance.dart';
+import 'package:codeorbit/features/activity/presentation/add_problem_chooser.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/dashboard/domain/streak_calculator.dart';
 import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
@@ -165,7 +166,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         backgroundColor: AppColors.primary,
         foregroundColor: AppColors.black,
         elevation: 4,
-        onPressed: () => context.push('/activity/add'),
+        onPressed: () => showAddProblemOptionsSheet(context),
         child: const Icon(Icons.add_rounded, size: 28),
       ),
       body: SafeArea(
@@ -239,7 +240,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             message: AppStrings.emptyDashboardMessage,
                             actionLabel: AppStrings.logProblem,
                             actionIcon: Icons.add_rounded,
-                            onAction: () => context.push('/activity/add'),
+                            onAction: () => showAddProblemOptionsSheet(context),
                           ),
                         ),
                       ],

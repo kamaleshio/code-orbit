@@ -67,6 +67,29 @@ query questionDetail($titleSlug: String!) {
 }
 ''';
 
+  /// Public: Search problems by title or frontend id keyword.
+  static const String searchProblemset = r'''
+query problemsetQuestionList($categorySlug: String, $limit: Int, $skip: Int, $filters: QuestionListFilterInput) {
+  problemsetQuestionList: questionList(
+    categorySlug: $categorySlug
+    limit: $limit
+    skip: $skip
+    filters: $filters
+  ) {
+    questions: data {
+      questionFrontendId
+      title
+      titleSlug
+      difficulty
+      topicTags {
+        name
+        slug
+      }
+    }
+  }
+}
+''';
+
   /// Authenticated: Session status check and username identity.
   static const String getUserStatus = '''
 query globalData {

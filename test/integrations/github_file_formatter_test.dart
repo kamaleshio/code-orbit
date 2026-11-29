@@ -56,13 +56,44 @@ void main() {
         statementHtml: '<p>Given an array of integers...</p>',
         tags: ['Array', 'Hash Table'],
         problemUrl: 'https://leetcode.com/problems/two-sum',
+        language: 'python3',
+        runtimeMs: 12,
+        memoryBytes: 17825792,
+        solvedAt: DateTime(2026, 11, 20),
       );
 
       expect(readme, contains('# 1. Two Sum'));
-      expect(readme, contains('## Difficulty: Easy | Platform: LeetCode'));
-      expect(readme, contains('`Array`, `Hash Table`'));
+      expect(readme, contains('- Difficulty: Easy'));
+      expect(readme, contains('- Topics: Array, Hash Table'));
+      expect(readme, contains('- Language: python3'));
+      expect(readme, contains('- Runtime: 12 ms'));
+      expect(readme, contains('- Memory: 17.0 MB'));
+      expect(readme, contains('- Solved on: 2026-11-20'));
+      expect(readme, contains('- Link: https://leetcode.com/problems/two-sum'));
+      expect(readme, contains('## Problem'));
       expect(readme, contains('<p>Given an array of integers...</p>'));
-      expect(readme, contains('[View on LeetCode]'));
+    });
+
+    test('buildCommitMessage formats Add and Update cleanly', () {
+      expect(
+        GitHubFileFormatter.buildCommitMessage(
+          problemNumber: '1',
+          problemTitle: 'Two Sum',
+          difficulty: 'Easy',
+          language: 'python3',
+        ),
+        'Add: 1. Two Sum [Easy] (python3)',
+      );
+      expect(
+        GitHubFileFormatter.buildCommitMessage(
+          problemNumber: '1',
+          problemTitle: 'Two Sum',
+          difficulty: 'Easy',
+          language: 'cpp',
+          isUpdate: true,
+        ),
+        'Update: 1. Two Sum [Easy] (cpp)',
+      );
     });
 
     test(
@@ -157,6 +188,58 @@ void main() {
       expect(
         formatted.textFiles
             .containsKey('LeetCode/Easy/0001-two-sum/sketch.svg'),
+        isTrue,
+      );
+    });
+
+    test('formatProblem uses 0001-slug filename when syncFolder is solutions',
+        () {
+      final now = DateTime(2026, 11, 20);
+      final activity = ActivityEntry(
+        id: 'act-sol-1',
+        title: 'Two Sum',
+        platform: 'LeetCode',
+        topic: 'Array',
+        difficulty: 'Easy',
+        completionDate: now,
+        createdAt: now,
+        problemNumber: '1',
+        slug: 'two-sum',
+        language: 'python3',
+        solutionCode: 'class Solution: pass',
+        source: 'leetcode',
+        githubSyncState: 'pending',
+      );
+      final settings = RepoSettingsEntry(
+        id: 'default',
+        repoOwner: 'octocat',
+        repoName: 'code-orbit-solutions',
+        defaultBranch: 'main',
+        syncFolder: 'solutions',
+        useDifficultyFolders: true,
+        useLanguageFolders: false,
+        useTimestampFilenames: false,
+        commitMessageTemplate: 'Add: {id}. {title}',
+        repeatSolvePolicy: 'update_all',
+        syncReadme: true,
+        syncNotesAndSketches: false,
+        updatedAt: now,
+      );
+
+      final formatted = GitHubFileFormatter.formatProblem(
+        activity: activity,
+        settings: settings,
+      );
+
+      expect(formatted.problemFolderPath, 'solutions/Easy/0001-two-sum/');
+      expect(
+        formatted.textFiles
+            .containsKey('solutions/Easy/0001-two-sum/0001-two-sum.py'),
+        isTrue,
+      );
+      expect(
+        formatted.textFiles
+            .containsKey('solutions/Easy/0001-two-sum/README.md'),
         isTrue,
       );
     });

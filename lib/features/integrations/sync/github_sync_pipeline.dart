@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
 import 'package:codeorbit/features/integrations/data/github/git_data_client.dart';
+import 'package:codeorbit/features/integrations/data/github/github_auth_client.dart';
 import 'package:codeorbit/features/integrations/data/github/github_file_formatter.dart';
+import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
@@ -23,26 +25,54 @@ class GitHubPushProgress {
   final bool isComplete;
 }
 
-/// Orchestrates atomic synchronization of problem solutions, READMEs, notes,
-/// and sketches to GitHub using the low-level Git Data API.
-/// Fulfills Bug-proofing 4 (atomic commit), 5 (hash before commit), and 6 (single error message).
+/// Orchestrates pushing problem solutions, READMEs, notes, sketches, and the
+/// root index README to GitHub via the Contents API with retry-safe queuing.
 class GitHubSyncPipeline {
   GitHubSyncPipeline({
     required AppDatabase db,
     required GitDataClient gitDataClient,
     required SecureStore secureStore,
+    GitHubAuthClient? authClient,
+    Future<void> Function(Duration)? delayFn,
   })  : _db = db,
         _gitDataClient = gitDataClient,
-        _secureStore = secureStore;
+        _secureStore = secureStore,
+        _authClient = authClient,
+        _delayFn = delayFn ?? Future<void>.delayed;
 
   final AppDatabase _db;
   final GitDataClient _gitDataClient;
   final SecureStore _secureStore;
+  final GitHubAuthClient? _authClient;
+  final Future<void> Function(Duration) _delayFn;
   static const _uuid = Uuid();
+  bool _retryRunning = false;
 
-  /// Pushes a single activity to GitHub using an atomic commit.
-  Future<({bool success, bool skipped, String? commitSha, String? error})>
-      pushActivity(
+  Future<({String? name, String? email})> _resolveAuthor(String token) async {
+    try {
+      final client = _authClient ?? GitHubAuthClient();
+      final user = await client.fetchAuthenticatedUser(token);
+      final name = (user.name != null && user.name!.trim().isNotEmpty)
+          ? user.name!.trim()
+          : user.login;
+      final email = (user.email != null && user.email!.trim().isNotEmpty)
+          ? user.email!.trim()
+          : '${user.login}@users.noreply.github.com';
+      return (name: name, email: email);
+    } catch (_) {
+      return (name: null, email: null);
+    }
+  }
+
+  /// Pushes a single activity to GitHub via Contents API (`PUT /repos/{owner}/{repo}/contents/{path}`).
+  Future<
+      ({
+        bool success,
+        bool skipped,
+        String? commitSha,
+        String? commitUrl,
+        String? error,
+      })> pushActivity(
     ActivityEntry activity, {
     String? operationId,
   }) async {
@@ -60,10 +90,12 @@ class GitHubSyncPipeline {
       // 1. Verify repository configuration
       final settings = await _db.repoSettingsDao.getSettings();
       if (settings.repoOwner.isEmpty || settings.repoName.isEmpty) {
+        await _markPendingPush(activity.id, opId);
         return (
           success: false,
           skipped: false,
           commitSha: null,
+          commitUrl: null,
           error: 'GitHub repository target is not configured.',
         );
       }
@@ -71,18 +103,13 @@ class GitHubSyncPipeline {
       // 2. Verify authentication
       final token = await _secureStore.getGitHubToken();
       if (token == null || token.isEmpty) {
-        await _db.activityDao.updateActivity(
-          ActivitiesCompanion(
-            id: Value(activity.id),
-            githubSyncState: const Value('failed'),
-          ),
-          operationId: opId,
-        );
+        await _markPendingPush(activity.id, opId);
         return (
           success: false,
           skipped: false,
           commitSha: null,
-          error: 'GitHub account is not connected.',
+          commitUrl: null,
+          error: 'Sign in again',
         );
       }
 
@@ -98,7 +125,7 @@ class GitHubSyncPipeline {
         }
       }
 
-      // 4. Format files
+      // 4. Format problem files
       final formatted = GitHubFileFormatter.formatProblem(
         activity: activity,
         settings: settings,
@@ -106,7 +133,7 @@ class GitHubSyncPipeline {
         sketchesByName: sketchesMap,
       );
 
-      // 5. Bug-proofing 5: Hash before commit check
+      // 5. Idempotency: hash before push
       if (activity.lastPushedContentHash == formatted.contentHash &&
           activity.githubSyncState == 'synced') {
         AppLogger.instance.info(
@@ -120,51 +147,72 @@ class GitHubSyncPipeline {
           success: true,
           skipped: true,
           commitSha: activity.githubCommitSha,
+          commitUrl: activity.githubCommitUrl,
           error: null,
         );
       }
 
-      final textFilesToCommit = Map<String, String>.from(formatted.textFiles);
+      final textFilesToPush = Map<String, String>.from(formatted.textFiles);
 
-      // 6. Root README table update if enabled
+      // 6. Include top-level README.md index table in the same commit sequence
       if (settings.syncReadme) {
         final allActivities = await _db.activityDao.getAllActivities();
-        final rootReadme = GitHubFileFormatter.buildRootReadme(
+        textFilesToPush['README.md'] = GitHubFileFormatter.buildRootReadme(
           solvedActivities: allActivities,
           repoOwner: settings.repoOwner,
           repoName: settings.repoName,
         );
-        textFilesToCommit['README.md'] = rootReadme;
       }
 
-      // 7. Generate commit message
-      var msg = settings.commitMessageTemplate;
-      msg = msg.replaceAll('{platform}', activity.platform);
-      msg = msg.replaceAll('{number}', activity.problemNumber ?? '');
-      msg = msg.replaceAll('{problem}', activity.title);
-      msg = msg.replaceAll('{difficulty}', activity.difficulty);
-      msg = msg.replaceAll('  ', ' ').trim();
-      if (msg.isEmpty) {
-        msg = 'Solve ${activity.title} - Code Orbit';
-      }
-
-      // 8. Execute atomic commit via Git Data API
-      final commitSha = await _gitDataClient.commitFilesAtomically(
-        owner: settings.repoOwner,
-        repo: settings.repoName,
-        branch: settings.defaultBranch,
-        commitMessage: msg,
-        textFiles: textFilesToCommit,
-        binaryBase64Files: formatted.binaryBase64Files,
-        operationId: opId,
+      final isUpdate = activity.githubCommitSha != null &&
+          activity.githubCommitSha!.isNotEmpty;
+      final commitMessage = GitHubFileFormatter.buildCommitMessage(
+        problemNumber: activity.problemNumber,
+        problemTitle: activity.title,
+        difficulty: activity.difficulty,
+        language: activity.language,
+        isUpdate: isUpdate,
       );
 
-      // 9. Update activity record with synced status
+      final author = await _resolveAuthor(token);
+
+      var lastCommitSha = '';
+      String? primaryCommitUrl;
+      for (final entry in textFilesToPush.entries) {
+        final res = await _gitDataClient.putFileContent(
+          owner: settings.repoOwner,
+          repo: settings.repoName,
+          branch: settings.defaultBranch,
+          path: entry.key,
+          content: entry.value,
+          message: commitMessage,
+          authorName: author.name,
+          authorEmail: author.email,
+        );
+        if (res.commitSha.isNotEmpty) {
+          lastCommitSha = res.commitSha;
+        }
+        if (entry.key != 'README.md' &&
+            (primaryCommitUrl == null || entry.key.endsWith('README.md') == false)) {
+          primaryCommitUrl = res.commitUrl ??
+              (lastCommitSha.isNotEmpty
+                  ? 'https://github.com/${settings.repoOwner}/${settings.repoName}/commit/$lastCommitSha'
+                  : null);
+        }
+      }
+
+      final resolvedUrl = primaryCommitUrl ??
+          (lastCommitSha.isNotEmpty
+              ? 'https://github.com/${settings.repoOwner}/${settings.repoName}/commit/$lastCommitSha'
+              : 'https://github.com/${settings.repoOwner}/${settings.repoName}');
+
+      // 7. Update activity record with synced status & commit URL
       await _db.activityDao.updateActivity(
         ActivitiesCompanion(
           id: Value(activity.id),
           githubSyncState: const Value('synced'),
-          githubCommitSha: Value(commitSha),
+          githubCommitSha: Value(lastCommitSha),
+          githubCommitUrl: Value(resolvedUrl),
           githubPath: Value(formatted.problemFolderPath),
           lastPushedContentHash: Value(formatted.contentHash),
         ),
@@ -177,17 +225,19 @@ class GitHubSyncPipeline {
         operationId: opId,
         feature: 'github_sync_pipeline',
         durationMs: sw.elapsedMilliseconds,
-        message: 'Successfully pushed ${activity.title} (SHA: $commitSha)',
+        message: 'Successfully pushed ${activity.title} (SHA: $lastCommitSha)',
       );
 
       return (
         success: true,
         skipped: false,
-        commitSha: commitSha,
+        commitSha: lastCommitSha,
+        commitUrl: resolvedUrl,
         error: null,
       );
     } catch (e, stack) {
       sw.stop();
+      final friendly = GitHubErrorMapper.toFriendlyMessage(e);
       AppLogger.instance.error(
         'github_push_error',
         operationId: opId,
@@ -197,25 +247,30 @@ class GitHubSyncPipeline {
         stackTrace: stack,
       );
 
-      // Record error on activity
-      await _db.activityDao.updateActivity(
-        ActivitiesCompanion(
-          id: Value(activity.id),
-          githubSyncState: const Value('failed'),
-        ),
-        operationId: opId,
-      );
+      // Preserve solve cleanly as pending_push so nothing is lost.
+      await _markPendingPush(activity.id, opId);
 
       return (
         success: false,
         skipped: false,
         commitSha: null,
-        error: e.toString(),
+        commitUrl: null,
+        error: friendly,
       );
     }
   }
 
-  /// Pushes all activities marked with `githubSyncState == 'pending'`.
+  Future<void> _markPendingPush(String activityId, String operationId) async {
+    await _db.activityDao.updateActivity(
+      ActivitiesCompanion(
+        id: Value(activityId),
+        githubSyncState: const Value('pending_push'),
+      ),
+      operationId: operationId,
+    );
+  }
+
+  /// Pushes all activities waiting in `pending_push`, `pending`, or `failed`.
   Future<({int pushed, int skipped, int failed, List<String> errors})>
       pushAllPending({
     void Function(GitHubPushProgress progress)? onProgress,
@@ -248,77 +303,51 @@ class GitHubSyncPipeline {
         }
       } else {
         failed++;
-        if (res.error != null) errors.add('${act.title}: ${res.error}');
+        if (res.error != null) {
+          errors.add('${act.title}: ${res.error}');
+        }
       }
     }
 
     onProgress?.call(
-      const GitHubPushProgress(
-        currentIndex: 0,
-        totalCount: 0,
+      GitHubPushProgress(
+        currentIndex: pending.length,
+        totalCount: pending.length,
         currentProblemTitle: '',
         isComplete: true,
       ),
     );
 
-    return (pushed: pushed, skipped: skipped, failed: failed, errors: errors);
+    AppLogger.instance.info(
+      'github_push_batch_complete',
+      operationId: opId,
+      feature: 'github_sync_pipeline',
+      message: 'Pushed: $pushed, Skipped: $skipped, Failed: $failed',
+    );
+
+    return (
+      pushed: pushed,
+      skipped: skipped,
+      failed: failed,
+      errors: errors,
+    );
   }
 
-  /// Pushes topic study notes, problem index, and templates to GitHub
-  /// under `Topics/<topic>/`.
-  Future<({bool success, String? commitSha, String? error})> syncTopic({
-    required String topic,
-    String? operationId,
-  }) async {
-    final opId = operationId ?? _uuid.v4();
-
+  /// Schedules automatic exponential-backoff retry for `pending_push` items.
+  Future<void> retryPendingWithBackoff({int maxAttempts = 3}) async {
+    if (_retryRunning) return;
+    _retryRunning = true;
     try {
-      final token = await _secureStore.getGitHubToken();
-      final settings = await _db.repoSettingsDao.getSettings();
+      for (var attempt = 0; attempt < maxAttempts; attempt++) {
+        final pending = await _db.activityDao.getPendingSyncActivities();
+        if (pending.isEmpty) return;
 
-      if (token == null ||
-          token.isEmpty ||
-          settings.repoOwner.isEmpty ||
-          settings.repoName.isEmpty) {
-        return (
-          success: false,
-          commitSha: null,
-          error: 'GitHub repository is not configured.',
-        );
+        await _delayFn(Duration(seconds: 2 * (1 << attempt)));
+        final res = await pushAllPending();
+        if (res.failed == 0) return;
       }
-
-      final note = await _db.studyWorkspaceDao.getTopicNote(topic);
-      final activities = await (_db.select(_db.activities)
-            ..where((t) => t.tags.like('%$topic%')))
-          .get();
-      final templates = await _db.studyWorkspaceDao.getTemplatesForTopic(topic);
-
-      final files = GitHubFileFormatter.formatTopicFiles(
-        topic: topic,
-        topicNoteMarkdown: note?.contentMarkdown ?? '',
-        solvedActivities: activities,
-        templates: templates,
-      );
-
-      final commitSha = await _gitDataClient.commitFilesAtomically(
-        owner: settings.repoOwner,
-        repo: settings.repoName,
-        branch: settings.defaultBranch,
-        commitMessage:
-            'docs(topics): update study notes & templates for $topic - Code Orbit',
-        textFiles: files,
-        operationId: opId,
-      );
-
-      return (success: true, commitSha: commitSha, error: null);
-    } catch (e) {
-      AppLogger.instance.error(
-        'github_topic_sync_failed',
-        operationId: opId,
-        feature: 'github_sync_pipeline',
-        message: 'Failed to sync topic $topic: $e',
-      );
-      return (success: false, commitSha: null, error: e.toString());
+    } finally {
+      _retryRunning = false;
     }
   }
 }

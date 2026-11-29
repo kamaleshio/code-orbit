@@ -21,7 +21,7 @@ class RepoSettingsDao extends DatabaseAccessor<AppDatabase>
       repoOwner: Value(''),
       repoName: Value(''),
       defaultBranch: Value('main'),
-      syncFolder: Value('LeetCode'),
+      syncFolder: Value('solutions'),
       useDifficultyFolders: Value(true),
       useLanguageFolders: Value(false),
       useTimestampFilenames: Value(false),

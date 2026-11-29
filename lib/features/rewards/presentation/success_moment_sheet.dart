@@ -18,6 +18,10 @@ class SuccessMomentSheet extends ConsumerStatefulWidget {
     required this.difficulty,
     required this.topic,
     this.newMilestoneTitle,
+    this.pushedToRepo,
+    this.commitUrl,
+    this.pendingPush = false,
+    this.streakDays,
     super.key,
   });
 
@@ -25,6 +29,10 @@ class SuccessMomentSheet extends ConsumerStatefulWidget {
   final String difficulty;
   final String topic;
   final String? newMilestoneTitle;
+  final String? pushedToRepo;
+  final String? commitUrl;
+  final bool pendingPush;
+  final int? streakDays;
 
   static Future<void> show(
     BuildContext context, {
@@ -32,6 +40,10 @@ class SuccessMomentSheet extends ConsumerStatefulWidget {
     required String difficulty,
     required String topic,
     String? newMilestoneTitle,
+    String? pushedToRepo,
+    String? commitUrl,
+    bool pendingPush = false,
+    int? streakDays,
   }) async {
     await showModalBottomSheet<void>(
       context: context,
@@ -42,6 +54,10 @@ class SuccessMomentSheet extends ConsumerStatefulWidget {
         difficulty: difficulty,
         topic: topic,
         newMilestoneTitle: newMilestoneTitle,
+        pushedToRepo: pushedToRepo,
+        commitUrl: commitUrl,
+        pendingPush: pendingPush,
+        streakDays: streakDays,
       ),
     );
   }

@@ -39,11 +39,13 @@ final githubSyncPipelineProvider = Provider<GitHubSyncPipeline>((ref) {
   final db = ref.watch(databaseProvider);
   final gitClient = ref.watch(gitDataClientProvider);
   final store = ref.watch(secureStoreProvider);
+  final authClient = ref.watch(githubAuthClientProvider);
 
   return GitHubSyncPipeline(
     db: db,
     gitDataClient: gitClient,
     secureStore: store,
+    authClient: authClient,
   );
 });
 
