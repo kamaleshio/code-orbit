@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
@@ -8,6 +9,8 @@ import 'package:codeorbit/core/widgets/orbit_loader.dart';
 import 'package:codeorbit/features/stones/domain/stone_models.dart';
 import 'package:codeorbit/features/stones/presentation/controllers/stones_controller.dart';
 import 'package:codeorbit/features/stones/presentation/services/stone_animation_coordinator.dart';
+import 'package:codeorbit/features/stones/presentation/widgets/deploy_finale_overlay.dart';
+import 'package:codeorbit/features/stones/presentation/widgets/deploy_hold_button.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/exo_hand_showcase.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_detail_sheet.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_gem_painter.dart';
@@ -77,12 +80,32 @@ class _StonesTabState extends ConsumerState<StonesTab> {
           );
         }
 
+        final profile = ref.watch(userProfileProvider);
+        final reduceMotion = profile.reduceMotion ||
+            (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+        final canDeploy = snapshot.unlockedCount == 6;
+
         return ListView(
           padding: AppSpacing.pagePadding,
           children: [
             ExoHandShowcase(
               snapshot: snapshot,
               onSocketTap: openDetail,
+              showDeployButton: canDeploy,
+              deployActionWidget: canDeploy
+                  ? DeployHoldButton(
+                      alreadyDeployed: snapshot.deployCompletedAt != null,
+                      reduceMotion: reduceMotion,
+                      hapticsEnabled: profile.hapticsEnabled,
+                      onDeployTriggered: () async {
+                        await ref
+                            .read(stonesActionControllerProvider)
+                            .completeDeploy();
+                        if (!context.mounted) return;
+                        await DeployFinaleOverlay.show(context);
+                      },
+                    )
+                  : null,
             ),
             const SizedBox(height: AppSpacing.md16),
 
