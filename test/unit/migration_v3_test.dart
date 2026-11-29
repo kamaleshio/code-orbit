@@ -57,7 +57,7 @@ void main() {
       // Verify repo settings default entry can be accessed
       final settings = await db.repoSettingsDao.getSettings();
       expect(settings.defaultBranch, 'main');
-      expect(settings.syncFolder, 'LeetCode');
+      expect(settings.syncFolder, 'solutions');
       expect(settings.useDifficultyFolders, isTrue);
     });
 

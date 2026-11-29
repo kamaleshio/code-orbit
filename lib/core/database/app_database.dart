@@ -191,24 +191,32 @@ class AppDatabase extends _$AppDatabase {
                   'ALTER TABLE connected_accounts ADD COLUMN platform_active_days INTEGER;',
                 );
               }
-              if (from < 5) {
+              if (from < 5 && to >= 5) {
                 // Remove only rows provably inserted by the template seeder.
                 await customStatement(
                   'DELETE FROM user_templates WHERE is_default = 1;',
                 );
               }
-              if (from < 6) {
-                await customStatement(
-                  'ALTER TABLE activities ADD COLUMN first_accepted_at INTEGER;',
+              if (from < 6 && to >= 6) {
+                await _addColumnIfMissing(
+                  'activities',
+                  'first_accepted_at',
+                  'INTEGER',
                 );
-                await customStatement(
-                  'ALTER TABLE activities ADD COLUMN github_commit_url TEXT;',
+                await _addColumnIfMissing(
+                  'activities',
+                  'github_commit_url',
+                  'TEXT',
                 );
-                await customStatement(
-                  'ALTER TABLE connected_accounts ADD COLUMN last_synced_submission_id TEXT;',
+                await _addColumnIfMissing(
+                  'connected_accounts',
+                  'last_synced_submission_id',
+                  'TEXT',
                 );
-                await customStatement(
-                  'ALTER TABLE connected_accounts ADD COLUMN last_sync_added_count INTEGER NOT NULL DEFAULT 0;',
+                await _addColumnIfMissing(
+                  'connected_accounts',
+                  'last_sync_added_count',
+                  'INTEGER NOT NULL DEFAULT 0',
                 );
               }
             },
@@ -220,4 +228,20 @@ class AppDatabase extends _$AppDatabase {
           await customStatement('PRAGMA synchronous = NORMAL;');
         },
       );
+
+  Future<void> _addColumnIfMissing(
+    String table,
+    String column,
+    String definition,
+  ) async {
+    final rows = await customSelect('PRAGMA table_info($table);').get();
+    final exists = rows.any(
+      (r) => (r.data['name'] as String?)?.toLowerCase() == column.toLowerCase(),
+    );
+    if (!exists) {
+      await customStatement(
+        'ALTER TABLE $table ADD COLUMN $column $definition;',
+      );
+    }
+  }
 }
