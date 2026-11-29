@@ -20,6 +20,7 @@ class ExoHandShowcase extends ConsumerStatefulWidget {
     required this.onSocketTap,
     this.showDeployButton = false,
     this.deployActionWidget,
+    this.onShareTap,
     super.key,
   });
 
@@ -27,6 +28,7 @@ class ExoHandShowcase extends ConsumerStatefulWidget {
   final void Function(ReconciledStoneState stone) onSocketTap;
   final bool showDeployButton;
   final Widget? deployActionWidget;
+  final VoidCallback? onShareTap;
 
   @override
   ConsumerState<ExoHandShowcase> createState() => _ExoHandShowcaseState();
@@ -194,6 +196,26 @@ class _ExoHandShowcaseState extends ConsumerState<ExoHandShowcase>
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      if (widget.onShareTap != null)
+                        Semantics(
+                          button: true,
+                          label: 'Share Exo-Hand card',
+                          child: IconButton(
+                            onPressed: widget.onShareTap,
+                            tooltip: 'Share Exo-Hand',
+                            visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints(
+                              minWidth: 36,
+                              minHeight: 36,
+                            ),
+                            padding: EdgeInsets.zero,
+                            icon: const Icon(
+                              Icons.ios_share_rounded,
+                              size: 18,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),

@@ -130,6 +130,8 @@ void main() {
         -250,
         scrollable: stonesScrollable,
       );
+      await tester.drag(stonesScrollable, const Offset(0, 120));
+      await tester.pump();
       await tester.tap(find.bySemanticsLabel('Uptime Stone socket, Locked'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));

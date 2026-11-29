@@ -1,3 +1,4 @@
+import 'package:codeorbit/features/stones/domain/stone_models.dart';
 import 'package:codeorbit/features/stones/presentation/controllers/stones_controller.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_stage_up_overlay.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_unlock_overlay.dart';
@@ -14,8 +15,9 @@ class StoneAnimationQueuePlayer {
   Future<void> consumeQueue(
     BuildContext context,
     WidgetRef ref,
-    List<StoneAnimationEvent> pending,
-  ) async {
+    List<StoneAnimationEvent> pending, {
+    void Function(StoneEvaluation eval)? onShareStone,
+  }) async {
     if (_isPlaying || pending.isEmpty || !context.mounted) return;
     _isPlaying = true;
     try {
@@ -24,7 +26,11 @@ class StoneAnimationQueuePlayer {
         if (!context.mounted) break;
         final eval = event.evaluation;
         if (!event.isStageUp) {
-          await StoneUnlockOverlay.show(context, evaluation: eval);
+          await StoneUnlockOverlay.show(
+            context,
+            evaluation: eval,
+            onShare: onShareStone != null ? () => onShareStone(eval) : null,
+          );
           await actions.markUnlockAnimationPlayed(eval.stoneId);
         } else {
           final key = '${eval.id}:${event.newStage.name}';

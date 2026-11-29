@@ -16,6 +16,7 @@ import 'package:codeorbit/features/stones/presentation/widgets/production_trial_
 import 'package:codeorbit/features/stones/presentation/widgets/rarity_badge_emblem.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_detail_sheet.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_gem_painter.dart';
+import 'package:codeorbit/features/stones/presentation/widgets/stone_share_card.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_unlock_overlay.dart';
 import 'package:codeorbit/features/stones/services/stone_reconciliation_service.dart';
 import 'package:flutter/material.dart';
@@ -50,6 +51,28 @@ class _StonesTabState extends ConsumerState<StonesTab> {
         ),
       ),
       data: (snapshot) {
+        final profile = ref.watch(userProfileProvider);
+        final reduceMotion = profile.reduceMotion ||
+            (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+        final canDeploy = snapshot.unlockedCount == 6;
+
+        void openShare({
+          required String title,
+          DateTime? achievedAt,
+          Color accentColor = AppColors.primary,
+        }) {
+          unawaited(
+            StoneShareSheet.show(
+              context,
+              snapshot: snapshot,
+              achievementTitle: title,
+              achievedAt: achievedAt,
+              displayName: profile.displayName,
+              accentColor: accentColor,
+            ),
+          );
+        }
+
         if (snapshot.pendingAnimations.isNotEmpty) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) {
@@ -58,6 +81,13 @@ class _StonesTabState extends ConsumerState<StonesTab> {
                   context,
                   ref,
                   snapshot.pendingAnimations,
+                  onShareStone: (eval) => openShare(
+                    title: eval.definition.name,
+                    achievedAt:
+                        snapshot.stones[eval.stoneId]?.unlockedAt ??
+                            DateTime.now(),
+                    accentColor: eval.definition.color,
+                  ),
                 ),
               );
             }
@@ -77,15 +107,29 @@ class _StonesTabState extends ConsumerState<StonesTab> {
               StoneUnlockOverlay.show(
                 context,
                 evaluation: stoneState.evaluation,
+                onShare: () => openShare(
+                  title: stoneState.evaluation.definition.name,
+                  achievedAt: stoneState.unlockedAt,
+                  accentColor: stoneState.evaluation.definition.color,
+                ),
               );
             },
           );
         }
 
-        final profile = ref.watch(userProfileProvider);
-        final reduceMotion = profile.reduceMotion ||
-            (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
-        final canDeploy = snapshot.unlockedCount == 6;
+        final String defaultShareTitle;
+        final DateTime? defaultShareDate;
+        if (snapshot.badges[RarityBadgeId.singularityArchitect]?.earned ??
+            false) {
+          defaultShareTitle = 'Singularity Architect';
+          defaultShareDate = snapshot.deployCompletedAt;
+        } else if (snapshot.deployCompletedAt != null) {
+          defaultShareTitle = 'Full Stack';
+          defaultShareDate = snapshot.deployCompletedAt;
+        } else {
+          defaultShareTitle = 'Exo-Hand Showcase';
+          defaultShareDate = null;
+        }
 
         return ListView(
           padding: AppSpacing.pagePadding,
@@ -93,6 +137,10 @@ class _StonesTabState extends ConsumerState<StonesTab> {
             ExoHandShowcase(
               snapshot: snapshot,
               onSocketTap: openDetail,
+              onShareTap: () => openShare(
+                title: defaultShareTitle,
+                achievedAt: defaultShareDate,
+              ),
               showDeployButton: canDeploy,
               deployActionWidget: canDeploy
                   ? DeployHoldButton(
@@ -104,7 +152,14 @@ class _StonesTabState extends ConsumerState<StonesTab> {
                             .read(stonesActionControllerProvider)
                             .completeDeploy();
                         if (!context.mounted) return;
-                        await DeployFinaleOverlay.show(context);
+                        await DeployFinaleOverlay.show(
+                          context,
+                          onShare: () => openShare(
+                            title: 'Full Stack',
+                            achievedAt: snapshot.deployCompletedAt ??
+                                DateTime.now(),
+                          ),
+                        );
                       },
                     )
                   : null,
