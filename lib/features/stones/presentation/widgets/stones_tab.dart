@@ -1,0 +1,322 @@
+import 'package:codeorbit/core/theme/app_colors.dart';
+import 'package:codeorbit/core/theme/app_radii.dart';
+import 'package:codeorbit/core/theme/app_spacing.dart';
+import 'package:codeorbit/core/theme/app_typography.dart';
+import 'package:codeorbit/core/widgets/app_card.dart';
+import 'package:codeorbit/core/widgets/orbit_loader.dart';
+import 'package:codeorbit/features/stones/domain/stone_models.dart';
+import 'package:codeorbit/features/stones/presentation/controllers/stones_controller.dart';
+import 'package:codeorbit/features/stones/presentation/widgets/stone_detail_sheet.dart';
+import 'package:codeorbit/features/stones/presentation/widgets/stone_gem_painter.dart';
+import 'package:codeorbit/features/stones/services/stone_reconciliation_service.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// Collection > Stones tab showing Exo-Hand header, 2x3 Stone grid, and Rarity Badge row.
+class StonesTab extends ConsumerWidget {
+  const StonesTab({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final snapshotAsync = ref.watch(stonesSnapshotProvider);
+
+    return snapshotAsync.when(
+      loading: () => const Center(child: OrbitLoader(size: 48)),
+      error: (err, _) => Center(
+        child: Padding(
+          padding: AppSpacing.pagePadding,
+          child: Text(
+            'Unable to evaluate Stones right now: $err',
+            textAlign: TextAlign.center,
+            style: AppTypography.bodyMedium
+                .copyWith(color: AppColors.darkTextSecondary),
+          ),
+        ),
+      ),
+      data: (snapshot) {
+        final stoneList = StoneCatalog.all
+            .map((def) => snapshot.stones[def.stoneId]!)
+            .toList();
+
+        return ListView(
+          padding: AppSpacing.pagePadding,
+          children: [
+            // Exo-Hand showcase header (Step 4 upgrades this to full Exo-Hand CustomPainter canvas)
+            AppCard(
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: AppColors.darkSurfaceHigh,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: const Color(0xFF22D3EE).withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.hexagon_outlined,
+                      color: Color(0xFF22D3EE),
+                      size: 26,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Exo-Hand Core',
+                          style: AppTypography.headingSmall.copyWith(
+                            color: AppColors.darkTextPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xs4),
+                        Text(
+                          '${snapshot.unlockedCount} / 6 Stones slotted · Derived from verified solves',
+                          style: AppTypography.bodySmall.copyWith(
+                            fontSize: 12,
+                            color: AppColors.darkTextSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md16),
+
+            // 2x3 responsive Stone card grid (pair rows prevent overflow at 320dp @ 1.3x)
+            for (var rowIdx = 0; rowIdx < 3; rowIdx++) ...[
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _StoneGridCard(
+                        state: stoneList[rowIdx * 2],
+                        onTap: () => StoneDetailSheet.show(
+                          context,
+                          state: stoneList[rowIdx * 2],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm8),
+                    Expanded(
+                      child: _StoneGridCard(
+                        state: stoneList[rowIdx * 2 + 1],
+                        onTap: () => StoneDetailSheet.show(
+                          context,
+                          state: stoneList[rowIdx * 2 + 1],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (rowIdx < 2) const SizedBox(height: AppSpacing.sm8),
+            ],
+
+            const SizedBox(height: AppSpacing.lg24),
+            Text(
+              'Rarity Badges',
+              style: AppTypography.headingSmall.copyWith(
+                color: AppColors.darkTextPrimary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm8),
+            _RarityBadgeRow(badges: snapshot.badges),
+            const SizedBox(height: AppSpacing.xl24),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _StoneGridCard extends StatelessWidget {
+  const _StoneGridCard({
+    required this.state,
+    required this.onTap,
+  });
+
+  final ReconciledStoneState state;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final eval = state.evaluation;
+    final def = eval.definition;
+    final stage = state.displayStage;
+    final isLocked = stage == StoneStage.locked;
+    final accent = isLocked ? AppColors.darkTextSecondary : def.color;
+
+    return Semantics(
+      button: true,
+      label: '${def.name}, ${stage.label}, ${eval.progressLabel}',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadii.cardRadius,
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.md12),
+          decoration: BoxDecoration(
+            color: AppColors.darkSurface,
+            borderRadius: AppRadii.cardRadius,
+            border: Border.all(
+              color: eval.unlocked
+                  ? def.color.withValues(alpha: 0.7)
+                  : AppColors.darkBorderSubtle,
+              width: eval.unlocked ? 1.5 : 1.0,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  StoneGemGraphic(
+                    definition: def,
+                    stage: stage,
+                    size: 38,
+                  ),
+                  const SizedBox(width: AppSpacing.xs4),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.topRight,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.16),
+                            borderRadius: AppRadii.fullBorder,
+                            border: Border.all(
+                              color: accent.withValues(alpha: 0.45),
+                            ),
+                          ),
+                          child: Text(
+                            stage.label,
+                            style: AppTypography.labelSmall.copyWith(
+                              fontSize: 12,
+                              color: AppColors.darkTextPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm8),
+              Text(
+                def.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.labelLarge.copyWith(
+                  fontSize: 14,
+                  color: AppColors.darkTextPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs4),
+              Text(
+                eval.progressLabel,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.bodySmall.copyWith(
+                  fontSize: 12,
+                  color: AppColors.darkTextSecondary,
+                ),
+              ),
+              const Spacer(),
+              const SizedBox(height: AppSpacing.sm8),
+              ClipRRect(
+                borderRadius: AppRadii.fullBorder,
+                child: LinearProgressIndicator(
+                  value: eval.progress,
+                  minHeight: 6,
+                  backgroundColor: AppColors.darkSurfaceHigh,
+                  valueColor: AlwaysStoppedAnimation<Color>(accent),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RarityBadgeRow extends StatelessWidget {
+  const _RarityBadgeRow({required this.badges});
+
+  final Map<RarityBadgeId, BadgeEvaluation> badges;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: AppSpacing.sm8,
+      runSpacing: AppSpacing.sm8,
+      children: RarityBadgeId.values.map((badgeId) {
+        final earned = badges[badgeId]?.earned ?? false;
+        final ringColor = switch (badgeId) {
+          RarityBadgeId.singleStone => const Color(0xFFCD7F32),
+          RarityBadgeId.tripleStack => const Color(0xFFCBD5E1),
+          RarityBadgeId.fullStack => AppColors.primary,
+          RarityBadgeId.singularityArchitect => const Color(0xFFA855F7),
+        };
+        return Semantics(
+          label: '${badgeId.title} badge, ${earned ? 'earned' : 'locked'}',
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md12,
+              vertical: AppSpacing.sm8,
+            ),
+            decoration: BoxDecoration(
+              color: earned
+                  ? ringColor.withValues(alpha: 0.14)
+                  : AppColors.darkSurface,
+              borderRadius: AppRadii.cardRadius,
+              border: Border.all(
+                color: earned ? ringColor : AppColors.darkBorderSubtle,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  earned ? Icons.workspace_premium_rounded : Icons.lock_outline,
+                  size: 18,
+                  color: earned ? ringColor : AppColors.darkTextSecondary,
+                ),
+                const SizedBox(width: AppSpacing.xs4 + 2),
+                Flexible(
+                  child: Text(
+                    badgeId.title,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.labelMedium.copyWith(
+                      fontSize: 12,
+                      color: earned
+                          ? AppColors.darkTextPrimary
+                          : AppColors.darkTextSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+}

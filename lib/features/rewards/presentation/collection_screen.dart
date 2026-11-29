@@ -16,6 +16,7 @@ import 'package:codeorbit/features/rewards/domain/rewards_catalog.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
 import 'package:codeorbit/features/rewards/presentation/widgets/companion_view.dart';
 import 'package:codeorbit/features/rewards/services/rewards_service.dart';
+import 'package:codeorbit/features/stones/presentation/widgets/stones_tab.dart';
 
 class CollectionScreen extends ConsumerStatefulWidget {
   const CollectionScreen({super.key});
@@ -37,7 +38,7 @@ class _CollectionScreenState extends ConsumerState<CollectionScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 5, vsync: this);
+    _tabController = TabController(length: 6, vsync: this);
   }
 
   @override
@@ -116,6 +117,7 @@ class _CollectionScreenState extends ConsumerState<CollectionScreen>
           tabAlignment: TabAlignment.start,
           tabs: const [
             Tab(text: 'Constellations'),
+            Tab(text: 'Stones'),
             Tab(text: 'Orbital Fleet'),
             Tab(text: 'Companions'),
             Tab(text: 'Titles'),
@@ -129,6 +131,7 @@ class _CollectionScreenState extends ConsumerState<CollectionScreen>
             controller: _tabController,
             children: [
               _ConstellationsTab(rewards: rewards),
+              const StonesTab(),
               _FleetTab(rewards: rewards, bestStreak: stats.bestStreak),
               _CompanionsTab(
                 rewards: rewards,
