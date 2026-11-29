@@ -207,8 +207,6 @@ class _ConstellationsTab extends ConsumerWidget {
         ...RewardsCatalog.constellations.map((c) {
           final count = rewards.topicCounts[c.topicKey] ?? 0;
           final tier = c.currentTier(count);
-          final nextTier = c.nextTier(count);
-          final rem = c.problemsUntilNextTier(count);
 
           return Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.md16),
@@ -277,42 +275,10 @@ class _ConstellationsTab extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md12),
-                  // Star nodes visualizer
-                  SizedBox(
-                    height: 90,
-                    child: CustomPaint(
-                      size: const Size(double.infinity, 90),
-                      painter: _ConstellationNodesPainter(
-                        coordinates: c.coordinates,
-                        color: c.primaryColor,
-                        count: count,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        '$count Solved',
-                        style: AppTypography.bodySmall.copyWith(
-                          color: AppColors.darkTextPrimary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Flexible(
-                        child: Text(
-                          rem > 0
-                              ? '$rem more to ${nextTier.displayName}'
-                              : 'Maximum Stellar Alignment',
-                          style: AppTypography.labelSmall.copyWith(
-                            color: AppColors.darkTextSecondary,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
-                        ),
-                      ),
-                    ],
+                  // Star & tier progress display
+                  _ConstellationProgressDisplay(
+                    constellation: c,
+                    count: count,
                   ),
                 ],
               ),
@@ -324,75 +290,121 @@ class _ConstellationsTab extends ConsumerWidget {
   }
 }
 
-class _ConstellationNodesPainter extends CustomPainter {
-  _ConstellationNodesPainter({
-    required this.coordinates,
-    required this.color,
+class _ConstellationProgressDisplay extends StatelessWidget {
+  const _ConstellationProgressDisplay({
+    required this.constellation,
     required this.count,
   });
 
-  final List<Offset> coordinates;
-  final Color color;
+  final TopicConstellation constellation;
   final int count;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    if (coordinates.isEmpty) return;
-
-    // Draw cosmic background box
-    final bgPaint = Paint()
-      ..color = AppColors.darkSurfaceMedium.withValues(alpha: 0.5)
-      ..style = PaintingStyle.fill;
-    final rrect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(0, 0, size.width, size.height),
-      const Radius.circular(8),
-    );
-    canvas.drawRRect(rrect, bgPaint);
-
-    final points = coordinates.map((c) {
-      return Offset(c.dx * size.width, c.dy * size.height);
-    }).toList();
-
-    // Line connections
-    final linePaint = Paint()
-      ..color =
-          count >= 5 ? color.withValues(alpha: 0.4) : AppColors.darkBorderSubtle
-      ..strokeWidth = 1.5
-      ..style = PaintingStyle.stroke;
-
-    final path = Path()..moveTo(points.first.dx, points.first.dy);
-    for (int i = 1; i < points.length; i++) {
-      path.lineTo(points[i].dx, points[i].dy);
-    }
-    canvas.drawPath(path, linePaint);
-
-    // Star nodes
-    for (int i = 0; i < points.length; i++) {
-      final isLit = count >= ((i + 1) * 3);
-      final p = points[i];
-
-      if (isLit) {
-        final glowPaint = Paint()
-          ..color = color.withValues(alpha: 0.3)
-          ..style = PaintingStyle.fill;
-        canvas.drawCircle(p, 6, glowPaint);
-
-        final litPaint = Paint()
-          ..color = Colors.white
-          ..style = PaintingStyle.fill;
-        canvas.drawCircle(p, 3.5, litPaint);
-      } else {
-        final unlitPaint = Paint()
-          ..color = AppColors.darkBorder
-          ..style = PaintingStyle.fill;
-        canvas.drawCircle(p, 2.5, unlitPaint);
+  Widget build(BuildContext context) {
+    final totalStars = constellation.coordinates.isEmpty
+        ? 4
+        : constellation.coordinates.length;
+    var litStars = 0;
+    for (var i = 0; i < totalStars; i++) {
+      if (count >= (i + 1) * 3) {
+        litStars++;
       }
     }
-  }
 
-  @override
-  bool shouldRepaint(covariant _ConstellationNodesPainter oldDelegate) {
-    return oldDelegate.count != count || oldDelegate.color != color;
+    final nextTier = constellation.nextTier(count);
+    final rem = constellation.problemsUntilNextTier(count);
+    final progress =
+        rem == 0 ? 1.0 : (count / nextTier.requiredCount).clamp(0.0, 1.0);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md12,
+            vertical: AppSpacing.sm8,
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.darkSurfaceMedium,
+            borderRadius: AppRadii.smBorder,
+            border: Border.all(color: AppColors.darkBorderSubtle),
+          ),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.sm8,
+            runSpacing: AppSpacing.xs4,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: List.generate(totalStars, (index) {
+                  final isLit = count >= (index + 1) * 3;
+                  return Padding(
+                    padding: EdgeInsets.only(
+                      right: index == totalStars - 1 ? 0 : 4,
+                    ),
+                    child: Icon(
+                      isLit ? Icons.star_rounded : Icons.star_outline_rounded,
+                      size: 18,
+                      color: isLit
+                          ? constellation.primaryColor
+                          : AppColors.darkTextTertiary,
+                    ),
+                  );
+                }),
+              ),
+              Text(
+                '$litStars / $totalStars stars lit',
+                style: AppTypography.labelSmall.copyWith(
+                  color: litStars > 0
+                      ? AppColors.darkTextPrimary
+                      : AppColors.darkTextSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm8),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            value: progress,
+            minHeight: 6,
+            backgroundColor: AppColors.darkSurfaceHigh,
+            valueColor:
+                AlwaysStoppedAnimation<Color>(constellation.primaryColor),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              '$count Solved',
+              style: AppTypography.bodySmall.copyWith(
+                color: AppColors.darkTextPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm8),
+            Flexible(
+              child: Text(
+                rem > 0
+                    ? '$count / ${nextTier.requiredCount} to ${nextTier.displayName}'
+                    : 'Maximum Stellar Alignment',
+                style: AppTypography.labelSmall.copyWith(
+                  color: AppColors.darkTextSecondary,
+                ),
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 }
 

@@ -472,5 +472,59 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pump(Duration.zero);
     });
+
+    testWidgets(
+        'Constellation cards show lit vs unlit stars and progress bar at 320dp',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 700));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final now = DateTime.now().toUtc();
+      for (var i = 0; i < 4; i++) {
+        await db.activityDao.insertActivity(
+          ActivitiesCompanion.insert(
+            id: 'array-$i',
+            title: 'Array Problem ${i + 1}',
+            platform: 'LeetCode',
+            topic: 'Array',
+            difficulty: 'Easy',
+            completionDate: now.subtract(Duration(hours: i)),
+          ),
+        );
+      }
+      final activities = await db.activityDao.getAllActivities();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            allActivitiesStreamProvider
+                .overrideWith((ref) => Stream.value(activities)),
+            undoServiceProvider.overrideWithValue(undoService),
+          ],
+          child: const MaterialApp(
+            home: CollectionScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      final arrayTotalStars = RewardsCatalog.constellations
+          .firstWhere((c) => c.topicKey == 'Array')
+          .coordinates
+          .length;
+
+      expect(find.text('1 / $arrayTotalStars stars lit'), findsOneWidget);
+      expect(find.text('4 Solved'), findsOneWidget);
+      expect(find.text('4 / 5 to Novice'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsWidgets);
+      expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.star_outline_rounded), findsWidgets);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(Duration.zero);
+    });
   });
 }
