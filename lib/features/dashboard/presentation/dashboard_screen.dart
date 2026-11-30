@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:codeorbit/core/constants/app_strings.dart';
+import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/services/undo_service.dart';
 import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
@@ -18,7 +19,6 @@ import 'package:codeorbit/core/widgets/shimmer.dart';
 import 'package:codeorbit/core/widgets/staggered_entrance.dart';
 import 'package:codeorbit/features/activity/presentation/add_problem_chooser.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
-import 'package:codeorbit/features/dashboard/domain/streak_calculator.dart';
 import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
 import 'package:codeorbit/features/dashboard/presentation/widgets/count_up_text.dart';
 import 'package:codeorbit/features/dashboard/presentation/widgets/difficulty_breakdown_card.dart';
@@ -41,19 +41,33 @@ class DashboardScreen extends ConsumerStatefulWidget {
   ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+class _DashboardScreenState extends ConsumerState<DashboardScreen>
+    with WidgetsBindingObserver {
   late final ConfettiController _confettiController;
   bool _milestoneTriggered = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _confettiController =
         ConfettiController(duration: const Duration(seconds: 2));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(syncCoordinatorProvider).syncIfDue();
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      ref.read(syncCoordinatorProvider).syncIfDue();
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _confettiController.dispose();
     super.dispose();
   }
@@ -262,6 +276,25 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
                   final weeklyGoal = ref.watch(weeklyGoalProvider);
                   final currentFilter = ref.watch(platformFilterProvider);
+                  final accounts =
+                      ref.watch(connectedAccountsStreamProvider).valueOrNull ??
+                          const <ConnectedAccountEntry>[];
+                  ConnectedAccountEntry? leetCodeAccount;
+                  for (final a in accounts) {
+                    if (a.platform.toLowerCase() == 'leetcode') {
+                      leetCodeAccount = a;
+                      break;
+                    }
+                  }
+                  final leetCodeSyncedCount = activities.where((a) {
+                    final plat = a.platform.toLowerCase();
+                    final src = a.source.toLowerCase();
+                    return plat == 'leetcode' &&
+                        (src == 'synced' || src == 'leetcode');
+                  }).length;
+                  final platformLcTotal = leetCodeAccount?.platformTotalSolved;
+                  final showReconcileBanner = platformLcTotal != null &&
+                      platformLcTotal > leetCodeSyncedCount;
                   final displayedActivities = currentFilter == 'all'
                       ? activities
                       : activities.where((a) {
@@ -272,7 +305,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           return src == filter || plat == filter;
                         }).toList();
 
-                  return ListView(
+                  return RefreshIndicator(
+                    color: AppColors.primary,
+                    backgroundColor: AppColors.darkSurface,
+                    onRefresh: () async {
+                      await ref.read(syncCoordinatorProvider).syncAllNow();
+                    },
+                    child: ListView(
                     padding: const EdgeInsets.fromLTRB(
                       AppSpacing.pageMargin,
                       AppSpacing.md16,
@@ -320,9 +359,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       ),
                       const SizedBox(height: AppSpacing.md16),
 
-                      // Quiet Partial Import Card (WP2 Item 2)
-                      if (stats.isPartialImport) ...[
-                        _buildPartialImportCard(context, stats),
+                      // Reconciliation / Partial Import Banner (Step A2)
+                      if (showReconcileBanner) ...[
+                        _buildPartialImportCard(
+                          context,
+                          importedCount: leetCodeSyncedCount,
+                          platformTotal: platformLcTotal,
+                        ),
                         const SizedBox(height: AppSpacing.md16),
                       ],
 
@@ -524,7 +567,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         );
                       }),
                     ],
-                  );
+                  ),
+                );
                 },
               ),
             ],
@@ -853,7 +897,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
-  Widget _buildPartialImportCard(BuildContext context, StreakStats stats) {
+  Widget _buildPartialImportCard(
+    BuildContext context, {
+    required int importedCount,
+    required int platformTotal,
+  }) {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md16),
       decoration: BoxDecoration(
@@ -874,7 +922,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               const SizedBox(width: AppSpacing.sm8),
               Expanded(
                 child: Text(
-                  'Details imported for ${stats.totalSolved} of ${stats.displayTotalSolved}',
+                  'Imported $importedCount of $platformTotal. Sign in to LeetCode to import the rest.',
                   style: AppTypography.labelLarge.copyWith(
                     color: AppColors.darkTextPrimary,
                     fontWeight: FontWeight.bold,
@@ -885,7 +933,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'LeetCode public queries provide your total counts, but cap recent items at 20. Complete your history and source code from your GitHub repository.',
+            'Public LeetCode queries cap recent submissions at 20. Sign in to LeetCode to import your full solve history and solution code.',
             style: AppTypography.bodySmall.copyWith(
               color: AppColors.darkTextSecondary,
             ),
@@ -903,9 +951,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     borderRadius: AppRadii.mdBorder,
                   ),
                 ),
-                icon: const Icon(Icons.folder_zip_outlined, size: 16),
-                label: const Text('Import from GitHub'),
-                onPressed: () => context.push('/settings/github'),
+                icon: const Icon(Icons.login_rounded, size: 16),
+                label: const Text('Sign in to LeetCode'),
+                onPressed: () => context.push('/settings/accounts'),
               ),
               const SizedBox(width: AppSpacing.sm8),
               TextButton(

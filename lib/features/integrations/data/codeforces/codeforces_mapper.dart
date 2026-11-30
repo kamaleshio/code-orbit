@@ -5,8 +5,14 @@ import 'package:codeorbit/features/integrations/domain/platform_provider.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
+/// Codeforces difficulty rating thresholds (Step A2):
+/// <= 1200 -> Easy, 1201..1900 -> Medium, > 1900 -> Hard.
+const int kCodeforcesEasyMaxRating = 1200;
+const int kCodeforcesMediumMaxRating = 1900;
+
 /// Maps raw Codeforces REST API JSON responses to typed domain entities and Drift companions.
-/// Enforces Bug-proofing Requirement 2 (Accepted solutions only: verdict == 'OK').
+/// Enforces ACCEPTED ONLY (verdict == 'OK'), deduplicating by problem (`contestId + index`)
+/// keeping the first OK submission time, and marks `code_missing` (no source code via API).
 class CodeforcesMapper {
   const CodeforcesMapper._();
   static const _uuid = Uuid();
@@ -14,8 +20,8 @@ class CodeforcesMapper {
   /// Maps Codeforces numeric rating or problem index to Easy/Medium/Hard difficulty.
   static String mapRatingToDifficulty(int? rating, String? index) {
     if (rating != null) {
-      if (rating < 1400) return 'Easy';
-      if (rating < 1900) return 'Medium';
+      if (rating <= kCodeforcesEasyMaxRating) return 'Easy';
+      if (rating <= kCodeforcesMediumMaxRating) return 'Medium';
       return 'Hard';
     }
     if (index != null && index.isNotEmpty) {
@@ -82,7 +88,8 @@ class CodeforcesMapper {
   }
 
   /// Parses user.status response into accepted [PlatformSubmission] list.
-  /// Strictly filters out non-accepted solutions (verdict != 'OK').
+  /// Strictly filters out non-accepted solutions (verdict != 'OK') and
+  /// deduplicates by problem (`contestId + index`) keeping the first OK time.
   static List<PlatformSubmission> parseSubmissions(
     Map<String, dynamic> statusJson, {
     DateTime? since,
@@ -95,12 +102,11 @@ class CodeforcesMapper {
     }
 
     final results = statusJson['result'] as List<dynamic>? ?? <dynamic>[];
-    final submissions = <PlatformSubmission>[];
+    final byProblemKey = <String, PlatformSubmission>{};
 
     for (final item in results) {
       if (item is Map<String, dynamic>) {
         final verdict = item['verdict'] as String?;
-        // Bug-proofing 2: ACCEPTED ONLY
         if (verdict != 'OK') {
           continue;
         }
@@ -108,14 +114,12 @@ class CodeforcesMapper {
         final id = item['id']?.toString() ?? '';
         final creationSeconds =
             (item['creationTimeSeconds'] as num?)?.toInt() ?? 0;
-        final solvedAt = DateTime.fromMillisecondsSinceEpoch(
-          creationSeconds * 1000,
-          isUtc: true,
-        );
-
-        if (since != null && solvedAt.isBefore(since)) {
-          continue;
-        }
+        final solvedAt = creationSeconds > 0
+            ? DateTime.fromMillisecondsSinceEpoch(
+                creationSeconds * 1000,
+                isUtc: true,
+              )
+            : DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
 
         final problem =
             item['problem'] as Map<String, dynamic>? ?? <String, dynamic>{};
@@ -126,6 +130,10 @@ class CodeforcesMapper {
         final rawTags = problem['tags'] as List<dynamic>? ?? <dynamic>[];
         final tags = rawTags.map((e) => e.toString()).toList();
 
+        final problemCode = '$contestId$index';
+        final problemKey = problemCode.isNotEmpty
+            ? problemCode.toLowerCase()
+            : name.trim().toLowerCase();
         final slug =
             '$contestId$index-${name.toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '-')}';
         final difficulty = mapRatingToDifficulty(rating, index);
@@ -136,35 +144,50 @@ class CodeforcesMapper {
             ? 'https://codeforces.com/problemset/problem/$contestId/$index'
             : null;
 
-        submissions.add(
-          PlatformSubmission(
-            id: id,
-            platform: 'Codeforces',
-            problemTitle: name,
-            problemSlug: slug,
-            problemNumber: '$contestId$index',
-            difficulty: difficulty,
-            solvedAt: solvedAt,
-            language: language,
-            runtimeMs: timeMs,
-            memoryBytes: memoryBytes,
-            tags: tags,
-            problemUrl: problemUrl,
-          ),
+        final candidate = PlatformSubmission(
+          id: id,
+          platform: 'Codeforces',
+          problemTitle: name,
+          problemSlug: slug,
+          problemNumber: problemCode,
+          difficulty: difficulty,
+          solvedAt: solvedAt,
+          language: language,
+          runtimeMs: timeMs,
+          memoryBytes: memoryBytes,
+          tags: tags,
+          problemUrl: problemUrl,
         );
+
+        final existing = byProblemKey[problemKey];
+        if (existing == null ||
+            (solvedAt.millisecondsSinceEpoch > 0 &&
+                (existing.solvedAt.millisecondsSinceEpoch <= 0 ||
+                    solvedAt.isBefore(existing.solvedAt)))) {
+          byProblemKey[problemKey] = candidate;
+        }
       }
     }
+
+    final submissions = byProblemKey.values.where((sub) {
+      if (since != null &&
+          sub.solvedAt.millisecondsSinceEpoch > 0 &&
+          sub.solvedAt.isBefore(since)) {
+        return false;
+      }
+      return true;
+    }).toList();
 
     return submissions;
   }
 
   /// Converts a [PlatformSubmission] into an [ActivitiesCompanion] for Drift storage.
   static ActivitiesCompanion toActivityCompanion(PlatformSubmission sub) {
-    final completionDate = DateTime(
-      sub.solvedAt.toLocal().year,
-      sub.solvedAt.toLocal().month,
-      sub.solvedAt.toLocal().day,
-    );
+    final hasDate = sub.solvedAt.millisecondsSinceEpoch > 86400000;
+    final solvedLocal = sub.solvedAt.toLocal();
+    final completionDate = hasDate
+        ? DateTime(solvedLocal.year, solvedLocal.month, solvedLocal.day)
+        : DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
 
     final primaryTopic = sub.tags.isNotEmpty ? sub.tags.first : 'General';
 
@@ -176,17 +199,17 @@ class CodeforcesMapper {
       difficulty: sub.difficulty,
       completionDate: completionDate,
       problemUrl: Value(sub.problemUrl),
-      source: const Value('codeforces'),
+      source: const Value('synced'),
       externalId: Value(sub.id),
       problemNumber: Value(sub.problemNumber),
       slug: Value(sub.problemSlug),
-      solvedAt: Value(sub.solvedAt),
+      solvedAt: hasDate ? Value(solvedLocal) : const Value(null),
+      firstAcceptedAt: hasDate ? Value(solvedLocal) : const Value(null),
       language: Value(sub.language),
       runtimeMs: Value(sub.runtimeMs),
       memoryBytes: Value(sub.memoryBytes),
       tags: Value(sub.tags.isNotEmpty ? jsonEncode(sub.tags) : null),
-      githubSyncState:
-          const Value('no_code'), // Codeforces API does not serve source code
+      githubSyncState: const Value('code_missing'),
     );
   }
 }

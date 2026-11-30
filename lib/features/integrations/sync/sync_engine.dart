@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:codeorbit/core/database/app_database.dart';
+import 'package:codeorbit/core/services/undo_service.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
 import 'package:codeorbit/features/integrations/data/codeforces/codeforces_client.dart';
 import 'package:codeorbit/features/integrations/data/codeforces/codeforces_mapper.dart';
@@ -41,18 +42,23 @@ class SyncEngine {
     PlatformProvider? leetCodeAuthClient,
     PlatformProvider? codeforcesClient,
     SecureStore? secureStore,
+    UndoService? undoService,
   })  : _db = db,
         _leetCodeClient = leetCodeClient ?? LeetCodePublicClient(),
         _leetCodeAuthClient = leetCodeAuthClient ?? LeetCodeAuthClient(),
         _codeforcesClient = codeforcesClient ?? CodeforcesClient(),
-        _secureStore = secureStore ?? SecureStore();
+        _secureStore = secureStore ?? SecureStore(),
+        _undoService = undoService ?? UndoService(db);
 
   final AppDatabase _db;
   final PlatformProvider _leetCodeClient;
   final PlatformProvider _leetCodeAuthClient;
   final PlatformProvider _codeforcesClient;
   final SecureStore _secureStore;
+  final UndoService _undoService;
   static const _uuid = Uuid();
+  final Map<String, Future<({bool success, int importedCount, String? error})>>
+      _inFlightSyncs = {};
 
   PlatformProvider _getProvider(String platform, {String mode = 'public'}) {
     switch (platform.toLowerCase()) {
@@ -114,13 +120,24 @@ class SyncEngine {
         userStats = await provider.fetchUserStats(username, operationId: opId);
       } catch (_) {}
 
+      final normalizedPlatform = platform.toLowerCase();
+      final existingAccount =
+          await _db.connectedAccountDao.getAccountByPlatform(normalizedPlatform);
+      final usernameChanged = existingAccount != null &&
+          existingAccount.username.trim().toLowerCase() !=
+              username.trim().toLowerCase();
+
       await _db.connectedAccountDao.upsertAccount(
         ConnectedAccountsCompanion.insert(
-          id: platform.toLowerCase(),
-          platform: platform.toLowerCase(),
+          id: normalizedPlatform,
+          platform: normalizedPlatform,
           username: username,
           mode: Value(mode),
           status: const Value('syncing'),
+          lastSyncAt:
+              usernameChanged ? const Value(null) : const Value.absent(),
+          lastSyncedSubmissionId:
+              usernameChanged ? const Value(null) : const Value.absent(),
           platformTotalSolved: Value(userStats?.totalSolved),
           platformEasyCount: Value(userStats?.easySolved),
           platformMediumCount: Value(userStats?.mediumSolved),
@@ -134,6 +151,7 @@ class SyncEngine {
         platform: platform,
         onProgress: onProgress,
         operationId: opId,
+        reconcileUnmatched: usernameChanged,
       );
 
       sw.stop();
@@ -171,10 +189,35 @@ class SyncEngine {
   }
 
   /// Synchronizes accepted submissions incrementally for a connected platform.
+  /// Guarded single-flight per platform so concurrent callers join cleanly.
   Future<({bool success, int importedCount, String? error})> syncAccount({
     required String platform,
     void Function(SyncProgress progress)? onProgress,
     String? operationId,
+    bool reconcileUnmatched = false,
+  }) {
+    final normalizedPlatform = platform.toLowerCase();
+    final existing = _inFlightSyncs[normalizedPlatform];
+    if (existing != null) return existing;
+
+    final future = _syncAccountInternal(
+      platform: platform,
+      onProgress: onProgress,
+      operationId: operationId,
+      reconcileUnmatched: reconcileUnmatched,
+    ).whenComplete(() {
+      _inFlightSyncs.remove(normalizedPlatform);
+    });
+    _inFlightSyncs[normalizedPlatform] = future;
+    return future;
+  }
+
+  Future<({bool success, int importedCount, String? error})>
+      _syncAccountInternal({
+    required String platform,
+    void Function(SyncProgress progress)? onProgress,
+    String? operationId,
+    bool reconcileUnmatched = false,
   }) async {
     final opId = operationId ?? _uuid.v4();
     final normalizedPlatform = platform.toLowerCase();
@@ -211,11 +254,13 @@ class SyncEngine {
         }
       }
 
-      // Incremental sync using stored checkpoint timestamp and submission ID.
+      // Authenticated LeetCode full reconciliation fetches without since cutoff so full solved set is seen.
+      final useFullLeetCodeFetch = normalizedPlatform == 'leetcode' &&
+          (account.mode == 'authenticated' || reconcileUnmatched);
       final remoteSubs = await provider.fetchRecentAcceptedSubmissions(
         account.username,
-        limit: 100,
-        since: account.lastSyncAt,
+        limit: useFullLeetCodeFetch ? 2000 : 100,
+        since: useFullLeetCodeFetch ? null : account.lastSyncAt,
         operationId: opId,
       );
 
@@ -297,19 +342,33 @@ class SyncEngine {
           case DeduplicationAction.mergeWithManual:
           case DeduplicationAction.updateSynced:
             final matched = evaluation.matchedEntry!;
-            final existingFirst =
-                matched.firstAcceptedAt ?? matched.completionDate;
-            final existingLatest = matched.solvedAt ?? matched.completionDate;
+            final incomingHasDate = sub.solvedAt.millisecondsSinceEpoch > 86400000;
+            final existingHasDate =
+                matched.completionDate.millisecondsSinceEpoch > 86400000 ||
+                    (matched.solvedAt != null &&
+                        matched.solvedAt!.millisecondsSinceEpoch > 86400000);
+            final existingFirst = matched.firstAcceptedAt ??
+                (existingHasDate ? matched.completionDate : null);
+            final existingLatest = matched.solvedAt ??
+                (existingHasDate ? matched.completionDate : null);
             final incomingLocal = sub.solvedAt.toLocal();
 
-            final firstAccepted =
-                incomingLocal.isBefore(existingFirst.toLocal())
-                    ? incomingLocal
-                    : existingFirst.toLocal();
-            final latestAccepted =
-                incomingLocal.isAfter(existingLatest.toLocal())
-                    ? incomingLocal
-                    : existingLatest.toLocal();
+            final DateTime? firstAccepted;
+            final DateTime? latestAccepted;
+            if (incomingHasDate && existingFirst != null && existingLatest != null) {
+              firstAccepted = incomingLocal.isBefore(existingFirst.toLocal())
+                  ? incomingLocal
+                  : existingFirst.toLocal();
+              latestAccepted = incomingLocal.isAfter(existingLatest.toLocal())
+                  ? incomingLocal
+                  : existingLatest.toLocal();
+            } else if (incomingHasDate) {
+              firstAccepted = incomingLocal;
+              latestAccepted = incomingLocal;
+            } else {
+              firstAccepted = existingFirst?.toLocal();
+              latestAccepted = existingLatest?.toLocal();
+            }
 
             final detail = (matched.difficulty == 'Unknown' ||
                     matched.tags == null ||
@@ -317,6 +376,8 @@ class SyncEngine {
                 ? await loadDetail()
                 : null;
 
+            final hasNewCode = sub.solutionCode != null &&
+                sub.solutionCode!.trim().isNotEmpty;
             await _db.activityDao.updateActivity(
               ActivitiesCompanion(
                 id: Value(matched.id),
@@ -336,8 +397,16 @@ class SyncEngine {
                             matched.difficulty == 'Unknown'
                         ? Value(sub.difficulty)
                         : const Value.absent()),
-                firstAcceptedAt: Value(firstAccepted),
-                solvedAt: Value(latestAccepted),
+                firstAcceptedAt: firstAccepted != null
+                    ? Value(firstAccepted)
+                    : const Value.absent(),
+                solvedAt: latestAccepted != null
+                    ? Value(latestAccepted)
+                    : const Value.absent(),
+                completionDate: firstAccepted != null && !existingHasDate
+                    ? Value(DateTime(firstAccepted.year, firstAccepted.month,
+                        firstAccepted.day))
+                    : const Value.absent(),
                 language: sub.language != null
                     ? Value(sub.language)
                     : const Value.absent(),
@@ -347,7 +416,10 @@ class SyncEngine {
                 memoryBytes: sub.memoryBytes != null
                     ? Value(sub.memoryBytes)
                     : const Value.absent(),
-                githubSyncState: sub.solutionCode != null
+                solutionCode: hasNewCode
+                    ? Value(sub.solutionCode)
+                    : const Value.absent(),
+                githubSyncState: hasNewCode && matched.githubSyncState != 'synced'
                     ? const Value('pending')
                     : const Value.absent(),
               ),
@@ -393,6 +465,43 @@ class SyncEngine {
         }
       }
 
+      // Soft-delete unmatched synced LeetCode rows into tombstones when full history
+      // was fetched, user switched username, or LeetCode reports 0 solved.
+      final isCompleteLeetCodeSync = normalizedPlatform == 'leetcode' &&
+          (reconcileUnmatched ||
+              (userStats != null && userStats.totalSolved == 0) ||
+              (provider is LeetCodeAuthClient &&
+                  provider.lastFetchWasCompleteHistory));
+      if (isCompleteLeetCodeSync) {
+        final fetchedSlugs = remoteSubs
+            .map(
+              (s) => ActivityDeduplicator.normalizeSlug(
+                s.problemSlug.isNotEmpty ? s.problemSlug : s.problemTitle,
+              ),
+            )
+            .where((s) => s.isNotEmpty)
+            .toSet();
+
+        for (final row in List<ActivityEntry>.from(workingActivities)) {
+          final isLeetCodeSynced = row.platform.toLowerCase() == 'leetcode' &&
+              (row.source.toLowerCase() == 'synced' ||
+                  row.source.toLowerCase() == 'leetcode');
+          if (!isLeetCodeSynced) continue; // Manual solves stay untouched
+          final rowSlug = ActivityDeduplicator.normalizeSlug(
+            (row.slug != null && row.slug!.trim().isNotEmpty)
+                ? row.slug!
+                : row.title,
+          );
+          if (!fetchedSlugs.contains(rowSlug)) {
+            await _undoService.softDeleteActivity(
+              row,
+              reason: 'Not found on your LeetCode account',
+            );
+            workingActivities.removeWhere((a) => a.id == row.id);
+          }
+        }
+      }
+
       final privateNotice = (normalizedPlatform == 'leetcode' &&
               account.mode == 'public' &&
               userStats != null &&
@@ -401,6 +510,14 @@ class SyncEngine {
               account.importedCount == 0)
           ? 'This LeetCode profile may be private or has no recent public accepted solves.'
           : null;
+
+      final actualPlatformSyncedCount = workingActivities.where((a) {
+        final matchesPlatform =
+            a.platform.toLowerCase() == normalizedPlatform;
+        final isSynced = a.source.toLowerCase() == 'synced' ||
+            a.source.toLowerCase() == normalizedPlatform;
+        return matchesPlatform && isSynced;
+      }).length;
 
       await (_db.update(_db.connectedAccounts)
             ..where((t) => t.platform.equals(normalizedPlatform)))
@@ -412,7 +529,7 @@ class SyncEngine {
               ? Value(newestSubmissionId)
               : const Value.absent(),
           lastSyncAddedCount: Value(importedDelta),
-          importedCount: Value(account.importedCount + importedDelta),
+          importedCount: Value(actualPlatformSyncedCount),
           lastErrorCode:
               Value(privateNotice != null ? 'PRIVATE_PROFILE' : null),
           lastErrorMessage: Value(privateNotice),

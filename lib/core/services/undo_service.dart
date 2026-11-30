@@ -24,6 +24,7 @@ class DeletedEntity {
     this.platform,
     this.externalId,
     this.slug,
+    this.reason,
   });
 
   factory DeletedEntity.fromRow(Map<String, dynamic> row) {
@@ -37,6 +38,7 @@ class DeletedEntity {
       platform: row['platform'] as String?,
       externalId: row['external_id'] as String?,
       slug: row['slug'] as String?,
+      reason: row['reason'] as String?,
     );
   }
 
@@ -49,6 +51,7 @@ class DeletedEntity {
   final String? platform;
   final String? externalId;
   final String? slug;
+  final String? reason;
 
   DateTime get expiresAt => deletedAt.add(const Duration(days: 30));
 
@@ -71,6 +74,7 @@ class DeletedEntity {
       'platform': platform,
       'external_id': externalId,
       'slug': slug,
+      'reason': reason,
     };
   }
 }
@@ -100,9 +104,19 @@ class UndoService {
           platform TEXT,
           external_id TEXT,
           slug TEXT,
+          reason TEXT,
           is_permanent INTEGER NOT NULL DEFAULT 0
         );
       ''');
+      final info = await _db.customSelect('PRAGMA table_info(tombstones);').get();
+      final hasReason = info.any(
+        (r) => (r.data['name'] as String?)?.toLowerCase() == 'reason',
+      );
+      if (!hasReason) {
+        await _db.customStatement(
+          'ALTER TABLE tombstones ADD COLUMN reason TEXT;',
+        );
+      }
       await _db.customStatement('''
         CREATE INDEX IF NOT EXISTS idx_tombstones_lookup 
         ON tombstones(platform, external_id, slug);
@@ -149,7 +163,10 @@ class UndoService {
 
   /// Soft deletes an ActivityEntry: saves full payload to tombstones,
   /// deletes from active activities table, and returns the DeletedEntity.
-  Future<DeletedEntity> softDeleteActivity(ActivityEntry activity) async {
+  Future<DeletedEntity> softDeleteActivity(
+    ActivityEntry activity, {
+    String? reason,
+  }) async {
     await _initTable();
     final tombstoneId = _uuid.v4();
 
@@ -169,6 +186,7 @@ class UndoService {
       'problemNumber': activity.problemNumber,
       'slug': activity.slug,
       'solvedAt': activity.solvedAt?.millisecondsSinceEpoch,
+      'firstAcceptedAt': activity.firstAcceptedAt?.millisecondsSinceEpoch,
       'language': activity.language,
       'runtimeMs': activity.runtimeMs,
       'runtimePercentile': activity.runtimePercentile,
@@ -190,12 +208,13 @@ class UndoService {
       platform: activity.platform.toLowerCase(),
       externalId: activity.externalId,
       slug: activity.slug,
+      reason: reason,
     );
 
     await _db.customStatement(
       '''
-      INSERT OR REPLACE INTO tombstones (id, entity_type, entity_id, title, payload, deleted_at, platform, external_id, slug, is_permanent)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0);
+      INSERT OR REPLACE INTO tombstones (id, entity_type, entity_id, title, payload, deleted_at, platform, external_id, slug, reason, is_permanent)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0);
       ''',
       [
         entity.id,
@@ -207,6 +226,7 @@ class UndoService {
         entity.platform,
         entity.externalId,
         entity.slug,
+        entity.reason,
       ],
     );
 

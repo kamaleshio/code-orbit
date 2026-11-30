@@ -1,4 +1,6 @@
 import 'package:codeorbit/core/database/app_database.dart';
+import 'package:codeorbit/core/services/undo_service.dart';
+import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
 import 'package:codeorbit/features/integrations/domain/platform_provider.dart';
 import 'package:codeorbit/features/integrations/sync/sync_engine.dart';
@@ -427,6 +429,139 @@ void main() {
 
       expect(result.success, isFalse);
       expect(result.error, contains('Cannot reach LeetCode'));
+    });
+
+    test(
+        'Step A2(h): stores solvedAt=null when unknown, counts in totals, excludes from streak/trends',
+        () async {
+      final unknownDateSub = PlatformSubmission(
+        id: 'lc-unknown-date',
+        platform: 'leetcode',
+        problemTitle: 'Merge Intervals',
+        problemSlug: 'merge-intervals',
+        difficulty: 'Medium',
+        solvedAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      );
+      final datedSub = PlatformSubmission(
+        id: 'lc-dated',
+        platform: 'leetcode',
+        problemTitle: 'Two Sum',
+        problemSlug: 'two-sum',
+        difficulty: 'Easy',
+        solvedAt: DateTime.now(),
+      );
+
+      final engine = SyncEngine(
+        db: db,
+        leetCodeClient: FakePlatformProvider(
+          platformId: 'leetcode',
+          submissions: [unknownDateSub, datedSub],
+        ),
+        secureStore: fakeSecureStore,
+      );
+
+      final res = await engine.connectAndInitialImport(
+        platform: 'leetcode',
+        username: 'Kamalesh57',
+      );
+      expect(res.success, isTrue);
+      expect(res.importedCount, 2);
+
+      final rows = await db.activityDao.getAllActivities();
+      expect(rows.length, 2);
+      final unknownRow = rows.firstWhere((r) => r.slug == 'merge-intervals');
+      expect(unknownRow.solvedAt, isNull);
+
+      final stats = computeStatsFromActivities(rows, now: DateTime.now());
+      expect(stats.totalSolved, 2);
+      expect(stats.easyCount, 1);
+      expect(stats.mediumCount, 1);
+      expect(stats.datesWithSolves.length, 1);
+      expect(stats.currentStreak, 1);
+    });
+
+    test(
+        'Step A2(h): soft-deletes unmatched synced LeetCode rows to tombstones with reason while keeping manual solves',
+        () async {
+      final now = DateTime(2026, 11, 20, 10);
+      await db.activityDao.insertActivity(
+        ActivitiesCompanion.insert(
+          id: 'manual-keep',
+          title: 'Manual Custom Problem',
+          platform: 'LeetCode',
+          topic: 'DP',
+          difficulty: 'Hard',
+          completionDate: now,
+          source: const Value('manual'),
+          slug: const Value('manual-custom'),
+        ),
+      );
+
+      final engineOld = SyncEngine(
+        db: db,
+        leetCodeClient: FakePlatformProvider(
+          platformId: 'leetcode',
+          submissions: [
+            PlatformSubmission(
+              id: 'old-1',
+              platform: 'leetcode',
+              problemTitle: 'Old Problem',
+              problemSlug: 'old-problem',
+              difficulty: 'Easy',
+              solvedAt: now,
+            ),
+          ],
+        ),
+        secureStore: fakeSecureStore,
+      );
+
+      await engineOld.connectAndInitialImport(
+        platform: 'leetcode',
+        username: 'old_user',
+      );
+      expect((await db.activityDao.getAllActivities()).length, 2);
+
+      final engineNew = SyncEngine(
+        db: db,
+        leetCodeClient: FakePlatformProvider(
+          platformId: 'leetcode',
+          submissions: [
+            PlatformSubmission(
+              id: 'new-1',
+              platform: 'leetcode',
+              problemTitle: 'Two Sum',
+              problemSlug: 'two-sum',
+              difficulty: 'Easy',
+              solvedAt: now,
+            ),
+          ],
+        ),
+        secureStore: fakeSecureStore,
+      );
+
+      // Switching username triggers full unmatched reconciliation.
+      await engineNew.connectAndInitialImport(
+        platform: 'leetcode',
+        username: 'Kamalesh57',
+      );
+
+      final remaining = await db.activityDao.getAllActivities();
+      expect(remaining.any((a) => a.id == 'manual-keep'), isTrue,
+          reason: 'Manual solves must stay untouched');
+      expect(remaining.any((a) => a.slug == 'two-sum'), isTrue);
+      expect(remaining.any((a) => a.slug == 'old-problem'), isFalse);
+
+      final undoService = UndoService(db);
+      final deleted = await undoService.getRecentlyDeleted();
+      expect(deleted.length, 1);
+      expect(deleted.first.slug, 'old-problem');
+      expect(deleted.first.reason, 'Not found on your LeetCode account');
+
+      // Restore puts the activity back cleanly.
+      final restored = await undoService.restore(deleted.first.id);
+      expect(restored, isTrue);
+      final afterRestore = await db.activityDao.getAllActivities();
+      expect(afterRestore.any((a) => a.slug == 'old-problem'), isTrue);
     });
   });
 }

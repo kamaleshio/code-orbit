@@ -23,13 +23,22 @@ StreakStats computeStatsFromActivities(
     return StreakStats.empty;
   }
 
-  final completionDates = list.map((a) => a.completionDate).toList();
+  final knownDates = <DateTime>[];
+  for (final a in list) {
+    final dt = StreakCalculator.effectiveSolveDate(
+      solvedAt: a.solvedAt,
+      completionDate: a.completionDate,
+    );
+    if (dt != null) {
+      knownDates.add(dt);
+    }
+  }
   final streakRes =
-      StreakCalculator.calculateStreak(dates: completionDates, now: now);
+      StreakCalculator.calculateStreak(dates: knownDates, now: now);
   final thisWeekCount =
-      StreakCalculator.countSolvedThisWeek(dates: completionDates, now: now);
+      StreakCalculator.countSolvedThisWeek(dates: knownDates, now: now);
   final weekDays =
-      StreakCalculator.computeWeekDaySolves(dates: completionDates, now: now);
+      StreakCalculator.computeWeekDaySolves(dates: knownDates, now: now);
 
   var totalMinutes = 0;
   var easyCount = 0;
@@ -41,7 +50,13 @@ StreakStats computeStatsFromActivities(
 
   for (final a in list) {
     totalMinutes += a.timeSpentMinutes ?? 0;
-    datesSet.add(StreakCalculator.toIsoDate(a.completionDate));
+    final knownDt = StreakCalculator.effectiveSolveDate(
+      solvedAt: a.solvedAt,
+      completionDate: a.completionDate,
+    );
+    if (knownDt != null) {
+      datesSet.add(StreakCalculator.toIsoDate(knownDt));
+    }
     platformCounts[a.platform] = (platformCounts[a.platform] ?? 0) + 1;
     topicCounts[a.topic] = (topicCounts[a.topic] ?? 0) + 1;
 

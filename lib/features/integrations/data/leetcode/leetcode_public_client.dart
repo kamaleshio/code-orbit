@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:codeorbit/core/services/circuit_breaker.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
@@ -6,6 +7,7 @@ import 'package:codeorbit/features/integrations/data/leetcode/leetcode_mapper.da
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_queries.dart';
 import 'package:codeorbit/features/integrations/domain/platform_provider.dart';
 import 'package:dio/dio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 /// Client for LeetCode's public GraphQL endpoint.
@@ -239,6 +241,87 @@ class LeetCodePublicClient implements PlatformProvider {
     final slug = exact['titleSlug'] as String?;
     if (slug == null || slug.isEmpty) return null;
     return fetchProblemDetail(slug, operationId: operationId);
+  }
+
+  static const _prefAllQuestionsTotals = 'lc_all_questions_totals_v1';
+  static const Duration _totalsCacheTtl = Duration(hours: 24);
+
+  /// Fetches live total question counts across Easy / Medium / Hard from
+  /// LeetCode (`allQuestionsCount`), cached for 24 hours in [SharedPreferences].
+  Future<LeetCodeQuestionTotals?> fetchAllQuestionsCount({
+    bool forceRefresh = false,
+    String? operationId,
+  }) async {
+    SharedPreferences? prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+      if (!forceRefresh) {
+        final cached = prefs.getString(_prefAllQuestionsTotals);
+        if (cached != null && cached.isNotEmpty) {
+          final parsed = LeetCodeQuestionTotals.fromJson(
+            jsonDecode(cached) as Map<String, dynamic>,
+          );
+          if (parsed != null &&
+              parsed.fetchedAt != null &&
+              DateTime.now().difference(parsed.fetchedAt!) < _totalsCacheTtl) {
+            return parsed;
+          }
+        }
+      }
+    } catch (_) {}
+
+    try {
+      final data = await _postGraphQL(
+        LeetCodeQueries.getAllQuestionsCount,
+        const <String, dynamic>{},
+        operationId: operationId,
+      );
+      final totals = LeetCodeMapper.parseAllQuestionsCount(data);
+      if (totals != null && prefs != null) {
+        await prefs.setString(
+          _prefAllQuestionsTotals,
+          jsonEncode(totals.toJson()),
+        );
+      }
+      return totals;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Fetches live user question progress (attempting & beats %) via
+  /// `userProfileUserQuestionProgressV2`. Returns `null` if unavailable.
+  Future<LeetCodeUserProgress?> fetchUserQuestionProgress(
+    String username, {
+    String? operationId,
+  }) async {
+    try {
+      final data = await _postGraphQL(
+        LeetCodeQueries.getUserQuestionProgress,
+        <String, dynamic>{'userSlug': username},
+        operationId: operationId,
+      );
+      return LeetCodeMapper.parseUserQuestionProgress(data);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Fetches the user's LeetCode avatar URL from their public profile.
+  Future<String?> fetchUserAvatarUrl(
+    String username, {
+    String? operationId,
+  }) async {
+    try {
+      final data = await _postGraphQL(
+        LeetCodeQueries.getUserProfile,
+        <String, dynamic>{'username': username},
+        operationId: operationId,
+      );
+      return LeetCodeMapper.parseUserAvatarUrl(data);
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Extracts a LeetCode `titleSlug` from a full problem URL or slug-like text.

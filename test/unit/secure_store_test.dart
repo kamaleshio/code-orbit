@@ -34,11 +34,30 @@ void main() {
     });
 
     test('deletes GitHub token cleanly', () async {
-      when(() => mockStorage.delete(key: 'auth_github_token'))
+      when(() => mockStorage.delete(key: any(named: 'key')))
           .thenAnswer((_) async {});
 
       await secureStore.deleteGitHubToken();
       verify(() => mockStorage.delete(key: 'auth_github_token')).called(1);
+      verify(() => mockStorage.delete(key: 'auth_github_scope')).called(1);
+    });
+
+    test('saves and retrieves GitHub OAuth scope', () async {
+      when(() => mockStorage.write(
+            key: 'auth_github_scope',
+            value: 'repo',
+          )).thenAnswer((_) async {});
+      when(() => mockStorage.read(key: 'auth_github_scope'))
+          .thenAnswer((_) async => 'repo');
+
+      await secureStore.saveGitHubScope('repo');
+      final scope = await secureStore.getGitHubScope();
+
+      expect(scope, 'repo');
+      verify(() => mockStorage.write(
+            key: 'auth_github_scope',
+            value: 'repo',
+          )).called(1);
     });
 
     test('saves and retrieves LeetCode session and csrf', () async {

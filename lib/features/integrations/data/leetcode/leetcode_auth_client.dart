@@ -312,6 +312,8 @@ class LeetCodeAuthClient implements PlatformProvider {
     );
   }
 
+  bool lastFetchWasCompleteHistory = false;
+
   @override
   Future<List<PlatformSubmission>> fetchRecentAcceptedSubmissions(
     String username, {
@@ -322,17 +324,57 @@ class LeetCodeAuthClient implements PlatformProvider {
     // If authenticated session is valid, fetch via submissionList and enrich with code
     final isAuthed = await checkSession(operationId: operationId);
     if (isAuthed) {
-      final subs = await fetchAllAcceptedSubmissions(
-        maxPages: (limit / 20).ceil().clamp(1, 5),
-        pageSize: 20,
-        since: since,
-        operationId: operationId,
-      );
+      final maxPages = limit >= 100 ? 100 : (limit / 20).ceil().clamp(1, 10);
+      final allAccepted = <PlatformSubmission>[];
+      var offset = 0;
+      var hasNext = true;
+      var page = 0;
 
-      // Take requested limit
-      final sliced = subs.take(limit).toList();
+      while (hasNext && page < maxPages) {
+        final data = await _postGraphQL(
+          LeetCodeQueries.getSubmissionList,
+          <String, dynamic>{
+            'offset': offset,
+            'limit': 20,
+          },
+          operationId: operationId,
+        );
+        final result = LeetCodeMapper.parseAuthSubmissions(data, since: since);
+        allAccepted.addAll(result.submissions);
+        hasNext = result.hasNext;
+        offset += 20;
+        page++;
+        if (result.submissions.isEmpty && !result.hasNext) {
+          break;
+        }
+      }
 
-      // Enrich top recent submissions with source code
+      // True only when pagination exhausted all pages without hitting cap or incremental cutoff.
+      lastFetchWasCompleteHistory = !hasNext && since == null;
+
+      // Deduplicate by titleSlug preserving earliest & latest timestamps, enriching only the latest accepted solve per problem.
+      final bySlug = <String, PlatformSubmission>{};
+      final earliestBySlug = <String, DateTime>{};
+      for (final sub in allAccepted) {
+        final slug = sub.problemSlug.trim().toLowerCase();
+        if (slug.isEmpty) continue;
+        final prevEarliest = earliestBySlug[slug];
+        if (prevEarliest == null ||
+            (sub.solvedAt.millisecondsSinceEpoch > 86400000 &&
+                sub.solvedAt.isBefore(prevEarliest))) {
+          earliestBySlug[slug] = sub.solvedAt;
+        }
+        final existing = bySlug[slug];
+        if (existing == null || sub.solvedAt.isAfter(existing.solvedAt)) {
+          bySlug[slug] = sub;
+        }
+      }
+
+      final sliced = limit >= 100
+          ? bySlug.values.toList()
+          : bySlug.values.take(limit).toList();
+
+      // Enrich unique accepted submissions with source code & percentiles.
       final enriched = <PlatformSubmission>[];
       for (final sub in sliced) {
         final subIdInt = int.tryParse(sub.id);
@@ -363,6 +405,7 @@ class LeetCodeAuthClient implements PlatformProvider {
       return enriched;
     }
 
+    lastFetchWasCompleteHistory = false;
     // Fallback to public client if session is not active
     return _publicClient.fetchRecentAcceptedSubmissions(
       username,

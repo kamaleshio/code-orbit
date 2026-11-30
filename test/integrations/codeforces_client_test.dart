@@ -103,14 +103,64 @@ void main() {
 
     test('maps Codeforces ratings to difficulties correctly', () {
       expect(CodeforcesMapper.mapRatingToDifficulty(800, 'A'), 'Easy');
-      expect(CodeforcesMapper.mapRatingToDifficulty(1300, 'B'), 'Easy');
+      expect(CodeforcesMapper.mapRatingToDifficulty(1200, 'B'), 'Easy');
+      expect(CodeforcesMapper.mapRatingToDifficulty(1300, 'B'), 'Medium');
       expect(CodeforcesMapper.mapRatingToDifficulty(1400, 'C'), 'Medium');
-      expect(CodeforcesMapper.mapRatingToDifficulty(1800, 'D'), 'Medium');
-      expect(CodeforcesMapper.mapRatingToDifficulty(1900, 'E'), 'Hard');
+      expect(CodeforcesMapper.mapRatingToDifficulty(1900, 'D'), 'Medium');
+      expect(CodeforcesMapper.mapRatingToDifficulty(2000, 'E'), 'Hard');
       expect(CodeforcesMapper.mapRatingToDifficulty(2400, 'F'), 'Hard');
       expect(CodeforcesMapper.mapRatingToDifficulty(null, 'A'), 'Easy');
       expect(CodeforcesMapper.mapRatingToDifficulty(null, 'C'), 'Medium');
       expect(CodeforcesMapper.mapRatingToDifficulty(null, 'E'), 'Hard');
+    });
+
+    test('deduplicates multiple OK submissions by contestId+index keeping first OK time',
+        () {
+      final dupJson = <String, dynamic>{
+        'status': 'OK',
+        'result': <dynamic>[
+          <String, dynamic>{
+            'id': 202,
+            'verdict': 'OK',
+            'creationTimeSeconds': 1700002000,
+            'problem': <String, dynamic>{
+              'contestId': 1900,
+              'index': 'A',
+              'name': 'Cover in Water',
+              'rating': 800,
+            },
+          },
+          <String, dynamic>{
+            'id': 201,
+            'verdict': 'OK',
+            'creationTimeSeconds': 1700001000,
+            'problem': <String, dynamic>{
+              'contestId': 1900,
+              'index': 'A',
+              'name': 'Cover in Water',
+              'rating': 800,
+            },
+          },
+          <String, dynamic>{
+            'id': 200,
+            'verdict': 'WRONG_ANSWER',
+            'creationTimeSeconds': 1700000500,
+            'problem': <String, dynamic>{
+              'contestId': 1900,
+              'index': 'A',
+              'name': 'Cover in Water',
+              'rating': 800,
+            },
+          },
+        ],
+      };
+      final parsed = CodeforcesMapper.parseSubmissions(dupJson);
+      expect(parsed.length, 1);
+      expect(parsed.first.id, '201');
+      expect(
+        parsed.first.solvedAt.millisecondsSinceEpoch,
+        1700001000 * 1000,
+      );
     });
 
     test('maps Codeforces submission to ActivitiesCompanion for storage', () {
@@ -122,8 +172,8 @@ void main() {
 
       final companion = CodeforcesMapper.toActivityCompanion(subs.first);
       expect(companion.platform.value, 'Codeforces');
-      expect(companion.source.value, 'codeforces');
-      expect(companion.githubSyncState.value, 'no_code');
+      expect(companion.source.value, 'synced');
+      expect(companion.githubSyncState.value, 'code_missing');
     });
 
     test('circuit breaker trips after consecutive failures', () async {

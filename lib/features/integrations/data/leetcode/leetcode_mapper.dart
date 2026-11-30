@@ -6,10 +6,169 @@ import 'package:codeorbit/features/integrations/domain/platform_provider.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
+/// Live LeetCode total question counts by difficulty (`allQuestionsCount`).
+class LeetCodeQuestionTotals {
+  const LeetCodeQuestionTotals({
+    required this.total,
+    required this.easy,
+    required this.medium,
+    required this.hard,
+    this.fetchedAt,
+  });
+
+  final int total;
+  final int easy;
+  final int medium;
+  final int hard;
+  final DateTime? fetchedAt;
+
+  Map<String, dynamic> toJson() => {
+        'total': total,
+        'easy': easy,
+        'medium': medium,
+        'hard': hard,
+        if (fetchedAt != null) 'fetchedAtMs': fetchedAt!.millisecondsSinceEpoch,
+      };
+
+  static LeetCodeQuestionTotals? fromJson(Map<String, dynamic> json) {
+    final total = (json['total'] as num?)?.toInt();
+    final easy = (json['easy'] as num?)?.toInt();
+    final medium = (json['medium'] as num?)?.toInt();
+    final hard = (json['hard'] as num?)?.toInt();
+    if (total == null || easy == null || medium == null || hard == null) {
+      return null;
+    }
+    final ms = (json['fetchedAtMs'] as num?)?.toInt();
+    return LeetCodeQuestionTotals(
+      total: total,
+      easy: easy,
+      medium: medium,
+      hard: hard,
+      fetchedAt: ms != null ? DateTime.fromMillisecondsSinceEpoch(ms) : null,
+    );
+  }
+}
+
+/// Live LeetCode progress metrics (`userProfileUserQuestionProgressV2`).
+class LeetCodeUserProgress {
+  const LeetCodeUserProgress({
+    required this.acceptedEasy,
+    required this.acceptedMedium,
+    required this.acceptedHard,
+    required this.attemptingTotal,
+    this.easyBeatsPercent,
+    this.mediumBeatsPercent,
+    this.hardBeatsPercent,
+    this.totalBeatsPercent,
+  });
+
+  final int acceptedEasy;
+  final int acceptedMedium;
+  final int acceptedHard;
+  final int attemptingTotal;
+  final double? easyBeatsPercent;
+  final double? mediumBeatsPercent;
+  final double? hardBeatsPercent;
+  final double? totalBeatsPercent;
+}
+
 /// Maps raw LeetCode GraphQL JSON responses to typed domain entities and Drift companions.
 class LeetCodeMapper {
   const LeetCodeMapper._();
   static const _uuid = Uuid();
+
+  static LeetCodeQuestionTotals? parseAllQuestionsCount(
+    Map<String, dynamic> json,
+  ) {
+    final list = json['allQuestionsCount'] as List<dynamic>?;
+    if (list == null || list.isEmpty) return null;
+    var total = 0;
+    var easy = 0;
+    var medium = 0;
+    var hard = 0;
+    for (final item in list) {
+      if (item is Map<String, dynamic>) {
+        final diff = (item['difficulty'] as String? ?? '').toLowerCase();
+        final count = (item['count'] as num?)?.toInt() ?? 0;
+        if (diff == 'all') total = count;
+        if (diff == 'easy') easy = count;
+        if (diff == 'medium') medium = count;
+        if (diff == 'hard') hard = count;
+      }
+    }
+    if (total == 0) total = easy + medium + hard;
+    if (total <= 0) return null;
+    return LeetCodeQuestionTotals(
+      total: total,
+      easy: easy,
+      medium: medium,
+      hard: hard,
+      fetchedAt: DateTime.now(),
+    );
+  }
+
+  static LeetCodeUserProgress? parseUserQuestionProgress(
+    Map<String, dynamic> json,
+  ) {
+    final prog =
+        json['userProfileUserQuestionProgressV2'] as Map<String, dynamic>?;
+    if (prog == null) return null;
+
+    var accEasy = 0;
+    var accMed = 0;
+    var accHard = 0;
+    for (final item in prog['numAcceptedQuestions'] as List<dynamic>? ?? []) {
+      if (item is Map<String, dynamic>) {
+        final diff = (item['difficulty'] as String? ?? '').toUpperCase();
+        final count = (item['count'] as num?)?.toInt() ?? 0;
+        if (diff == 'EASY') accEasy = count;
+        if (diff == 'MEDIUM') accMed = count;
+        if (diff == 'HARD') accHard = count;
+      }
+    }
+
+    var attempting = 0;
+    for (final item in prog['numFailedQuestions'] as List<dynamic>? ?? []) {
+      if (item is Map<String, dynamic>) {
+        attempting += (item['count'] as num?)?.toInt() ?? 0;
+      }
+    }
+
+    double? easyBeats;
+    double? medBeats;
+    double? hardBeats;
+    for (final item
+        in prog['userSessionBeatsPercentage'] as List<dynamic>? ?? []) {
+      if (item is Map<String, dynamic>) {
+        final diff = (item['difficulty'] as String? ?? '').toUpperCase();
+        final pct = (item['percentage'] as num?)?.toDouble();
+        if (diff == 'EASY') easyBeats = pct;
+        if (diff == 'MEDIUM') medBeats = pct;
+        if (diff == 'HARD') hardBeats = pct;
+      }
+    }
+
+    final totalBeats =
+        (prog['totalQuestionBeatsPercentage'] as num?)?.toDouble();
+
+    return LeetCodeUserProgress(
+      acceptedEasy: accEasy,
+      acceptedMedium: accMed,
+      acceptedHard: accHard,
+      attemptingTotal: attempting,
+      easyBeatsPercent: easyBeats,
+      mediumBeatsPercent: medBeats,
+      hardBeatsPercent: hardBeats,
+      totalBeatsPercent: totalBeats,
+    );
+  }
+
+  static String? parseUserAvatarUrl(Map<String, dynamic> json) {
+    final matchedUser = json['matchedUser'] as Map<String, dynamic>?;
+    final profile = matchedUser?['profile'] as Map<String, dynamic>?;
+    final url = profile?['userAvatar'] as String?;
+    return (url != null && url.trim().isNotEmpty) ? url.trim() : null;
+  }
 
   /// Parses user profile stats into [PlatformUserStats].
   static PlatformUserStats parseUserStats(
@@ -129,12 +288,16 @@ class LeetCodeMapper {
         final tsSeconds = rawTs is num
             ? rawTs.toInt()
             : int.tryParse(rawTs?.toString() ?? '') ?? 0;
-        final solvedAt = DateTime.fromMillisecondsSinceEpoch(
-          tsSeconds * 1000,
-          isUtc: true,
-        );
+        final solvedAt = tsSeconds > 0
+            ? DateTime.fromMillisecondsSinceEpoch(
+                tsSeconds * 1000,
+                isUtc: true,
+              )
+            : DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
 
-        if (since != null && solvedAt.isBefore(since)) {
+        if (since != null &&
+            solvedAt.millisecondsSinceEpoch > 0 &&
+            solvedAt.isBefore(since)) {
           continue;
         }
 
@@ -189,12 +352,12 @@ class LeetCodeMapper {
   }) {
     final firstAt = firstAcceptedAt ?? sub.solvedAt;
     final latestAt = latestAcceptedAt ?? sub.solvedAt;
-    final firstLocal = firstAt.toLocal();
-    final completionDate = DateTime(
-      firstLocal.year,
-      firstLocal.month,
-      firstLocal.day,
-    );
+    final hasKnownDate = latestAt.millisecondsSinceEpoch > 86400000;
+    final hasKnownFirst = firstAt.millisecondsSinceEpoch > 86400000;
+    final firstLocal = (hasKnownFirst ? firstAt : latestAt).toLocal();
+    final completionDate = hasKnownDate
+        ? DateTime(firstLocal.year, firstLocal.month, firstLocal.day)
+        : DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
 
     final rawDiff = detail?.difficulty ?? sub.difficulty;
     final difficulty = rawDiff.trim().isNotEmpty ? rawDiff : 'Unknown';
@@ -220,8 +383,9 @@ class LeetCodeMapper {
       externalId: Value(sub.id),
       problemNumber: Value(problemNumber),
       slug: Value(sub.problemSlug),
-      solvedAt: Value(latestAt.toLocal()),
-      firstAcceptedAt: Value(firstAt.toLocal()),
+      solvedAt: hasKnownDate ? Value(latestAt.toLocal()) : const Value(null),
+      firstAcceptedAt:
+          hasKnownFirst ? Value(firstAt.toLocal()) : const Value(null),
       language: Value(sub.language),
       runtimeMs: Value(sub.runtimeMs),
       runtimePercentile: Value(sub.runtimePercentile),
@@ -229,9 +393,10 @@ class LeetCodeMapper {
       memoryPercentile: Value(sub.memoryPercentile),
       tags: Value(tags),
       solutionCode: Value(sub.solutionCode),
-      githubSyncState: sub.solutionCode != null
+      githubSyncState: (sub.solutionCode != null &&
+              sub.solutionCode!.trim().isNotEmpty)
           ? const Value('pending')
-          : const Value('no_code'),
+          : const Value('code_missing'),
     );
   }
 
@@ -285,12 +450,16 @@ class LeetCodeMapper {
         final tsSeconds = rawTs is num
             ? rawTs.toInt()
             : int.tryParse(rawTs?.toString() ?? '') ?? 0;
-        final solvedAt = DateTime.fromMillisecondsSinceEpoch(
-          tsSeconds * 1000,
-          isUtc: true,
-        );
+        final solvedAt = tsSeconds > 0
+            ? DateTime.fromMillisecondsSinceEpoch(
+                tsSeconds * 1000,
+                isUtc: true,
+              )
+            : DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
 
-        if (since != null && solvedAt.isBefore(since)) {
+        if (since != null &&
+            solvedAt.millisecondsSinceEpoch > 0 &&
+            solvedAt.isBefore(since)) {
           continue;
         }
 

@@ -138,10 +138,10 @@ class CodeforcesClient implements PlatformProvider {
       operationId: operationId,
     );
 
-    // Fetch recent accepted submissions to compute breakdown and tags
+    // Fetch full submission history for accurate deduplicated problem stats.
     final subs = await fetchRecentAcceptedSubmissions(
       username,
-      limit: 100,
+      limit: 5000,
       operationId: operationId,
     );
 
@@ -159,12 +159,13 @@ class CodeforcesClient implements PlatformProvider {
   }) async {
     final subs = await fetchRecentAcceptedSubmissions(
       username,
-      limit: 1000,
+      limit: 5000,
       operationId: operationId,
     );
 
     final calendar = <DateTime, int>{};
     for (final s in subs) {
+      if (s.solvedAt.millisecondsSinceEpoch <= 86400000) continue;
       final date = DateTime(
         s.solvedAt.toLocal().year,
         s.solvedAt.toLocal().month,
@@ -178,21 +179,55 @@ class CodeforcesClient implements PlatformProvider {
   @override
   Future<List<PlatformSubmission>> fetchRecentAcceptedSubmissions(
     String username, {
-    int limit = 50,
+    int limit = 1000,
     DateTime? since,
     String? operationId,
   }) async {
-    final data = await _get(
-      '/user.status',
-      queryParameters: <String, dynamic>{
-        'handle': username,
-        'from': 1,
-        'count': limit,
-      },
-      operationId: operationId,
-    );
+    if (limit <= 1000) {
+      final data = await _get(
+        '/user.status',
+        queryParameters: <String, dynamic>{
+          'handle': username,
+          'from': 1,
+          'count': limit,
+        },
+        operationId: operationId,
+      );
+      return CodeforcesMapper.parseSubmissions(data, since: since);
+    }
 
-    return CodeforcesMapper.parseSubmissions(data, since: since);
+    const pageSize = 1000;
+    var from = 1;
+    final byProblem = <String, PlatformSubmission>{};
+
+    while (from <= limit) {
+      final data = await _get(
+        '/user.status',
+        queryParameters: <String, dynamic>{
+          'handle': username,
+          'from': from,
+          'count': pageSize,
+        },
+        operationId: operationId,
+      );
+      final rawList = data['result'] as List<dynamic>? ?? const [];
+      final parsed = CodeforcesMapper.parseSubmissions(data, since: since);
+      for (final sub in parsed) {
+        final key = (sub.problemNumber != null && sub.problemNumber!.isNotEmpty)
+            ? sub.problemNumber!.toLowerCase()
+            : sub.problemSlug.toLowerCase();
+        final prev = byProblem[key];
+        if (prev == null || sub.solvedAt.isBefore(prev.solvedAt)) {
+          byProblem[key] = sub;
+        }
+      }
+      if (rawList.length < pageSize) {
+        break;
+      }
+      from += pageSize;
+    }
+
+    return byProblem.values.toList();
   }
 
   @override

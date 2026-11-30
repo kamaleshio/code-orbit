@@ -7,6 +7,11 @@ class LeetCodeQueries {
 query getUserProfile($username: String!) {
   matchedUser(username: $username) {
     username
+    profile {
+      userAvatar
+      realName
+      ranking
+    }
     submitStatsGlobal {
       acSubmissionNum {
         difficulty
@@ -35,6 +40,39 @@ query getUserProfile($username: String!) {
         problemsSolved
       }
     }
+  }
+}
+''';
+
+  static const String getAllQuestionsCount = '''
+query allQuestionsCount {
+  allQuestionsCount {
+    difficulty
+    count
+  }
+}
+''';
+
+  static const String getUserQuestionProgress = r'''
+query userProfileUserQuestionProgress($userSlug: String!) {
+  userProfileUserQuestionProgressV2(userSlug: $userSlug) {
+    numAcceptedQuestions {
+      count
+      difficulty
+    }
+    numFailedQuestions {
+      count
+      difficulty
+    }
+    numUntouchedQuestions {
+      count
+      difficulty
+    }
+    userSessionBeatsPercentage {
+      difficulty
+      percentage
+    }
+    totalQuestionBeatsPercentage
   }
 }
 ''';

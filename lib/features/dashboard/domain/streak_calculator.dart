@@ -74,6 +74,21 @@ class StreakStats {
 class StreakCalculator {
   const StreakCalculator._();
 
+  static const int _unknownDateCutoffMs = 86400000;
+
+  static bool hasKnownDate(DateTime? dt) =>
+      dt != null && dt.millisecondsSinceEpoch > _unknownDateCutoffMs;
+
+  /// Returns the effective local-aware solve date, or `null` when unknown
+  /// (`solvedAt == null` and sentinel epoch-0 `completionDate`).
+  static DateTime? effectiveSolveDate({
+    required DateTime? solvedAt,
+    required DateTime completionDate,
+  }) {
+    final candidate = solvedAt ?? completionDate;
+    return hasKnownDate(candidate) ? candidate : null;
+  }
+
   static DateTime _normalize(DateTime dt) {
     final local = dt.isUtc ? dt.toLocal() : dt;
     return DateTime(local.year, local.month, local.day);
