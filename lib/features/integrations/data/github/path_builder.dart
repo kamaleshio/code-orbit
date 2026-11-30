@@ -89,6 +89,8 @@ class GitHubPathBuilder {
     }
     if (normalized.contains('sql') ||
         normalized.contains('mysql') ||
+        normalized.contains('postgresql') ||
+        normalized.contains('mssql') ||
         normalized.contains('oracle')) {
       return '.sql';
     }

@@ -87,6 +87,89 @@ class GitHubRepoLinkParser {
 class GitHubErrorMapper {
   const GitHubErrorMapper._();
 
+  static String? formatRateLimitReset(Headers? headers) {
+    if (headers == null) return null;
+    final retryAfterRaw = headers.value('retry-after')?.trim();
+    if (retryAfterRaw != null) {
+      final seconds = int.tryParse(retryAfterRaw);
+      if (seconds != null && seconds > 0) {
+        final resetLocal =
+            DateTime.now().add(Duration(seconds: seconds)).toLocal();
+        return '${resetLocal.hour.toString().padLeft(2, '0')}:${resetLocal.minute.toString().padLeft(2, '0')}';
+      }
+    }
+    final resetEpochRaw = headers.value('x-ratelimit-reset')?.trim();
+    if (resetEpochRaw != null) {
+      final epochSec = int.tryParse(resetEpochRaw);
+      if (epochSec != null && epochSec > 0) {
+        final resetLocal = DateTime.fromMillisecondsSinceEpoch(
+          epochSec * 1000,
+          isUtc: true,
+        ).toLocal();
+        return '${resetLocal.hour.toString().padLeft(2, '0')}:${resetLocal.minute.toString().padLeft(2, '0')}';
+      }
+    }
+    return null;
+  }
+
+  static bool isOrgOAuthRestriction(Object? body) {
+    if (body == null) return false;
+    final text = body.toString().toLowerCase();
+    return text.contains('organization') &&
+        (text.contains('oauth') ||
+            text.contains('access restriction') ||
+            text.contains('approval') ||
+            text.contains('enabled o'));
+  }
+
+  static bool isConnectivityDioError(DioException error) {
+    if (error.response != null &&
+        error.type == DioExceptionType.badResponse) {
+      return false;
+    }
+    return error.type == DioExceptionType.connectionError ||
+        error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.receiveTimeout ||
+        error.type == DioExceptionType.sendTimeout ||
+        error.error is SocketException ||
+        error.error is HandshakeException;
+  }
+
+  static String mapHttpStatus(
+    int? status, {
+    Headers? headers,
+    Object? responseBody,
+  }) {
+    if (status == 401) return 'Sign in again';
+    if (status == 403) {
+      if (isOrgOAuthRestriction(responseBody)) {
+        return 'Your organization has not approved Code Orbit yet — open the organization OAuth request on GitHub and click Request/Approve.';
+      }
+      final remaining = headers?.value('x-ratelimit-remaining')?.trim();
+      final bodyLower = responseBody?.toString().toLowerCase() ?? '';
+      final isRateLimit = remaining == '0' ||
+          headers?.value('retry-after') != null ||
+          bodyLower.contains('rate limit');
+      if (isRateLimit) {
+        final resetAt = formatRateLimitReset(headers);
+        if (resetAt != null) {
+          return 'No permission or rate limited (try again at $resetAt)';
+        }
+      }
+      return 'No permission or rate limited';
+    }
+    if (status == 404) {
+      return 'Repo not found, or this sign-in cannot see it (private repos need private access)';
+    }
+    if (status == 409 || status == 422) {
+      return 'GitHub rejected the file (conflict). Retrying';
+    }
+    if (status != null && status >= 500 && status < 600) {
+      return 'GitHub is having problems';
+    }
+    return 'GitHub request failed ($status). Please try again.';
+  }
+
   static String toFriendlyMessage(Object error) {
     if (error is GitHubRepoAlreadyExistsException) {
       return 'A repository named "${error.repoName}" already exists on your account.';
@@ -112,12 +195,14 @@ class GitHubErrorMapper {
           return 'No internet. Will retry';
         case 'CANCELLED':
           return 'Sign-in cancelled.';
-      }
-      if (error.message == 'Sign in again' ||
-          error.message == 'No permission or rate limited' ||
-          error.message == 'Repo not found' ||
-          error.message == 'No internet. Will retry') {
-        return error.message;
+        case '401':
+        case '403':
+        case '404':
+        case '409':
+        case '422':
+          final code = int.tryParse(error.errorCode!);
+          if (error.message.isNotEmpty) return error.message;
+          return mapHttpStatus(code);
       }
       return error.message.isNotEmpty
           ? error.message
@@ -125,15 +210,16 @@ class GitHubErrorMapper {
     }
 
     if (error is GitDataException) {
-      final code = error.statusCode;
-      if (code == 401) return 'Sign in again';
-      if (code == 403) return 'No permission or rate limited';
-      if (code == 404) return 'Repo not found';
-      if (error.message == 'Sign in again' ||
-          error.message == 'No permission or rate limited' ||
-          error.message == 'Repo not found' ||
-          error.message == 'No internet. Will retry') {
-        return error.message;
+      if (error.statusCode != null) {
+        if (error.message.isNotEmpty &&
+            !error.message.contains('DioException') &&
+            !error.message.contains('validateStatus')) {
+          return error.message;
+        }
+        return mapHttpStatus(
+          error.statusCode,
+          responseBody: error.responseBody,
+        );
       }
       return error.message.isNotEmpty
           ? error.message
@@ -142,24 +228,20 @@ class GitHubErrorMapper {
 
     if (error is DioException) {
       final status = error.response?.statusCode;
-      if (status == 401) return 'Sign in again';
-      if (status == 403) return 'No permission or rate limited';
-      if (status == 404) return 'Repo not found';
-
-      if (error.type == DioExceptionType.connectionError ||
-          error.type == DioExceptionType.connectionTimeout ||
-          error.type == DioExceptionType.receiveTimeout ||
-          error.type == DioExceptionType.sendTimeout ||
-          error.error is SocketException) {
-        return 'No internet. Will retry';
+      if (status != null) {
+        return mapHttpStatus(
+          status,
+          headers: error.response?.headers,
+          responseBody: error.response?.data,
+        );
       }
-      if (status == 422) {
-        return 'GitHub rejected the request. Check the repository name and try again.';
+      if (isConnectivityDioError(error)) {
+        return 'No internet. Will retry';
       }
       return 'Could not reach GitHub right now. Please try again.';
     }
 
-    if (error is SocketException) {
+    if (error is SocketException || error is HandshakeException) {
       return 'No internet. Will retry';
     }
 

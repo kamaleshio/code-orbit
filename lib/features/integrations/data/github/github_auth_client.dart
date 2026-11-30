@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:codeorbit/core/services/circuit_breaker.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
+import 'package:codeorbit/features/integrations/data/github/github_http_logger.dart';
 import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
 import 'package:dio/dio.dart';
 import 'package:uuid/uuid.dart';
@@ -10,6 +11,8 @@ import 'package:uuid/uuid.dart';
 /// Provide via `--dart-define=GITHUB_CLIENT_ID=...` or set the placeholder value here.
 const String kGithubClientId =
     String.fromEnvironment('GITHUB_CLIENT_ID', defaultValue: '');
+
+const String kGithubApiVersion = '2022-11-28';
 
 /// Response payload from GitHub OAuth Device Code request.
 class DeviceCodeResponse {
@@ -39,28 +42,60 @@ class DeviceCodeResponse {
   final int interval;
 }
 
-/// Minimal GitHub user profile.
+/// Token + granted OAuth scope returned from Device Flow completion.
+class GitHubTokenResult {
+  const GitHubTokenResult({
+    required this.accessToken,
+    required this.scope,
+  });
+
+  final String accessToken;
+  final String scope;
+
+  bool get hasPrivateRepoScope => GitHubAuthClient.scopeIncludesRepo(scope);
+}
+
+/// Minimal GitHub user profile + detected token scopes.
 class GitHubUser {
   const GitHubUser({
     required this.login,
+    this.id,
     this.name,
     this.avatarUrl,
     this.email,
+    this.grantedScopes = const [],
   });
 
-  factory GitHubUser.fromJson(Map<String, dynamic> json) {
+  factory GitHubUser.fromJson(
+    Map<String, dynamic> json, {
+    List<String> grantedScopes = const [],
+  }) {
     return GitHubUser(
       login: json['login'] as String,
+      id: (json['id'] as num?)?.toInt(),
       name: json['name'] as String?,
       avatarUrl: json['avatar_url'] as String?,
       email: json['email'] as String?,
+      grantedScopes: grantedScopes,
     );
   }
 
   final String login;
+  final int? id;
   final String? name;
   final String? avatarUrl;
   final String? email;
+  final List<String> grantedScopes;
+
+  bool get hasPrivateAccess =>
+      grantedScopes.any((s) => s.trim().toLowerCase() == 'repo');
+
+  bool get hasPublicAccess =>
+      hasPrivateAccess ||
+      grantedScopes.any((s) => s.trim().toLowerCase() == 'public_repo');
+
+  String get noreplyCommitEmail =>
+      id != null ? '$id+$login@users.noreply.github.com' : '$login@users.noreply.github.com';
 }
 
 class GitHubAuthException implements Exception {
@@ -84,41 +119,95 @@ class GitHubAuthDeniedException extends GitHubAuthException {
             errorCode: 'access_denied');
 }
 
+/// Controller allowing a caller (such as `WidgetsBindingObserver`) to trigger an
+/// immediate access-token poll when the app resumes from the browser.
+class DeviceFlowPollSignal {
+  Completer<void>? _waiter;
+
+  Future<void> waitForNextPoll(Duration duration) async {
+    final waiter = Completer<void>();
+    _waiter = waiter;
+    final timer = Timer(duration, () {
+      if (!waiter.isCompleted) waiter.complete();
+    });
+    try {
+      await waiter.future;
+    } finally {
+      timer.cancel();
+      if (identical(_waiter, waiter)) {
+        _waiter = null;
+      }
+    }
+  }
+
+  void triggerNow() {
+    final waiter = _waiter;
+    if (waiter != null && !waiter.isCompleted) {
+      waiter.complete();
+    }
+  }
+}
+
 /// Handles GitHub OAuth Device Flow (zero client secrets in the app).
 class GitHubAuthClient {
   GitHubAuthClient({
     Dio? dio,
     CircuitBreaker? circuitBreaker,
     String? clientId,
-  })  : _dio = dio ??
+    Future<void> Function(Duration)? delayFn,
+  })  : _dio = (dio ??
             Dio(
               BaseOptions(
                 connectTimeout: const Duration(seconds: 15),
                 receiveTimeout: const Duration(seconds: 20),
-                headers: <String, String>{
+                headers: const <String, String>{
                   'Accept': 'application/json',
+                  'User-Agent': 'CodeOrbit/1.0',
                 },
               ),
-            ),
+            ))
+          ..interceptors.add(const GitHubRedactingLogInterceptor()),
         _breaker = circuitBreaker ??
             CircuitBreaker(
               serviceName: 'github_auth',
               failureThreshold: 3,
               resetTimeout: const Duration(seconds: 30),
             ),
-        _configuredClientId = clientId ?? kGithubClientId;
+        _configuredClientId = clientId ?? kGithubClientId,
+        _delayFn = delayFn;
 
   final Dio _dio;
   final CircuitBreaker _breaker;
   final String _configuredClientId;
+  final Future<void> Function(Duration)? _delayFn;
   static const _uuid = Uuid();
+
+  static bool scopeIncludesRepo(String rawScope) {
+    final parts = rawScope
+        .split(RegExp(r'[\s,]+'))
+        .map((e) => e.trim().toLowerCase())
+        .where((e) => e.isNotEmpty);
+    return parts.contains('repo');
+  }
+
+  static List<String> parseScopeHeader(String? header) {
+    if (header == null || header.trim().isEmpty) return const [];
+    return header
+        .split(RegExp(r'[\s,]+'))
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+  }
 
   /// Initiates the OAuth Device Flow by requesting user and device verification codes.
   Future<DeviceCodeResponse> requestDeviceCode({
     String? clientId,
-    bool publicOnly = false,
+    bool allowPrivateRepos = false,
+    bool? publicOnly,
     String? operationId,
   }) async {
+    final effectivePrivate =
+        publicOnly != null ? !publicOnly : allowPrivateRepos;
     final effectiveClientId = (clientId ?? _configuredClientId).trim();
     if (effectiveClientId.isEmpty) {
       throw const GitHubAuthException(
@@ -128,11 +217,12 @@ class GitHubAuthClient {
     }
 
     final opId = operationId ?? _uuid.v4();
+    final scope = effectivePrivate ? 'repo' : 'public_repo';
     AppLogger.instance.info(
       'github_device_code_request',
       operationId: opId,
       feature: 'github_auth',
-      message: 'Requesting GitHub device authorization code.',
+      message: 'Requesting GitHub device code (scope=$scope).',
     );
 
     return _breaker.execute(() async {
@@ -141,10 +231,11 @@ class GitHubAuthClient {
           'https://github.com/login/device/code',
           data: {
             'client_id': effectiveClientId,
-            'scope': publicOnly ? 'public_repo' : 'repo',
+            'scope': scope,
           },
           options: Options(
-            headers: {'Accept': 'application/json'},
+            contentType: Headers.formUrlEncodedContentType,
+            headers: const {'Accept': 'application/json'},
           ),
         );
 
@@ -165,16 +256,25 @@ class GitHubAuthClient {
 
         return DeviceCodeResponse.fromJson(data);
       } on DioException catch (e) {
+        final status = e.response?.statusCode;
+        final isConnectivity = GitHubErrorMapper.isConnectivityDioError(e);
         throw GitHubAuthException(
           GitHubErrorMapper.toFriendlyMessage(e),
-          errorCode: 'NETWORK_ERROR',
+          errorCode: status != null
+              ? status.toString()
+              : (isConnectivity ? 'NETWORK_ERROR' : 'HTTP_ERROR'),
         );
       }
     });
   }
 
-  /// Polls the access token endpoint until authorization completes, fails, or expires.
-  Future<String> pollForAccessToken({
+  /// Polls `https://github.com/login/oauth/access_token` until authorization
+  /// completes, expires, or is cancelled.
+  ///
+  /// Respects `interval`, adds +5s on `slow_down`, stops at `expires_in`,
+  /// tolerates background socket drops (continuing to poll until expiry), and
+  /// wakes immediately if [pollSignal] triggers on app resume.
+  Future<GitHubTokenResult> pollForAccessTokenWithScope({
     required String deviceCode,
     int interval = 5,
     int expiresIn = 900,
@@ -182,11 +282,12 @@ class GitHubAuthClient {
     String? operationId,
     bool Function()? isCancelled,
     void Function(String statusMessage)? onStatus,
+    DeviceFlowPollSignal? pollSignal,
   }) async {
     final effectiveClientId = (clientId ?? _configuredClientId).trim();
     final opId = operationId ?? _uuid.v4();
     final deadline = DateTime.now().add(Duration(seconds: expiresIn));
-    var currentInterval = interval;
+    var currentInterval = interval < 1 ? 1 : interval;
 
     AppLogger.instance.info(
       'github_token_poll_start',
@@ -194,6 +295,13 @@ class GitHubAuthClient {
       feature: 'github_auth',
       message: 'Starting polling for GitHub access token.',
     );
+
+    Future<void> waitStep(Duration d) {
+      if (pollSignal != null) {
+        return pollSignal.waitForNextPoll(d);
+      }
+      return (_delayFn ?? Future<void>.delayed)(d);
+    }
 
     while (DateTime.now().isBefore(deadline)) {
       if (isCancelled?.call() ?? false) {
@@ -203,7 +311,7 @@ class GitHubAuthClient {
         );
       }
 
-      await Future<void>.delayed(Duration(seconds: currentInterval));
+      await waitStep(Duration(seconds: currentInterval));
 
       if (isCancelled?.call() ?? false) {
         throw const GitHubAuthException(
@@ -221,21 +329,28 @@ class GitHubAuthClient {
             'grant_type': 'urn:ietf:params:oauth:grant-type:device_code',
           },
           options: Options(
-            headers: {'Accept': 'application/json'},
+            contentType: Headers.formUrlEncodedContentType,
+            headers: const {'Accept': 'application/json'},
           ),
         );
 
         final data = response.data;
         if (data == null) continue;
 
-        if (data.containsKey('access_token')) {
+        final accessToken = data['access_token'] as String?;
+        if (accessToken != null && accessToken.isNotEmpty) {
+          final grantedScope = data['scope'] as String? ?? '';
           AppLogger.instance.info(
             'github_token_poll_success',
             operationId: opId,
             feature: 'github_auth',
-            message: 'Successfully acquired GitHub access token.',
+            message:
+                'Successfully acquired GitHub access token (scope=$grantedScope).',
           );
-          return data['access_token'] as String;
+          return GitHubTokenResult(
+            accessToken: accessToken,
+            scope: grantedScope,
+          );
         }
 
         final error = data['error'] as String?;
@@ -244,7 +359,7 @@ class GitHubAuthClient {
             onStatus?.call('Waiting for you to confirm access on GitHub...');
             continue;
           case 'slow_down':
-            // Add 5 seconds to polling interval as per RFC 8628
+            // RFC 8628: add 5 seconds on slow_down.
             currentInterval += 5;
             onStatus
                 ?.call('Slowing down check interval (${currentInterval}s)...');
@@ -259,15 +374,16 @@ class GitHubAuthClient {
             throw GitHubAuthException(desc, errorCode: error);
         }
       } on DioException catch (e) {
-        if (e.type == DioExceptionType.connectionTimeout ||
-            e.type == DioExceptionType.receiveTimeout) {
-          // Transient network hiccup, retry next interval
+        if (GitHubErrorMapper.isConnectivityDioError(e)) {
+          // Transient connectivity drop (common while app was backgrounded in Chrome):
+          // keep polling until expires_in rather than aborting the flow.
           onStatus?.call('No internet. Will retry');
           continue;
         }
+        final status = e.response?.statusCode;
         throw GitHubAuthException(
           GitHubErrorMapper.toFriendlyMessage(e),
-          errorCode: 'NETWORK_ERROR',
+          errorCode: status?.toString() ?? 'HTTP_ERROR',
         );
       }
     }
@@ -275,7 +391,31 @@ class GitHubAuthClient {
     throw const GitHubAuthExpiredException();
   }
 
-  /// Fetches basic profile of the authenticated user to verify token validity.
+  /// Backward-compatible token-only wrapper returning the access token string.
+  Future<String> pollForAccessToken({
+    required String deviceCode,
+    int interval = 5,
+    int expiresIn = 900,
+    String? clientId,
+    String? operationId,
+    bool Function()? isCancelled,
+    void Function(String statusMessage)? onStatus,
+    DeviceFlowPollSignal? pollSignal,
+  }) async {
+    final result = await pollForAccessTokenWithScope(
+      deviceCode: deviceCode,
+      interval: interval,
+      expiresIn: expiresIn,
+      clientId: clientId,
+      operationId: operationId,
+      isCancelled: isCancelled,
+      onStatus: onStatus,
+      pollSignal: pollSignal,
+    );
+    return result.accessToken;
+  }
+
+  /// Fetches authenticated user profile + granted OAuth scopes (`X-OAuth-Scopes`).
   Future<GitHubUser> fetchAuthenticatedUser(
     String accessToken, {
     String? operationId,
@@ -289,7 +429,9 @@ class GitHubAuthClient {
           options: Options(
             headers: {
               'Authorization': 'Bearer $accessToken',
-              'Accept': 'application/vnd.github.v3+json',
+              'Accept': 'application/vnd.github+json',
+              'X-GitHub-Api-Version': kGithubApiVersion,
+              'User-Agent': 'CodeOrbit/1.0',
             },
           ),
         );
@@ -302,18 +444,24 @@ class GitHubAuthClient {
           );
         }
 
-        final user = GitHubUser.fromJson(data);
+        final scopes = parseScopeHeader(response.headers.value('x-oauth-scopes'));
+        final user = GitHubUser.fromJson(data, grantedScopes: scopes);
         AppLogger.instance.info(
           'github.user_profile.fetched',
           feature: 'github_auth_client',
           operationId: opId,
-          message: 'GitHub authenticated user fetched: ${user.login}',
+          message:
+              'GitHub user fetched: ${user.login} (scopes=${scopes.join(',')})',
         );
         return user;
       } on DioException catch (e) {
+        final status = e.response?.statusCode;
+        final isConnectivity = GitHubErrorMapper.isConnectivityDioError(e);
         throw GitHubAuthException(
           GitHubErrorMapper.toFriendlyMessage(e),
-          errorCode: e.response?.statusCode?.toString() ?? 'USER_PROFILE_ERROR',
+          errorCode: status != null
+              ? status.toString()
+              : (isConnectivity ? 'NETWORK_ERROR' : 'USER_PROFILE_ERROR'),
         );
       }
     });

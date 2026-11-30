@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:codeorbit/core/database/app_database.dart';
+import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/integrations/data/github/git_data_client.dart';
 import 'package:codeorbit/features/integrations/data/github/github_auth_client.dart';
 import 'package:codeorbit/features/integrations/data/github/github_repo_importer.dart';
@@ -54,7 +55,26 @@ final repoSettingsStreamProvider = StreamProvider<RepoSettingsEntry>((ref) {
   return db.repoSettingsDao.watchSettings();
 });
 
-/// Tracks whether GitHub is connected with an authenticated user profile.
+final gitHubLastPushSummaryProvider =
+    FutureProvider<GitHubLastPushSummary>((ref) async {
+  return GitHubSyncPipeline.loadLastPushSummary();
+});
+
+/// Count of activities eligible to be pushed to GitHub (`pending`, `pending_push`, `failed`).
+final pendingGitHubPushCountProvider = Provider<int>((ref) {
+  final activities =
+      ref.watch(allActivitiesStreamProvider).valueOrNull ?? const [];
+  return activities
+      .where(
+        (a) =>
+            a.githubSyncState == 'pending' ||
+            a.githubSyncState == 'pending_push' ||
+            a.githubSyncState == 'failed',
+      )
+      .length;
+});
+
+/// Tracks whether GitHub is connected with an authenticated user profile + scopes.
 final gitHubUserFutureProvider = FutureProvider<GitHubUser?>((ref) async {
   final store = ref.watch(secureStoreProvider);
   final token = await store.getGitHubToken();
@@ -62,9 +82,28 @@ final gitHubUserFutureProvider = FutureProvider<GitHubUser?>((ref) async {
 
   try {
     final client = ref.watch(githubAuthClientProvider);
-    return await client.fetchAuthenticatedUser(token);
-  } catch (_) {
-    return null;
+    final user = await client.fetchAuthenticatedUser(token);
+    if (user.grantedScopes.isNotEmpty) {
+      await store.saveGitHubScope(user.grantedScopes.join(' '));
+      return user;
+    }
+    final storedScope = await store.getGitHubScope();
+    if (storedScope != null && storedScope.isNotEmpty) {
+      return GitHubUser(
+        login: user.login,
+        id: user.id,
+        name: user.name,
+        avatarUrl: user.avatarUrl,
+        email: user.email,
+        grantedScopes: GitHubAuthClient.parseScopeHeader(storedScope),
+      );
+    }
+    return user;
+  } catch (e) {
+    if (e is GitHubAuthException && e.errorCode == '401') {
+      return null;
+    }
+    rethrow;
   }
 });
 
@@ -111,9 +150,14 @@ class GitHubDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState> {
 
   final Ref ref;
   bool _cancelled = false;
+  DeviceFlowPollSignal? _pollSignal;
 
-  Future<void> startFlow({String? clientId, bool publicOnly = false}) async {
+  Future<void> startFlow({
+    String? clientId,
+    bool allowPrivateRepos = false,
+  }) async {
     _cancelled = false;
+    _pollSignal = DeviceFlowPollSignal();
     state = state.copyWith(
       status: DeviceFlowStatus.requesting,
       clearError: true,
@@ -124,7 +168,7 @@ class GitHubDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState> {
       final authClient = ref.read(githubAuthClientProvider);
       final response = await authClient.requestDeviceCode(
         clientId: clientId,
-        publicOnly: publicOnly,
+        allowPrivateRepos: allowPrivateRepos,
       );
 
       state = state.copyWith(
@@ -134,8 +178,13 @@ class GitHubDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState> {
         clearError: true,
       );
 
-      // Immediately begin polling in background
-      unawaited(_pollForToken(response, clientId: clientId));
+      unawaited(
+        _pollForToken(
+          response,
+          clientId: clientId,
+          requestedScope: allowPrivateRepos ? 'repo' : 'public_repo',
+        ),
+      );
     } catch (e) {
       state = state.copyWith(
         status: DeviceFlowStatus.error,
@@ -144,16 +193,29 @@ class GitHubDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState> {
     }
   }
 
-  Future<void> _pollForToken(DeviceCodeResponse response,
-      {String? clientId}) async {
+  /// Wakes up the active Device Flow poller immediately when the app returns
+  /// from the external browser (`WidgetsBindingObserver`).
+  void pollNowOnResume() {
+    if (state.status == DeviceFlowStatus.codeReceived ||
+        state.status == DeviceFlowStatus.polling) {
+      _pollSignal?.triggerNow();
+    }
+  }
+
+  Future<void> _pollForToken(
+    DeviceCodeResponse response, {
+    String? clientId,
+    required String requestedScope,
+  }) async {
     try {
       final authClient = ref.read(githubAuthClientProvider);
-      final token = await authClient.pollForAccessToken(
+      final tokenResult = await authClient.pollForAccessTokenWithScope(
         deviceCode: response.deviceCode,
         interval: response.interval,
         expiresIn: response.expiresIn,
         clientId: clientId,
         isCancelled: () => _cancelled,
+        pollSignal: _pollSignal,
         onStatus: (statusMessage) {
           if (!_cancelled && mounted) {
             state = state.copyWith(
@@ -164,15 +226,22 @@ class GitHubDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState> {
         },
       );
 
-      // Save token securely
       final store = ref.read(secureStoreProvider);
-      await store.saveGitHubToken(token);
+      await store.saveGitHubToken(tokenResult.accessToken);
+      final effectiveScope = tokenResult.scope.trim().isNotEmpty
+          ? tokenResult.scope.trim()
+          : requestedScope;
+      await store.saveGitHubScope(effectiveScope);
 
-      state =
-          state.copyWith(status: DeviceFlowStatus.success, clearError: true);
+      if (mounted) {
+        state = state.copyWith(
+          status: DeviceFlowStatus.success,
+          clearError: true,
+        );
+      }
       ref.invalidate(gitHubUserFutureProvider);
     } catch (e) {
-      if (!_cancelled) {
+      if (!_cancelled && mounted) {
         state = state.copyWith(
           status: DeviceFlowStatus.error,
           errorMessage: GitHubErrorMapper.toFriendlyMessage(e),
@@ -183,6 +252,7 @@ class GitHubDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState> {
 
   void cancel() {
     _cancelled = true;
+    _pollSignal?.triggerNow();
     state = const GitHubDeviceFlowState();
   }
 
@@ -200,6 +270,7 @@ class GitHubDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState> {
 
     ref.invalidate(gitHubUserFutureProvider);
     ref.invalidate(repoSettingsStreamProvider);
+    ref.invalidate(gitHubLastPushSummaryProvider);
   }
 }
 

@@ -285,8 +285,8 @@ void main() {
       expect(readme, contains('- **Total Solved:** 2'));
       expect(readme, contains('- **Easy:** 1'));
       expect(readme, contains('- **Medium:** 1'));
-      expect(readme, contains('| 1 | Two Sum | LeetCode | Easy | python3 |'));
-      expect(readme, contains('| 15 | 3Sum | LeetCode | Medium | cpp |'));
+      expect(readme, contains('| 1 | Two Sum | Easy | python3 |'));
+      expect(readme, contains('| 15 | 3Sum | Medium | cpp |'));
     });
   });
 }

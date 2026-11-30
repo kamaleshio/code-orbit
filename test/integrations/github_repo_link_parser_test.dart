@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:codeorbit/core/services/circuit_breaker.dart';
 import 'package:codeorbit/features/integrations/data/github/git_data_client.dart';
 import 'package:codeorbit/features/integrations/data/github/github_auth_client.dart';
 import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
+import 'package:codeorbit/features/integrations/data/github/path_builder.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -52,13 +55,15 @@ void main() {
     });
   });
 
-  group('GitHubErrorMapper', () {
-    test('maps HTTP status codes and network errors cleanly', () {
+  group('GitHubErrorMapper (Step A1)', () {
+    test('maps HTTP status codes accurately and never mistakes 404 for offline',
+        () {
       final req = RequestOptions(path: '/repos/a/b');
       expect(
         GitHubErrorMapper.toFriendlyMessage(
           DioException(
             requestOptions: req,
+            type: DioExceptionType.badResponse,
             response: Response(requestOptions: req, statusCode: 401),
           ),
         ),
@@ -68,6 +73,7 @@ void main() {
         GitHubErrorMapper.toFriendlyMessage(
           DioException(
             requestOptions: req,
+            type: DioExceptionType.badResponse,
             response: Response(requestOptions: req, statusCode: 403),
           ),
         ),
@@ -77,16 +83,74 @@ void main() {
         GitHubErrorMapper.toFriendlyMessage(
           DioException(
             requestOptions: req,
-            response: Response(requestOptions: req, statusCode: 404),
+            type: DioExceptionType.badResponse,
+            response: Response(
+              requestOptions: req,
+              statusCode: 403,
+              headers: Headers.fromMap({
+                'x-ratelimit-remaining': ['0'],
+                'retry-after': ['120'],
+              }),
+            ),
           ),
         ),
-        'Repo not found',
+        contains('try again at'),
+      );
+      expect(
+        GitHubErrorMapper.toFriendlyMessage(
+          DioException(
+            requestOptions: req,
+            type: DioExceptionType.badResponse,
+            response: Response(
+              requestOptions: req,
+              statusCode: 403,
+              data: {
+                'message':
+                    'Although you appear to have the correct authorization credentials, the `tracegc` organization has enabled OAuth App access restrictions.',
+              },
+            ),
+          ),
+        ),
+        contains('organization has not approved Code Orbit'),
+      );
+      final msg404 = GitHubErrorMapper.toFriendlyMessage(
+        DioException(
+          requestOptions: req,
+          type: DioExceptionType.badResponse,
+          response: Response(requestOptions: req, statusCode: 404),
+        ),
+      );
+      expect(
+        msg404,
+        'Repo not found, or this sign-in cannot see it (private repos need private access)',
+      );
+      expect(msg404, isNot(contains('No internet')));
+      expect(
+        GitHubErrorMapper.toFriendlyMessage(
+          DioException(
+            requestOptions: req,
+            type: DioExceptionType.badResponse,
+            response: Response(requestOptions: req, statusCode: 422),
+          ),
+        ),
+        'GitHub rejected the file (conflict). Retrying',
+      );
+      expect(
+        GitHubErrorMapper.toFriendlyMessage(
+          DioException(
+            requestOptions: req,
+            type: DioExceptionType.badResponse,
+            response: Response(requestOptions: req, statusCode: 502),
+          ),
+        ),
+        'GitHub is having problems',
       );
       expect(
         GitHubErrorMapper.toFriendlyMessage(
           DioException(
             requestOptions: req,
             type: DioExceptionType.connectionError,
+            error: const SocketException('Network unreachable'),
           ),
         ),
         'No internet. Will retry',
@@ -94,20 +158,22 @@ void main() {
     });
   });
 
-  group('GitDataClient repo verification & creation', () {
+  group('GitDataClient repo, empty-repo, ref-moved retry & backoff', () {
     late MockDio mockDio;
     late GitDataClient client;
 
     setUp(() {
       mockDio = MockDio();
+      when(() => mockDio.interceptors).thenReturn(Interceptors());
       client = GitDataClient(
         dio: mockDio,
         circuitBreaker: CircuitBreaker(
           serviceName: 'test_repo_verify',
-          failureThreshold: 3,
+          failureThreshold: 5,
           resetTimeout: const Duration(seconds: 1),
         ),
         tokenProvider: () async => 'gho_test_token',
+        delayFn: (_) async {},
       );
     });
 
@@ -162,11 +228,248 @@ void main() {
         throwsA(isA<GitHubRepoAlreadyExistsException>()),
       );
     });
+
+    test(
+        'commitFilesAtomically initializes empty repo via Contents API first and commits atomically',
+        () async {
+      var refCalls = 0;
+      when(() => mockDio.get<Map<String, dynamic>>(
+            '/repos/kamaleshio/empty-repo/git/ref/heads/main',
+            options: any(named: 'options'),
+          )).thenAnswer((_) async {
+        refCalls++;
+        if (refCalls == 1) {
+          throw DioException(
+            requestOptions: RequestOptions(
+                path: '/repos/kamaleshio/empty-repo/git/ref/heads/main'),
+            response: Response(
+              requestOptions: RequestOptions(
+                  path: '/repos/kamaleshio/empty-repo/git/ref/heads/main'),
+              statusCode: 409,
+            ),
+          );
+        }
+        return Response<Map<String, dynamic>>(
+          data: {
+            'object': {'sha': 'seed_commit_sha'},
+          },
+          statusCode: 200,
+          requestOptions: RequestOptions(
+              path: '/repos/kamaleshio/empty-repo/git/ref/heads/main'),
+        );
+      });
+
+      when(() => mockDio.get<Map<String, dynamic>>(
+            '/repos/kamaleshio/empty-repo/contents/README.md',
+            queryParameters: any(named: 'queryParameters'),
+            options: any(named: 'options'),
+          )).thenThrow(
+        DioException(
+          requestOptions: RequestOptions(
+              path: '/repos/kamaleshio/empty-repo/contents/README.md'),
+          response: Response(
+            requestOptions: RequestOptions(
+                path: '/repos/kamaleshio/empty-repo/contents/README.md'),
+            statusCode: 404,
+          ),
+        ),
+      );
+
+      when(() => mockDio.put<Map<String, dynamic>>(
+            '/repos/kamaleshio/empty-repo/contents/README.md',
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          )).thenAnswer((_) async => Response<Map<String, dynamic>>(
+            data: {
+              'commit': {'sha': 'seed_commit_sha'},
+            },
+            statusCode: 201,
+            requestOptions: RequestOptions(
+                path: '/repos/kamaleshio/empty-repo/contents/README.md'),
+          ));
+
+      when(() => mockDio.post<Map<String, dynamic>>(
+            '/repos/kamaleshio/empty-repo/git/blobs',
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          )).thenAnswer((_) async => Response<Map<String, dynamic>>(
+            data: {'sha': 'blob_1'},
+            statusCode: 201,
+            requestOptions: RequestOptions(
+                path: '/repos/kamaleshio/empty-repo/git/blobs'),
+          ));
+
+      when(() => mockDio.get<Map<String, dynamic>>(
+            '/repos/kamaleshio/empty-repo/git/commits/seed_commit_sha',
+            options: any(named: 'options'),
+          )).thenAnswer((_) async => Response<Map<String, dynamic>>(
+            data: {
+              'tree': {'sha': 'base_tree_1'}
+            },
+            statusCode: 200,
+            requestOptions: RequestOptions(
+                path: '/repos/kamaleshio/empty-repo/git/commits/seed_commit_sha'),
+          ));
+
+      when(() => mockDio.post<Map<String, dynamic>>(
+            '/repos/kamaleshio/empty-repo/git/trees',
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          )).thenAnswer((_) async => Response<Map<String, dynamic>>(
+            data: {'sha': 'new_tree_1'},
+            statusCode: 201,
+            requestOptions: RequestOptions(
+                path: '/repos/kamaleshio/empty-repo/git/trees'),
+          ));
+
+      when(() => mockDio.post<Map<String, dynamic>>(
+            '/repos/kamaleshio/empty-repo/git/commits',
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          )).thenAnswer((_) async => Response<Map<String, dynamic>>(
+            data: {'sha': 'atomic_commit_1'},
+            statusCode: 201,
+            requestOptions: RequestOptions(
+                path: '/repos/kamaleshio/empty-repo/git/commits'),
+          ));
+
+      when(() => mockDio.patch<Map<String, dynamic>>(
+            '/repos/kamaleshio/empty-repo/git/refs/heads/main',
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          )).thenAnswer((_) async => Response<Map<String, dynamic>>(
+            data: {'ref': 'refs/heads/main'},
+            statusCode: 200,
+            requestOptions: RequestOptions(
+                path: '/repos/kamaleshio/empty-repo/git/refs/heads/main'),
+          ));
+
+      final res = await client.commitFilesAtomically(
+        owner: 'kamaleshio',
+        repo: 'empty-repo',
+        branch: 'main',
+        commitMessage: 'Add: 100. Same Tree [Easy] (python3)',
+        textFiles: {'solutions/Easy/0100-same-tree/0100-same-tree.py': 'pass'},
+      );
+
+      expect(res.commitSha, 'atomic_commit_1');
+      verify(() => mockDio.put<Map<String, dynamic>>(
+            '/repos/kamaleshio/empty-repo/contents/README.md',
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          )).called(1);
+    });
+
+    test('commitFilesAtomically retries once on 409 ref-moved', () async {
+      var refFetchCount = 0;
+      when(() => mockDio.get<Map<String, dynamic>>(
+            '/repos/kamaleshio/code/git/ref/heads/main',
+            options: any(named: 'options'),
+          )).thenAnswer((_) async {
+        refFetchCount++;
+        return Response<Map<String, dynamic>>(
+          data: {
+            'object': {'sha': refFetchCount == 1 ? 'old_head' : 'new_head'}
+          },
+          statusCode: 200,
+          requestOptions:
+              RequestOptions(path: '/repos/kamaleshio/code/git/ref/heads/main'),
+        );
+      });
+
+      when(() => mockDio.post<Map<String, dynamic>>(
+            '/repos/kamaleshio/code/git/blobs',
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          )).thenAnswer((_) async => Response<Map<String, dynamic>>(
+            data: {'sha': 'blob_ok'},
+            statusCode: 201,
+            requestOptions:
+                RequestOptions(path: '/repos/kamaleshio/code/git/blobs'),
+          ));
+
+      when(() => mockDio.get<Map<String, dynamic>>(
+            any(that: startsWith('/repos/kamaleshio/code/git/commits/')),
+            options: any(named: 'options'),
+          )).thenAnswer((_) async => Response<Map<String, dynamic>>(
+            data: {
+              'tree': {'sha': 'base_tree'}
+            },
+            statusCode: 200,
+            requestOptions:
+                RequestOptions(path: '/repos/kamaleshio/code/git/commits/head'),
+          ));
+
+      when(() => mockDio.post<Map<String, dynamic>>(
+            '/repos/kamaleshio/code/git/trees',
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          )).thenAnswer((_) async => Response<Map<String, dynamic>>(
+            data: {'sha': 'tree_sha'},
+            statusCode: 201,
+            requestOptions:
+                RequestOptions(path: '/repos/kamaleshio/code/git/trees'),
+          ));
+
+      var commitCount = 0;
+      when(() => mockDio.post<Map<String, dynamic>>(
+            '/repos/kamaleshio/code/git/commits',
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          )).thenAnswer((_) async {
+        commitCount++;
+        return Response<Map<String, dynamic>>(
+          data: {'sha': 'commit_$commitCount'},
+          statusCode: 201,
+          requestOptions:
+              RequestOptions(path: '/repos/kamaleshio/code/git/commits'),
+        );
+      });
+
+      var patchCount = 0;
+      when(() => mockDio.patch<Map<String, dynamic>>(
+            '/repos/kamaleshio/code/git/refs/heads/main',
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          )).thenAnswer((_) async {
+        patchCount++;
+        if (patchCount == 1) {
+          throw DioException(
+            requestOptions: RequestOptions(
+                path: '/repos/kamaleshio/code/git/refs/heads/main'),
+            response: Response(
+              requestOptions: RequestOptions(
+                  path: '/repos/kamaleshio/code/git/refs/heads/main'),
+              statusCode: 409,
+            ),
+          );
+        }
+        return Response<Map<String, dynamic>>(
+          data: {'ref': 'refs/heads/main'},
+          statusCode: 200,
+          requestOptions:
+              RequestOptions(path: '/repos/kamaleshio/code/git/refs/heads/main'),
+        );
+      });
+
+      final res = await client.commitFilesAtomically(
+        owner: 'kamaleshio',
+        repo: 'code',
+        branch: 'main',
+        commitMessage: 'Add: 100. Same Tree [Easy] (python3)',
+        textFiles: {'solutions/Easy/0100-same-tree/0100-same-tree.py': 'pass'},
+      );
+
+      expect(res.commitSha, 'commit_2');
+      expect(patchCount, 2);
+      expect(refFetchCount, 2);
+    });
   });
 
-  group('GitHubAuthClient minimal scope', () {
-    test('requests public_repo when publicOnly is true', () async {
+  group('GitHubAuthClient minimal scope & extension mapping', () {
+    test('requests public_repo when allowPrivateRepos is false', () async {
       final mockDio = MockDio();
+      when(() => mockDio.interceptors).thenReturn(Interceptors());
       final authClient = GitHubAuthClient(
         dio: mockDio,
         clientId: 'cid_test',
@@ -193,8 +496,41 @@ void main() {
         );
       });
 
-      final code = await authClient.requestDeviceCode(publicOnly: true);
+      final code =
+          await authClient.requestDeviceCode(allowPrivateRepos: false);
       expect(code.userCode, 'ABCD-1234');
+    });
+
+    test('maps all Step A1 language extensions accurately', () {
+      const cases = <String, String>{
+        'python': '.py',
+        'python3': '.py',
+        'java': '.java',
+        'cpp': '.cpp',
+        'c': '.c',
+        'csharp': '.cs',
+        'javascript': '.js',
+        'typescript': '.ts',
+        'golang': '.go',
+        'rust': '.rs',
+        'kotlin': '.kt',
+        'swift': '.swift',
+        'ruby': '.rb',
+        'php': '.php',
+        'dart': '.dart',
+        'scala': '.scala',
+        'mysql': '.sql',
+        'postgresql': '.sql',
+        'mssql': '.sql',
+        'bash': '.sh',
+      };
+      for (final e in cases.entries) {
+        expect(
+          GitHubPathBuilder.getExtensionForLanguage(e.key),
+          e.value,
+          reason: 'Expected ${e.key} -> ${e.value}',
+        );
+      }
     });
   });
 }

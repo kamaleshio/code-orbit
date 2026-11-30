@@ -16,6 +16,7 @@ class SecureStore {
   final FlutterSecureStorage _storage;
 
   static const String _keyGitHubToken = 'auth_github_token';
+  static const String _keyGitHubScope = 'auth_github_scope';
   static const String _keyLeetCodeSession = 'auth_leetcode_session';
   static const String _keyLeetCodeCsrf = 'auth_leetcode_csrf';
 
@@ -29,8 +30,17 @@ class SecureStore {
     return _storage.read(key: _keyGitHubToken);
   }
 
+  Future<void> saveGitHubScope(String scope) async {
+    await _storage.write(key: _keyGitHubScope, value: scope);
+  }
+
+  Future<String?> getGitHubScope() async {
+    return _storage.read(key: _keyGitHubScope);
+  }
+
   Future<void> deleteGitHubToken() async {
     await _storage.delete(key: _keyGitHubToken);
+    await _storage.delete(key: _keyGitHubScope);
   }
 
   // --- LeetCode Authenticated Session ---

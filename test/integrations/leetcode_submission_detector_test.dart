@@ -9,6 +9,7 @@ import 'package:drift/drift.dart' hide isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockGitDataClient extends Mock implements GitDataClient {}
 
@@ -35,6 +36,7 @@ void main() {
   );
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     db = AppDatabase.forTesting(NativeDatabase.memory());
     mockGitClient = _MockGitDataClient();
     mockSecureStore = _MockSecureStore();
@@ -49,6 +51,8 @@ void main() {
     );
     when(() => mockSecureStore.getGitHubToken())
         .thenAnswer((_) async => 'gho_token');
+    when(() => mockSecureStore.getGitHubScope())
+        .thenAnswer((_) async => 'public_repo');
 
     await db.repoSettingsDao.updateSettings(
       const RepoSettingsCompanion(
@@ -101,16 +105,17 @@ void main() {
     );
 
     verifyNever(
-      () => mockGitClient.putFileContent(
+      () => mockGitClient.commitFilesAtomically(
         owner: any(named: 'owner'),
         repo: any(named: 'repo'),
         branch: any(named: 'branch'),
-        path: any(named: 'path'),
-        content: any(named: 'content'),
-        message: any(named: 'message'),
+        commitMessage: any(named: 'commitMessage'),
+        textFiles: any(named: 'textFiles'),
+        binaryBase64Files: any(named: 'binaryBase64Files'),
         authorName: any(named: 'authorName'),
         authorEmail: any(named: 'authorEmail'),
-        sha: any(named: 'sha'),
+        authorDate: any(named: 'authorDate'),
+        operationId: any(named: 'operationId'),
       ),
     );
     expect(await db.activityDao.getAllActivities(), isEmpty);
@@ -119,23 +124,23 @@ void main() {
   test('Accepted submit saves once and re-solve updates the same row (dedup)',
       () async {
     when(
-      () => mockGitClient.putFileContent(
+      () => mockGitClient.commitFilesAtomically(
         owner: any(named: 'owner'),
         repo: any(named: 'repo'),
         branch: any(named: 'branch'),
-        path: any(named: 'path'),
-        content: any(named: 'content'),
-        message: any(named: 'message'),
+        commitMessage: any(named: 'commitMessage'),
+        textFiles: any(named: 'textFiles'),
+        binaryBase64Files: any(named: 'binaryBase64Files'),
         authorName: any(named: 'authorName'),
         authorEmail: any(named: 'authorEmail'),
-        sha: any(named: 'sha'),
+        authorDate: any(named: 'authorDate'),
+        operationId: any(named: 'operationId'),
       ),
     ).thenAnswer(
-      (_) async => (
+      (_) async => const GitAtomicCommitResult(
         commitSha: 'sha_first',
         commitUrl:
             'https://github.com/octocat/code-orbit-solutions/commit/sha_first',
-        contentSha: 'blob_1',
       ),
     );
 

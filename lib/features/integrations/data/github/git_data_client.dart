@@ -1,7 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:codeorbit/core/services/circuit_breaker.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
+import 'package:codeorbit/features/integrations/data/github/github_auth_client.dart';
+import 'package:codeorbit/features/integrations/data/github/github_http_logger.dart';
+import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
 import 'package:dio/dio.dart';
 import 'package:uuid/uuid.dart';
 
@@ -10,7 +14,7 @@ class GitTreeEntry {
   const GitTreeEntry({
     required this.path,
     required this.sha,
-    this.mode = '100644', // Normal file blob
+    this.mode = '100644',
     this.type = 'blob',
   });
 
@@ -37,18 +41,23 @@ class GitHubRepoSummary {
     required this.defaultBranch,
     this.description,
     this.canPush = true,
+    this.isEmpty = false,
+    this.htmlUrl,
   });
 
   factory GitHubRepoSummary.fromJson(Map<String, dynamic> json) {
     final perms = json['permissions'] as Map<String, dynamic>?;
+    final sizeKb = (json['size'] as num?)?.toInt();
     return GitHubRepoSummary(
-      id: json['id'] as int,
-      name: json['name'] as String,
-      fullName: json['full_name'] as String,
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      name: json['name'] as String? ?? '',
+      fullName: json['full_name'] as String? ?? '',
       isPrivate: json['private'] as bool? ?? false,
       defaultBranch: json['default_branch'] as String? ?? 'main',
       description: json['description'] as String?,
       canPush: perms == null || (perms['push'] as bool? ?? false),
+      isEmpty: sizeKb == 0,
+      htmlUrl: json['html_url'] as String?,
     );
   }
 
@@ -59,6 +68,8 @@ class GitHubRepoSummary {
   final String defaultBranch;
   final String? description;
   final bool canPush;
+  final bool isEmpty;
+  final String? htmlUrl;
 }
 
 class GitHubRepoAlreadyExistsException implements Exception {
@@ -67,6 +78,15 @@ class GitHubRepoAlreadyExistsException implements Exception {
 
   @override
   String toString() => 'Repository "$repoName" already exists.';
+}
+
+class GitHubPrivateScopeRequiredException implements Exception {
+  const GitHubPrivateScopeRequiredException([this.repoFullName]);
+  final String? repoFullName;
+
+  @override
+  String toString() =>
+      'Private repository access requires the repo scope. Re-authorize with private access.';
 }
 
 class GitDataException implements Exception {
@@ -79,52 +99,144 @@ class GitDataException implements Exception {
   String toString() => message;
 }
 
-/// Low-level Git Data API Client for atomic commits and repository management.
-/// Uses the Git Data API (Blobs, Trees, Commits, Refs) instead of the high-level
-/// Contents API to commit all problem files (code, README, memo, sketch) in a single commit.
+/// Single check outcome for the read-only GitHub "Test connection" panel.
+class GitHubConnectionCheckItem {
+  const GitHubConnectionCheckItem({
+    required this.label,
+    required this.passed,
+    required this.detail,
+    this.fixHint,
+    this.needsPrivateReauth = false,
+  });
+
+  final String label;
+  final bool passed;
+  final String detail;
+  final String? fixHint;
+  final bool needsPrivateReauth;
+}
+
+/// Result of an atomic commit on GitHub.
+class GitAtomicCommitResult {
+  const GitAtomicCommitResult({
+    required this.commitSha,
+    required this.commitUrl,
+  });
+
+  final String commitSha;
+  final String commitUrl;
+}
+
+/// Low-level Git Data API Client for atomic commits, empty-repo initialization,
+/// rate-limit backoff, ref-moved retries, and read-only diagnostics.
 class GitDataClient {
   GitDataClient({
     Dio? dio,
     CircuitBreaker? circuitBreaker,
     required Future<String?> Function() tokenProvider,
+    Future<void> Function(Duration)? delayFn,
   })  : _dio = dio ??
-            Dio(
+            (Dio(
               BaseOptions(
                 baseUrl: 'https://api.github.com',
                 connectTimeout: const Duration(seconds: 15),
                 receiveTimeout: const Duration(seconds: 25),
-                headers: <String, String>{
-                  'Accept': 'application/vnd.github.v3+json',
+                headers: const <String, String>{
+                  'Accept': 'application/vnd.github+json',
+                  'X-GitHub-Api-Version': kGithubApiVersion,
+                  'User-Agent': 'CodeOrbit/1.0',
                 },
               ),
-            ),
+            )..interceptors.add(const GitHubRedactingLogInterceptor())),
         _breaker = circuitBreaker ??
             CircuitBreaker(
               serviceName: 'github_git_data',
-              failureThreshold: 4,
+              failureThreshold: 5,
               resetTimeout: const Duration(seconds: 30),
             ),
-        _tokenProvider = tokenProvider;
+        _tokenProvider = tokenProvider,
+        _delayFn = delayFn ?? Future<void>.delayed;
 
   final Dio _dio;
   final CircuitBreaker _breaker;
   final Future<String?> Function() _tokenProvider;
+  final Future<void> Function(Duration) _delayFn;
   static const _uuid = Uuid();
 
   Future<Options> _authOptions() async {
     final token = await _tokenProvider();
     if (token == null || token.isEmpty) {
-      throw const GitDataException('Not authenticated with GitHub.');
+      throw const GitDataException('Sign in again', statusCode: 401);
     }
     return Options(
       headers: {
         'Authorization': 'Bearer $token',
-        'Accept': 'application/vnd.github.v3+json',
+        'Accept': 'application/vnd.github+json',
+        'X-GitHub-Api-Version': kGithubApiVersion,
+        'User-Agent': 'CodeOrbit/1.0',
       },
     );
   }
 
-  /// Lists repositories owned or accessible by the authenticated user.
+  static String _encodeRepoPath(String path) =>
+      path.split('/').where((s) => s.isNotEmpty).map(Uri.encodeComponent).join('/');
+
+  Duration? _extractRetryDelay(DioException e, int attempt) {
+    final headers = e.response?.headers;
+    final retryAfter = int.tryParse(headers?.value('retry-after')?.trim() ?? '');
+    if (retryAfter != null && retryAfter > 0) {
+      return Duration(seconds: retryAfter.clamp(1, 60));
+    }
+    final status = e.response?.statusCode;
+    final remaining = headers?.value('x-ratelimit-remaining')?.trim();
+    if (status == 429 || (status == 403 && remaining == '0')) {
+      final resetSec =
+          int.tryParse(headers?.value('x-ratelimit-reset')?.trim() ?? '');
+      if (resetSec != null) {
+        final waitMs =
+            resetSec * 1000 - DateTime.now().millisecondsSinceEpoch;
+        if (waitMs > 0 && waitMs <= 60000) {
+          return Duration(milliseconds: waitMs);
+        }
+      }
+      return Duration(seconds: 2 * (1 << attempt));
+    }
+    if (status != null && status >= 500 && status < 600) {
+      return Duration(seconds: 1 << attempt);
+    }
+    return null;
+  }
+
+  Future<T> _runWithRetry<T>(Future<T> Function() fn) async {
+    return _breaker.execute(() async {
+      const maxAttempts = 3;
+      for (var attempt = 0; attempt < maxAttempts; attempt++) {
+        try {
+          return await fn();
+        } on DioException catch (e) {
+          final status = e.response?.statusCode;
+          final bodyLower = e.response?.data?.toString().toLowerCase() ?? '';
+          final isSecondaryRateLimit = status == 403 &&
+              (bodyLower.contains('secondary rate') ||
+                  e.response?.headers.value('retry-after') != null);
+          final shouldRetry = attempt < maxAttempts - 1 &&
+              (status == 429 ||
+                  isSecondaryRateLimit ||
+                  (status != null && status >= 500 && status < 600));
+          if (shouldRetry) {
+            final delay = _extractRetryDelay(e, attempt) ??
+                Duration(seconds: 2 * (1 << attempt));
+            await _delayFn(delay);
+            continue;
+          }
+          rethrow;
+        }
+      }
+      throw const GitDataException('GitHub request failed after retries.');
+    });
+  }
+
+  /// Lists repositories owned or accessible by the authenticated user where `push` is allowed.
   Future<List<GitHubRepoSummary>> listUserRepositories({
     String? operationId,
   }) async {
@@ -136,14 +248,14 @@ class GitDataClient {
       message: 'Fetching user repositories.',
     );
 
-    return _breaker.execute(() async {
+    return _runWithRetry(() async {
       final opts = await _authOptions();
       final response = await _dio.get<List<dynamic>>(
         '/user/repos',
         queryParameters: {
           'sort': 'updated',
           'per_page': 100,
-          'affiliation': 'owner,collaborator',
+          'affiliation': 'owner,collaborator,organization_member',
         },
         options: opts,
       );
@@ -152,17 +264,18 @@ class GitDataClient {
       return list
           .map((item) =>
               GitHubRepoSummary.fromJson(item as Map<String, dynamic>))
+          .where((repo) => repo.canPush)
           .toList();
     });
   }
 
-  /// Fetches repository metadata including default branch and push permission.
+  /// Fetches repository metadata including default branch, empty state, and push permission.
   Future<GitHubRepoSummary> getRepository(
     String owner,
     String repo, {
     String? operationId,
   }) async {
-    return _breaker.execute(() async {
+    return _runWithRetry(() async {
       final opts = await _authOptions();
       final response = await _dio.get<Map<String, dynamic>>(
         '/repos/$owner/$repo',
@@ -181,20 +294,21 @@ class GitDataClient {
     final summary = await getRepository(owner, repo, operationId: operationId);
     if (!summary.canPush) {
       throw const GitDataException(
-        'No permission — push access is required for this repository.',
+        'No permission or rate limited',
         statusCode: 403,
       );
     }
     return summary;
   }
 
-  /// Creates a new repository on the authenticated user's account with a generated README.md.
+  /// Creates a new repository on the authenticated user's account with `auto_init: true`
+  /// and a generated Code Orbit root README.
   Future<GitHubRepoSummary> createRepository({
     required String name,
     bool isPrivate = true,
     String? operationId,
   }) async {
-    return _breaker.execute(() async {
+    return _runWithRetry(() async {
       final opts = await _authOptions();
       try {
         final response = await _dio.post<Map<String, dynamic>>(
@@ -212,8 +326,8 @@ class GitDataClient {
         if (parts.length == 2) {
           final readme = '# ${summary.name}\n\n'
               'Coding practice solutions archived automatically by Code Orbit.\n\n'
-              '| # | Problem | Difficulty | Language | Date |\n'
-              '|---|---|---|---|---|\n';
+              '| # | Title | Difficulty | Language | Date | Link |\n'
+              '|---|---|---|---|---|---|\n';
           try {
             await putFileContent(
               owner: parts[0],
@@ -224,7 +338,7 @@ class GitDataClient {
               message: 'Initialize Code Orbit repository README',
             );
           } catch (_) {
-            // Repository was still initialized with GitHub's auto_init README.
+            // Repository still has auto_init README if propagation takes a moment.
           }
         }
         return summary;
@@ -235,9 +349,205 @@ class GitDataClient {
             throw GitHubRepoAlreadyExistsException(name);
           }
         }
+        if (e.response?.statusCode == 403 && isPrivate) {
+          final scopeHeader =
+              e.response?.headers.value('x-oauth-scopes') ?? '';
+          if (!GitHubAuthClient.scopeIncludesRepo(scopeHeader)) {
+            throw const GitHubPrivateScopeRequiredException();
+          }
+        }
         rethrow;
       }
     });
+  }
+
+  /// Runs the 6 read-only connection diagnostic checks for the Connected card.
+  Future<List<GitHubConnectionCheckItem>> testConnectionChecks({
+    required String owner,
+    required String repo,
+    required String branch,
+    GitHubAuthClient? authClient,
+  }) async {
+    final checks = <GitHubConnectionCheckItem>[];
+    final token = await _tokenProvider();
+    if (token == null || token.isEmpty) {
+      checks.add(
+        const GitHubConnectionCheckItem(
+          label: 'Token valid',
+          passed: false,
+          detail: 'No GitHub token stored',
+          fixHint: 'Sign in with GitHub again.',
+        ),
+      );
+      return checks;
+    }
+
+    GitHubUser? user;
+    String? rateLimitRemaining;
+    String? rateLimitTotal;
+    String? rateResetText;
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/user',
+        options: await _authOptions(),
+      );
+      final scopes = GitHubAuthClient.parseScopeHeader(
+        response.headers.value('x-oauth-scopes'),
+      );
+      user = GitHubUser.fromJson(response.data!, grantedScopes: scopes);
+      rateLimitRemaining = response.headers.value('x-ratelimit-remaining');
+      rateLimitTotal = response.headers.value('x-ratelimit-limit');
+      rateResetText = GitHubErrorMapper.formatRateLimitReset(response.headers);
+      checks.add(
+        GitHubConnectionCheckItem(
+          label: 'Token valid',
+          passed: true,
+          detail: 'Signed in as @${user.login}',
+        ),
+      );
+    } catch (e) {
+      checks.add(
+        GitHubConnectionCheckItem(
+          label: 'Token valid',
+          passed: false,
+          detail: GitHubErrorMapper.toFriendlyMessage(e),
+          fixHint: 'Disconnect and sign in again.',
+        ),
+      );
+      return checks;
+    }
+
+    // Scope check
+    final hasPrivate = user.hasPrivateAccess;
+    final hasAnyRepoScope = user.hasPublicAccess;
+    checks.add(
+      GitHubConnectionCheckItem(
+        label: 'Scope',
+        passed: hasAnyRepoScope,
+        detail: hasPrivate
+            ? 'repo (public + private repositories)'
+            : (hasAnyRepoScope
+                ? 'public_repo (public repositories only)'
+                : 'No repository scope detected'),
+        fixHint: hasAnyRepoScope
+            ? null
+            : 'Re-authorize Code Orbit with repository permissions.',
+      ),
+    );
+
+    if (owner.isEmpty || repo.isEmpty) {
+      checks.add(
+        const GitHubConnectionCheckItem(
+          label: 'Repo reachable',
+          passed: false,
+          detail: 'No repository selected',
+          fixHint: 'Select or create a repository below.',
+        ),
+      );
+      return checks;
+    }
+
+    // Repo reachable + push permission
+    GitHubRepoSummary? repoSummary;
+    try {
+      repoSummary = await getRepository(owner, repo);
+      checks.add(
+        GitHubConnectionCheckItem(
+          label: 'Repo reachable',
+          passed: true,
+          detail: '${repoSummary.fullName} (${repoSummary.isPrivate ? 'Private' : 'Public'})',
+        ),
+      );
+
+      final pushOk = repoSummary.canPush &&
+          (!repoSummary.isPrivate || user.hasPrivateAccess);
+      checks.add(
+        GitHubConnectionCheckItem(
+          label: 'Push permission',
+          passed: pushOk,
+          detail: pushOk
+              ? 'Write access confirmed'
+              : (!user.hasPrivateAccess && repoSummary.isPrivate
+                  ? 'Private repository requires repo scope'
+                  : 'Read-only access on $owner/$repo'),
+          fixHint: pushOk
+              ? null
+              : (!user.hasPrivateAccess && repoSummary.isPrivate
+                  ? 'Tap Re-authorize with private access.'
+                  : 'Request write access or pick another repository.'),
+          needsPrivateReauth: !user.hasPrivateAccess && repoSummary.isPrivate,
+        ),
+      );
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      final is404WithPublicOnly = status == 404 && !user.hasPrivateAccess;
+      checks.add(
+        GitHubConnectionCheckItem(
+          label: 'Repo reachable',
+          passed: false,
+          detail: GitHubErrorMapper.toFriendlyMessage(e),
+          fixHint: is404WithPublicOnly
+              ? 'If this is a private repo, tap Re-authorize with private access.'
+              : 'Check the owner/repo name or organization OAuth approval.',
+          needsPrivateReauth: is404WithPublicOnly,
+        ),
+      );
+      checks.add(
+        const GitHubConnectionCheckItem(
+          label: 'Push permission',
+          passed: false,
+          detail: 'Skipped (repository unreachable)',
+          fixHint: 'Connect a reachable repository first.',
+        ),
+      );
+    }
+
+    // Branch exists check (read-only)
+    if (repoSummary != null) {
+      final targetBranch =
+          branch.isNotEmpty ? branch : repoSummary.defaultBranch;
+      final refSha = await getRef(owner, repo, 'heads/$targetBranch');
+      if (refSha != null) {
+        checks.add(
+          GitHubConnectionCheckItem(
+            label: 'Branch exists',
+            passed: true,
+            detail: '$targetBranch (${refSha.substring(0, 7)})',
+          ),
+        );
+      } else {
+        checks.add(
+          GitHubConnectionCheckItem(
+            label: 'Branch exists',
+            passed: repoSummary.isEmpty,
+            detail: repoSummary.isEmpty
+                ? 'Empty repo ($targetBranch will be initialized on first push)'
+                : 'Branch "$targetBranch" not found',
+            fixHint: repoSummary.isEmpty
+                ? null
+                : 'Reconnect the repository to refresh its default branch.',
+          ),
+        );
+      }
+    }
+
+    // Rate limit check
+    final rem = int.tryParse(rateLimitRemaining ?? '');
+    final lim = int.tryParse(rateLimitTotal ?? '');
+    checks.add(
+      GitHubConnectionCheckItem(
+        label: 'Rate limit left',
+        passed: rem == null || rem > 0,
+        detail: (rem != null && lim != null)
+            ? '$rem / $lim remaining${rateResetText != null ? ' (resets $rateResetText)' : ''}'
+            : 'Available',
+        fixHint: (rem != null && rem == 0)
+            ? 'Wait until ${rateResetText ?? 'rate limit resets'} before pushing.'
+            : null,
+      ),
+    );
+
+    return checks;
   }
 
   /// Fetches existing file content + SHA from the GitHub Contents API (`null` on 404).
@@ -249,8 +559,9 @@ class GitDataClient {
   }) async {
     try {
       final opts = await _authOptions();
+      final encodedPath = _encodeRepoPath(path);
       final response = await _dio.get<Map<String, dynamic>>(
-        '/repos/$owner/$repo/contents/$path',
+        '/repos/$owner/$repo/contents/$encodedPath',
         queryParameters: {'ref': branch},
         options: opts,
       );
@@ -264,7 +575,7 @@ class GitDataClient {
           sanitized.isEmpty ? '' : utf8.decode(base64.decode(sanitized));
       return (sha: sha, content: decoded);
     } on DioException catch (e) {
-      if (e.response?.statusCode == 404) {
+      if (e.response?.statusCode == 404 || e.response?.statusCode == 409) {
         return null;
       }
       rethrow;
@@ -285,8 +596,9 @@ class GitDataClient {
     String? authorName,
     String? authorEmail,
   }) async {
-    return _breaker.execute(() async {
+    return _runWithRetry(() async {
       final opts = await _authOptions();
+      final encodedPath = _encodeRepoPath(path);
       String? resolvedSha = sha;
       if (resolvedSha == null) {
         final existing = await getFileContent(
@@ -306,15 +618,20 @@ class GitDataClient {
         if (authorName != null &&
             authorName.trim().isNotEmpty &&
             authorEmail != null &&
-            authorEmail.trim().isNotEmpty)
+            authorEmail.trim().isNotEmpty) ...{
+          'author': {
+            'name': authorName.trim(),
+            'email': authorEmail.trim(),
+          },
           'committer': {
             'name': authorName.trim(),
             'email': authorEmail.trim(),
           },
+        },
       };
 
       final response = await _dio.put<Map<String, dynamic>>(
-        '/repos/$owner/$repo/contents/$path',
+        '/repos/$owner/$repo/contents/$encodedPath',
         data: payload,
         options: opts,
       );
@@ -329,7 +646,7 @@ class GitDataClient {
     });
   }
 
-  /// Creates a blob and returns its SHA.
+  /// Creates a blob safely via UTF-8 or base64 encoding and returns its SHA.
   Future<String> createBlob(
     String owner,
     String repo,
@@ -337,13 +654,14 @@ class GitDataClient {
     bool isBase64 = false,
     String? operationId,
   }) async {
-    return _breaker.execute(() async {
+    return _runWithRetry(() async {
       final opts = await _authOptions();
+      final encoded = isBase64 ? content : base64Encode(utf8.encode(content));
       final response = await _dio.post<Map<String, dynamic>>(
         '/repos/$owner/$repo/git/blobs',
         data: {
-          'content': content,
-          'encoding': isBase64 ? 'base64' : 'utf-8',
+          'content': encoded,
+          'encoding': 'base64',
         },
         options: opts,
       );
@@ -352,7 +670,7 @@ class GitDataClient {
   }
 
   /// Gets the commit SHA of a given reference (e.g. `heads/main`).
-  /// Returns `null` if the repository is empty (HTTP 404/409).
+  /// Returns `null` if the repository/branch has no commits yet (HTTP 404/409).
   Future<String?> getRef(
     String owner,
     String repo,
@@ -382,7 +700,7 @@ class GitDataClient {
     String commitSha, {
     String? operationId,
   }) async {
-    return _breaker.execute(() async {
+    return _runWithRetry(() async {
       final opts = await _authOptions();
       final response = await _dio.get<Map<String, dynamic>>(
         '/repos/$owner/$repo/git/commits/$commitSha',
@@ -401,7 +719,7 @@ class GitDataClient {
     String? baseTreeSha,
     String? operationId,
   }) async {
-    return _breaker.execute(() async {
+    return _runWithRetry(() async {
       final opts = await _authOptions();
       final payload = <String, dynamic>{
         'tree': entries.map((e) => e.toJson()).toList(),
@@ -419,23 +737,46 @@ class GitDataClient {
     });
   }
 
-  /// Creates a Git commit.
+  /// Creates a Git commit with author (real solve date) and committer (now).
   Future<String> createCommit(
     String owner,
     String repo, {
     required String message,
     required String treeSha,
     required List<String> parentShas,
+    String? authorName,
+    String? authorEmail,
+    DateTime? authorDate,
+    DateTime? committerDate,
     String? operationId,
   }) async {
-    return _breaker.execute(() async {
+    return _runWithRetry(() async {
       final opts = await _authOptions();
+      final hasIdentity = authorName != null &&
+          authorName.trim().isNotEmpty &&
+          authorEmail != null &&
+          authorEmail.trim().isNotEmpty;
+      final commitNow = (committerDate ?? DateTime.now()).toUtc().toIso8601String();
+      final authoredAt = (authorDate ?? DateTime.now()).toUtc().toIso8601String();
+
       final response = await _dio.post<Map<String, dynamic>>(
         '/repos/$owner/$repo/git/commits',
         data: {
           'message': message,
           'tree': treeSha,
           'parents': parentShas,
+          if (hasIdentity) ...{
+            'author': {
+              'name': authorName.trim(),
+              'email': authorEmail.trim(),
+              'date': authoredAt,
+            },
+            'committer': {
+              'name': authorName.trim(),
+              'email': authorEmail.trim(),
+              'date': commitNow,
+            },
+          },
         },
         options: opts,
       );
@@ -443,7 +784,7 @@ class GitDataClient {
     });
   }
 
-  /// Updates an existing reference to point to a new commit.
+  /// Updates an existing reference (never force-pushes).
   Future<void> updateRef(
     String owner,
     String repo,
@@ -452,49 +793,38 @@ class GitDataClient {
     bool force = false,
     String? operationId,
   }) async {
-    await _breaker.execute(() async {
+    await _runWithRetry(() async {
       final opts = await _authOptions();
       await _dio.patch<Map<String, dynamic>>(
         '/repos/$owner/$repo/git/refs/$ref',
         data: {
           'sha': newCommitSha,
-          'force': force,
+          'force': false,
         },
         options: opts,
       );
     });
   }
 
-  /// Creates a new reference pointing to a commit (used for initial commit on empty repos).
-  Future<void> createRef(
-    String owner,
-    String repo,
-    String ref,
-    String commitSha, {
-    String? operationId,
-  }) async {
-    await _breaker.execute(() async {
-      final opts = await _authOptions();
-      await _dio.post<Map<String, dynamic>>(
-        '/repos/$owner/$repo/git/refs',
-        data: {
-          'ref': ref.startsWith('refs/') ? ref : 'refs/$ref',
-          'sha': commitSha,
-        },
-        options: opts,
-      );
-    });
-  }
-
-  /// Performs a complete, single atomic commit containing all specified files.
-  /// Handles both existing repositories and empty (unborn branch) repositories seamlessly.
-  Future<String> commitFilesAtomically({
+  /// Performs a complete atomic commit via the Git Data API (`blobs -> tree ->
+  /// commit -> updateRef`) so solution code + folder README + root README land
+  /// in a single commit.
+  ///
+  /// - Empty repositories (0 commits, `getRef == null`) are initialized first
+  ///   via the Contents API (`PUT README.md`) because the Git Data API returns 409
+  ///   on unborn branches.
+  /// - If `updateRef` hits `409` or `422` (head moved concurrently), refetches the
+  ///   head ref once, rebuilds tree+commit on the new parent, and retries once.
+  Future<GitAtomicCommitResult> commitFilesAtomically({
     required String owner,
     required String repo,
     required String branch,
     required String commitMessage,
     required Map<String, String> textFiles,
     Map<String, String> binaryBase64Files = const {},
+    String? authorName,
+    String? authorEmail,
+    DateTime? authorDate,
     String? operationId,
   }) async {
     final opId = operationId ?? _uuid.v4();
@@ -509,9 +839,36 @@ class GitDataClient {
     );
 
     try {
-      final treeEntries = <GitTreeEntry>[];
+      final branchRef = 'heads/$branch';
+      var currentCommitSha =
+          await getRef(owner, repo, branchRef, operationId: opId);
 
-      // 1. Upload text files as blobs
+      // Empty repository handling: Contents API bootstrap first, then Git Data API.
+      if (currentCommitSha == null) {
+        final seedReadme = textFiles['README.md'] ??
+            '# $repo\n\nCoding practice solutions synced by Code Orbit.\n';
+        final initRes = await putFileContent(
+          owner: owner,
+          repo: repo,
+          branch: branch,
+          path: 'README.md',
+          content: seedReadme,
+          message: 'Initialize Code Orbit repository README',
+          authorName: authorName,
+          authorEmail: authorEmail,
+        );
+        currentCommitSha =
+            await getRef(owner, repo, branchRef, operationId: opId) ??
+                initRes.commitSha;
+        if (currentCommitSha.isEmpty) {
+          throw const GitDataException(
+            'Could not initialize empty repository.',
+          );
+        }
+      }
+
+      // Upload blobs once (reused even if updateRef needs one ref-moved retry).
+      final treeEntries = <GitTreeEntry>[];
       for (final entry in textFiles.entries) {
         final blobSha = await createBlob(
           owner,
@@ -521,8 +878,6 @@ class GitDataClient {
         );
         treeEntries.add(GitTreeEntry(path: entry.key, sha: blobSha));
       }
-
-      // 2. Upload binary/base64 files as blobs
       for (final entry in binaryBase64Files.entries) {
         final blobSha = await createBlob(
           owner,
@@ -534,67 +889,57 @@ class GitDataClient {
         treeEntries.add(GitTreeEntry(path: entry.key, sha: blobSha));
       }
 
-      // 3. Inspect existing branch ref
-      final branchRef = 'heads/$branch';
-      final currentCommitSha =
-          await getRef(owner, repo, branchRef, operationId: opId);
-
-      String treeSha;
-      String newCommitSha;
-
-      if (currentCommitSha != null) {
-        // Repository has existing commits: fetch base tree
-        final baseTreeSha = await getCommitTree(owner, repo, currentCommitSha,
-            operationId: opId);
-
-        // Create new tree with base_tree
-        treeSha = await createTree(
+      Future<String> createAndMoveRef(String parentSha) async {
+        final baseTreeSha = await getCommitTree(
+          owner,
+          repo,
+          parentSha,
+          operationId: opId,
+        );
+        final treeSha = await createTree(
           owner,
           repo,
           treeEntries,
           baseTreeSha: baseTreeSha,
           operationId: opId,
         );
-
-        // Create commit with parent
-        newCommitSha = await createCommit(
+        final newCommitSha = await createCommit(
           owner,
           repo,
           message: commitMessage,
           treeSha: treeSha,
-          parentShas: [currentCommitSha],
+          parentShas: [parentSha],
+          authorName: authorName,
+          authorEmail: authorEmail,
+          authorDate: authorDate,
+          committerDate: DateTime.now(),
           operationId: opId,
         );
-
-        // Update branch ref
-        await updateRef(owner, repo, branchRef, newCommitSha,
-            operationId: opId);
-      } else {
-        // Repository is EMPTY: Workaround 4b
-        AppLogger.instance.info(
-          'git_empty_repo_initial_commit',
-          operationId: opId,
-          feature: 'git_data_client',
-          message:
-              'Empty repository detected. Creating root commit without parents.',
-        );
-
-        // Create tree without base_tree
-        treeSha = await createTree(owner, repo, treeEntries, operationId: opId);
-
-        // Create initial root commit without parents
-        newCommitSha = await createCommit(
+        await updateRef(
           owner,
           repo,
-          message: commitMessage,
-          treeSha: treeSha,
-          parentShas: [],
+          branchRef,
+          newCommitSha,
+          force: false,
           operationId: opId,
         );
+        return newCommitSha;
+      }
 
-        // Create the branch ref
-        await createRef(owner, repo, 'refs/heads/$branch', newCommitSha,
-            operationId: opId);
+      String finalCommitSha;
+      try {
+        finalCommitSha = await createAndMoveRef(currentCommitSha);
+      } on DioException catch (e) {
+        final status = e.response?.statusCode;
+        if (status == 409 || status == 422) {
+          // Head ref moved concurrently: refetch head once and retry.
+          final refreshedHead =
+              await getRef(owner, repo, branchRef, operationId: opId);
+          if (refreshedHead == null) rethrow;
+          finalCommitSha = await createAndMoveRef(refreshedHead);
+        } else {
+          rethrow;
+        }
       }
 
       sw.stop();
@@ -603,10 +948,13 @@ class GitDataClient {
         operationId: opId,
         feature: 'git_data_client',
         durationMs: sw.elapsedMilliseconds,
-        message: 'Atomic commit successful: SHA $newCommitSha',
+        message: 'Atomic commit successful: SHA $finalCommitSha',
       );
 
-      return newCommitSha;
+      return GitAtomicCommitResult(
+        commitSha: finalCommitSha,
+        commitUrl: 'https://github.com/$owner/$repo/commit/$finalCommitSha',
+      );
     } catch (e, stack) {
       sw.stop();
       AppLogger.instance.error(
@@ -621,6 +969,27 @@ class GitDataClient {
     }
   }
 
+  /// Creates a new reference pointing to a commit.
+  Future<void> createRef(
+    String owner,
+    String repo,
+    String ref,
+    String commitSha, {
+    String? operationId,
+  }) async {
+    await _runWithRetry(() async {
+      final opts = await _authOptions();
+      await _dio.post<Map<String, dynamic>>(
+        '/repos/$owner/$repo/git/refs',
+        data: {
+          'ref': ref.startsWith('refs/') ? ref : 'refs/$ref',
+          'sha': commitSha,
+        },
+        options: opts,
+      );
+    });
+  }
+
   /// Recursively retrieves the entire tree of a repository branch.
   Future<({List<Map<String, dynamic>> entries, bool truncated})>
       getTreeRecursive(
@@ -629,7 +998,7 @@ class GitDataClient {
     String treeShaOrBranch, {
     String? operationId,
   }) async {
-    return _breaker.execute(() async {
+    return _runWithRetry(() async {
       final opts = await _authOptions();
       final response = await _dio.get<Map<String, dynamic>>(
         '/repos/$owner/$repo/git/trees/$treeShaOrBranch?recursive=1',
@@ -650,7 +1019,7 @@ class GitDataClient {
     String fileSha, {
     String? operationId,
   }) async {
-    return _breaker.execute(() async {
+    return _runWithRetry(() async {
       final opts = await _authOptions();
       final response = await _dio.get<Map<String, dynamic>>(
         '/repos/$owner/$repo/git/blobs/$fileSha',

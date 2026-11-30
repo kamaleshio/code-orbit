@@ -33,7 +33,13 @@ class FakeDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState>
   Future<void> disconnect() async {}
 
   @override
-  Future<void> startFlow({String? clientId, bool publicOnly = false}) async {}
+  void pollNowOnResume() {}
+
+  @override
+  Future<void> startFlow({
+    String? clientId,
+    bool allowPrivateRepos = false,
+  }) async {}
 }
 
 void main() {

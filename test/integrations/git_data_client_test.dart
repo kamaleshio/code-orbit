@@ -128,7 +128,7 @@ void main() {
                 path: '/repos/octocat/leetcode/git/refs/heads/main'),
           ));
 
-      final commitSha = await gitClient.commitFilesAtomically(
+      final result = await gitClient.commitFilesAtomically(
         owner: 'octocat',
         repo: 'leetcode',
         branch: 'main',
@@ -139,7 +139,11 @@ void main() {
         },
       );
 
-      expect(commitSha, 'new_commit_sha_2');
+      expect(result.commitSha, 'new_commit_sha_2');
+      expect(
+        result.commitUrl,
+        'https://github.com/octocat/leetcode/commit/new_commit_sha_2',
+      );
       verify(() => mockDio.patch<Map<String, dynamic>>(
             '/repos/octocat/leetcode/git/refs/heads/main',
             data: {'sha': 'new_commit_sha_2', 'force': false},
@@ -148,9 +152,65 @@ void main() {
     });
 
     test(
-        'commitFilesAtomically handles EMPTY repo by creating root commit (Workaround 4b)',
+        'commitFilesAtomically handles EMPTY repo via Contents API bootstrap then Git Data API',
         () async {
-      // 1. Blobs
+      // 1. Get Ref initially returns 404 (Empty repo), then seed commit after bootstrap
+      var refCalls = 0;
+      when(() => mockDio.get<Map<String, dynamic>>(
+            '/repos/octocat/empty-repo/git/ref/heads/main',
+            options: any(named: 'options'),
+          )).thenAnswer((_) async {
+        refCalls++;
+        if (refCalls == 1) {
+          throw DioException(
+            requestOptions: RequestOptions(
+                path: '/repos/octocat/empty-repo/git/ref/heads/main'),
+            response: Response(
+              statusCode: 404,
+              requestOptions: RequestOptions(
+                  path: '/repos/octocat/empty-repo/git/ref/heads/main'),
+            ),
+          );
+        }
+        return Response<Map<String, dynamic>>(
+          data: {
+            'ref': 'refs/heads/main',
+            'object': {'sha': 'seed_commit_sha'},
+          },
+          statusCode: 200,
+          requestOptions: RequestOptions(
+              path: '/repos/octocat/empty-repo/git/ref/heads/main'),
+        );
+      });
+
+      // 2. Contents API check + PUT README bootstrap
+      when(() => mockDio.get<Map<String, dynamic>>(
+            '/repos/octocat/empty-repo/contents/README.md',
+            queryParameters: any(named: 'queryParameters'),
+            options: any(named: 'options'),
+          )).thenThrow(DioException(
+        requestOptions:
+            RequestOptions(path: '/repos/octocat/empty-repo/contents/README.md'),
+        response: Response(
+          statusCode: 404,
+          requestOptions: RequestOptions(
+              path: '/repos/octocat/empty-repo/contents/README.md'),
+        ),
+      ));
+      when(() => mockDio.put<Map<String, dynamic>>(
+            '/repos/octocat/empty-repo/contents/README.md',
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          )).thenAnswer((_) async => Response<Map<String, dynamic>>(
+            data: {
+              'commit': {'sha': 'seed_commit_sha'}
+            },
+            statusCode: 201,
+            requestOptions: RequestOptions(
+                path: '/repos/octocat/empty-repo/contents/README.md'),
+          ));
+
+      // 3. Blobs
       when(() => mockDio.post<Map<String, dynamic>>(
             '/repos/octocat/empty-repo/git/blobs',
             data: any(named: 'data'),
@@ -162,21 +222,21 @@ void main() {
                 RequestOptions(path: '/repos/octocat/empty-repo/git/blobs'),
           ));
 
-      // 2. Get Ref returns 404 (Empty repo)
+      // 4. Get Seed Commit Tree
       when(() => mockDio.get<Map<String, dynamic>>(
-            '/repos/octocat/empty-repo/git/ref/heads/main',
+            '/repos/octocat/empty-repo/git/commits/seed_commit_sha',
             options: any(named: 'options'),
-          )).thenThrow(DioException(
-        requestOptions: RequestOptions(
-            path: '/repos/octocat/empty-repo/git/ref/heads/main'),
-        response: Response(
-          statusCode: 404,
-          requestOptions: RequestOptions(
-              path: '/repos/octocat/empty-repo/git/ref/heads/main'),
-        ),
-      ));
+          )).thenAnswer((_) async => Response<Map<String, dynamic>>(
+            data: {
+              'sha': 'seed_commit_sha',
+              'tree': {'sha': 'seed_tree_sha'},
+            },
+            statusCode: 200,
+            requestOptions: RequestOptions(
+                path: '/repos/octocat/empty-repo/git/commits/seed_commit_sha'),
+          ));
 
-      // 3. Create Root Tree (no base_tree)
+      // 5. Create Tree
       when(() => mockDio.post<Map<String, dynamic>>(
             '/repos/octocat/empty-repo/git/trees',
             data: any(named: 'data'),
@@ -188,7 +248,7 @@ void main() {
                 RequestOptions(path: '/repos/octocat/empty-repo/git/trees'),
           ));
 
-      // 4. Create Root Commit (empty parents list)
+      // 6. Create Commit
       when(() => mockDio.post<Map<String, dynamic>>(
             '/repos/octocat/empty-repo/git/commits',
             data: any(named: 'data'),
@@ -200,32 +260,37 @@ void main() {
                 RequestOptions(path: '/repos/octocat/empty-repo/git/commits'),
           ));
 
-      // 5. Create Ref (since branch doesn't exist yet)
-      when(() => mockDio.post<Map<String, dynamic>>(
-            '/repos/octocat/empty-repo/git/refs',
+      // 7. Update Ref
+      when(() => mockDio.patch<Map<String, dynamic>>(
+            '/repos/octocat/empty-repo/git/refs/heads/main',
             data: any(named: 'data'),
             options: any(named: 'options'),
           )).thenAnswer((_) async => Response<Map<String, dynamic>>(
             data: {'ref': 'refs/heads/main'},
-            statusCode: 201,
-            requestOptions:
-                RequestOptions(path: '/repos/octocat/empty-repo/git/refs'),
+            statusCode: 200,
+            requestOptions: RequestOptions(
+                path: '/repos/octocat/empty-repo/git/refs/heads/main'),
           ));
 
-      final commitSha = await gitClient.commitFilesAtomically(
+      final result = await gitClient.commitFilesAtomically(
         owner: 'octocat',
         repo: 'empty-repo',
         branch: 'main',
         commitMessage: 'Initial solve commit - Code Orbit',
         textFiles: {
-          'README.md': '# Solutions',
+          'solutions/Easy/0001-two-sum/0001-two-sum.py': 'print(1)',
         },
       );
 
-      expect(commitSha, 'initial_root_commit_sha');
-      verify(() => mockDio.post<Map<String, dynamic>>(
-            '/repos/octocat/empty-repo/git/refs',
-            data: {'ref': 'refs/heads/main', 'sha': 'initial_root_commit_sha'},
+      expect(result.commitSha, 'initial_root_commit_sha');
+      verify(() => mockDio.put<Map<String, dynamic>>(
+            '/repos/octocat/empty-repo/contents/README.md',
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          )).called(1);
+      verify(() => mockDio.patch<Map<String, dynamic>>(
+            '/repos/octocat/empty-repo/git/refs/heads/main',
+            data: {'sha': 'initial_root_commit_sha', 'force': false},
             options: any(named: 'options'),
           )).called(1);
     });

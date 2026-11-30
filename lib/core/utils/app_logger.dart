@@ -53,7 +53,7 @@ class LogRecord {
   String toJsonString() => jsonEncode(toJson());
 
   static final RegExp _secretPattern = RegExp(
-    r'''(Bearer\s+[^\s"';]+|gh[opurs]_[a-zA-Z0-9_]{10,}|github_pat_[a-zA-Z0-9_]{10,}|(?:LEETCODE_SESSION|csrftoken)\s*[:=]\s*[^\s;,"']+)''',
+    r'''(Bearer\s+[^\s"';]+|Authorization\s*[:=]\s*[^\s"';,\r\n]+|Cookie\s*[:=]\s*[^\r\n]+|gh[opurs]_[a-zA-Z0-9_]{10,}|github_pat_[a-zA-Z0-9_]{10,}|(?:access_token|device_code|LEETCODE_SESSION|csrftoken)\s*[:=]\s*"?[^\s;,"'&]+"?)''',
     caseSensitive: false,
   );
 

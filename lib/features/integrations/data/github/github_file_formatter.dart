@@ -207,10 +207,12 @@ class GitHubFileFormatter {
       problemUrl: activity.problemUrl,
     );
 
-    final codeBody = (activity.solutionCode != null &&
-            activity.solutionCode!.trim().isNotEmpty)
-        ? activity.solutionCode!
-        : '// Solution code was not captured for this solve.';
+    final codeBody = activity.solutionCode?.trim();
+    if (codeBody == null || codeBody.isEmpty) {
+      throw StateError(
+        'Cannot push ${activity.title} without real solution code (code_missing).',
+      );
+    }
     textFiles[solutionPath] = '$header$codeBody\n';
 
     // 2. README.md
@@ -379,21 +381,35 @@ class GitHubFileFormatter {
       ..writeln('- **Hard:** $hard\n')
       ..writeln('### Solved Problems\n')
       ..writeln(
-          '| # | Title | Platform | Difficulty | Language | Solved Date |')
+          '| # | Title | Difficulty | Language | Date | Link |')
       ..writeln(
-          '|---|-------|----------|------------|----------|-------------|');
+          '|---|-------|------------|----------|------|------|');
 
     final sorted = List<ActivityEntry>.from(solvedActivities)
-      ..sort((a, b) => b.completionDate.compareTo(a.completionDate));
+      ..sort((a, b) {
+        final na = int.tryParse(
+          (a.problemNumber ?? '').replaceAll(RegExp('[^0-9]'), ''),
+        );
+        final nb = int.tryParse(
+          (b.problemNumber ?? '').replaceAll(RegExp('[^0-9]'), ''),
+        );
+        if (na != null && nb != null && na != nb) return na.compareTo(nb);
+        if (na != null && nb == null) return -1;
+        if (na == null && nb != null) return 1;
+        return a.title.compareTo(b.title);
+      });
 
     for (final act in sorted) {
       final num = act.problemNumber ?? '-';
       final title = act.title;
-      final plat = act.platform;
       final diff = act.difficulty;
       final lang = act.language ?? '-';
-      final date = act.completionDate.toIso8601String().split('T').first;
-      buffer.writeln('| $num | $title | $plat | $diff | $lang | $date |');
+      final date =
+          (act.solvedAt ?? act.completionDate).toLocal().toIso8601String().split('T').first;
+      final link = act.problemUrl != null && act.problemUrl!.isNotEmpty
+          ? '[Problem](${act.problemUrl})'
+          : '-';
+      buffer.writeln('| $num | $title | $diff | $lang | $date | $link |');
     }
 
     buffer.writeln(
