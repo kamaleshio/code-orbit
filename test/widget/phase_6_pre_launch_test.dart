@@ -74,7 +74,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
 
         expect(find.text('Welcome to Code Orbit'), findsOneWidget);
-        expect(find.text('Your Name or Handle'), findsOneWidget);
+        expect(find.text('Your name or handle'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         await tester.pumpWidget(const SizedBox());

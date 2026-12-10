@@ -1,0 +1,6 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="73" height="35" viewBox="0 0 73 35" fill="none" xmlns="http://www.w3.org/2000/svg">
+<mask id="stroke0_0_9" fill="white">
+<path d="M73 17.5C73 27.165 56.6584 35 36.5 35C16.3416 35 0 27.165 0 17.5C0 7.83502 16.3416 0 36.5 0C56.6584 0 73 7.83502 73 17.5Z"/>
+</mask>
+<ellipse id="Emblem &#194;&#183; tilted orbit" opacity="0.18" cx="36.5" cy="17.5" rx="36.5" ry="17.5" stroke-width="4.4" stroke="#E0E8F5" mask="url(#stroke0_0_9)"/>
+</svg>

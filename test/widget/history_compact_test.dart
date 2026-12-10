@@ -7,6 +7,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -75,9 +76,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
-      // Single shared header per day instead of one header per card
-      expect(find.text('Today'), findsOneWidget);
-      expect(find.text('Yesterday'), findsOneWidget);
+      // Single shared monthly header per month card instead of per-card headers
+      final monthHeader = DateFormat('MMMM yyyy').format(DateTime.now());
+      expect(find.text(monthHeader), findsOneWidget);
 
       // Count how many ActivityListTile widgets are visible within the viewport
       final visibleTiles = find.byType(ActivityListTile).evaluate().where((e) {
@@ -95,9 +96,9 @@ void main() {
         }
       }
 
-      // Consistent labeled actions on every card (whether URL is present or absent)
-      expect(find.text('Study'), findsAtLeastNWidgets(6));
-      expect(find.text('Link'), findsAtLeastNWidgets(6));
+      // Consistent accessible actions on every card (whether URL is present or absent)
+      expect(find.bySemanticsLabel('Study'), findsAtLeastNWidgets(6));
+      expect(find.bySemanticsLabel('Link'), findsAtLeastNWidgets(6));
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());
@@ -125,8 +126,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
-      expect(find.text('Study'), findsAtLeastNWidgets(1));
-      expect(find.text('Link'), findsAtLeastNWidgets(1));
+      expect(find.bySemanticsLabel('Study'), findsAtLeastNWidgets(1));
+      expect(find.bySemanticsLabel('Link'), findsAtLeastNWidgets(1));
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());

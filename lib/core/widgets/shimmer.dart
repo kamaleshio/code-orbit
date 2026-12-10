@@ -433,83 +433,94 @@ class HistoryFullSkeleton extends StatelessWidget {
         vertical: AppSpacing.md16,
       ),
       children: [
-        const ShimmerBox(width: 120, height: 34),
-        const SizedBox(height: 8),
-        const ShimmerBox(width: 220, height: 14),
-        const SizedBox(height: 16),
-        const Row(
-          children: [
-            Expanded(
-              child: ShimmerBox(
-                width: double.infinity,
-                height: 44,
-                borderRadius: AppRadii.mdBorder,
-              ),
-            ),
-            SizedBox(width: 10),
-            ShimmerBox(
-              width: 92,
-              height: 44,
-              borderRadius: AppRadii.mdBorder,
-            ),
-          ],
+        const ShimmerBox(
+          width: 104,
+          height: 12,
+          borderRadius: BorderRadius.all(Radius.circular(6)),
         ),
-        const SizedBox(height: 20),
-        const ShimmerBox(width: 110, height: 18),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-            borderRadius: const BorderRadius.all(Radius.circular(18)),
-            border: Border.all(
-              color: isDark ? const Color(0xFF2B303A) : AppColors.lightBorder,
-            ),
-          ),
-          child: const Column(
-            children: [
-              _HistoryRowSkeleton(),
-              SizedBox(height: 20),
-              _HistoryRowSkeleton(),
-              SizedBox(height: 20),
-              _HistoryRowSkeleton(),
-            ],
-          ),
+        const SizedBox(height: 10),
+        _HistoryGroupSkeletonCard(isDark: isDark),
+        const SizedBox(height: 15),
+        const ShimmerBox(
+          width: 104,
+          height: 12,
+          borderRadius: BorderRadius.all(Radius.circular(6)),
         ),
+        const SizedBox(height: 10),
+        _HistoryGroupSkeletonCard(isDark: isDark),
       ],
     );
   }
 }
 
-class _HistoryRowSkeleton extends StatelessWidget {
-  const _HistoryRowSkeleton();
+class _HistoryGroupSkeletonCard extends StatelessWidget {
+  const _HistoryGroupSkeletonCard({required this.isDark});
+
+  final bool isDark;
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
-      children: [
-        Column(
-          children: [
-            ShimmerBox(width: 24, height: 22),
-            SizedBox(height: 4),
-            ShimmerBox(width: 26, height: 10),
-          ],
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+        borderRadius: const BorderRadius.all(Radius.circular(16)),
+        border: Border.all(
+          color: isDark ? const Color(0xFF2B303A) : AppColors.lightBorder,
         ),
-        SizedBox(width: 14),
+      ),
+      child: const Column(
+        children: [
+          _HistoryRowSkeleton(titleWidth: 120),
+          SizedBox(height: 25),
+          _HistoryRowSkeleton(titleWidth: 138),
+          SizedBox(height: 25),
+          _HistoryRowSkeleton(titleWidth: 156),
+        ],
+      ),
+    );
+  }
+}
+
+class _HistoryRowSkeleton extends StatelessWidget {
+  const _HistoryRowSkeleton({this.titleWidth = 138});
+
+  final double titleWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const ShimmerBox(
+          width: 27,
+          height: 27,
+          borderRadius: BorderRadius.all(Radius.circular(7)),
+        ),
+        const SizedBox(width: 15),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ShimmerBox(width: 170, height: 16),
-              SizedBox(height: 6),
-              ShimmerBox(width: 120, height: 12),
+              ShimmerBox(
+                width: titleWidth,
+                height: 10,
+                borderRadius: const BorderRadius.all(Radius.circular(5)),
+              ),
+              const SizedBox(height: 8),
+              const ShimmerBox(
+                width: 88,
+                height: 7,
+                borderRadius: BorderRadius.all(Radius.circular(3.5)),
+              ),
             ],
           ),
         ),
-        SizedBox(width: 10),
-        ShimmerBox(width: 34, height: 34, borderRadius: AppRadii.smBorder),
-        SizedBox(width: 8),
-        ShimmerBox(width: 34, height: 34, borderRadius: AppRadii.smBorder),
+        const SizedBox(width: 12),
+        const ShimmerBox(
+          width: 37,
+          height: 8,
+          borderRadius: BorderRadius.all(Radius.circular(4)),
+        ),
       ],
     );
   }

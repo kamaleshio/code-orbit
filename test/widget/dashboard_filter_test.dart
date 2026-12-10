@@ -141,16 +141,16 @@ void main() {
 
       final scrollable = find.byType(Scrollable).first;
       await tester.scrollUntilVisible(
-        find.text('Best Streak'),
+        find.text('Best streak'),
         200,
         scrollable: scrollable,
       );
       await tester.pump();
 
-      expect(find.text('Best Streak'), findsOneWidget);
-      expect(find.text('Total Solved'), findsOneWidget);
-      expect(find.text('1 Total Solved'), findsNothing);
-      expect(find.text('Time Spent'), findsNothing);
+      expect(find.text('Best streak'), findsOneWidget);
+      expect(find.text('Total solved'), findsOneWidget);
+      expect(find.text('1 Total solved'), findsNothing);
+      expect(find.text('Time spent'), findsNothing);
 
       await db.activityDao.insertActivity(
         ActivitiesCompanion.insert(
@@ -166,7 +166,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
-      expect(find.text('Time Spent'), findsOneWidget);
+      expect(find.text('Time spent'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());
@@ -219,7 +219,7 @@ void main() {
     });
 
     testWidgets(
-        'Keep Your Orbit Alive banner renders as info banner without duplicate Log Now button',
+        'Figma dashboard shows single Log a solve CTA without duplicate Log Now button',
         (tester) async {
       final yesterdayDb = AppDatabase.forTesting(NativeDatabase.memory());
       await yesterdayDb.activityDao.insertActivity(
@@ -248,7 +248,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
-      expect(find.text('Keep Your Orbit Alive!'), findsOneWidget);
+      expect(find.text('Keep Your Orbit Alive!'), findsNothing);
       expect(find.text('Log Now'), findsNothing);
       expect(find.text('Log a solve'), findsOneWidget);
       expect(tester.takeException(), isNull);

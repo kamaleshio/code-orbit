@@ -40,6 +40,7 @@ void main() {
             any(),
             any(),
             frequency: any(named: 'frequency'),
+            initialDelay: any(named: 'initialDelay'),
             constraints: any(named: 'constraints'),
             existingWorkPolicy: any(named: 'existingWorkPolicy'),
           )).thenAnswer((_) async => {});
@@ -51,6 +52,7 @@ void main() {
             kBackgroundSyncUniqueName,
             kBackgroundSyncTaskKey,
             frequency: const Duration(minutes: 15),
+            initialDelay: const Duration(minutes: 15),
             constraints: any(named: 'constraints'),
             existingWorkPolicy: ExistingWorkPolicy.keep,
           )).called(1);

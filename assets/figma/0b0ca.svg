@@ -1,0 +1,16 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="193.297" height="166.373" viewBox="0 0 193.297 166.373" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Crimson backlight" opacity="0.48" clip-path="url(#clip0_0_398)">
+<path id="Vector" d="M96.6483 166.373C150.026 166.373 193.297 129.129 193.297 83.1866C193.297 37.2439 150.026 0 96.6483 0C43.2709 0 0 37.2439 0 83.1866C0 129.129 43.2709 166.373 96.6483 166.373Z" fill="url(#paint0_radial_0_398)"/>
+</g>
+<defs>
+<radialGradient id="paint0_radial_0_398" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(96.6483 83.1866) scale(96.6483 83.1866)">
+<stop stop-color="#AF4636" stop-opacity="0.92"/>
+<stop offset="0.26" stop-color="#C8323A" stop-opacity="0.66"/>
+<stop offset="0.62" stop-color="#C8323A" stop-opacity="0.2"/>
+<stop offset="1" stop-color="#C8323A" stop-opacity="0"/>
+</radialGradient>
+<clipPath id="clip0_0_398">
+<rect width="193.297" height="166.373" fill="white"/>
+</clipPath>
+</defs>
+</svg>

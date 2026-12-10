@@ -40,7 +40,7 @@ void main() {
     });
 
     testWidgets(
-        'separates Erase All Local Data into Danger zone and requires typing ERASE',
+        'separates Erase All Local Data into Reset & disconnect and requires typing ERASE',
         (tester) async {
       await tester.pumpWidget(
         ProviderScope(
@@ -67,7 +67,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('Danger zone'), findsOneWidget);
+      expect(find.text('Reset & disconnect'), findsOneWidget);
       expect(find.text('Erase All Local Data'), findsOneWidget);
 
       await tester.tap(find.text('Erase All Local Data'));

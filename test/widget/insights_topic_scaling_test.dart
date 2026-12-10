@@ -137,22 +137,27 @@ void main() {
 
       final scrollable = find.byType(Scrollable).first;
       await tester.scrollUntilVisible(
-        find.text('3d · Scout Probe'),
+        find.text('Scout Probe'),
         300,
         scrollable: scrollable,
       );
       await tester.scrollUntilVisible(
-        find.text('60d · Interplanetary Voyager'),
+        find.text('Interplanetary Voyager'),
         200,
         scrollable: scrollable,
       );
       await tester.pump();
 
-      expect(find.text('3d · Scout Probe'), findsOneWidget);
-      expect(find.text('7d · Orbital Shuttle'), findsOneWidget);
-      expect(find.text('14d · Solar Cruiser'), findsOneWidget);
-      expect(find.text('30d · Station Alpha'), findsOneWidget);
-      expect(find.text('60d · Interplanetary Voyager'), findsOneWidget);
+      expect(find.text('3d'), findsOneWidget);
+      expect(find.text('Scout Probe'), findsOneWidget);
+      expect(find.text('7d'), findsOneWidget);
+      expect(find.text('Orbital Shuttle'), findsOneWidget);
+      expect(find.text('14d'), findsOneWidget);
+      expect(find.text('Solar Cruiser'), findsOneWidget);
+      expect(find.text('30d'), findsOneWidget);
+      expect(find.text('Station Alpha'), findsOneWidget);
+      expect(find.text('60d'), findsOneWidget);
+      expect(find.text('Interplanetary Voyager'), findsOneWidget);
       expect(find.text('9 / 14 days'), findsOneWidget);
       expect(find.text('9 / 30 days'), findsOneWidget);
       expect(find.text('9 / 60 days'), findsOneWidget);
@@ -219,13 +224,13 @@ void main() {
 
       final scrollable = find.byType(Scrollable).first;
       await tester.scrollUntilVisible(
-        find.text('This week vs last week'),
+        find.text('Weekly activity'),
         200,
         scrollable: scrollable,
       );
       await tester.pump();
 
-      expect(find.text('This week vs last week'), findsOneWidget);
+      expect(find.text('Weekly activity'), findsOneWidget);
       expect(find.text('+1 vs last week'), findsOneWidget);
 
       await tester.scrollUntilVisible(

@@ -1,4 +1,5 @@
 import 'package:codeorbit/core/constants/difficulties.dart';
+import 'package:codeorbit/core/constants/figma_assets.dart';
 import 'package:codeorbit/core/constants/platforms.dart';
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
@@ -6,7 +7,9 @@ import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/url_validator.dart';
+import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
 class ActivityListTile extends StatelessWidget {
@@ -16,12 +19,16 @@ class ActivityListTile extends StatelessWidget {
     required this.onTap,
     required this.onDelete,
     this.showPlatformTag = true,
+    this.dashboardCompact = false,
+    this.historyGrouped = false,
   });
 
   final ActivityEntry activity;
   final VoidCallback onTap;
   final VoidCallback onDelete;
   final bool showPlatformTag;
+  final bool dashboardCompact;
+  final bool historyGrouped;
 
   Future<void> _launchUrl(BuildContext context) async {
     final url = activity.problemUrl;
@@ -81,6 +88,341 @@ class ActivityListTile extends StatelessWidget {
     final difficulty = ProblemDifficulty.fromString(activity.difficulty);
     final hasUrl =
         activity.problemUrl != null && activity.problemUrl!.trim().isNotEmpty;
+    final l10n = AppLocalizations.of(context);
+
+    if (historyGrouped) {
+      return Dismissible(
+        key: ValueKey(activity.id),
+        direction: DismissDirection.endToStart,
+        background: Container(
+          alignment: Alignment.centerRight,
+          padding: const EdgeInsets.only(right: AppSpacing.lg24),
+          color: AppColors.error.withValues(alpha: 0.85),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.delete_outline_rounded, color: AppColors.white),
+              SizedBox(width: AppSpacing.sm8),
+              Text(
+                'Delete',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  color: AppColors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+        onDismissed: (_) => onDelete(),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 11),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 30,
+                    child: Center(
+                      child: Text(
+                        '${activity.completionDate.day}',
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 18,
+                          height: 24 / 18,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: -0.35,
+                          color: AppColors.darkTextTertiary,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          activity.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 14,
+                            height: 19 / 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.darkTextPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: difficulty.displayName,
+                                style: TextStyle(
+                                  color: difficulty.color,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              TextSpan(
+                                text:
+                                    ' · ${activity.topic}${showPlatformTag ? ' · ${platform.displayName}' : ''}',
+                                style: const TextStyle(
+                                  color: AppColors.darkTextTertiary,
+                                  fontWeight: FontWeight.w400,
+                                ),
+                              ),
+                            ],
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 11,
+                            height: 15 / 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Semantics(
+                    button: true,
+                    label: l10n?.studyAction ?? 'Study',
+                    child: Tooltip(
+                      message: l10n?.studyAction ?? 'Study',
+                      child: InkWell(
+                        onTap: () =>
+                            context.push('/study-workspace/${activity.id}'),
+                        borderRadius: BorderRadius.circular(10),
+                        child: SizedBox(
+                          width: 40,
+                          height: 44,
+                          child: Center(
+                            child: SvgPicture.asset(
+                              FigmaAssets.studyProblemIcon,
+                              width: 17,
+                              height: 17,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Semantics(
+                    button: true,
+                    label: l10n?.linkAction ?? 'Link',
+                    child: Tooltip(
+                      message: hasUrl
+                          ? (l10n?.linkAction ?? 'Link')
+                          : 'No problem link saved',
+                      child: InkWell(
+                        onTap: hasUrl ? () => _launchUrl(context) : null,
+                        borderRadius: BorderRadius.circular(10),
+                        child: SizedBox(
+                          width: 40,
+                          height: 44,
+                          child: Center(
+                            child: Opacity(
+                              opacity: hasUrl ? 1.0 : 0.35,
+                              child: SvgPicture.asset(
+                                FigmaAssets.openOriginalProblemIcon,
+                                width: 17,
+                                height: 17,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (dashboardCompact) {
+      return Dismissible(
+        key: ValueKey(activity.id),
+        direction: DismissDirection.endToStart,
+        background: Container(
+          alignment: Alignment.centerRight,
+          padding: const EdgeInsets.only(right: AppSpacing.lg24),
+          decoration: BoxDecoration(
+            color: AppColors.error.withValues(alpha: 0.85),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.delete_outline_rounded, color: AppColors.white),
+              SizedBox(width: AppSpacing.sm8),
+              Text(
+                'Delete',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  color: AppColors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+        onDismissed: (_) => onDelete(),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          decoration: BoxDecoration(
+            color: AppColors.darkSurface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.darkBorderSubtle),
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(16),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            activity.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 14,
+                              height: 19 / 14,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.darkTextPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: difficulty.displayName,
+                                  style: TextStyle(
+                                    color: difficulty.color,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                TextSpan(
+                                  text:
+                                      ' · ${activity.topic}${showPlatformTag ? ' · ${platform.displayName}' : ''}',
+                                  style: const TextStyle(
+                                    color: AppColors.darkTextTertiary,
+                                    fontWeight: FontWeight.w400,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 11,
+                              height: 15 / 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    // Study pill (#342E19 bg, #655623 border, #FFD75F text + chevronStudy)
+                    InkWell(
+                      onTap: () =>
+                          context.push('/study-workspace/${activity.id}'),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF342E19),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFF655623)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              l10n?.studyAction ?? 'Study',
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontFamilyFallback: ['NotoSansTamil'],
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            SvgPicture.asset(
+                              FigmaAssets.chevronStudy,
+                              width: 11,
+                              height: 11,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    // Link pill (#252A32 bg, #30343A border, #EEF0F2 text + chevronLink)
+                    InkWell(
+                      onTap: hasUrl ? () => _launchUrl(context) : null,
+                      borderRadius: BorderRadius.circular(10),
+                      child: Opacity(
+                        opacity: hasUrl ? 1.0 : 0.45,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF252A32),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: AppColors.darkBorder),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                l10n?.linkAction ?? 'Link',
+                                style: const TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontFamilyFallback: ['NotoSansTamil'],
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFFEEF0F2),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              SvgPicture.asset(
+                                FigmaAssets.chevronLink,
+                                width: 11,
+                                height: 11,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Dismissible(
       key: ValueKey(activity.id),

@@ -46,9 +46,26 @@ part 'app_database.g.dart';
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
-      : super(executor ?? driftDatabase(name: 'code_orbit'));
+      : super(
+          executor ??
+              driftDatabase(
+                name: 'code_orbit',
+                native: _nativeOptions(),
+              ),
+        );
 
   AppDatabase.forTesting(super.e);
+
+  static DriftNativeOptions _nativeOptions() {
+    return DriftNativeOptions(
+      shareAcrossIsolates: true,
+      setup: (rawDb) {
+        rawDb.execute('PRAGMA busy_timeout = 5000;');
+        rawDb.execute('PRAGMA journal_mode = WAL;');
+        rawDb.execute('PRAGMA synchronous = NORMAL;');
+      },
+    );
+  }
 
   @override
   int get schemaVersion => 7;

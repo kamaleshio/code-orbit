@@ -4,6 +4,7 @@ import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/date_formatter.dart';
 import 'package:codeorbit/features/dashboard/domain/streak_calculator.dart';
+import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 
 class Heatmap12Weeks extends StatelessWidget {
   const Heatmap12Weeks({
@@ -15,6 +16,7 @@ class Heatmap12Weeks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     // Generate dates for the last 12 weeks ending on the current week's Sunday
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -42,7 +44,7 @@ class Heatmap12Weeks extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.md16),
       decoration: BoxDecoration(
         color: AppColors.darkSurface,
-        borderRadius: const BorderRadius.all(Radius.circular(18)),
+        borderRadius: const BorderRadius.all(Radius.circular(16)),
         border: Border.all(color: AppColors.darkBorder),
       ),
       child: Column(
@@ -55,11 +57,14 @@ class Heatmap12Weeks extends StatelessWidget {
             runSpacing: 6,
             children: [
               Text(
-                '12-week orbit heatmap',
-                style: AppTypography.headingSmall.copyWith(
+                l10n?.heatmapTitle ?? '12-week orbit heatmap',
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontFamilyFallback: ['NotoSansTamil'],
                   color: AppColors.darkTextPrimary,
                   fontSize: 16,
-                  fontWeight: FontWeight.w700,
+                  height: 22 / 16,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               Row(
@@ -79,16 +84,20 @@ class Heatmap12Weeks extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    'Today',
-                    style: AppTypography.codeSmall.copyWith(
+                    l10n?.todayLabel ?? 'Today',
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontFamilyFallback: ['NotoSansTamil'],
                       color: AppColors.darkTextTertiary,
                       fontSize: 10,
                     ),
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    'Less',
-                    style: AppTypography.codeSmall.copyWith(
+                    l10n?.lessLabel ?? 'Less',
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontFamilyFallback: ['NotoSansTamil'],
                       color: AppColors.darkTextTertiary,
                       fontSize: 10,
                     ),
@@ -101,8 +110,10 @@ class Heatmap12Weeks extends StatelessWidget {
                   _buildLegendCell(AppColors.primary),
                   const SizedBox(width: 4),
                   Text(
-                    'More',
-                    style: AppTypography.codeSmall.copyWith(
+                    l10n?.moreLabel ?? 'More',
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontFamilyFallback: ['NotoSansTamil'],
                       color: AppColors.darkTextTertiary,
                       fontSize: 10,
                     ),

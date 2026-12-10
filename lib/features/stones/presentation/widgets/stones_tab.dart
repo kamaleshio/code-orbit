@@ -1,9 +1,9 @@
 import 'dart:async';
 
+import 'package:codeorbit/core/constants/figma_assets.dart';
 import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_motion.dart';
-import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
@@ -16,12 +16,13 @@ import 'package:codeorbit/features/stones/presentation/widgets/exo_hand_showcase
 import 'package:codeorbit/features/stones/presentation/widgets/production_trial_card.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/rarity_badge_emblem.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_detail_sheet.dart';
-import 'package:codeorbit/features/stones/presentation/widgets/stone_gem_painter.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_share_card.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_unlock_overlay.dart';
 import 'package:codeorbit/features/stones/services/stone_reconciliation_service.dart';
+import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 /// Collection > Stones tab showing Exo-Hand header, 2x3 Stone grid, and Rarity Badge row.
 class StonesTab extends ConsumerStatefulWidget {
@@ -133,145 +134,231 @@ class _StonesTabState extends ConsumerState<StonesTab> {
           defaultShareDate = null;
         }
 
-        return ListView(
-          padding: AppSpacing.pagePadding,
-          children: [
-            ExoHandShowcase(
-              snapshot: snapshot,
-              onSocketTap: openDetail,
-              onShareTap: () => openShare(
-                title: defaultShareTitle,
-                achievedAt: defaultShareDate,
-              ),
-              showDeployButton: canDeploy,
-              deployActionWidget: canDeploy
-                  ? DeployHoldButton(
-                      alreadyDeployed: snapshot.deployCompletedAt != null,
-                      reduceMotion: reduceMotion,
-                      hapticsEnabled: profile.hapticsEnabled,
-                      onDeployTriggered: () async {
-                        await ref
-                            .read(stonesActionControllerProvider)
-                            .completeDeploy();
-                        if (!context.mounted) return;
-                        await DeployFinaleOverlay.show(
-                          context,
-                          onShare: () => openShare(
-                            title: 'Full Stack',
-                            achievedAt: snapshot.deployCompletedAt ??
-                                DateTime.now(),
-                          ),
-                        );
-                      },
-                    )
-                  : null,
+        final l10n = AppLocalizations.of(context);
+        return OrbitPullRefreshView(
+          showIdleHint: true,
+          idleLabel: l10n?.pullToRefresh ?? 'Pull to refresh',
+          refreshingLabel: l10n?.refreshing ?? 'Refreshing…',
+          onRefresh: () async {
+            ref.invalidate(stonesSnapshotProvider);
+          },
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg20,
+              10,
+              AppSpacing.lg20,
+              28,
             ),
-            if (snapshot.deployCompletedAt != null) ...[
-              const SizedBox(height: AppSpacing.md16),
-              ProductionTrialCard(trial: snapshot.trial),
-            ],
-            const SizedBox(height: 12),
-
-            // Figma "View all stones ↓" smooth scroll button (320ms easeOut)
-            InkWell(
-              onTap: () {
-                final targetContext = _stonesGridKey.currentContext;
-                if (targetContext != null) {
-                  Scrollable.ensureVisible(
-                    targetContext,
-                    duration:
-                        reduceMotion ? Duration.zero : AppMotion.scrollToStones,
-                    curve: AppMotion.figmaEaseOut,
-                  );
-                }
-              },
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                height: 44,
-                decoration: BoxDecoration(
-                  color: AppColors.darkSurface,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.darkBorder),
+            children: [
+              ExoHandShowcase(
+                snapshot: snapshot,
+                onSocketTap: openDetail,
+                onShareTap: () => openShare(
+                  title: defaultShareTitle,
+                  achievedAt: defaultShareDate,
                 ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      'View all stones',
+                showDeployButton: canDeploy,
+                deployActionWidget: canDeploy
+                    ? DeployHoldButton(
+                        alreadyDeployed: snapshot.deployCompletedAt != null,
+                        reduceMotion: reduceMotion,
+                        hapticsEnabled: profile.hapticsEnabled,
+                        onDeployTriggered: () async {
+                          await ref
+                              .read(stonesActionControllerProvider)
+                              .completeDeploy();
+                          if (!context.mounted) return;
+                          await DeployFinaleOverlay.show(
+                            context,
+                            onShare: () => openShare(
+                              title: 'Full Stack',
+                              achievedAt: snapshot.deployCompletedAt ??
+                                  DateTime.now(),
+                            ),
+                          );
+                        },
+                      )
+                    : null,
+              ),
+              if (snapshot.deployCompletedAt != null) ...[
+                const SizedBox(height: AppSpacing.md16),
+                ProductionTrialCard(trial: snapshot.trial),
+              ],
+              const SizedBox(height: 14),
+
+              // Figma "View all stones ↓" centered 158px shortcut button (320ms easeOut)
+              Center(
+                child: InkWell(
+                  onTap: () {
+                    final targetContext = _stonesGridKey.currentContext;
+                    if (targetContext != null) {
+                      Scrollable.ensureVisible(
+                        targetContext,
+                        duration: reduceMotion
+                            ? Duration.zero
+                            : AppMotion.scrollToStones,
+                        curve: AppMotion.figmaEaseOut,
+                      );
+                    }
+                  },
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    width: 158,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: AppColors.darkSurface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.darkBorderSubtle),
+                    ),
+                    alignment: Alignment.center,
+                    child: const Text(
+                      'View all stones  ↓',
                       style: TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 13,
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: AppColors.darkTextPrimary,
                       ),
                     ),
-                    SizedBox(width: 6),
-                    Icon(
-                      Icons.arrow_downward_rounded,
-                      size: 16,
-                      color: AppColors.primary,
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 18),
+              const SizedBox(height: 14),
 
-            Padding(
-              key: _stonesGridKey,
-              padding: const EdgeInsets.only(bottom: 10),
-              child: const Text(
-                'The six stones',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.35,
-                  color: AppColors.darkTextPrimary,
-                ),
-              ),
-            ),
-
-            // 2x3 responsive Stone card grid (pair rows prevent overflow at 320dp @ 1.3x)
-            for (var rowIdx = 0; rowIdx < 3; rowIdx++) ...[
-              IntrinsicHeight(
+              Padding(
+                key: _stonesGridKey,
+                padding: const EdgeInsets.only(bottom: 10),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Expanded(
-                      child: _StoneGridCard(
-                        state: stoneList[rowIdx * 2],
-                        onTap: () => openDetail(stoneList[rowIdx * 2]),
+                    const Expanded(
+                      child: Text(
+                        'The six stones',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 20,
+                          height: 26 / 20,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.darkTextPrimary,
+                        ),
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.sm8),
-                    Expanded(
-                      child: _StoneGridCard(
-                        state: stoneList[rowIdx * 2 + 1],
-                        onTap: () => openDetail(stoneList[rowIdx * 2 + 1]),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        '${snapshot.unlockedCount} unlocked',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 11,
+                          height: 16 / 11,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.darkTextTertiary,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              if (rowIdx < 2) const SizedBox(height: AppSpacing.sm8),
-            ],
 
-            const SizedBox(height: AppSpacing.lg24),
-            Text(
-              'Rarity Badges',
-              style: AppTypography.headingSmall.copyWith(
-                color: AppColors.darkTextPrimary,
-                fontWeight: FontWeight.w700,
+              // 2x3 responsive Stone card grid (Figma 46:813 beveled gem SVGs)
+              for (var rowIdx = 0; rowIdx < 3; rowIdx++) ...[
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _StoneGridCard(
+                          state: stoneList[rowIdx * 2],
+                          onTap: () => openDetail(stoneList[rowIdx * 2]),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _StoneGridCard(
+                          state: stoneList[rowIdx * 2 + 1],
+                          onTap: () => openDetail(stoneList[rowIdx * 2 + 1]),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (rowIdx < 2) const SizedBox(height: 10),
+              ],
+
+              const SizedBox(height: 18),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Rarity badges',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 17,
+                        height: 22 / 17,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.darkTextPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: InkWell(
+                      onTap: () => DeployFinaleOverlay.show(
+                        context,
+                        onShare: () => openShare(
+                          title: defaultShareTitle,
+                          achievedAt: defaultShareDate,
+                        ),
+                      ),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 4, vertical: 7),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text(
+                                'Preview finale',
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 11,
+                                  height: 16 / 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                              SvgPicture.asset(
+                                FigmaAssets.previewArrow,
+                                width: 15,
+                                height: 15,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: AppSpacing.sm8),
-            _RarityBadgeRow(
-              badges: snapshot.badges,
-              reduceMotion: reduceMotion,
-            ),
-            const SizedBox(height: AppSpacing.xl24),
-          ],
+              const SizedBox(height: 9),
+              _RarityBadgeRow(
+                badges: snapshot.badges,
+                reduceMotion: reduceMotion,
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
         );
       },
     );
@@ -287,100 +374,143 @@ class _StoneGridCard extends StatelessWidget {
   final ReconciledStoneState state;
   final VoidCallback onTap;
 
+  static String _gemAssetFor(StoneId id) {
+    return switch (id) {
+      StoneId.kernelStone => FigmaAssets.gemSpace,
+      StoneId.pointerStone => FigmaAssets.gemMind,
+      StoneId.uptimeStone => FigmaAssets.gemReality,
+      StoneId.compilerStone => FigmaAssets.gemPower,
+      StoneId.daemonStone => FigmaAssets.gemTime,
+      StoneId.runtimeStone => FigmaAssets.gemSoul,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final eval = state.evaluation;
     final def = eval.definition;
     final stage = state.displayStage;
     final isLocked = stage == StoneStage.locked;
-    final accent = isLocked ? AppColors.darkTextSecondary : def.color;
+    final accent = isLocked ? const Color(0xFFF5D869) : def.color;
 
     return Semantics(
       button: true,
       label: '${def.name}, ${stage.label}, ${eval.progressLabel}',
       child: InkWell(
         onTap: onTap,
-        borderRadius: AppRadii.cardRadius,
+        borderRadius: BorderRadius.circular(16),
         child: Container(
-          padding: const EdgeInsets.all(AppSpacing.md12),
+          padding: const EdgeInsets.fromLTRB(13, 11, 13, 13),
           decoration: BoxDecoration(
             color: AppColors.darkSurface,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: eval.unlocked
                   ? def.color.withValues(alpha: 0.7)
-                  : AppColors.darkBorder,
-              width: eval.unlocked ? 1.5 : 1.0,
+                  : AppColors.darkBorderSubtle,
+              width: eval.unlocked ? 1.4 : 1.0,
             ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  StoneGemGraphic(
-                    definition: def,
-                    stage: stage,
-                    size: 38,
+                  SizedBox(
+                    width: 30,
+                    height: 30,
+                    child: Center(
+                      child: SvgPicture.asset(
+                        _gemAssetFor(def.stoneId),
+                        width: 26,
+                        height: 26,
+                      ),
+                    ),
                   ),
-                  const SizedBox(width: AppSpacing.xs4),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: Align(
-                      alignment: Alignment.topRight,
+                      alignment: Alignment.centerRight,
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.sm8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: accent.withValues(alpha: 0.16),
-                            borderRadius: AppRadii.fullBorder,
-                            border: Border.all(
-                              color: accent.withValues(alpha: 0.45),
-                            ),
-                          ),
-                          child: Text(
-                            stage.label,
-                            style: AppTypography.labelSmall.copyWith(
-                              fontSize: 12,
-                              color: AppColors.darkTextPrimary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
+                        child: isLocked
+                            ? Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SvgPicture.asset(
+                                    FigmaAssets.stoneLock,
+                                    width: 13,
+                                    height: 13,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  const Text(
+                                    'Locked',
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 10,
+                                      height: 13 / 10,
+                                      fontWeight: FontWeight.w500,
+                                      color: AppColors.darkTextTertiary,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: def.color.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                      color: def.color.withValues(alpha: 0.45)),
+                                ),
+                                child: Text(
+                                  stage.label,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: def.color,
+                                  ),
+                                ),
+                              ),
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.sm8),
+              const SizedBox(height: 8),
               Text(
                 def.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTypography.labelLarge.copyWith(
+                style: const TextStyle(
+                  fontFamily: 'Inter',
                   fontSize: 14,
+                  height: 19 / 14,
                   color: AppColors.darkTextPrimary,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(height: AppSpacing.xs4),
+              const SizedBox(height: 3),
               Text(
                 eval.progressLabel,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: AppTypography.bodySmall.copyWith(
+                style: const TextStyle(
+                  fontFamily: 'Inter',
                   fontSize: 12,
-                  color: AppColors.darkTextSecondary,
+                  height: 16 / 12,
+                  color: AppColors.darkTextTertiary,
                 ),
               ),
               const Spacer(),
-              const SizedBox(height: AppSpacing.sm8),
+              const SizedBox(height: 8),
               ClipRRect(
-                borderRadius: AppRadii.fullBorder,
+                borderRadius: BorderRadius.circular(3),
                 child: LinearProgressIndicator(
                   value: eval.progress,
                   minHeight: 4,
@@ -407,73 +537,90 @@ class _RarityBadgeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: AppSpacing.sm8,
-      runSpacing: AppSpacing.sm8,
-      children: RarityBadgeId.values.map((badgeId) {
-        final earned = badges[badgeId]?.earned ?? false;
-        final ringColor = RarityBadgeEmblem.colorFor(badgeId);
-        return Semantics(
-          button: true,
-          label:
-              '${badgeId.title} badge, ${earned ? 'earned' : 'locked'}, ${badgeId.criteria}',
-          child: InkWell(
-            onTap: () {
-              ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(
-                  SnackBar(
-                    content: Text('${badgeId.title}: ${badgeId.criteria}'),
-                    behavior: SnackBarBehavior.floating,
+    const ids = RarityBadgeId.values;
+    return Column(
+      children: [
+        for (var r = 0; r < (ids.length / 2).ceil(); r++) ...[
+          if (r > 0) const SizedBox(height: 7),
+          Row(
+            children: [
+              for (var c = 0; c < 2; c++)
+                if (r * 2 + c < ids.length) ...[
+                  if (c > 0) const SizedBox(width: 7),
+                  Expanded(
+                    child: _buildBadgeCard(context, ids[r * 2 + c]),
                   ),
-                );
-            },
-            borderRadius: AppRadii.cardRadius,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md12,
-                vertical: AppSpacing.sm8,
+                ] else
+                  const Expanded(child: SizedBox.shrink()),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildBadgeCard(BuildContext context, RarityBadgeId badgeId) {
+    final earned = badges[badgeId]?.earned ?? false;
+    final ringColor = RarityBadgeEmblem.colorFor(badgeId);
+
+    return Semantics(
+      button: true,
+      label:
+          '${badgeId.title} badge, ${earned ? 'earned' : 'locked'}, ${badgeId.criteria}',
+      child: InkWell(
+        onTap: () {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text('${badgeId.title}: ${badgeId.criteria}'),
+                behavior: SnackBarBehavior.floating,
               ),
-              decoration: BoxDecoration(
-                color: earned
-                    ? ringColor.withValues(alpha: 0.14)
-                    : AppColors.darkSurface,
-                borderRadius: AppRadii.cardRadius,
-                border: Border.all(
-                  color: earned ? ringColor : AppColors.darkBorderSubtle,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ExcludeSemantics(
-                    child: RarityBadgeEmblem(
-                      badgeId: badgeId,
-                      earned: earned,
-                      reduceMotion: reduceMotion,
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm8),
-                  Flexible(
-                    child: Text(
-                      badgeId.title,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.labelMedium.copyWith(
-                        fontSize: 12,
-                        color: earned
-                            ? AppColors.darkTextPrimary
-                            : AppColors.darkTextSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            );
+        },
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          decoration: BoxDecoration(
+            color: earned
+                ? ringColor.withValues(alpha: 0.14)
+                : AppColors.darkSurface,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: earned ? ringColor : AppColors.darkBorderSubtle,
             ),
           ),
-        );
-      }).toList(),
+          child: Row(
+            children: [
+              ExcludeSemantics(
+                child: RarityBadgeEmblem(
+                  badgeId: badgeId,
+                  earned: earned,
+                  reduceMotion: reduceMotion,
+                  size: earned ? 16 : 14,
+                ),
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  badgeId.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 11,
+                    height: 16 / 11,
+                    color: earned
+                        ? AppColors.darkTextPrimary
+                        : AppColors.darkTextTertiary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -1,9 +1,12 @@
 import 'package:confetti/confetti.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:codeorbit/core/constants/app_strings.dart';
+import 'package:codeorbit/core/constants/figma_assets.dart';
 import 'package:codeorbit/core/database/app_database.dart';
+import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:codeorbit/core/services/undo_service.dart';
 import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
@@ -16,7 +19,6 @@ import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/empty_state.dart';
 import 'package:codeorbit/core/widgets/error_view.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
-import 'package:codeorbit/core/widgets/orbit_logo.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
 import 'package:codeorbit/core/widgets/shimmer.dart';
 import 'package:codeorbit/core/widgets/staggered_entrance.dart';
@@ -24,6 +26,7 @@ import 'package:codeorbit/features/activity/presentation/add_problem_chooser.dar
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
 import 'package:codeorbit/features/dashboard/presentation/widgets/count_up_text.dart';
+import 'package:codeorbit/features/dashboard/presentation/widgets/dashboard_header.dart';
 import 'package:codeorbit/features/dashboard/presentation/widgets/difficulty_breakdown_card.dart';
 import 'package:codeorbit/features/dashboard/presentation/widgets/heatmap_12_weeks.dart';
 import 'package:codeorbit/features/history/presentation/widgets/activity_list_tile.dart';
@@ -34,7 +37,6 @@ import 'package:codeorbit/features/rewards/services/rewards_service.dart';
 import 'package:codeorbit/features/settings/presentation/controllers/settings_controller.dart';
 import 'package:codeorbit/features/stones/domain/stone_models.dart';
 import 'package:codeorbit/features/stones/presentation/controllers/stones_controller.dart';
-import 'package:codeorbit/features/stones/presentation/widgets/singularity_avatar_frame.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -154,118 +156,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
           ResponsiveContainer(
             child: Column(
               children: [
-                // Figma App Header: Orbit emblem + Code Orbit | Stardust pill + Avatar
-                SafeArea(
-                  bottom: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.lg20,
-                      10,
-                      AppSpacing.lg20,
-                      10,
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 33,
-                          height: 33,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF2B2818),
-                            borderRadius: BorderRadius.circular(9),
-                          ),
-                          child: const Center(
-                            child: OrbitLogo(size: 22),
-                          ),
-                        ),
-                        const SizedBox(width: 9),
-                        Expanded(
-                          child: Text(
-                            AppStrings.appName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 19,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.darkTextPrimary,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        GestureDetector(
-                          onTap: () => context.go('/collection'),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.goldPillBg,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.auto_awesome,
-                                  size: 13,
-                                  color: AppColors.primary,
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  '${rewards.stardustBalance}',
-                                  style: const TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.primary,
-                                    fontFeatures: [FontFeature.tabularFigures()],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        if (hasSingularity ||
-                            userProfile.displayName.isNotEmpty) ...[
-                          const SizedBox(width: 8),
-                          GestureDetector(
-                            onTap: () => context.push('/settings'),
-                            child: SingularityAvatarFrame(
-                              active: hasSingularity,
-                              reduceMotion: userProfile.reduceMotion,
-                              child: Container(
-                                width: 30,
-                                height: 30,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF332D1B),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: const Color(0xFF534727),
-                                    width: 1.5,
-                                  ),
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    userProfile.displayName.isNotEmpty
-                                        ? userProfile.displayName[0]
-                                            .toUpperCase()
-                                        : 'C',
-                                    style: const TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.primary,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
+                DashboardHeader(
+                  stardustBalance: rewards.stardustBalance,
+                  onTapRewards: () => context.go('/collection'),
+                  singularityActive: hasSingularity,
+                  reduceMotion: userProfile.reduceMotion,
                 ),
 
                 // Main Content
@@ -315,11 +210,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                       final allPlatformCounts =
                           ref.watch(allStatsProvider).platformCounts;
 
+                      final l10n = AppLocalizations.of(context);
                       return OrbitPullRefreshView(
                         onRefresh: _handleSyncAll,
                         isRefreshing: _isSyncing,
-                        idleLabel: 'Pull to refresh',
-                        refreshingLabel: 'Refreshing dashboard…',
+                        idleLabel: l10n?.pullToRefresh ?? 'Pull to refresh',
+                        refreshingLabel:
+                            l10n != null && l10n.localeName == 'ta'
+                                ? l10n.refreshing
+                                : 'Refreshing dashboard…',
                         child: SingleChildScrollView(
                           padding: const EdgeInsets.fromLTRB(
                             AppSpacing.lg20,
@@ -331,7 +230,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                             // 1. Two-line Figma Greeting
-                            _buildGreetingHeader(userProfile.greeting),
+                            _buildGreetingHeader(
+                              _localizedGreeting(l10n, userProfile),
+                            ),
                             const SizedBox(height: 16),
 
                             // Dismissible "Finish your profile" banner
@@ -365,18 +266,24 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                 ),
-                                icon: const Icon(Icons.add_rounded, size: 20),
-                                label: const Text(
-                                  'Log a solve',
-                                  style: TextStyle(
+                                icon: SvgPicture.asset(
+                                  FigmaAssets.addSolve,
+                                  width: 18,
+                                  height: 18,
+                                ),
+                                label: Text(
+                                  AppLocalizations.of(context)?.logASolve ??
+                                      'Log a solve',
+                                  style: const TextStyle(
                                     fontFamily: 'Inter',
+                                    fontFamilyFallback: ['NotoSansTamil'],
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 19),
 
                             if (activities.isEmpty) ...[
                               Row(
@@ -454,57 +361,64 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                       onTap: _handleSyncAll,
                                       icon: _isSyncing
                                           ? const OrbitPullRefreshOrb(
-                                              size: 16,
+                                              size: 17,
                                               isRefreshing: true,
                                             )
-                                          : const Icon(
-                                              Icons.sync_rounded,
-                                              size: 16,
-                                              color: AppColors.darkTextPrimary,
+                                          : SvgPicture.asset(
+                                              FigmaAssets.syncIcon,
+                                              width: 17,
+                                              height: 17,
                                             ),
-                                      label: _syncButtonLabel(currentFilter),
+                                      label: _syncButtonLabel(
+                                        currentFilter,
+                                        l10n,
+                                      ),
                                     ),
                                   ),
-                                  const SizedBox(width: 10),
+                                  const SizedBox(width: 8),
                                   Expanded(
                                     child: _buildActionSurfaceButton(
                                       onTap: () =>
                                           _handlePushToGitHub(context),
                                       icon: _isPushing
                                           ? const OrbitPullRefreshOrb(
-                                              size: 16,
+                                              size: 17,
                                               isRefreshing: true,
                                             )
-                                          : const Icon(
-                                              Icons.upload_rounded,
-                                              size: 16,
-                                              color: AppColors.darkTextPrimary,
+                                          : SvgPicture.asset(
+                                              FigmaAssets.uploadIcon,
+                                              width: 17,
+                                              height: 17,
                                             ),
                                       label: pendingPushCount > 0
                                           ? 'Push ($pendingPushCount)'
-                                          : 'Push to GitHub',
+                                          : (l10n?.pushToGitHub ??
+                                              'Push to GitHub'),
                                     ),
                                   ),
                                 ],
                               ),
                             ] else ...[
                               // 3. "Your progress" Section
-                              const Text(
-                                'Your progress',
-                                style: TextStyle(
+                              Text(
+                                l10n?.yourProgress ?? 'Your progress',
+                                style: const TextStyle(
                                   fontFamily: 'Inter',
+                                  fontFamilyFallback: ['NotoSansTamil'],
                                   fontSize: 19,
+                                  height: 24 / 19,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: -0.55,
                                   color: AppColors.darkTextPrimary,
                                 ),
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 14),
 
                               // Platform Filter Chips Bar
                               _buildPlatformFilterChips(
                                 currentFilter,
                                 allPlatformCounts: allPlatformCounts,
+                                l10n: l10n,
                               ),
                               if (currentFilter != 'all') ...[
                                 const SizedBox(height: 8),
@@ -520,35 +434,39 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                       onTap: _handleSyncAll,
                                       icon: _isSyncing
                                           ? const OrbitPullRefreshOrb(
-                                              size: 16,
+                                              size: 17,
                                               isRefreshing: true,
                                             )
-                                          : const Icon(
-                                              Icons.sync_rounded,
-                                              size: 16,
-                                              color: AppColors.darkTextPrimary,
+                                          : SvgPicture.asset(
+                                              FigmaAssets.syncIcon,
+                                              width: 17,
+                                              height: 17,
                                             ),
-                                      label: _syncButtonLabel(currentFilter),
+                                      label: _syncButtonLabel(
+                                        currentFilter,
+                                        l10n,
+                                      ),
                                     ),
                                   ),
-                                  const SizedBox(width: 10),
+                                  const SizedBox(width: 8),
                                   Expanded(
                                     child: _buildActionSurfaceButton(
                                       onTap: () =>
                                           _handlePushToGitHub(context),
                                       icon: _isPushing
                                           ? const OrbitPullRefreshOrb(
-                                              size: 16,
+                                              size: 17,
                                               isRefreshing: true,
                                             )
-                                          : const Icon(
-                                              Icons.upload_rounded,
-                                              size: 16,
-                                              color: AppColors.darkTextPrimary,
+                                          : SvgPicture.asset(
+                                              FigmaAssets.uploadIcon,
+                                              width: 17,
+                                              height: 17,
                                             ),
                                       label: pendingPushCount > 0
                                           ? 'Push ($pendingPushCount)'
-                                          : 'Push to GitHub',
+                                          : (l10n?.pushToGitHub ??
+                                              'Push to GitHub'),
                                     ),
                                   ),
                                 ],
@@ -564,9 +482,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                   solvedThisWeek: stats.solvedThisWeek,
                                   weeklyGoal: weeklyGoal,
                                   weekDaySolves: stats.weekDaySolves,
+                                  l10n: l10n,
                                 ),
                               ),
-                              const SizedBox(height: 14),
+                              const SizedBox(height: 12),
 
                               // 5. Quick Stats Cards Row
                               StaggeredEntrance(
@@ -575,39 +494,41 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                   children: [
                                     Expanded(
                                       child: _buildStatCard(
-                                        icon: Icons.emoji_events_outlined,
-                                        iconColor: AppColors.primary,
-                                        label: 'Best Streak',
+                                        label:
+                                            l10n?.bestStreak ?? 'Best streak',
                                         value: stats.bestStreak,
-                                        suffix: 'd',
+                                        suffix: l10n != null &&
+                                                l10n.localeName == 'ta'
+                                            ? ' நா'
+                                            : ' d',
+                                        valueColor: AppColors.primary,
                                       ),
                                     ),
-                                    const SizedBox(width: 12),
+                                    const SizedBox(width: 10),
                                     Expanded(
                                       child: _buildStatCard(
-                                        icon: Icons.task_alt_rounded,
-                                        iconColor: AppColors.easy,
-                                        label: 'Total Solved',
+                                        label: l10n?.totalSolved ??
+                                            'Total solved',
                                         value: stats.displayTotalSolved,
                                         suffix: '',
+                                        valueColor: AppColors.easy,
                                       ),
                                     ),
                                     if (stats.totalMinutes > 0) ...[
-                                      const SizedBox(width: 12),
+                                      const SizedBox(width: 10),
                                       Expanded(
                                         child: _buildStatCard(
-                                          icon: Icons.timer_outlined,
-                                          iconColor: const Color(0xFF64B5F6),
-                                          label: 'Time Spent',
+                                          label: 'Time spent',
                                           value: stats.totalMinutes,
                                           suffix: 'm',
+                                          valueColor: const Color(0xFF64B5F6),
                                         ),
                                       ),
                                     ],
                                   ],
                                 ),
                               ),
-                              const SizedBox(height: 14),
+                              const SizedBox(height: 12),
 
                               // 6. Next Milestone Card
                               StaggeredEntrance(
@@ -615,15 +536,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                 child: InkWell(
                                   onTap: () => context.go('/collection'),
                                   borderRadius: const BorderRadius.all(
-                                      Radius.circular(18)),
+                                      Radius.circular(14)),
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 14,
+                                      horizontal: 14,
+                                      vertical: 13,
                                     ),
                                     decoration: BoxDecoration(
                                       color: AppColors.darkSurface,
-                                      borderRadius: BorderRadius.circular(18),
+                                      borderRadius: BorderRadius.circular(14),
                                       border: Border.all(
                                         color: AppColors.darkBorder,
                                       ),
@@ -638,10 +559,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                             borderRadius:
                                                 BorderRadius.circular(10),
                                           ),
-                                          child: const Icon(
-                                            Icons.auto_awesome,
-                                            color: AppColors.primary,
-                                            size: 18,
+                                          child: Center(
+                                            child: SvgPicture.asset(
+                                              FigmaAssets.milestoneSolarCruiser,
+                                              width: 20,
+                                              height: 20,
+                                            ),
                                           ),
                                         ),
                                         const SizedBox(width: 12),
@@ -655,7 +578,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                                 style: TextStyle(
                                                   fontFamily: 'Inter',
                                                   fontSize: 12,
-                                                  fontWeight: FontWeight.w700,
+                                                  fontWeight: FontWeight.w600,
                                                   color: AppColors.primary,
                                                 ),
                                               ),
@@ -672,17 +595,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                             ],
                                           ),
                                         ),
-                                        const Icon(
-                                          Icons.chevron_right_rounded,
-                                          color: AppColors.darkTextTertiary,
-                                          size: 20,
+                                        SvgPicture.asset(
+                                          FigmaAssets.chevronLink,
+                                          width: 14,
+                                          height: 14,
                                         ),
                                       ],
                                     ),
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 14),
+                              const SizedBox(height: 12),
 
                               // 7. Difficulty Breakdown Card
                               StaggeredEntrance(
@@ -694,7 +617,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                   totalSolved: stats.displayTotalSolved,
                                 ),
                               ),
-                              const SizedBox(height: 14),
+                              const SizedBox(height: 12),
 
                               // 8. 12-Week Orbit Heatmap
                               StaggeredEntrance(
@@ -703,21 +626,23 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                   datesWithSolves: stats.datesWithSolves,
                                 ),
                               ),
-                              const SizedBox(height: 20),
+                              const SizedBox(height: 18),
 
                               // 9. Recent Activity Header & Compact Cards
                               StaggeredEntrance(
                                 index: 5,
                                 child: Row(
                                   children: [
-                                    const Expanded(
+                                    Expanded(
                                       child: Text(
-                                        'Recent activity',
-                                        style: TextStyle(
+                                        l10n?.recentActivity ??
+                                            'Recent activity',
+                                        style: const TextStyle(
                                           fontFamily: 'Inter',
-                                          fontSize: 19,
+                                          fontFamilyFallback: ['NotoSansTamil'],
+                                          fontSize: 18,
                                           fontWeight: FontWeight.w700,
-                                          letterSpacing: -0.55,
+                                          letterSpacing: -0.4,
                                           color: AppColors.darkTextPrimary,
                                         ),
                                       ),
@@ -733,10 +658,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                         tapTargetSize:
                                             MaterialTapTargetSize.shrinkWrap,
                                       ),
-                                      child: const Text(
-                                        'View all',
-                                        style: TextStyle(
+                                      child: Text(
+                                        l10n?.viewAll ?? 'View all',
+                                        style: const TextStyle(
                                           fontFamily: 'Inter',
+                                          fontFamilyFallback: ['NotoSansTamil'],
                                           fontSize: 13,
                                           fontWeight: FontWeight.w600,
                                           color: AppColors.primary,
@@ -746,13 +672,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                   ],
                                 ),
                               ),
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 10),
                               ...displayedActivities.take(3).map((act) {
                                 final showPlatformTag =
                                     allPlatformCounts.length > 1;
                                 return ActivityListTile(
                                   activity: act,
                                   showPlatformTag: showPlatformTag,
+                                  dashboardCompact: true,
                                   onTap: () =>
                                       context.push('/activity/edit/${act.id}'),
                                   onDelete: () async {
@@ -805,12 +732,26 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     );
   }
 
-  String _syncButtonLabel(String filter) {
+  String _localizedGreeting(AppLocalizations? l10n, UserProfile profile) {
+    if (l10n == null) return profile.greeting;
+    final hour = DateTime.now().hour;
+    final base = hour < 12
+        ? l10n.greetingMorning
+        : hour < 17
+            ? l10n.greetingAfternoon
+            : hour < 21
+                ? l10n.greetingEvening
+                : l10n.greetingNight;
+    if (profile.displayName.trim().isEmpty) return base;
+    return '$base, ${profile.displayName.trim()}';
+  }
+
+  String _syncButtonLabel(String filter, AppLocalizations? l10n) {
     return switch (filter.toLowerCase()) {
       'leetcode' => 'Sync LeetCode',
       'codeforces' => 'Sync Codeforces',
       'manual' => 'Sync manual',
-      _ => 'Sync all',
+      _ => l10n?.syncAll ?? 'Sync all',
     };
   }
 
@@ -826,6 +767,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
             firstLine,
             style: const TextStyle(
               fontFamily: 'Inter',
+              fontFamilyFallback: ['NotoSansTamil'],
               fontSize: 32,
               height: 1.12,
               fontWeight: FontWeight.w700,
@@ -837,6 +779,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
             secondLine,
             style: const TextStyle(
               fontFamily: 'Inter',
+              fontFamilyFallback: ['NotoSansTamil'],
               fontSize: 32,
               height: 1.12,
               fontWeight: FontWeight.w700,
@@ -851,6 +794,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       rawGreeting,
       style: const TextStyle(
         fontFamily: 'Inter',
+        fontFamilyFallback: ['NotoSansTamil'],
         fontSize: 32,
         height: 1.12,
         fontWeight: FontWeight.w700,
@@ -870,11 +814,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       borderRadius: BorderRadius.circular(12),
       child: Container(
         height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
           color: AppColors.darkSurface,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.darkBorder),
+          border: Border.all(color: const Color(0xFF373B3F)),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -888,6 +832,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontFamily: 'Inter',
+                  fontFamilyFallback: ['NotoSansTamil'],
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: AppColors.darkTextPrimary,
@@ -906,12 +851,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     required int solvedThisWeek,
     required int weeklyGoal,
     required List<bool> weekDaySolves,
+    AppLocalizations? l10n,
   }) {
     const dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     final todayIdx = (DateTime.now().weekday - 1).clamp(0, 6);
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(18, 17, 18, 15),
       decoration: BoxDecoration(
         color: AppColors.goldSurface,
         borderRadius: BorderRadius.circular(20),
@@ -920,79 +866,20 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: AppColors.goldTileBg,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  solvedToday
-                      ? Icons.local_fire_department_rounded
-                      : Icons.bolt_rounded,
-                  size: 18,
-                  color: AppColors.primary,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Current streak',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.darkTextPrimary,
-                      ),
-                    ),
-                    Text(
-                      solvedToday
-                          ? 'Orbit Maintained Today!'
-                          : 'Keep Your Orbit Alive!',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: solvedToday
-                            ? const Color(0xFF69E1AE)
-                            : const Color(0xFFC2AF78),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 9,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.goldTileBg,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: AppColors.goldBorder),
-                ),
-                child: Text(
-                  '$solvedThisWeek/$weeklyGoal goal',
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-            ],
+          Text(
+            l10n?.currentStreak ?? 'Current streak',
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontFamilyFallback: ['NotoSansTamil'],
+              fontSize: 15,
+              height: 20 / 15,
+              fontWeight: FontWeight.w600,
+              color: AppColors.darkTextPrimary,
+            ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
 
-          // Hero Streak Count + Label
+          // Hero Streak Count (#F6F6F3 57px Bold) + Label
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
@@ -1002,46 +889,51 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                 style: const TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 57,
-                  height: 0.95,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -2.0,
-                  color: AppColors.primary,
+                  height: 56 / 57,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -3.0,
+                  color: AppColors.darkTextPrimary,
                   fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Flexible(
                 child: Text(
-                  currentStreak == 1 ? 'day in orbit' : 'days in orbit',
+                  l10n?.daysInOrbit ??
+                      (currentStreak == 1 ? 'day in orbit' : 'days in orbit'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 15,
+                    fontFamilyFallback: ['NotoSansTamil'],
+                    fontSize: 13,
+                    height: 18 / 13,
                     fontWeight: FontWeight.w500,
-                    color: Color(0xFFC2AF78),
+                    color: AppColors.darkTextTertiary,
                   ),
                 ),
               ),
             ],
           ),
 
-          const SizedBox(height: 16),
-          const Divider(color: AppColors.goldBorder, height: 1),
+          const SizedBox(height: 14),
+          const Divider(color: Color(0xFF393627), height: 1),
           const SizedBox(height: 14),
 
           // Weekly Goal Row & M-T-W-T-F-S-S 7-day strip
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Weekly goal',
+                  l10n?.weeklyGoal ?? 'Weekly goal',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontFamily: 'Inter',
+                    fontFamilyFallback: ['NotoSansTamil'],
                     fontSize: 13,
-                    fontWeight: FontWeight.w600,
+                    height: 18 / 13,
+                    fontWeight: FontWeight.w500,
                     color: AppColors.darkTextPrimary,
                   ),
                 ),
@@ -1049,82 +941,72 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  '$solvedThisWeek of $weeklyGoal solved',
+                  l10n?.weeklySolvesRatio(solvedThisWeek, weeklyGoal) ??
+                      '$solvedThisWeek / $weeklyGoal solves',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.end,
                   style: const TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 12,
+                    fontFamilyFallback: ['NotoSansTamil'],
+                    fontSize: 13,
+                    height: 18 / 13,
                     fontWeight: FontWeight.w500,
-                    color: Color(0xFFC2AF78),
+                    color: Color(0xFFB3AA8E),
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Row(
             children: List.generate(7, (i) {
               final solved = i < weekDaySolves.length && weekDaySolves[i];
               final isToday = i == todayIdx;
               return Expanded(
                 child: Padding(
-                  padding: EdgeInsets.only(right: i < 6 ? 6 : 0),
-                  child: Column(
-                    children: [
-                      AnimatedContainer(
-                        duration: AppMotion.fast,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: solved
-                              ? AppColors.primary
-                              : (isToday
-                                  ? const Color(0xFF39321D)
-                                  : const Color(0xFF1F1D15)),
-                          borderRadius: BorderRadius.circular(9),
-                          border: Border.all(
-                            color: solved
+                  padding: EdgeInsets.only(right: i < 6 ? 4 : 0),
+                  child: AnimatedContainer(
+                    duration: AppMotion.fast,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: solved
+                          ? const Color(0xFF3B3216)
+                          : (isToday
+                              ? const Color(0xFF2C2719)
+                              : Colors.transparent),
+                      borderRadius: BorderRadius.circular(9),
+                      border: solved
+                          ? Border.all(color: AppColors.primary)
+                          : (isToday
+                              ? Border.all(color: const Color(0xFF928049))
+                              : null),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          dayLabels[i],
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 12,
+                            height: 16 / 12,
+                            fontWeight: FontWeight.w600,
+                            color: (solved || isToday)
                                 ? AppColors.primary
-                                : (isToday
-                                    ? const Color(0xFF928049)
-                                    : AppColors.goldBorder),
-                            width: isToday && !solved ? 1.5 : 1.0,
+                                : AppColors.darkTextTertiary,
                           ),
                         ),
-                        child: Center(
-                          child: solved
-                              ? const Icon(
-                                  Icons.check_rounded,
-                                  size: 16,
-                                  color: Color(0xFF19170E),
-                                )
-                              : Container(
-                                  width: 5,
-                                  height: 5,
-                                  decoration: BoxDecoration(
-                                    color: isToday
-                                        ? AppColors.primary
-                                        : const Color(0xFF564D34),
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
+                        const SizedBox(height: 5),
+                        SvgPicture.asset(
+                          (solved || isToday)
+                              ? FigmaAssets.dayDotToday
+                              : FigmaAssets.dayDotNoSolves,
+                          width: 4,
+                          height: 4,
                         ),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        dayLabels[i],
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 11,
-                          fontWeight:
-                              isToday ? FontWeight.w700 : FontWeight.w500,
-                          color: isToday
-                              ? AppColors.darkTextPrimary
-                              : AppColors.darkTextTertiary,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               );
@@ -1217,17 +1099,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   Widget _buildPlatformFilterChips(
     String selectedFilter, {
     required Map<String, int> allPlatformCounts,
+    AppLocalizations? l10n,
   }) {
     final hasMultiplePlatforms = allPlatformCounts.length > 1;
     final singlePlatform = allPlatformCounts.keys.firstOrNull?.toLowerCase();
 
-    final filters = <(String, String)>[
-      ('all', 'All'),
+    final filters = <(String, String, double)>[
+      ('all', l10n?.filterAll ?? 'All', 52),
       if (hasMultiplePlatforms || singlePlatform == 'leetcode')
-        ('leetcode', 'LeetCode'),
+        ('leetcode', 'LeetCode', 86),
       if (hasMultiplePlatforms || singlePlatform == 'codeforces')
-        ('codeforces', 'Codeforces'),
-      if (hasMultiplePlatforms) ('manual', 'Manual'),
+        ('codeforces', 'Codeforces', 94),
+      if (hasMultiplePlatforms) ('manual', 'Manual', 80),
     ];
 
     return SingleChildScrollView(
@@ -1245,7 +1128,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
               child: AnimatedContainer(
                 duration: AppMotion.fast,
                 height: 44,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                constraints: BoxConstraints(minWidth: f.$3),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
                 decoration: BoxDecoration(
                   color: isSelected
                       ? AppColors.primaryVariant
@@ -1253,7 +1137,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: isSelected
-                        ? AppColors.primaryVariant
+                        ? const Color(0xFF3A3D41)
                         : const Color(0xFF3A3D41),
                   ),
                 ),
@@ -1262,9 +1146,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                     f.$2,
                     style: TextStyle(
                       fontFamily: 'Inter',
+                      fontFamilyFallback: const ['NotoSansTamil'],
                       fontSize: 13,
-                      fontWeight:
-                          isSelected ? FontWeight.w600 : FontWeight.w500,
+                      fontWeight: FontWeight.w600,
                       color: isSelected
                           ? const Color(0xFF19170E)
                           : const Color(0xFFE1E3E7),
@@ -1319,53 +1203,46 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   }
 
   Widget _buildStatCard({
-    required IconData icon,
-    required Color iconColor,
     required String label,
     required int value,
     required String suffix,
+    required Color valueColor,
   }) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(13, 14, 13, 13),
       decoration: BoxDecoration(
         color: AppColors.darkSurface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.darkBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              color: iconColor.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: Icon(icon, size: 17, color: iconColor),
-          ),
-          const SizedBox(height: 10),
-          CountUpText(
-            target: value,
-            suffix: suffix,
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              color: AppColors.darkTextPrimary,
-              fontFeatures: [FontFeature.tabularFigures()],
-            ),
-          ),
-          const SizedBox(height: 2),
           Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontFamily: 'Inter',
+              fontFamilyFallback: ['NotoSansTamil'],
               fontSize: 12,
+              height: 16 / 12,
               fontWeight: FontWeight.w500,
               color: AppColors.darkTextTertiary,
             ),
-            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 6),
+          CountUpText(
+            target: value,
+            suffix: suffix,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 24,
+              height: 29 / 24,
+              fontWeight: FontWeight.w700,
+              color: valueColor,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ),
         ],
       ),

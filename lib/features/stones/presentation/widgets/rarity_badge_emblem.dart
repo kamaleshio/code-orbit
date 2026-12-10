@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
+import 'package:codeorbit/core/constants/figma_assets.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/features/stones/domain/stone_models.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 /// Bespoke vector emblem for each tier of the Rarity Badge ladder.
 class RarityBadgeEmblem extends StatefulWidget {
@@ -80,6 +82,13 @@ class _RarityBadgeEmblemState extends State<RarityBadgeEmblem>
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.earned) {
+      return SvgPicture.asset(
+        FigmaAssets.singleStoneMark,
+        width: widget.size,
+        height: widget.size,
+      );
+    }
     final controller = _controller;
     if (controller == null || !_shouldAnimate) {
       return CustomPaint(

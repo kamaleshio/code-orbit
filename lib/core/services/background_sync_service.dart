@@ -114,6 +114,7 @@ class BackgroundSyncService {
         kBackgroundSyncUniqueName,
         kBackgroundSyncTaskKey,
         frequency: frequency,
+        initialDelay: const Duration(minutes: 15),
         constraints: Constraints(
           networkType: NetworkType.connected,
           requiresBatteryNotLow: true,

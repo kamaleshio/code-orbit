@@ -1,0 +1,16 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="124.262" height="20.7103" viewBox="0 0 124.262 20.7103" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Reflected light on stage" opacity="0.3" clip-path="url(#clip0_0_488)">
+<path id="Vector" d="M62.131 20.7103C96.4451 20.7103 124.262 16.0742 124.262 10.3552C124.262 4.63617 96.4451 0 62.131 0C27.817 0 0 4.63617 0 10.3552C0 16.0742 27.817 20.7103 62.131 20.7103Z" fill="url(#paint0_radial_0_488)"/>
+</g>
+<defs>
+<radialGradient id="paint0_radial_0_488" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(62.131 10.3552) scale(62.131 10.3552)">
+<stop stop-color="#FFB26E" stop-opacity="0.92"/>
+<stop offset="0.26" stop-color="#D54236" stop-opacity="0.66"/>
+<stop offset="0.62" stop-color="#D54236" stop-opacity="0.2"/>
+<stop offset="1" stop-color="#D54236" stop-opacity="0"/>
+</radialGradient>
+<clipPath id="clip0_0_488">
+<rect width="124.262" height="20.7103" fill="white"/>
+</clipPath>
+</defs>
+</svg>

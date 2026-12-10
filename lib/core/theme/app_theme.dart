@@ -7,11 +7,16 @@ import 'package:codeorbit/core/theme/app_typography.dart';
 class AppTheme {
   const AppTheme._();
 
-  static ThemeData get darkTheme {
+  static ThemeData get darkTheme => darkThemeFor('en');
+
+  static ThemeData darkThemeFor(String languageCode) {
+    final fontFamily = AppTypography.fontFamilyForLanguage(languageCode);
+    final fontFallback = AppTypography.fontFallbackForLanguage(languageCode);
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      fontFamily: AppTypography.bodyFamily,
+      fontFamily: fontFamily,
+      fontFamilyFallback: fontFallback,
       scaffoldBackgroundColor: AppColors.darkBackground,
       colorScheme: const ColorScheme.dark(
         primary: AppColors.primary,
@@ -87,11 +92,16 @@ class AppTheme {
     );
   }
 
-  static ThemeData get lightTheme {
+  static ThemeData get lightTheme => lightThemeFor('en');
+
+  static ThemeData lightThemeFor(String languageCode) {
+    final fontFamily = AppTypography.fontFamilyForLanguage(languageCode);
+    final fontFallback = AppTypography.fontFallbackForLanguage(languageCode);
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
-      fontFamily: AppTypography.bodyFamily,
+      fontFamily: fontFamily,
+      fontFamilyFallback: fontFallback,
       scaffoldBackgroundColor: AppColors.lightBackground,
       colorScheme: const ColorScheme.light(
         primary: AppColors.primary,

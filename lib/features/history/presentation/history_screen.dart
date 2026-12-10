@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:codeorbit/core/constants/app_strings.dart';
+import 'package:codeorbit/core/constants/figma_assets.dart';
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/services/undo_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
@@ -19,9 +20,12 @@ import 'package:codeorbit/features/activity/presentation/controllers/activity_co
 import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
 import 'package:codeorbit/features/history/presentation/widgets/activity_list_tile.dart';
 import 'package:codeorbit/features/history/presentation/widgets/history_filter_sheet.dart';
+import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key});
@@ -81,10 +85,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     }
   }
 
-  Map<String, List<ActivityEntry>> _groupByDate(List<ActivityEntry> list) {
+  Map<String, List<ActivityEntry>> _groupByMonth(List<ActivityEntry> list) {
     final map = <String, List<ActivityEntry>>{};
+    final fmt = DateFormat('MMMM yyyy');
     for (final item in list) {
-      final header = DateFormatter.relativeDate(item.completionDate);
+      final header = fmt.format(item.completionDate);
       map.putIfAbsent(header, () => []).add(item);
     }
     return map;
@@ -103,165 +108,175 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   Widget build(BuildContext context) {
     final filterState = ref.watch(activityFilterProvider);
     final pagedState = ref.watch(pagedActivitiesProvider);
+    final l10n = AppLocalizations.of(context);
 
     return Scaffold(
       backgroundColor: AppColors.darkBackground,
       body: SafeArea(
         child: ResponsiveContainer(
-          child: OrbitPullRefreshView(
-            showIdleHint: false,
-            refreshingLabel: 'Refreshing history…',
-            onRefresh: () =>
-                ref.read(pagedActivitiesProvider.notifier).loadFirstPage(),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Figma History Header
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg20,
-                    12,
-                    AppSpacing.lg20,
-                    4,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        AppStrings.historyTitle,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Figma History Header (46:457)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg20,
+                  21,
+                  AppSpacing.lg20,
+                  10,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n?.navHistory ?? AppStrings.historyTitle,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontFamilyFallback: ['NotoSansTamil'],
+                        fontSize: 32,
+                        height: 36 / 32,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.95,
+                        color: AppColors.darkTextPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    const Text(
+                      'Find and revisit your solved problems.',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontFamilyFallback: ['NotoSansTamil'],
+                        fontSize: 13,
+                        height: 19 / 13,
+                        color: AppColors.darkTextTertiary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Side-by-side Search + Filters Row
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg20,
+                  10,
+                  AppSpacing.lg20,
+                  8,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _searchController,
+                        onChanged: _onSearchChanged,
                         style: const TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 32,
-                          height: 1.1,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.95,
+                          fontSize: 13,
                           color: AppColors.darkTextPrimary,
                         ),
-                      ),
-                      const SizedBox(height: 3),
-                      const Text(
-                        'Your synced and logged coding practice',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 12,
-                          color: AppColors.darkTextTertiary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Side-by-side Search + Filters Row
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg20,
-                    8,
-                    AppSpacing.lg20,
-                    8,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _searchController,
-                          onChanged: _onSearchChanged,
-                          style: AppTypography.bodyMedium,
-                          decoration: InputDecoration(
-                            hintText: 'Search by title',
-                            hintStyle: const TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 13,
-                              color: AppColors.darkTextTertiary,
-                            ),
-                            prefixIcon: const Icon(
-                              Icons.search_rounded,
-                              size: 18,
-                              color: AppColors.darkTextSecondary,
-                            ),
-                            suffixIcon: _searchController.text.isNotEmpty
-                                ? IconButton(
-                                    icon: const Icon(
-                                      Icons.close_rounded,
-                                      size: 18,
-                                      color: AppColors.darkTextSecondary,
-                                    ),
-                                    onPressed: _clearSearch,
-                                  )
-                                : null,
-                            filled: true,
-                            fillColor: AppColors.darkSurface,
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 11,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide:
-                                  const BorderSide(color: AppColors.darkBorder),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide:
-                                  const BorderSide(color: AppColors.darkBorder),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(
-                                color: AppColors.primary,
-                                width: 1.5,
-                              ),
+                        decoration: InputDecoration(
+                          hintText: 'Search by title',
+                          hintStyle: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontFamilyFallback: ['NotoSansTamil'],
+                            fontSize: 13,
+                            color: AppColors.darkTextTertiary,
+                          ),
+                          prefixIcon: Padding(
+                            padding: const EdgeInsets.all(13),
+                            child: SvgPicture.asset(
+                              FigmaAssets.searchIcon,
+                              width: 18,
+                              height: 18,
                             ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      InkWell(
-                        onTap: _openFilterSheet,
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          height: 44,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          decoration: BoxDecoration(
-                            color: filterState.hasActiveFilters
-                                ? AppColors.goldPillBg
-                                : AppColors.darkSurface,
+                          prefixIconConstraints: const BoxConstraints(
+                            minWidth: 42,
+                            minHeight: 42,
+                          ),
+                          suffixIcon: _searchController.text.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                    size: 18,
+                                    color: AppColors.darkTextSecondary,
+                                  ),
+                                  onPressed: _clearSearch,
+                                )
+                              : null,
+                          filled: true,
+                          fillColor: AppColors.darkSurface,
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 13,
+                          ),
+                          border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: filterState.hasActiveFilters
-                                  ? AppColors.goldBorder
-                                  : AppColors.darkBorder,
+                            borderSide: const BorderSide(
+                                color: AppColors.darkBorderSubtle),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(
+                                color: AppColors.darkBorderSubtle),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(
+                              color: AppColors.primary,
+                              width: 1.5,
                             ),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.tune_rounded,
-                                size: 16,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    InkWell(
+                      onTap: _openFilterSheet,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        height: 46,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: filterState.hasActiveFilters
+                              ? AppColors.goldPillBg
+                              : AppColors.darkSurface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: filterState.hasActiveFilters
+                                ? AppColors.goldBorder
+                                : const Color(0xFF373B3F),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SvgPicture.asset(
+                              FigmaAssets.filterIcon,
+                              width: 18,
+                              height: 18,
+                            ),
+                            const SizedBox(width: 7),
+                            Text(
+                              'Filters',
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontFamilyFallback: const ['NotoSansTamil'],
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
                                 color: filterState.hasActiveFilters
                                     ? AppColors.primary
                                     : AppColors.darkTextPrimary,
                               ),
-                              const SizedBox(width: 6),
-                              Text(
-                                'Filters',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: filterState.hasActiveFilters
-                                      ? AppColors.primary
-                                      : AppColors.darkTextPrimary,
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
+              ),
 
               // Active filter tags row
               if (filterState.hasActiveFilters)
@@ -323,123 +338,148 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   ),
                 ),
 
-              // Main Paginated List
+              // Main Paginated List inside Pull to refresh view (Figma 46:457)
               Expanded(
-                child: Builder(
-                  builder: (context) {
-                    if (pagedState.isLoading && pagedState.items.isEmpty) {
-                      return const HistoryFullSkeleton();
-                    }
-
-                    if (pagedState.items.isEmpty) {
-                      final hasFilterOrSearch =
-                          _searchController.text.trim().isNotEmpty ||
-                              filterState.hasActiveFilters;
-                      if (!hasFilterOrSearch) {
-                        return EmptyState(
-                          title: 'No solves yet. Add your first problem',
-                          message:
-                              'Log a manual solve or sync your LeetCode account to build your history.',
-                          actionLabel: AppStrings.logProblem,
-                          actionIcon: Icons.add_rounded,
-                          onAction: () => showAddProblemOptionsSheet(context),
-                        );
+                child: OrbitPullRefreshView(
+                  showIdleHint: true,
+                  idleLabel: l10n?.pullToRefresh ?? 'Pull to refresh',
+                  refreshingLabel: l10n?.refreshing ?? 'Refreshing…',
+                  onRefresh: () => ref
+                      .read(pagedActivitiesProvider.notifier)
+                      .loadFirstPage(),
+                  child: Builder(
+                    builder: (context) {
+                      if (pagedState.isLoading && pagedState.items.isEmpty) {
+                        return const HistoryFullSkeleton();
                       }
-                      return EmptyState(
-                        title: 'No matching problems',
-                        message:
-                            'Try clearing your search query or filters to see your problems.',
-                        actionLabel: 'Clear Filters',
-                        actionIcon: Icons.refresh_rounded,
-                        onAction: () {
-                          _clearSearch();
-                          ref
-                              .read(activityFilterProvider.notifier)
-                              .resetFilters();
-                        },
-                      );
-                    }
 
-                    final grouped = _groupByDate(pagedState.items);
-                    final sectionCount = grouped.keys.length;
-
-                    return ListView.builder(
-                      controller: _scrollController,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.pageMargin,
-                        vertical: AppSpacing.sm8,
-                      ),
-                      itemCount: sectionCount + (pagedState.hasMore ? 1 : 0),
-                      itemBuilder: (context, sectionIndex) {
-                        // Loading footer for keyset pagination
-                        if (sectionIndex == sectionCount) {
-                          return const Padding(
-                            padding: EdgeInsets.symmetric(
-                              vertical: AppSpacing.md16,
-                            ),
-                            child: Center(child: OrbitLoader(size: 24)),
+                      if (pagedState.items.isEmpty) {
+                        final hasFilterOrSearch =
+                            _searchController.text.trim().isNotEmpty ||
+                                filterState.hasActiveFilters;
+                        if (!hasFilterOrSearch) {
+                          return EmptyState(
+                            title: 'No solves yet. Add your first problem',
+                            message:
+                                'Log a manual solve or sync your LeetCode account to build your history.',
+                            actionLabel: l10n?.logASolve ?? AppStrings.logProblem,
+                            actionIcon: Icons.add_rounded,
+                            onAction: () =>
+                                showAddProblemOptionsSheet(context),
                           );
                         }
+                        return EmptyState(
+                          title: 'No matching problems',
+                          message:
+                              'Try clearing your search query or filters to see your problems.',
+                          actionLabel: 'Clear Filters',
+                          actionIcon: Icons.refresh_rounded,
+                          onAction: () {
+                            _clearSearch();
+                            ref
+                                .read(activityFilterProvider.notifier)
+                                .resetFilters();
+                          },
+                        );
+                      }
 
-                        final header = grouped.keys.elementAt(sectionIndex);
-                        final sectionItems = grouped[header]!;
+                      final grouped = _groupByMonth(pagedState.items);
+                      final sectionCount = grouped.keys.length;
+                      final showPlatformTag = ref
+                              .watch(allStatsProvider)
+                              .platformCounts
+                              .length >
+                          1;
 
-                        return StaggeredEntrance(
-                          index: sectionIndex,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  top: 6,
-                                  bottom: 4,
-                                  left: AppSpacing.xs4,
-                                  right: AppSpacing.xs4,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Text(
-                                      header,
-                                      style: AppTypography.labelMedium.copyWith(
-                                        color: AppColors.darkTextSecondary,
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                      return ListView.builder(
+                        controller: _scrollController,
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.lg20,
+                          10,
+                          AppSpacing.lg20,
+                          24,
+                        ),
+                        itemCount: sectionCount + (pagedState.hasMore ? 1 : 0),
+                        itemBuilder: (context, sectionIndex) {
+                          if (sectionIndex == sectionCount) {
+                            return const Padding(
+                              padding: EdgeInsets.symmetric(
+                                vertical: AppSpacing.md16,
+                              ),
+                              child: Center(child: OrbitLoader(size: 24)),
+                            );
+                          }
+
+                          final monthHeader =
+                              grouped.keys.elementAt(sectionIndex);
+                          final sectionItems = grouped[monthHeader]!;
+
+                          return StaggeredEntrance(
+                            index: sectionIndex,
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 19),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    monthHeader,
+                                    style: const TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 16,
+                                      height: 21 / 16,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.darkTextPrimary,
                                     ),
-                                    const SizedBox(width: AppSpacing.sm8),
-                                    Expanded(
-                                      child: Container(
-                                        height: 1,
+                                  ),
+                                  const SizedBox(height: 9),
+                                  Container(
+                                    padding: const EdgeInsets.only(
+                                      left: 12,
+                                      right: 8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.darkSurface,
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(
                                         color: AppColors.darkBorderSubtle,
                                       ),
                                     ),
-                                  ],
-                                ),
+                                    child: Column(
+                                      children: [
+                                        for (var i = 0;
+                                            i < sectionItems.length;
+                                            i++) ...[
+                                          if (i > 0)
+                                            const Divider(
+                                              height: 1,
+                                              thickness: 1,
+                                              color: AppColors.darkBorderSubtle,
+                                            ),
+                                          ActivityListTile(
+                                            activity: sectionItems[i],
+                                            showPlatformTag: showPlatformTag,
+                                            historyGrouped: true,
+                                            onTap: () => context.push(
+                                              '/activity/edit/${sectionItems[i].id}',
+                                            ),
+                                            onDelete: () => _deleteActivity(
+                                                sectionItems[i]),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
-                              ...sectionItems.map((activity) {
-                                final showPlatformTag = ref
-                                        .watch(allStatsProvider)
-                                        .platformCounts
-                                        .length >
-                                    1;
-                                return ActivityListTile(
-                                  activity: activity,
-                                  showPlatformTag: showPlatformTag,
-                                  onTap: () => context
-                                      .push('/activity/edit/${activity.id}'),
-                                  onDelete: () => _deleteActivity(activity),
-                                );
-                              }),
-                              const SizedBox(height: 4),
-                            ],
-                          ),
-                        );
-                      },
-                    );
-                  },
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
                 ),
               ),
-              ],
-            ),
+            ],
           ),
         ),
       ),

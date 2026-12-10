@@ -12,6 +12,15 @@ class AppMotion {
 
   // Exact Figma Prototype Motion Timings
   static const Duration launchHold = Duration(milliseconds: 100);
+  static const Duration coldStartDissolve = Duration(milliseconds: 380);
+  static const Duration cursorIgnitionHold = Duration(milliseconds: 80);
+  static const Duration cursorIgnitionTransition = Duration(milliseconds: 420);
+  static const Duration terminalBuildHold = Duration(milliseconds: 300);
+  static const Duration terminalBuildTransition = Duration(milliseconds: 540);
+  static const Duration logoEmergenceHold = Duration(milliseconds: 20);
+  static const Duration logoEmergenceTransition = Duration(milliseconds: 1000);
+  static const Duration titleRevealHold = Duration(milliseconds: 510);
+  static const Duration titleRevealDissolve = Duration(milliseconds: 420);
   static const Duration logoReveal = Duration(milliseconds: 660);
   static const Duration logoPostHold = Duration(milliseconds: 380);
   static const Duration logoExitDissolve = Duration(milliseconds: 270);
@@ -19,9 +28,15 @@ class AppMotion {
   static const Duration navDissolve = Duration(milliseconds: 250);
   static const Duration subTabDissolve = Duration(milliseconds: 200);
   static const Duration scrollToStones = Duration(milliseconds: 320);
-  static const Duration pullRefreshEnter = Duration(milliseconds: 300);
+  static const Duration pullRefreshEnter = Duration(milliseconds: 360);
+  static const Duration syncRefreshEnter = Duration(milliseconds: 320);
+  static const Duration pullLoaderStep = Duration(milliseconds: 310);
+  static const Duration pullLoaderFinish = Duration(milliseconds: 240);
+  static const Duration refreshPulseHold = Duration(milliseconds: 180);
   static const Duration refreshPulseTransition = Duration(milliseconds: 570);
   static const Duration refreshExit = Duration(milliseconds: 420);
+  static const Duration skeletonEnter = Duration(milliseconds: 300);
+  static const Duration skeletonInitialHold = Duration(milliseconds: 160);
   static const Duration skeletonPulseIn = Duration(milliseconds: 420);
   static const Duration skeletonHold = Duration(milliseconds: 300);
   static const Duration skeletonExit = Duration(milliseconds: 340);

@@ -1,17 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import 'package:codeorbit/core/constants/figma_assets.dart';
 import 'package:codeorbit/core/services/cloud_sync_service.dart';
 import 'package:codeorbit/core/services/notification_service.dart';
 import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_motion.dart';
-import 'package:codeorbit/core/theme/app_radii.dart';
-import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
-import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
 import 'package:codeorbit/features/integrations/data/codeforces/codeforces_client.dart';
@@ -271,54 +270,42 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         child: ResponsiveContainer(
           child: Column(
             children: [
-              // Figma Onboarding Header: Back + 3-bar progress + Step badge + Skip
+              // Figma Onboarding Header: ‹ Back + 3-bar progress + STEP X OF 3 + Skip
               Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.lg20,
-                  vertical: 10,
+                  horizontal: 14,
+                  vertical: 6,
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    if (_currentStep > 0)
-                      GestureDetector(
-                        onTap: () => _goToStep(_currentStep - 1),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.darkSurface,
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: AppColors.darkBorder),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.chevron_left_rounded,
-                                size: 16,
-                                color: AppColors.darkTextPrimary,
-                              ),
-                              const SizedBox(width: 2),
-                              Text(
-                                'Back',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.darkTextPrimary,
+                    SizedBox(
+                      width: 72,
+                      height: 48,
+                      child: _currentStep > 0
+                          ? TextButton(
+                              onPressed: () => _goToStep(_currentStep - 1),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 6),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
-                      )
-                    else
-                      const SizedBox(width: 64),
+                              child: const Text(
+                                '‹ Back',
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontFamilyFallback: ['NotoSansTamil'],
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.darkTextSecondary,
+                                ),
+                              ),
+                            )
+                          : null,
+                    ),
 
-                    // Segmented 3-bar progress + Step X of 3 label
+                    // Segmented 3-bar progress + STEP X OF 3
                     Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -330,29 +317,28 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                               duration: reduceMotion
                                   ? Duration.zero
                                   : AppMotion.onboardingDissolve,
-                              margin: EdgeInsets.only(right: index < 2 ? 5 : 0),
+                              margin: EdgeInsets.only(right: index < 2 ? 3 : 0),
                               width: 26,
                               height: 3,
                               decoration: BoxDecoration(
                                 color: isActive
                                     ? AppColors.primary
                                     : const Color(0xFF303640),
-                                borderRadius: BorderRadius.circular(999),
+                                borderRadius: BorderRadius.circular(2),
                               ),
                             );
                           }),
                         ),
-                        const SizedBox(height: 5),
+                        const SizedBox(height: 8),
                         Text(
-                          'Step ${_currentStep + 1} of 3',
-                          style: TextStyle(
+                          'STEP ${_currentStep + 1} OF 3',
+                          style: const TextStyle(
                             fontFamily: 'Inter',
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.6,
-                            color: _currentStep > 0
-                                ? AppColors.primary
-                                : AppColors.darkTextTertiary,
+                            fontFamilyFallback: ['NotoSansTamil'],
+                            fontSize: 9,
+                            height: 12 / 9,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF87919F),
                           ),
                         ),
                       ],
@@ -360,27 +346,24 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
                     // Skip button
                     SizedBox(
-                      width: 64,
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton(
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      width: 72,
+                      height: 48,
+                      child: TextButton(
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
                           ),
-                          onPressed: _finishOnboarding,
-                          child: Text(
-                            'Skip',
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.darkTextSecondary,
-                            ),
+                        ),
+                        onPressed: _finishOnboarding,
+                        child: const Text(
+                          'Skip',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontFamilyFallback: ['NotoSansTamil'],
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.darkTextSecondary,
                           ),
                         ),
                       ),
@@ -406,7 +389,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   ),
                   transitionBuilder: (child, animation) => FadeTransition(
                     opacity: animation,
-                    child: child,
+                    child: ColoredBox(
+                      color: AppColors.darkBackground,
+                      child: child,
+                    ),
                   ),
                   child: KeyedSubtree(
                     key: ValueKey(_currentStep),
@@ -426,90 +412,183 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   // ==========================================
-  // STEP A: ABOUT YOU
+  // STEP A: PRACTICE SETUP (Figma 46:2640)
   // ==========================================
   Widget _buildStepAAboutYou() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.pageMargin),
+      padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
       child: Form(
         key: _formKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
+            const Text(
               'Welcome to Code Orbit',
-              style: AppTypography.headingLarge.copyWith(
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontFamilyFallback: ['NotoSansTamil'],
+                fontSize: 28,
+                height: 38 / 28,
                 fontWeight: FontWeight.w700,
+                color: Color(0xFFF5F6F8),
               ),
             ),
-            const SizedBox(height: 6),
-            Text(
-              'Set up your practice space. All details are kept offline on your device.',
-              style: AppTypography.bodyMedium.copyWith(
-                color: AppColors.darkTextSecondary,
+            const SizedBox(height: 8),
+            const Text(
+              'Set up your practice space. Your details stay offline on this device.',
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontFamilyFallback: ['NotoSansTamil'],
+                fontSize: 13,
+                height: 18 / 13,
+                fontWeight: FontWeight.w400,
+                color: Color(0xFFAAB2BF),
               ),
             ),
-            const SizedBox(height: AppSpacing.xl24),
+            const SizedBox(height: 24),
 
             // Display Name
-            Text(
-              'Your Name or Handle',
-              style: AppTypography.labelLarge.copyWith(
+            const Text(
+              'Your name or handle',
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontFamilyFallback: ['NotoSansTamil'],
+                fontSize: 14,
+                height: 19 / 14,
                 fontWeight: FontWeight.w600,
+                color: Color(0xFFF5F6F8),
               ),
             ),
             const SizedBox(height: 6),
             TextFormField(
               controller: _nameController,
-              decoration: const InputDecoration(
+              maxLength: 30,
+              onChanged: (_) => setState(() {}),
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontFamilyFallback: ['NotoSansTamil'],
+                fontSize: 13,
+                fontWeight: FontWeight.w400,
+                color: Color(0xFFF5F6F8),
+              ),
+              decoration: InputDecoration(
                 hintText: 'e.g. Alex',
-                prefixIcon: Icon(Icons.person_outline_rounded),
-                helperText: 'Shows in your daily greetings and profile header.',
+                hintStyle: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 13,
+                  color: Color(0xFF87919F),
+                ),
+                filled: true,
+                fillColor: AppColors.darkSurfaceHigh,
+                counterText: '',
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 13, vertical: 13),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFF303640)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: AppColors.primary),
+                ),
+                errorBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: AppColors.error),
+                ),
+                focusedErrorBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: AppColors.error),
+                ),
               ),
               validator: UserProfile.validateDisplayName,
-              maxLength: 30,
             ),
-            const SizedBox(height: AppSpacing.lg20),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Shown in your greetings and profile.',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontFamilyFallback: ['NotoSansTamil'],
+                      fontSize: 11,
+                      height: 15 / 11,
+                      color: Color(0xFF87919F),
+                    ),
+                  ),
+                ),
+                Text(
+                  '${_nameController.text.length}/30',
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 11,
+                    height: 15 / 11,
+                    color: Color(0xFF87919F),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
 
             // Weekly Practice Goal Stepper (1 to 14, default 3)
-            Text(
-              'Weekly Practice Target',
-              style: AppTypography.labelLarge.copyWith(
+            const Text(
+              'Weekly practice target',
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontFamilyFallback: ['NotoSansTamil'],
+                fontSize: 14,
+                height: 19 / 14,
                 fontWeight: FontWeight.w600,
+                color: Color(0xFFF5F6F8),
               ),
             ),
             const SizedBox(height: 4),
-            Text(
-              'How many problems complete your weekly orbit ring.',
-              style: AppTypography.bodySmall.copyWith(
-                color: AppColors.darkTextSecondary,
+            const Text(
+              'Choose how many solves complete your weekly orbit.',
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontFamilyFallback: ['NotoSansTamil'],
+                fontSize: 12,
+                height: 16 / 12,
+                color: Color(0xFFAAB2BF),
               ),
             ),
-            const SizedBox(height: AppSpacing.sm8),
+            const SizedBox(height: 6),
             Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md16,
-                vertical: AppSpacing.sm8,
-              ),
+              constraints: const BoxConstraints(minHeight: 62),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: AppColors.darkSurface,
-                borderRadius: AppRadii.cardRadius,
-                border: Border.all(color: AppColors.darkBorderSubtle),
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(color: const Color(0xFF303640)),
               ),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  IconButton(
-                    icon: const Icon(Icons.remove_circle_outline_rounded),
-                    color: _weeklyGoal > 1
-                        ? AppColors.primary
-                        : AppColors.darkTextTertiary,
-                    onPressed: _weeklyGoal > 1
-                        ? () {
-                            setState(() => _weeklyGoal--);
-                            Haptics.selectionClick();
-                          }
-                        : null,
+                  SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: _weeklyGoal > 1
+                          ? () {
+                              setState(() => _weeklyGoal--);
+                              Haptics.selectionClick();
+                            }
+                          : null,
+                      child: Center(
+                        child: Text(
+                          '−',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 22,
+                            fontWeight: FontWeight.w600,
+                            color: _weeklyGoal > 1
+                                ? AppColors.primary
+                                : AppColors.darkTextTertiary,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                   Expanded(
                     child: Column(
@@ -517,18 +596,24 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       children: [
                         Text(
                           '$_weeklyGoal',
-                          style: AppTypography.displayLarge.copyWith(
-                            fontSize: 28,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 24,
+                            height: 30 / 24,
+                            fontWeight: FontWeight.w700,
                             color: AppColors.primary,
-                            fontWeight: FontWeight.w800,
                           ),
                         ),
                         Text(
                           _weeklyGoal == 1
                               ? 'problem / week'
                               : 'problems / week',
-                          style: AppTypography.bodySmall.copyWith(
-                            color: AppColors.darkTextSecondary,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontFamilyFallback: ['NotoSansTamil'],
+                            fontSize: 11,
+                            height: 15 / 11,
+                            color: Color(0xFFAAB2BF),
                           ),
                           textAlign: TextAlign.center,
                           maxLines: 1,
@@ -537,57 +622,75 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ],
                     ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.add_circle_outline_rounded),
-                    color: _weeklyGoal < 14
-                        ? AppColors.primary
-                        : AppColors.darkTextTertiary,
-                    onPressed: _weeklyGoal < 14
-                        ? () {
-                            setState(() => _weeklyGoal++);
-                            Haptics.selectionClick();
-                          }
-                        : null,
+                  SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: _weeklyGoal < 14
+                          ? () {
+                              setState(() => _weeklyGoal++);
+                              Haptics.selectionClick();
+                            }
+                          : null,
+                      child: Center(
+                        child: Text(
+                          '+',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 21,
+                            fontWeight: FontWeight.w600,
+                            color: _weeklyGoal < 14
+                                ? AppColors.primary
+                                : AppColors.darkTextTertiary,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: AppSpacing.xl24),
+            const SizedBox(height: 22),
 
             // Daily Reminder Time
-            Text(
-              'Daily Focus Hour',
-              style: AppTypography.labelLarge.copyWith(
+            const Text(
+              'Daily focus hour',
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontFamilyFallback: ['NotoSansTamil'],
+                fontSize: 14,
+                height: 19 / 14,
                 fontWeight: FontWeight.w600,
+                color: Color(0xFFF5F6F8),
               ),
             ),
             const SizedBox(height: 4),
-            Text(
-              'Code Orbit sends a single, gentle ping to protect your streak momentum.',
-              style: AppTypography.bodySmall.copyWith(
-                color: AppColors.darkTextSecondary,
+            const Text(
+              'A gentle reminder to keep your streak going.',
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontFamilyFallback: ['NotoSansTamil'],
+                fontSize: 12,
+                height: 16 / 12,
+                color: Color(0xFFAAB2BF),
               ),
             ),
-            const SizedBox(height: AppSpacing.sm8),
+            const SizedBox(height: 6),
             InkWell(
               onTap: _pickReminderTime,
-              borderRadius: AppRadii.cardRadius,
-              child: AppCard(
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 58),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.darkSurface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFF303640)),
+                ),
                 child: Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(AppSpacing.sm8),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.15),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.alarm_rounded,
-                        color: AppColors.primary,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.md12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -595,53 +698,108 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           Text(
                             _formatTime(
                                 _reminderTime.hour, _reminderTime.minute),
-                            style: AppTypography.labelLarge.copyWith(
-                              fontWeight: FontWeight.w700,
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 15,
+                              height: 20 / 15,
+                              fontWeight: FontWeight.w600,
                               color: AppColors.primary,
                             ),
                           ),
+                          const SizedBox(height: 2),
                           Text(
                             _notificationGranted
                                 ? 'Notification permissions granted'
-                                : 'Tap to change time & enable reminders',
-                            style: AppTypography.bodySmall.copyWith(
-                              color: AppColors.darkTextSecondary,
+                                : 'Change time and enable reminders',
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontFamilyFallback: ['NotoSansTamil'],
+                              fontSize: 11,
+                              height: 15 / 11,
+                              color: Color(0xFFAAB2BF),
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const Icon(Icons.chevron_right_rounded,
-                        color: AppColors.darkTextTertiary),
+                    const Text(
+                      '›',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 23,
+                        height: 1.1,
+                        color: Color(0xFF87919F),
+                      ),
+                    ),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: AppSpacing.xl24),
+            const SizedBox(height: 24),
 
             // Cosmetic Orbit Ring Style
-            Text(
-              'Orbit Ring Style',
-              style: AppTypography.labelLarge.copyWith(
+            const Text(
+              'Orbit ring style',
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontFamilyFallback: ['NotoSansTamil'],
+                fontSize: 14,
+                height: 19 / 14,
                 fontWeight: FontWeight.w600,
+                color: Color(0xFFF5F6F8),
               ),
             ),
-            const SizedBox(height: AppSpacing.sm8),
+            const SizedBox(height: 9),
             Row(
               children: [
-                _buildRingStyleOption('classic', 'Classic', 'Solar Gold'),
-                const SizedBox(width: AppSpacing.sm8),
-                _buildRingStyleOption('cosmic', 'Cosmic', 'Cyan Aurora'),
-                const SizedBox(width: AppSpacing.sm8),
-                _buildRingStyleOption('minimal', 'Minimal', 'Mono Line'),
+                _buildRingStyleOption(
+                  'classic',
+                  'Classic',
+                  'Solar Gold',
+                  FigmaAssets.onboardingRingClassic,
+                ),
+                const SizedBox(width: 8),
+                _buildRingStyleOption(
+                  'cosmic',
+                  'Cosmic',
+                  'Cyan Aurora',
+                  FigmaAssets.onboardingRingNova,
+                ),
+                const SizedBox(width: 8),
+                _buildRingStyleOption(
+                  'minimal',
+                  'Minimal',
+                  'Mono Line',
+                  FigmaAssets.onboardingRingPulse,
+                ),
               ],
             ),
-            const SizedBox(height: AppSpacing.xl32),
+            const SizedBox(height: 28),
 
             // Continue Button
-            AppButton(
-              text: 'Continue to Accounts',
-              onPressed: _submitStepA,
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton(
+                onPressed: _submitStepA,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: const Color(0xFF191404),
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: const Text(
+                  'Continue to Accounts',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontFamilyFallback: ['NotoSansTamil'],
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
             ),
           ],
         ),
@@ -649,7 +807,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
-  Widget _buildRingStyleOption(String id, String title, String subtitle) {
+  Widget _buildRingStyleOption(
+    String id,
+    String title,
+    String subtitle,
+    String assetPath,
+  ) {
     final isSelected = _orbitRingStyle == id;
     return Expanded(
       child: GestureDetector(
@@ -658,48 +821,55 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           Haptics.selectionClick();
         },
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+          constraints: const BoxConstraints(minHeight: 76),
+          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
           decoration: BoxDecoration(
             color: isSelected
-                ? AppColors.primary.withValues(alpha: 0.12)
+                ? const Color(0xFF2A2415)
                 : AppColors.darkSurface,
-            borderRadius: AppRadii.cardRadius,
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color:
-                  isSelected ? AppColors.primary : AppColors.darkBorderSubtle,
-              width: isSelected ? 2 : 1,
+              color: isSelected
+                  ? AppColors.primary
+                  : const Color(0xFF303640),
             ),
           ),
           child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Container(
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: isSelected
-                        ? AppColors.primary
-                        : AppColors.darkTextTertiary,
-                    width: id == 'minimal' ? 1.5 : 3,
-                  ),
-                ),
+              SvgPicture.asset(
+                assetPath,
+                width: 16,
+                height: 16,
+                colorFilter: isSelected
+                    ? null
+                    : null,
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Text(
                 title,
-                style: AppTypography.labelMedium.copyWith(
-                  fontWeight: FontWeight.w700,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontFamilyFallback: const ['NotoSansTamil'],
+                  fontSize: 12,
+                  height: 16 / 12,
+                  fontWeight: FontWeight.w600,
                   color: isSelected
                       ? AppColors.primary
-                      : AppColors.darkTextPrimary,
+                      : const Color(0xFFF5F6F8),
                 ),
               ),
+              const SizedBox(height: 2),
               Text(
                 subtitle,
-                style: AppTypography.bodySmall.copyWith(
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontFamilyFallback: ['NotoSansTamil'],
                   fontSize: 10,
-                  color: AppColors.darkTextTertiary,
+                  height: 14 / 10,
+                  color: Color(0xFFAAB2BF),
                 ),
               ),
             ],
@@ -710,96 +880,166 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   // ==========================================
-  // STEP B: ADD YOUR ACCOUNTS
+  // STEP B: CONNECT ACCOUNTS (Figma 46:2692 & 46:2733)
   // ==========================================
   Widget _buildStepBAccounts() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.pageMargin),
+      padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Connect Your Practice',
-            style: AppTypography.headingLarge.copyWith(
+          const Text(
+            'Connect your practice',
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontFamilyFallback: ['NotoSansTamil'],
+              fontSize: 28,
+              height: 38 / 28,
               fontWeight: FontWeight.w700,
+              color: Color(0xFFF5F6F8),
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
+          const SizedBox(height: 8),
+          const Text(
             'Link public usernames for live statistics, streaks, and problem history.',
-            style: AppTypography.bodyMedium.copyWith(
-              color: AppColors.darkTextSecondary,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontFamilyFallback: ['NotoSansTamil'],
+              fontSize: 13,
+              height: 18 / 13,
+              color: Color(0xFFAAB2BF),
             ),
           ),
-          const SizedBox(height: AppSpacing.xl24),
+          const SizedBox(height: 24),
 
           // LeetCode Card with Live Preview
-          AppCard(
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.darkSurface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFF303640)),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 10,
-                      height: 10,
-                      decoration: const BoxDecoration(
-                        color: AppColors.leetCode,
-                        shape: BoxShape.circle,
-                      ),
+                    SvgPicture.asset(
+                      FigmaAssets.onboardingPlatformMarkerLeetCode,
+                      width: 8,
+                      height: 8,
                     ),
-                    const SizedBox(width: AppSpacing.sm8),
-                    Text(
+                    const SizedBox(width: 9),
+                    const Text(
                       'LeetCode',
-                      style: AppTypography.labelLarge.copyWith(
-                        fontWeight: FontWeight.w700,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 15,
+                        height: 20 / 15,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFFF5F6F8),
                       ),
                     ),
                     const Spacer(),
                     if (_leetCodeConnected)
                       Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
+                        height: 27,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF20342D),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFF345346)),
+                          color: const Color(0xFF20372D),
+                          borderRadius: BorderRadius.circular(8),
                         ),
                         child: const Text(
                           'Connected',
                           style: TextStyle(
                             fontFamily: 'Inter',
+                            fontFamilyFallback: ['NotoSansTamil'],
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF8BE8C1),
+                            color: Color(0xFF69E1AE),
                           ),
                         ),
                       ),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.md12),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
                       child: TextFormField(
                         controller: _leetCodeController,
-                        decoration: const InputDecoration(
+                        onChanged: (_) => setState(() {}),
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFFF5F6F8),
+                        ),
+                        decoration: InputDecoration(
                           hintText: 'Username (e.g. your_handle)',
-                          contentPadding: EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 10),
+                          hintStyle: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w400,
+                            color: Color(0xFF87919F),
+                          ),
+                          filled: true,
+                          fillColor: AppColors.darkSurfaceHigh,
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 13, vertical: 13),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(
+                              color: _leetCodeController.text.isNotEmpty
+                                  ? AppColors.primary
+                                  : const Color(0xFF303640),
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide:
+                                const BorderSide(color: AppColors.primary),
+                          ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.sm8),
-                    OutlinedButton(
-                      onPressed: _verifyingLeetCode ? null : _verifyLeetCode,
-                      child: _verifyingLeetCode
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text('Verify'),
+                    const SizedBox(width: 10),
+                    SizedBox(
+                      width: 84,
+                      height: 46,
+                      child: OutlinedButton(
+                        onPressed:
+                            _verifyingLeetCode ? null : _verifyLeetCode,
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: AppColors.darkSurface,
+                          side: const BorderSide(color: Color(0xFF303640)),
+                          padding: EdgeInsets.zero,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: _verifyingLeetCode
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.primary,
+                                ),
+                              )
+                            : Text(
+                                _leetCodePreview != null ? 'Verified' : 'Verify',
+                                style: const TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontFamilyFallback: ['NotoSansTamil'],
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                      ),
                     ),
                   ],
                 ),
@@ -809,114 +1049,133 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       style: AppTypography.bodySmall
                           .copyWith(color: AppColors.error)),
                 ],
-            if (_leetCodePreview != null) ...[
-              const SizedBox(height: AppSpacing.md12),
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.md12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF15181C),
-                  borderRadius: AppRadii.mdBorder,
-                  border: Border.all(color: AppColors.darkBorder),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _buildStatPreviewCol(
-                        'Total',
-                        '${_leetCodePreview!.totalSolved}',
-                        AppColors.primary),
-                    _buildStatPreviewCol('Easy',
-                        '${_leetCodePreview!.easySolved}', AppColors.easy),
-                    _buildStatPreviewCol(
-                        'Medium',
-                        '${_leetCodePreview!.mediumSolved}',
-                        AppColors.medium),
-                    _buildStatPreviewCol('Hard',
-                        '${_leetCodePreview!.hardSolved}', AppColors.hard),
-                  ],
-                ),
-              ),
-              if (_leetCodeConnected) ...[
-                const SizedBox(height: 10),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF20342D),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFF345346)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.check_circle_outline_rounded,
-                        size: 16,
-                        color: Color(0xFF69E1AE),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          _leetCodeImportedCount != null
-                              ? 'Connected @${_leetCodePreview!.username} · $_leetCodeImportedCount solves imported'
-                              : 'Connected @${_leetCodePreview!.username}',
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF8BE8C1),
+                if (_leetCodePreview != null) ...[
+                  const SizedBox(height: 11),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        vertical: 6, horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: AppColors.darkSurfaceHigh,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _buildStatPreviewCol(
+                            'Total',
+                            '${_leetCodePreview!.totalSolved}',
+                            AppColors.primary,
                           ),
                         ),
-                      ),
-                    ],
+                        Expanded(
+                          child: _buildStatPreviewCol(
+                            'Easy',
+                            '${_leetCodePreview!.easySolved}',
+                            const Color(0xFF69E1AE),
+                          ),
+                        ),
+                        Expanded(
+                          child: _buildStatPreviewCol(
+                            'Medium',
+                            '${_leetCodePreview!.mediumSolved}',
+                            const Color(0xFFFFAA4D),
+                          ),
+                        ),
+                        Expanded(
+                          child: _buildStatPreviewCol(
+                            'Hard',
+                            '${_leetCodePreview!.hardSolved}',
+                            const Color(0xFFFF7988),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ] else ...[
-                const SizedBox(height: AppSpacing.sm8),
-                AppButton(
-                  text: 'Connect @${_leetCodePreview!.username}',
-                  onPressed: _connectLeetCode,
-                ),
-              ],
-            ],
+                  if (_leetCodeConnected) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF20342D),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.check_circle_outline_rounded,
+                            size: 16,
+                            color: Color(0xFF7FE5BA),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _leetCodeImportedCount != null
+                                  ? 'Connected @${_leetCodePreview!.username} · $_leetCodeImportedCount solves imported'
+                                  : '@${_leetCodePreview!.username} synced · ${_leetCodePreview!.totalSolved} total solves imported',
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                                color: Color(0xFF7FE5BA),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ] else ...[
+                    const SizedBox(height: 10),
+                    AppButton(
+                      text: 'Connect @${_leetCodePreview!.username}',
+                      onPressed: _connectLeetCode,
+                    ),
+                  ],
+                ],
               ],
             ),
           ),
-          const SizedBox(height: AppSpacing.md16),
+          const SizedBox(height: 12),
 
-          // Codeforces Card with Live Preview
-          AppCard(
+          // Codeforces Card
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.darkSurface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFF303640)),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 10,
-                      height: 10,
-                      decoration: const BoxDecoration(
-                        color: AppColors.codeforces,
-                        shape: BoxShape.circle,
-                      ),
+                    SvgPicture.asset(
+                      FigmaAssets.onboardingPlatformMarkerCodeChef,
+                      width: 8,
+                      height: 8,
                     ),
-                    const SizedBox(width: AppSpacing.sm8),
-                    Text(
+                    const SizedBox(width: 9),
+                    const Text(
                       'Codeforces',
-                      style: AppTypography.labelLarge.copyWith(
-                        fontWeight: FontWeight.w700,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 15,
+                        height: 20 / 15,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFFF5F6F8),
                       ),
                     ),
                     const Spacer(),
                     if (_codeforcesConnected)
                       Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
+                        height: 27,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF20342D),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFF345346)),
+                          color: const Color(0xFF20372D),
+                          borderRadius: BorderRadius.circular(8),
                         ),
                         child: const Text(
                           'Connected',
@@ -924,36 +1183,83 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             fontFamily: 'Inter',
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF8BE8C1),
+                            color: Color(0xFF69E1AE),
                           ),
                         ),
                       ),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.md12),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
                       child: TextFormField(
                         controller: _codeforcesController,
-                        decoration: const InputDecoration(
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFFF5F6F8),
+                        ),
+                        decoration: InputDecoration(
                           hintText: 'Handle (e.g. tourist)',
-                          contentPadding: EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 10),
+                          hintStyle: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w400,
+                            color: Color(0xFF87919F),
+                          ),
+                          filled: true,
+                          fillColor: AppColors.darkSurfaceHigh,
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 13, vertical: 13),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide:
+                                const BorderSide(color: Color(0xFF303640)),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide:
+                                const BorderSide(color: AppColors.primary),
+                          ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.sm8),
-                    OutlinedButton(
-                      onPressed:
-                          _verifyingCodeforces ? null : _verifyCodeforces,
-                      child: _verifyingCodeforces
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text('Verify'),
+                    const SizedBox(width: 10),
+                    SizedBox(
+                      width: 84,
+                      height: 46,
+                      child: OutlinedButton(
+                        onPressed:
+                            _verifyingCodeforces ? null : _verifyCodeforces,
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: AppColors.darkSurface,
+                          side: const BorderSide(color: Color(0xFF303640)),
+                          padding: EdgeInsets.zero,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: _verifyingCodeforces
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.primary,
+                                ),
+                              )
+                            : const Text(
+                                'Verify',
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                      ),
                     ),
                   ],
                 ),
@@ -964,12 +1270,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           .copyWith(color: AppColors.error)),
                 ],
                 if (_codeforcesPreview != null) ...[
-                  const SizedBox(height: AppSpacing.md12),
+                  const SizedBox(height: 11),
                   Container(
-                    padding: const EdgeInsets.all(AppSpacing.md12),
+                    padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       color: AppColors.darkSurfaceHigh,
-                      borderRadius: AppRadii.mdBorder,
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -987,7 +1293,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.sm8),
+                  const SizedBox(height: 8),
                   if (!_codeforcesConnected)
                     AppButton(
                       text: 'Connect @${_codeforcesPreview!.username}',
@@ -997,35 +1303,89 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ],
             ),
           ),
-          const SizedBox(height: AppSpacing.md16),
+          const SizedBox(height: 12),
 
-          // GitHub Device Flow & Repository Import Action
-          AppCard(
-            child: ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.folder_zip_outlined,
-                  color: AppColors.primary, size: 24),
-              title: Text(
-                'Import from GitHub Repository',
-                style: AppTypography.labelLarge
-                    .copyWith(fontWeight: FontWeight.w600),
+          // GitHub Repository Import card
+          InkWell(
+            onTap: () => context.push('/settings/github-repo'),
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.darkSurface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFF303640)),
               ),
-              subtitle: Text(
-                'Sync solutions, markdown notes, and commit dates from your LeetHub repo.',
-                style: AppTypography.bodySmall
-                    .copyWith(color: AppColors.darkTextSecondary),
+              child: const Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Import from GitHub Repository',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontFamilyFallback: ['NotoSansTamil'],
+                            fontSize: 14,
+                            height: 19 / 14,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFFF5F6F8),
+                          ),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          'Sync solutions, markdown notes, and commit dates from your LeetHub repo.',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontFamilyFallback: ['NotoSansTamil'],
+                            fontSize: 12,
+                            height: 16 / 12,
+                            color: Color(0xFFAAB2BF),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(width: 10),
+                  Text(
+                    '›',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 22,
+                      color: Color(0xFF87919F),
+                    ),
+                  ),
+                ],
               ),
-              trailing: const Icon(Icons.chevron_right_rounded,
-                  color: AppColors.darkTextTertiary),
-              onTap: () => context.push('/settings/github-repo'),
             ),
           ),
-          const SizedBox(height: AppSpacing.xl32),
+          const SizedBox(height: 32),
 
           // Continue Button
-          AppButton(
-            text: 'Continue to Cloud Sync',
-            onPressed: () => _goToStep(2),
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: ElevatedButton(
+              onPressed: () => _goToStep(2),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: const Color(0xFF191404),
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              child: const Text(
+                'Continue to Cloud Sync',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontFamilyFallback: ['NotoSansTamil'],
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -1037,16 +1397,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       children: [
         Text(
           value,
-          style: AppTypography.labelLarge.copyWith(
+          style: TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 14,
+            height: 19 / 14,
             fontWeight: FontWeight.w700,
             color: color,
           ),
         ),
         Text(
           label,
-          style: AppTypography.bodySmall.copyWith(
-            color: AppColors.darkTextTertiary,
-            fontSize: 11,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontFamilyFallback: ['NotoSansTamil'],
+            fontSize: 10,
+            height: 14 / 10,
+            color: Color(0xFFAAB2BF),
           ),
         ),
       ],
@@ -1054,133 +1420,171 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   // ==========================================
-  // STEP C: CLOUD SYNC (OPTIONAL)
+  // STEP C: CLOUD SYNC (OPTIONAL) (Figma 46:2787)
   // ==========================================
   Widget _buildStepCCloudSync() {
     return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.pageMargin),
+        padding: const EdgeInsets.fromLTRB(22, 16, 22, 24),
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            minHeight: constraints.maxHeight - AppSpacing.pageMargin * 2,
+            minHeight: constraints.maxHeight - 40,
           ),
           child: IntrinsicHeight(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-          Row(
-            children: [
-              Text(
-                'Multi-Device Sync',
-                style: AppTypography.headingLarge.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.darkSurfaceHigh,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  'Optional',
-                  style: AppTypography.codeSmall.copyWith(
-                    color: AppColors.darkTextTertiary,
+                const Text(
+                  'Multi-device sync',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontFamilyFallback: ['NotoSansTamil'],
+                    fontSize: 28,
+                    height: 38 / 28,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFFF5F6F8),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Your practice activity, streak milestones, and custom notes are backed up securely. Tokens and secrets never leave your device.',
-            style: AppTypography.bodyMedium.copyWith(
-              color: AppColors.darkTextSecondary,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xl24),
+                const SizedBox(height: 8),
+                const Text(
+                  'Optional backup for your practice activity, streak milestones, and custom notes. Tokens and secrets never leave your device.',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontFamilyFallback: ['NotoSansTamil'],
+                    fontSize: 13,
+                    height: 18 / 13,
+                    color: Color(0xFFAAB2BF),
+                  ),
+                ),
+                const SizedBox(height: 26),
 
-          // Cloud Account Preview Card
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(AppSpacing.sm8),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.15),
-                        shape: BoxShape.circle,
+                // Local-first guarantee card
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(15),
+                  decoration: BoxDecoration(
+                    color: AppColors.darkSurface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFF303640)),
+                  ),
+                  child: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Local-first guarantee',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontFamilyFallback: ['NotoSansTamil'],
+                          fontSize: 16,
+                          height: 22 / 16,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFFF5F6F8),
+                        ),
                       ),
-                      child: const Icon(
-                        Icons.cloud_outlined,
-                        color: AppColors.primary,
-                        size: 22,
+                      SizedBox(height: 10),
+                      Text(
+                        'Code Orbit works offline without an account. Cloud sync is only needed if you practice across multiple devices.',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontFamilyFallback: ['NotoSansTamil'],
+                          fontSize: 13,
+                          height: 18 / 13,
+                          color: Color(0xFFAAB2BF),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 24),
+
+                const Text(
+                  'Email address · Optional',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontFamilyFallback: ['NotoSansTamil'],
+                    fontSize: 13,
+                    height: 18 / 13,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFFF5F6F8),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _cloudEmailController,
+                  keyboardType: TextInputType.emailAddress,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 13,
+                    color: Color(0xFFF5F6F8),
+                  ),
+                  decoration: InputDecoration(
+                    hintText: 'you@example.com',
+                    hintStyle: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 13,
+                      color: Color(0xFF87919F),
+                    ),
+                    filled: true,
+                    fillColor: AppColors.darkSurfaceHigh,
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 13, vertical: 13),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: Color(0xFF303640)),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: AppColors.primary),
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                const SizedBox(height: 24),
+
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: _finishOnboarding,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: const Color(0xFF191404),
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.md12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Local-First Guarantee',
-                            style: AppTypography.labelLarge.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          Text(
-                            'Code Orbit works 100% offline without an account. Cloud sync is only needed if you practice across multiple devices.',
-                            style: AppTypography.bodySmall.copyWith(
-                              color: AppColors.darkTextSecondary,
-                            ),
-                          ),
-                        ],
+                    child: const Text(
+                      'Start in Orbit',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontFamilyFallback: ['NotoSansTamil'],
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                  ],
+                  ),
+                ),
+                const SizedBox(height: 6),
+                SizedBox(
+                  width: double.infinity,
+                  height: 44,
+                  child: TextButton(
+                    onPressed: _finishOnboarding,
+                    child: const Text(
+                      'Keep completely local & offline',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontFamilyFallback: ['NotoSansTamil'],
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFFAAB2BF),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: AppSpacing.lg24),
-
-          // Email Input (Optional)
-          TextFormField(
-            controller: _cloudEmailController,
-            keyboardType: TextInputType.emailAddress,
-            style: AppTypography.bodyMedium
-                .copyWith(color: AppColors.darkTextPrimary),
-            decoration: const InputDecoration(
-              labelText: 'Email Address (Optional)',
-              hintText: 'you@example.com',
-              prefixIcon: Icon(Icons.email_outlined, color: AppColors.primary),
-            ),
-          ),
-          const Spacer(),
-
-          // Actions
-          AppButton(
-            text: 'Start in Orbit',
-            onPressed: _finishOnboarding,
-          ),
-          const SizedBox(height: AppSpacing.md12),
-          Center(
-            child: TextButton(
-              onPressed: _finishOnboarding,
-              child: Text(
-                'Keep completely local & offline',
-                style: AppTypography.bodySmall.copyWith(
-                  color: AppColors.darkTextTertiary,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
           ),
         ),
       ),

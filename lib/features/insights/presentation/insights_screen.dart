@@ -1,8 +1,11 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:codeorbit/core/constants/app_strings.dart';
+import 'package:codeorbit/core/constants/figma_assets.dart';
 import 'package:codeorbit/core/constants/platforms.dart';
+import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
@@ -114,56 +117,63 @@ class InsightsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final activitiesAsync = ref.watch(allActivitiesStreamProvider);
     final stats = ref.watch(allStatsProvider);
+    final l10n = AppLocalizations.of(context);
 
     return Scaffold(
       backgroundColor: AppColors.darkBackground,
       body: SafeArea(
         child: ResponsiveContainer(
-          child: OrbitPullRefreshView(
-            showIdleHint: false,
-            refreshingLabel: 'Refreshing insights…',
-            onRefresh: () async {
-              ref.invalidate(allActivitiesStreamProvider);
-              await Future<void>.delayed(const Duration(milliseconds: 250));
-            },
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Figma Insights Header
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg20,
-                    12,
-                    AppSpacing.lg20,
-                    8,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        AppStrings.navInsights,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 32,
-                          height: 1.1,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.95,
-                          color: AppColors.darkTextPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      const Text(
-                        'Trends across your recent solves',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 12,
-                          color: AppColors.darkTextTertiary,
-                        ),
-                      ),
-                    ],
-                  ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Figma Insights Header (46:1798)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg20,
+                  20,
+                  AppSpacing.lg20,
+                  6,
                 ),
-                Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n?.navInsights ?? AppStrings.navInsights,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontFamilyFallback: ['NotoSansTamil'],
+                        fontSize: 31,
+                        height: 1.1,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.8,
+                        color: AppColors.darkTextPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      l10n?.insightsSubtitle ??
+                          'Track your practice and see what to work on next.',
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontFamilyFallback: ['NotoSansTamil'],
+                        fontSize: 13,
+                        fontWeight: FontWeight.w400,
+                        color: Color(0xFFA3A7AB),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: OrbitPullRefreshView(
+                  showIdleHint: true,
+                  refreshingLabel: l10n?.refreshing ?? 'Refreshing...',
+                  onRefresh: () async {
+                    ref.invalidate(allActivitiesStreamProvider);
+                    await Future<void>.delayed(
+                      const Duration(milliseconds: 250),
+                    );
+                  },
                   child: activitiesAsync.when(
                     loading: () => const InsightsFullSkeleton(),
                     error: (err, _) => ErrorView(
@@ -174,13 +184,25 @@ class InsightsScreen extends ConsumerWidget {
                     ),
                     data: (activities) {
                       if (activities.isEmpty) {
-                        return EmptyState(
-                          title: 'No Practice Stats Yet',
-                          message:
-                              'Solve problems to unlock topic mastery, platform breakdown, and streak milestones.',
-                          actionLabel: AppStrings.logProblem,
-                          actionIcon: Icons.add_rounded,
-                          onAction: () => showAddProblemOptionsSheet(context),
+                        return LayoutBuilder(
+                          builder: (context, constraints) =>
+                              SingleChildScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minHeight: constraints.maxHeight,
+                              ),
+                              child: EmptyState(
+                                title: 'No Practice Stats Yet',
+                                message:
+                                    'Solve problems to unlock topic mastery, platform breakdown, and streak milestones.',
+                                actionLabel: AppStrings.logProblem,
+                                actionIcon: Icons.add_rounded,
+                                onAction: () =>
+                                    showAddProblemOptionsSheet(context),
+                              ),
+                            ),
+                          ),
                         );
                       }
 
@@ -193,26 +215,16 @@ class InsightsScreen extends ConsumerWidget {
                       return ListView(
                         padding: const EdgeInsets.fromLTRB(
                           AppSpacing.lg20,
-                          8,
+                          4,
                           AppSpacing.lg20,
                           28,
                         ),
                         children: [
-                          // 1. Weekly Activity + Solve Volume
-                          const Text(
-                            'Weekly activity',
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 19,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.55,
-                              color: AppColors.darkTextPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
+                          // 1. Combined Weekly Activity + Solve Volume card
                           StaggeredEntrance(
                             index: 0,
                             child: _buildWeeklyActivityAndTrendCard(
+                              l10n,
                               coachSummary,
                               activities,
                             ),
@@ -220,27 +232,31 @@ class InsightsScreen extends ConsumerWidget {
                           const SizedBox(height: 20),
 
                           // 2. Practice Focus (Suggested next + Weakest topics)
-                          const Text(
-                            'Practice focus',
-                            style: TextStyle(
+                          Text(
+                            l10n?.practiceFocus ?? 'Practice focus',
+                            style: const TextStyle(
                               fontFamily: 'Inter',
-                              fontSize: 19,
+                              fontFamilyFallback: ['NotoSansTamil'],
+                              fontSize: 18,
                               fontWeight: FontWeight.w700,
-                              letterSpacing: -0.55,
+                              letterSpacing: -0.4,
                               color: AppColors.darkTextPrimary,
                             ),
                           ),
                           const SizedBox(height: 10),
                           StaggeredEntrance(
                             index: 1,
-                            child: _buildWeakestAndSuggestedCard(coachSummary),
+                            child: _buildWeakestAndSuggestedCard(
+                              l10n,
+                              coachSummary,
+                            ),
                           ),
                           const SizedBox(height: 20),
 
-                          // 3. Streak Milestones Row
+                          // 3. Streak Milestones
                           StaggeredEntrance(
                             index: 2,
-                            child: _buildMilestonesCard(stats.bestStreak),
+                            child: _buildMilestonesCard(l10n, stats.bestStreak),
                           ),
                           const SizedBox(height: 18),
 
@@ -270,154 +286,185 @@ class InsightsScreen extends ConsumerWidget {
                     },
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _buildMilestonesCard(int bestStreak) {
+  Widget _buildMilestonesCard(AppLocalizations? l10n, int bestStreak) {
     final milestones = StreakFleetTier.insightsMilestones;
     final unlockedCount =
         milestones.where((t) => bestStreak >= t.requiredStreak).length;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.darkSurface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.darkBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Streak Milestones',
-                  style: TextStyle(
+                  l10n?.streakMilestones ?? 'Streak milestones',
+                  style: const TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 16,
+                    fontFamilyFallback: ['NotoSansTamil'],
+                    fontSize: 18,
                     fontWeight: FontWeight.w700,
+                    letterSpacing: -0.4,
                     color: AppColors.darkTextPrimary,
                   ),
                 ),
               ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppColors.goldPillBg,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: AppColors.goldBorder),
-                ),
-                child: Text(
-                  '$unlockedCount of ${milestones.length} unlocked',
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
-                  ),
+              Text(
+                '$unlockedCount of ${milestones.length} unlocked',
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontFamilyFallback: ['NotoSansTamil'],
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: Color(0xFFA3A7AB),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.md12),
-          ...milestones.map((tier) {
-            final isUnlocked = bestStreak >= tier.requiredStreak;
-            final current = bestStreak.clamp(0, tier.requiredStreak);
-            final progress = (current / tier.requiredStreak).clamp(0.0, 1.0);
+        ),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          decoration: BoxDecoration(
+            color: const Color(0xFF191C22),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFF2C3033)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < milestones.length; i++) ...[
+                if (i > 0)
+                  const Divider(height: 1, color: Color(0xFF2C3033)),
+                Builder(
+                  builder: (context) {
+                    final tier = milestones[i];
+                    final isUnlocked = bestStreak >= tier.requiredStreak;
+                    final current = bestStreak.clamp(0, tier.requiredStreak);
+                    final progress =
+                        (current / tier.requiredStreak).clamp(0.0, 1.0);
 
-            return Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.sm8),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: isUnlocked
-                          ? AppColors.primary.withValues(alpha: 0.15)
-                          : AppColors.darkSurfaceHigh,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: isUnlocked
-                            ? AppColors.primary
-                            : AppColors.darkBorderSubtle,
-                        width: 1.5,
-                      ),
-                    ),
-                    child: Icon(
-                      tier.icon,
-                      size: 20,
-                      color: isUnlocked
-                          ? AppColors.primary
-                          : AppColors.darkTextTertiary,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                '${tier.requiredStreak}d · ${tier.title}',
-                                style: AppTypography.labelMedium.copyWith(
-                                  color: isUnlocked
-                                      ? AppColors.darkTextPrimary
-                                      : AppColors.darkTextSecondary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                overflow: TextOverflow.ellipsis,
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: isUnlocked
+                                  ? const Color(0xFF322B19)
+                                  : const Color(0xFF22262E),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: isUnlocked
+                                    ? const Color(0xFF5A4C24)
+                                    : const Color(0xFF2C3033),
                               ),
                             ),
-                            const SizedBox(width: AppSpacing.sm8),
-                            Text(
-                              isUnlocked
-                                  ? 'Unlocked'
-                                  : '$current / ${tier.requiredStreak} days',
-                              style: AppTypography.codeSmall.copyWith(
+                            alignment: Alignment.center,
+                            child: Text(
+                              '${tier.requiredStreak}d',
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
                                 color: isUnlocked
                                     ? AppColors.primary
                                     : AppColors.darkTextSecondary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  tier.title,
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: isUnlocked
+                                        ? AppColors.darkTextPrimary
+                                        : AppColors.darkTextSecondary,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                if (!isUnlocked) ...[
+                                  const SizedBox(height: 5),
+                                  LinearProgressIndicator(
+                                    value: progress,
+                                    backgroundColor: AppColors.darkSurfaceHigh,
+                                    valueColor:
+                                        const AlwaysStoppedAnimation<Color>(
+                                      AppColors.primary,
+                                    ),
+                                    borderRadius: AppRadii.pillRadius,
+                                    minHeight: 5,
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          if (isUnlocked)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SvgPicture.asset(
+                                  FigmaAssets.unlockedTick,
+                                  width: 12,
+                                  height: 12,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  l10n?.unlockedStatus ?? 'Unlocked',
+                                  style: const TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontFamilyFallback: ['NotoSansTamil'],
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              ],
+                            )
+                          else
+                            Text(
+                              '$current / ${tier.requiredStreak} days',
+                              style: AppTypography.codeSmall.copyWith(
+                                color: AppColors.darkTextSecondary,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
-                          ],
-                        ),
-                        if (!isUnlocked) ...[
-                          const SizedBox(height: 5),
-                          LinearProgressIndicator(
-                            value: progress,
-                            backgroundColor: AppColors.darkSurfaceHigh,
-                            valueColor: const AlwaysStoppedAnimation<Color>(
-                              AppColors.primary,
-                            ),
-                            borderRadius: AppRadii.pillRadius,
-                            minHeight: 5,
-                          ),
                         ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }),
-        ],
-      ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 
   Widget _buildWeeklyActivityAndTrendCard(
+    AppLocalizations? l10n,
     InsightsCoachSummary summary,
     List<ActivityEntry> dynamicActivities,
   ) {
@@ -453,7 +500,10 @@ class InsightsScreen extends ConsumerWidget {
     final maxCount = weekCounts.reduce((a, b) => a > b ? a : b);
     final double cleanMaxY;
     final double cleanInterval;
-    if (maxCount <= 6) {
+    if (maxCount <= 2) {
+      cleanMaxY = 2.0;
+      cleanInterval = 1.0;
+    } else if (maxCount <= 6) {
       cleanMaxY = 6.0;
       cleanInterval = 2.0;
     } else if (maxCount <= 10) {
@@ -469,31 +519,33 @@ class InsightsScreen extends ConsumerWidget {
     }
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: AppColors.darkSurface,
+        color: const Color(0xFF191C22),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.darkBorder),
+        border: Border.all(color: const Color(0xFF2C3033)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'This week vs last week',
-                  style: TextStyle(
+                  l10n?.weeklyActivity ?? 'Weekly activity',
+                  style: const TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
+                    fontFamilyFallback: ['NotoSansTamil'],
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.3,
                     color: AppColors.darkTextPrimary,
                   ),
                 ),
               ),
               Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: deltaBg,
                   borderRadius: BorderRadius.circular(999),
@@ -503,7 +555,7 @@ class InsightsScreen extends ConsumerWidget {
                   style: TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 11,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     color: deltaFg,
                   ),
                 ),
@@ -528,17 +580,19 @@ class InsightsScreen extends ConsumerWidget {
                         '${summary.thisWeekCount}',
                         style: const TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 26,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 28,
+                          height: 1.05,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.primary,
                           fontFeatures: [FontFeature.tabularFigures()],
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      const Text(
-                        'This week',
-                        style: TextStyle(
+                      const SizedBox(height: 4),
+                      Text(
+                        l10n?.thisWeek ?? 'This week',
+                        style: const TextStyle(
                           fontFamily: 'Inter',
+                          fontFamilyFallback: ['NotoSansTamil'],
                           fontSize: 12,
                           color: Color(0xFFC2AF78),
                         ),
@@ -554,7 +608,7 @@ class InsightsScreen extends ConsumerWidget {
                   decoration: BoxDecoration(
                     color: const Color(0xFF22262A),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.darkBorder),
+                    border: Border.all(color: const Color(0xFF2C3033)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -563,17 +617,19 @@ class InsightsScreen extends ConsumerWidget {
                         '${summary.lastWeekCount}',
                         style: const TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 26,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 28,
+                          height: 1.05,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.darkTextPrimary,
                           fontFeatures: [FontFeature.tabularFigures()],
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      const Text(
-                        'Last week',
-                        style: TextStyle(
+                      const SizedBox(height: 4),
+                      Text(
+                        l10n?.lastWeek ?? 'Last week',
+                        style: const TextStyle(
                           fontFamily: 'Inter',
+                          fontFamilyFallback: ['NotoSansTamil'],
                           fontSize: 12,
                           color: AppColors.darkTextSecondary,
                         ),
@@ -584,134 +640,153 @@ class InsightsScreen extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          const Divider(color: AppColors.darkBorderSubtle, height: 1),
           const SizedBox(height: 14),
-          const Row(
+          const Divider(color: Color(0xFF2C3033), height: 1),
+          const SizedBox(height: 14),
+          Row(
             children: [
               Expanded(
                 child: Text(
-                  'Solve volume',
-                  style: TextStyle(
+                  l10n?.solveVolume ?? 'Solve volume',
+                  style: const TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
+                    fontFamilyFallback: ['NotoSansTamil'],
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                     color: AppColors.darkTextPrimary,
                   ),
                 ),
               ),
               Text(
-                'Last 6 weeks',
-                style: TextStyle(
+                l10n?.lastSixWeeks ?? 'Last 6 weeks',
+                style: const TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 12,
-                  color: AppColors.darkTextTertiary,
+                  fontFamilyFallback: ['NotoSansTamil'],
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: Color(0xFF8E9399),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.fromLTRB(10, 14, 10, 8),
-            decoration: BoxDecoration(
-              color: const Color(0xFF15181C),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.darkBorderSubtle),
-            ),
-            child: SizedBox(
-              height: 145,
-              child: BarChart(
-                BarChartData(
-                  maxY: cleanMaxY,
-                  barTouchData: BarTouchData(enabled: true),
-                  titlesData: FlTitlesData(
-                    topTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    rightTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    leftTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 24,
-                        interval: cleanInterval,
-                        getTitlesWidget: (val, _) => Text(
-                          val.toInt().toString(),
-                          style: AppTypography.codeSmall.copyWith(
-                            color: AppColors.darkTextTertiary,
-                          ),
+          SizedBox(
+            height: 132,
+            child: BarChart(
+              BarChartData(
+                maxY: cleanMaxY,
+                barTouchData: BarTouchData(
+                  enabled: true,
+                  touchTooltipData: BarTouchTooltipData(
+                    getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                      final actual = weekCounts[group.x];
+                      return BarTooltipItem(
+                        '$actual',
+                        const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.darkTextPrimary,
                         ),
-                      ),
-                    ),
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        getTitlesWidget: (val, _) {
-                          const labels = [
-                            'W-5',
-                            'W-4',
-                            'W-3',
-                            'W-2',
-                            'W-1',
-                            'Now'
-                          ];
-                          final idx = val.toInt();
-                          if (idx >= 0 && idx < labels.length) {
-                            return Padding(
-                              padding: const EdgeInsets.only(top: 6),
-                              child: Text(
-                                labels[idx],
-                                style: AppTypography.codeSmall.copyWith(
-                                  color: idx == 5
-                                      ? AppColors.primary
-                                      : AppColors.darkTextTertiary,
-                                  fontWeight: idx == 5
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                ),
-                              ),
-                            );
-                          }
-                          return const SizedBox.shrink();
-                        },
-                      ),
-                    ),
+                      );
+                    },
                   ),
-                  gridData: FlGridData(
-                    show: true,
-                    drawVerticalLine: false,
-                    getDrawingHorizontalLine: (_) => const FlLine(
-                      color: AppColors.darkBorderSubtle,
-                      strokeWidth: 1,
-                    ),
-                  ),
-                  borderData: FlBorderData(show: false),
-                  barGroups: List.generate(6, (i) {
-                    return BarChartGroupData(
-                      x: i,
-                      barRods: [
-                        BarChartRodData(
-                          toY: weekCounts[i].toDouble(),
-                          color: i == 5
-                              ? AppColors.primary
-                              : const Color(0xFF73C9AE),
-                          width: 16,
-                          borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(6),
-                          ),
-                          backDrawRodData: BackgroundBarChartRodData(
-                            show: true,
-                            toY: cleanMaxY,
-                            color: i == 5
-                                ? const Color(0xFF242217)
-                                : Colors.transparent,
-                          ),
-                        ),
-                      ],
-                    );
-                  }),
                 ),
+                titlesData: FlTitlesData(
+                  topTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  rightTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 22,
+                      interval: cleanInterval,
+                      getTitlesWidget: (val, _) => Text(
+                        val.toInt().toString(),
+                        style: AppTypography.codeSmall.copyWith(
+                          color: AppColors.darkTextTertiary,
+                        ),
+                      ),
+                    ),
+                  ),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      getTitlesWidget: (val, _) {
+                        const labels = [
+                          'W-5',
+                          'W-4',
+                          'W-3',
+                          'W-2',
+                          'W-1',
+                          'Now'
+                        ];
+                        final idx = val.toInt();
+                        if (idx >= 0 && idx < labels.length) {
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(
+                              labels[idx],
+                              style: AppTypography.codeSmall.copyWith(
+                                color: idx == 5
+                                    ? AppColors.primary
+                                    : AppColors.darkTextTertiary,
+                                fontWeight: idx == 5
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                          );
+                        }
+                        return const SizedBox.shrink();
+                      },
+                    ),
+                  ),
+                ),
+                gridData: FlGridData(
+                  show: true,
+                  drawVerticalLine: false,
+                  getDrawingHorizontalLine: (_) => const FlLine(
+                    color: Color(0xFF2C3033),
+                    strokeWidth: 1,
+                  ),
+                ),
+                borderData: FlBorderData(show: false),
+                barGroups: List.generate(6, (i) {
+                  final count = weekCounts[i];
+                  final isZero = count == 0;
+                  return BarChartGroupData(
+                    x: i,
+                    barRods: [
+                      BarChartRodData(
+                        toY: isZero ? cleanMaxY * 0.04 : count.toDouble(),
+                        color: isZero
+                            ? (i == 5
+                                ? const Color(0xFFF8D754)
+                                : const Color(0xFF59656B))
+                            : (i == 5
+                                ? AppColors.primary
+                                : const Color(0xFF73C9AE)),
+                        width: isZero ? 10 : 16,
+                        borderRadius: isZero
+                            ? BorderRadius.circular(3)
+                            : const BorderRadius.vertical(
+                                top: Radius.circular(6),
+                              ),
+                        backDrawRodData: BackgroundBarChartRodData(
+                          show: true,
+                          toY: cleanMaxY,
+                          color: i == 5
+                              ? const Color(0xFF242217)
+                              : Colors.transparent,
+                        ),
+                      ),
+                    ],
+                  );
+                }),
               ),
             ),
           ),
@@ -720,38 +795,84 @@ class InsightsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildWeakestAndSuggestedCard(InsightsCoachSummary summary) {
+  Widget _buildWeakestAndSuggestedCard(
+    AppLocalizations? l10n,
+    InsightsCoachSummary summary,
+  ) {
+    final topWeakest = summary.weakestTopics;
+    final headlineText = topWeakest.isEmpty
+        ? summary.suggestedNext
+        : 'Practice 1 ${topWeakest.first.topic} problem next';
+    final metaText = topWeakest.isEmpty
+        ? null
+        : '${topWeakest.first.count} solved · Last ${DateFormatter.relativeDate(topWeakest.first.lastSolveDate)}';
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Suggested Next Warm Gold Banner
+        // Suggested Next Warm Gold Banner with Figma Focus Target tile
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
             color: const Color(0xFF29261B),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(color: const Color(0xFF403820)),
           ),
-          child: Column(
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Suggested next',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primary,
+              Container(
+                width: 35,
+                height: 35,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF3B331E),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                alignment: Alignment.center,
+                child: SvgPicture.asset(
+                  FigmaAssets.focusTarget,
+                  width: 19,
+                  height: 19,
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                summary.suggestedNext,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 13,
-                  color: AppColors.darkTextPrimary,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n?.suggestedNext ?? 'Suggested next',
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontFamilyFallback: ['NotoSansTamil'],
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      headlineText,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.darkTextPrimary,
+                      ),
+                    ),
+                    if (metaText != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        metaText,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 11,
+                          color: Color(0xFFC5C0AE),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ],
@@ -760,28 +881,45 @@ class InsightsScreen extends ConsumerWidget {
         const SizedBox(height: 12),
         // Weakest Topics Table
         Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppColors.darkSurface,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.darkBorder),
+            color: const Color(0xFF191C22),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFF2C3033)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Weakest topics',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.darkTextPrimary,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n?.weakestTopics ?? 'Weakest topics',
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontFamilyFallback: ['NotoSansTamil'],
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.darkTextPrimary,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    l10n?.lastSolvedHeader ?? 'Last solved',
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontFamilyFallback: ['NotoSansTamil'],
+                      fontSize: 10,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFFA3A7AB),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 10),
               for (var i = 0; i < summary.weakestTopics.length; i++) ...[
                 if (i > 0)
-                  const Divider(height: 16, color: AppColors.darkBorderSubtle),
+                  const Divider(height: 18, color: Color(0xFF2C3033)),
                 Row(
                   children: [
                     Expanded(
@@ -799,8 +937,11 @@ class InsightsScreen extends ConsumerWidget {
                     const SizedBox(width: 8),
                     Text(
                       '${summary.weakestTopics[i].count} solved · ${DateFormatter.relativeDate(summary.weakestTopics[i].lastSolveDate)}',
-                      style: AppTypography.codeSmall.copyWith(
-                        color: AppColors.darkTextSecondary,
+                      style: const TextStyle(
+                        fontFamily: 'IBMPlexMono',
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xFF8E9399),
                       ),
                     ),
                   ],
@@ -815,11 +956,11 @@ class InsightsScreen extends ConsumerWidget {
 
   Widget _buildPlatformCard(Map<String, int> platformCounts, int total) {
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.md16),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: AppColors.darkSurface,
-        borderRadius: AppRadii.cardRadius,
-        border: Border.all(color: AppColors.darkBorderSubtle),
+        color: const Color(0xFF191C22),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFF2C3033)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -880,11 +1021,11 @@ class InsightsScreen extends ConsumerWidget {
         sortedTopics.isNotEmpty ? sortedTopics.first.value : 0;
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.md16),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: AppColors.darkSurface,
-        borderRadius: AppRadii.cardRadius,
-        border: Border.all(color: AppColors.darkBorderSubtle),
+        color: const Color(0xFF191C22),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFF2C3033)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,0 +1,100 @@
+{
+  "@@locale": "en",
+  "appTitle": "Code Orbit",
+  "stardustBalanceLabel": "{count} Stardust. Open Collection",
+  "@stardustBalanceLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "languageSettingTitle": "Language",
+  "languageEnglish": "English",
+  "languageTamil": "தமிழ்",
+  "pullToRefresh": "Pull to refresh",
+  "refreshing": "Refreshing...",
+  "greetingMorning": "Good morning",
+  "greetingAfternoon": "Good afternoon",
+  "greetingEvening": "Good evening",
+  "greetingNight": "Good night",
+  "logASolve": "Log a solve",
+  "yourProgress": "Your progress",
+  "filterAll": "All",
+  "syncAll": "Sync all",
+  "pushToGitHub": "Push to GitHub",
+  "currentStreak": "Current streak",
+  "daysInOrbit": "days in orbit",
+  "weeklyGoal": "Weekly goal",
+  "weeklySolvesRatio": "{solved} / {goal} solves",
+  "@weeklySolvesRatio": {
+    "placeholders": {
+      "solved": {
+        "type": "int"
+      },
+      "goal": {
+        "type": "int"
+      }
+    }
+  },
+  "bestStreak": "Best streak",
+  "bestStreakDays": "{days} d",
+  "@bestStreakDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "totalSolved": "Total solved",
+  "difficultyBreakdown": "Difficulty breakdown",
+  "solvesCount": "{count} solves",
+  "@solvesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "difficultyEasy": "Easy",
+  "difficultyMedium": "Medium",
+  "difficultyHard": "Hard",
+  "heatmapTitle": "12-week orbit heatmap",
+  "todayLabel": "Today",
+  "lessLabel": "Less",
+  "moreLabel": "More",
+  "recentActivity": "Recent activity",
+  "viewAll": "View all",
+  "studyAction": "Study",
+  "linkAction": "Link",
+  "navDashboard": "Dashboard",
+  "navHistory": "History",
+  "navCollection": "Collection",
+  "navInsights": "Insights",
+  "navSettings": "Settings",
+  "insightsSubtitle": "Track your practice and see what to work on next.",
+  "weeklyActivity": "Weekly activity",
+  "thisWeek": "This week",
+  "lastWeek": "Last week",
+  "solveVolume": "Solve volume",
+  "lastSixWeeks": "Last 6 weeks",
+  "practiceFocus": "Practice focus",
+  "suggestedNext": "Suggested next",
+  "weakestTopics": "Weakest topics",
+  "lastSolvedHeader": "Last solved",
+  "streakMilestones": "Streak milestones",
+  "unlockedStatus": "Unlocked",
+  "editProfile": "Edit profile",
+  "profileSubtitle": "Profile",
+  "practiceSection": "Practice",
+  "problemsPerWeek": "Problems per week",
+  "dailyReminders": "Daily reminders",
+  "scheduledFor": "Scheduled for",
+  "accountsAndSync": "Accounts & sync",
+  "appearanceAndFeedback": "Appearance & feedback",
+  "dataAndPrivacy": "Data & privacy",
+  "aboutSection": "About",
+  "resetAndDisconnect": "Reset & disconnect",
+  "reduceMotionTitle": "Reduce motion",
+  "hapticFeedbackTitle": "Haptic feedback"
+}

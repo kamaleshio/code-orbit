@@ -1,0 +1,10 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="32.7846" height="32.7846" viewBox="0 0 32.7846 32.7846" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Refresh orb">
+<circle id="Orb halo" cx="16.3923" cy="16.3923" r="11" fill="#F8D754" fill-opacity="0.18"/>
+<circle id="Orbit ring" cx="16.3923" cy="16.3923" r="7.5" stroke="#F8D754" stroke-opacity="0.68"/>
+<circle id="Orb core" cx="16.3923" cy="16.3923" r="3" fill="#F8D754"/>
+<g id="Orbit rotor">
+<circle id="Orb satellite" cx="23.3205" cy="20.3923" r="2" fill="#F8D754"/>
+</g>
+</g>
+</svg>

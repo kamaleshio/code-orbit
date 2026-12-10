@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:codeorbit/core/constants/app_strings.dart';
+import 'package:codeorbit/core/constants/figma_assets.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_motion.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
@@ -9,6 +11,7 @@ import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/orbit_logo.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
+import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:codeorbit/features/activity/presentation/add_edit_activity_screen.dart';
 import 'package:codeorbit/features/dashboard/presentation/dashboard_screen.dart';
 import 'package:codeorbit/features/history/presentation/history_screen.dart';
@@ -241,6 +244,7 @@ class ScaffoldWithNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final currentIndex = _calculateSelectedIndex(context);
+    final l10n = AppLocalizations.of(context);
 
     return Scaffold(
       body: child,
@@ -254,47 +258,50 @@ class ScaffoldWithNavBar extends StatelessWidget {
         child: SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             child: Row(
               children: [
                 Expanded(
                   child: _NavBarItem(
-                    icon: currentIndex == 0
-                        ? Icons.home_rounded
-                        : Icons.home_outlined,
-                    label: AppStrings.navDashboard,
+                    activeAsset: FigmaAssets.navDashboardActive,
+                    inactiveAsset: FigmaAssets.navDashboardInactive,
+                    label: l10n?.navDashboard ?? AppStrings.navDashboard,
                     isSelected: currentIndex == 0,
                     onTap: () => _onItemTapped(0, context),
                   ),
                 ),
                 Expanded(
                   child: _NavBarItem(
-                    icon: Icons.history_rounded,
-                    label: AppStrings.navHistory,
+                    activeAsset: FigmaAssets.navHistoryActive,
+                    inactiveAsset: FigmaAssets.navHistoryInactive,
+                    label: l10n?.navHistory ?? AppStrings.navHistory,
                     isSelected: currentIndex == 1,
                     onTap: () => _onItemTapped(1, context),
                   ),
                 ),
                 Expanded(
                   child: _NavBarItem(
-                    icon: Icons.auto_awesome,
-                    label: AppStrings.navCollection,
+                    activeAsset: FigmaAssets.navCollectionActive,
+                    inactiveAsset: FigmaAssets.navCollectionInactive,
+                    label: l10n?.navCollection ?? AppStrings.navCollection,
                     isSelected: currentIndex == 2,
                     onTap: () => _onItemTapped(2, context),
                   ),
                 ),
                 Expanded(
                   child: _NavBarItem(
-                    icon: Icons.bar_chart_rounded,
-                    label: AppStrings.navInsights,
+                    activeAsset: FigmaAssets.navInsightsActive,
+                    inactiveAsset: FigmaAssets.navInsightsInactive,
+                    label: l10n?.navInsights ?? AppStrings.navInsights,
                     isSelected: currentIndex == 3,
                     onTap: () => _onItemTapped(3, context),
                   ),
                 ),
                 Expanded(
                   child: _NavBarItem(
-                    icon: Icons.tune_rounded,
-                    label: AppStrings.navSettings,
+                    activeAsset: FigmaAssets.navSettingsActive,
+                    inactiveAsset: FigmaAssets.navSettingsInactive,
+                    label: l10n?.navSettings ?? AppStrings.navSettings,
                     isSelected: currentIndex == 4,
                     onTap: () => _onItemTapped(4, context),
                   ),
@@ -314,6 +321,9 @@ Page<void> _buildTabTransitionPage(
   Widget child,
 ) {
   final reduceMotion = MediaQuery.disableAnimationsOf(context);
+  final bgColor = Theme.of(context).brightness == Brightness.dark
+      ? AppColors.darkBackground
+      : AppColors.lightBackground;
   if (reduceMotion) {
     return NoTransitionPage<void>(key: state.pageKey, child: child);
   }
@@ -328,7 +338,10 @@ Page<void> _buildTabTransitionPage(
           parent: animation,
           curve: AppMotion.figmaEaseOut,
         ),
-        child: child,
+        child: ColoredBox(
+          color: bgColor,
+          child: child,
+        ),
       );
     },
   );
@@ -336,13 +349,15 @@ Page<void> _buildTabTransitionPage(
 
 class _NavBarItem extends StatelessWidget {
   const _NavBarItem({
-    required this.icon,
+    required this.activeAsset,
+    required this.inactiveAsset,
     required this.label,
     required this.isSelected,
     required this.onTap,
   });
 
-  final IconData icon;
+  final String activeAsset;
+  final String inactiveAsset;
   final String label;
   final bool isSelected;
   final VoidCallback onTap;
@@ -358,7 +373,7 @@ class _NavBarItem extends StatelessWidget {
         onTap: onTap,
         borderRadius: AppRadii.mdBorder,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -374,12 +389,10 @@ class _NavBarItem extends StatelessWidget {
                       isSelected ? AppColors.navPillBg : Colors.transparent,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(
-                  icon,
-                  size: 20,
-                  color: isSelected
-                      ? AppColors.primary
-                      : AppColors.darkTextTertiary,
+                child: SvgPicture.asset(
+                  isSelected ? activeAsset : inactiveAsset,
+                  width: 20,
+                  height: 20,
                 ),
               ),
               const SizedBox(height: 4),
@@ -390,13 +403,14 @@ class _NavBarItem extends StatelessWidget {
                   maxLines: 1,
                   style: TextStyle(
                     fontFamily: 'Inter',
+                    fontFamilyFallback: const ['NotoSansTamil'],
                     fontSize: 10,
-                    height: 1.2,
+                    height: 14 / 10,
                     color: isSelected
                         ? AppColors.primary
                         : AppColors.darkTextTertiary,
                     fontWeight:
-                        isSelected ? FontWeight.w700 : FontWeight.w500,
+                        isSelected ? FontWeight.w600 : FontWeight.w400,
                   ),
                 ),
               ),

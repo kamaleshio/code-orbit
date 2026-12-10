@@ -1,20 +1,24 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:codeorbit/core/theme/app_colors.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:codeorbit/core/constants/figma_assets.dart';
 
 enum CompanionAnimState { idle, celebrate, sleep }
 
+/// Figma-exact SVG Layered Mascot Renderer (`Ursa Majoris`, `Fennec V`, `Athena IV`, `Bahamut`).
 class CompanionView extends StatefulWidget {
   const CompanionView({
     required this.companionId,
     this.animState = CompanionAnimState.idle,
-    this.size = 140,
+    this.size = 122,
+    this.showHabitatRings = true,
     super.key,
   });
 
   final String companionId;
   final CompanionAnimState animState;
   final double size;
+  final bool showHabitatRings;
 
   @override
   State<CompanionView> createState() => _CompanionViewState();
@@ -34,6 +38,17 @@ class _CompanionViewState extends State<CompanionView>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+      _controller.value = 0.0;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();
@@ -41,417 +56,183 @@ class _CompanionViewState extends State<CompanionView>
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final s = widget.size;
+
     return AnimatedBuilder(
       animation: _controller,
-      builder: (context, child) {
-        return CustomPaint(
-          size: Size(widget.size, widget.size),
-          painter: _CompanionCanvasPainter(
-            companionId: widget.companionId,
-            animState: widget.animState,
-            progress: _controller.value,
+      builder: (context, _) {
+        final t = reduceMotion ? 0.0 : _controller.value;
+        final bobY = switch (widget.animState) {
+          CompanionAnimState.idle => math.sin(t * math.pi) * -3.5,
+          CompanionAnimState.celebrate =>
+            math.sin(t * math.pi * 2) * -6.0,
+          CompanionAnimState.sleep => math.sin(t * math.pi) * 1.5,
+        };
+        final scale = switch (widget.animState) {
+          CompanionAnimState.celebrate =>
+            1.0 + math.sin(t * math.pi * 2).abs() * 0.05,
+          CompanionAnimState.sleep => 0.96,
+          CompanionAnimState.idle => 1.0,
+        };
+
+        return SizedBox(
+          width: s,
+          height: s,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              if (widget.showHabitatRings && widget.companionId == 'companion_bear')
+                Transform.rotate(
+                  angle: reduceMotion ? 0.0 : t * 0.12,
+                  child: SvgPicture.asset(
+                    FigmaAssets.companionHabitatRings,
+                    width: s,
+                    height: s,
+                  ),
+                ),
+              Transform.translate(
+                offset: Offset(0, bobY),
+                child: Transform.scale(
+                  scale: scale,
+                  child: _buildLayeredPortrait(s),
+                ),
+              ),
+            ],
           ),
         );
       },
     );
   }
-}
 
-class _CompanionCanvasPainter extends CustomPainter {
-  _CompanionCanvasPainter({
-    required this.companionId,
-    required this.animState,
-    required this.progress,
-  });
-
-  final String companionId;
-  final CompanionAnimState animState;
-  final double progress;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2;
-
-    // Background cosmic habitat pod
-    final bgPaint = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          AppColors.primary.withValues(alpha: 0.12),
-          AppColors.darkSurfaceMedium.withValues(alpha: 0.8),
-          AppColors.darkSurface,
-        ],
-      ).createShader(Rect.fromCircle(center: center, radius: radius))
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(center, radius, bgPaint);
-
-    // Pod rim ring
-    final rimPaint = Paint()
-      ..color = AppColors.darkBorder
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    canvas.drawCircle(center, radius - 2, rimPaint);
-
-    // Breathing / animation offset
-    final bob = animState == CompanionAnimState.sleep
-        ? math.sin(progress * math.pi) * 2
-        : animState == CompanionAnimState.celebrate
-            ? math.sin(progress * math.pi * 3) * 6
-            : math.sin(progress * math.pi) * 4;
-
-    final drawCenter = Offset(center.dx, center.dy + bob);
-
-    switch (companionId) {
-      case 'companion_owl':
-        _drawCyberOwl(canvas, drawCenter, size);
+  Widget _buildLayeredPortrait(double s) {
+    switch (widget.companionId) {
       case 'companion_bear':
-        _drawStellarBear(canvas, drawCenter, size);
+        return SizedBox(
+          width: s,
+          height: s,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              _rel(s, 0.2286, 0.6475, 0.5428, 0.2705,
+                  FigmaAssets.companionTorso),
+              _rel(s, 0.1055, 0.674, 0.1978, 0.203,
+                  FigmaAssets.companionLeftShoulder),
+              _rel(s, 0.6967, 0.674, 0.1978, 0.203,
+                  FigmaAssets.companionRightShoulder),
+              _rel(s, 0.123, 0.082, 0.2622, 0.2623,
+                  FigmaAssets.companionLeftEar),
+              _rel(s, 0.6148, 0.082, 0.2622, 0.2623,
+                  FigmaAssets.companionRightEar),
+              _rel(s, 0.1636, 0.1803, 0.6728, 0.5820,
+                  FigmaAssets.companionHeadShell),
+              _rel(
+                s,
+                0.2373,
+                0.2869,
+                0.5254,
+                0.4098,
+                FigmaAssets.companionFaceVisor,
+                opacity: widget.animState == CompanionAnimState.sleep
+                    ? 0.55
+                    : 1.0,
+              ),
+              _rel(s, 0.45, 0.5164, 0.10, 0.0951,
+                  FigmaAssets.companionMuzzleStar),
+            ],
+          ),
+        );
+      case 'companion_owl':
+        return Container(
+          width: s,
+          height: s,
+          decoration: BoxDecoration(
+            color: const Color(0xFF232E3C),
+            borderRadius: BorderRadius.circular(s * 0.2),
+          ),
+          child: Opacity(
+            opacity: widget.animState == CompanionAnimState.sleep ? 0.72 : 0.92,
+            child: Stack(
+              children: [
+                _rel(s, 0.1405, 0.1278, 0.719, 0.7555,
+                    FigmaAssets.companionOwlCasing),
+                _rel(s, 0.175, 0.3333, 0.3333, 0.3334,
+                    FigmaAssets.companionOwlLeftLens),
+                _rel(s, 0.4917, 0.3333, 0.3333, 0.3334,
+                    FigmaAssets.companionOwlRightLens),
+                _rel(s, 0.4458, 0.5833, 0.1084, 0.1134,
+                    FigmaAssets.companionOwlBeak),
+              ],
+            ),
+          ),
+        );
       case 'companion_dragon':
-        _drawVoidDragon(canvas, drawCenter, size);
+        return Container(
+          width: s,
+          height: s,
+          decoration: BoxDecoration(
+            color: const Color(0xFF2C2540),
+            borderRadius: BorderRadius.circular(s * 0.2),
+          ),
+          child: Opacity(
+            opacity: widget.animState == CompanionAnimState.sleep ? 0.72 : 0.92,
+            child: Stack(
+              children: [
+                _rel(s, 0.0833, 0.10, 0.8334, 0.3333,
+                    FigmaAssets.companionDragonHorns),
+                _rel(s, 0.1667, 0.2167, 0.6666, 0.6833,
+                    FigmaAssets.companionDragonHelmet),
+              ],
+            ),
+          ),
+        );
       case 'companion_fox':
       default:
-        _drawAstroFox(canvas, drawCenter, size);
-    }
-
-    // State decorative badges (sleep z's or celebration sparks)
-    if (animState == CompanionAnimState.sleep) {
-      _drawSleepIndicators(canvas, center, size);
-    } else if (animState == CompanionAnimState.celebrate) {
-      _drawCelebrationSparks(canvas, center, size);
-    }
-  }
-
-  void _drawAstroFox(Canvas canvas, Offset center, Size size) {
-    final scale = size.width / 140;
-
-    // Body
-    final bodyPaint = Paint()
-      ..color = const Color(0xFFF97316) // Energetic Orange
-      ..style = PaintingStyle.fill;
-
-    // Head
-    final headRect = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: center, width: 44 * scale, height: 38 * scale),
-      Radius.circular(16 * scale),
-    );
-    canvas.drawRRect(headRect, bodyPaint);
-
-    // Antenna ears
-    final earPathLeft = Path()
-      ..moveTo(center.dx - 18 * scale, center.dy - 14 * scale)
-      ..lineTo(center.dx - 32 * scale, center.dy - 40 * scale)
-      ..lineTo(center.dx - 4 * scale, center.dy - 20 * scale)
-      ..close();
-    final earPathRight = Path()
-      ..moveTo(center.dx + 18 * scale, center.dy - 14 * scale)
-      ..lineTo(center.dx + 32 * scale, center.dy - 40 * scale)
-      ..lineTo(center.dx + 4 * scale, center.dy - 20 * scale)
-      ..close();
-    canvas.drawPath(earPathLeft, bodyPaint);
-    canvas.drawPath(earPathRight, bodyPaint);
-
-    // Inner ear glow
-    final innerEarPaint = Paint()
-      ..color = const Color(0xFFFDE047)
-      ..style = PaintingStyle.fill;
-    final innerEarL = Path()
-      ..moveTo(center.dx - 16 * scale, center.dy - 15 * scale)
-      ..lineTo(center.dx - 26 * scale, center.dy - 34 * scale)
-      ..lineTo(center.dx - 7 * scale, center.dy - 20 * scale)
-      ..close();
-    canvas.drawPath(innerEarL, innerEarPaint);
-
-    // Visor / Eyes
-    final visorPaint = Paint()
-      ..color = const Color(0xFF0F172A)
-      ..style = PaintingStyle.fill;
-    final visorRect = RRect.fromRectAndRadius(
-      Rect.fromCenter(
-        center: Offset(center.dx, center.dy - 2 * scale),
-        width: 32 * scale,
-        height: 12 * scale,
-      ),
-      Radius.circular(6 * scale),
-    );
-    canvas.drawRRect(visorRect, visorPaint);
-
-    // Visor HUD glint
-    final glintPaint = Paint()
-      ..color = animState == CompanionAnimState.sleep
-          ? Colors.transparent
-          : const Color(0xFF38BDF8)
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(
-      Offset(center.dx - 6 * scale, center.dy - 2 * scale),
-      3 * scale,
-      glintPaint,
-    );
-    canvas.drawCircle(
-      Offset(center.dx + 6 * scale, center.dy - 2 * scale),
-      3 * scale,
-      glintPaint,
-    );
-
-    // Nose
-    final nosePaint = Paint()..color = Colors.white;
-    canvas.drawCircle(
-      Offset(center.dx, center.dy + 10 * scale),
-      2.5 * scale,
-      nosePaint,
-    );
-  }
-
-  void _drawCyberOwl(Canvas canvas, Offset center, Size size) {
-    final scale = size.width / 140;
-
-    // Body
-    final bodyPaint = Paint()
-      ..color = const Color(0xFF3B82F6) // Celestial Blue
-      ..style = PaintingStyle.fill;
-
-    final bodyRect = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: center, width: 50 * scale, height: 48 * scale),
-      Radius.circular(22 * scale),
-    );
-    canvas.drawRRect(bodyRect, bodyPaint);
-
-    // Feather Tufts
-    final tuftL = Path()
-      ..moveTo(center.dx - 20 * scale, center.dy - 20 * scale)
-      ..lineTo(center.dx - 28 * scale, center.dy - 38 * scale)
-      ..lineTo(center.dx - 10 * scale, center.dy - 24 * scale)
-      ..close();
-    final tuftR = Path()
-      ..moveTo(center.dx + 20 * scale, center.dy - 20 * scale)
-      ..lineTo(center.dx + 28 * scale, center.dy - 38 * scale)
-      ..lineTo(center.dx + 10 * scale, center.dy - 24 * scale)
-      ..close();
-    canvas.drawPath(tuftL, bodyPaint);
-    canvas.drawPath(tuftR, bodyPaint);
-
-    // Lens Eyes
-    final lensPaint = Paint()
-      ..color = const Color(0xFF1E293B)
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(
-      Offset(center.dx - 11 * scale, center.dy - 4 * scale),
-      10 * scale,
-      lensPaint,
-    );
-    canvas.drawCircle(
-      Offset(center.dx + 11 * scale, center.dy - 4 * scale),
-      10 * scale,
-      lensPaint,
-    );
-
-    // Pupil glowing aperture
-    final pupilPaint = Paint()
-      ..color = animState == CompanionAnimState.sleep
-          ? const Color(0xFF64748B)
-          : const Color(0xFF10B981) // Emerald scan
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(
-      Offset(center.dx - 11 * scale, center.dy - 4 * scale),
-      5 * scale,
-      pupilPaint,
-    );
-    canvas.drawCircle(
-      Offset(center.dx + 11 * scale, center.dy - 4 * scale),
-      5 * scale,
-      pupilPaint,
-    );
-
-    // Golden Beak
-    final beakPaint = Paint()
-      ..color = const Color(0xFFF59E0B)
-      ..style = PaintingStyle.fill;
-    final beakPath = Path()
-      ..moveTo(center.dx - 4 * scale, center.dy + 3 * scale)
-      ..lineTo(center.dx + 4 * scale, center.dy + 3 * scale)
-      ..lineTo(center.dx, center.dy + 12 * scale)
-      ..close();
-    canvas.drawPath(beakPath, beakPaint);
-  }
-
-  void _drawStellarBear(Canvas canvas, Offset center, Size size) {
-    final scale = size.width / 140;
-
-    // Body
-    final bodyPaint = Paint()
-      ..color = const Color(0xFF6366F1) // Deep Indigo
-      ..style = PaintingStyle.fill;
-
-    // Round ears
-    canvas.drawCircle(
-      Offset(center.dx - 22 * scale, center.dy - 22 * scale),
-      10 * scale,
-      bodyPaint,
-    );
-    canvas.drawCircle(
-      Offset(center.dx + 22 * scale, center.dy - 22 * scale),
-      10 * scale,
-      bodyPaint,
-    );
-
-    // Head
-    canvas.drawCircle(center, 28 * scale, bodyPaint);
-
-    // Chest Constellation Star
-    final starPaint = Paint()
-      ..color = const Color(0xFFFBBF24) // Gold Star
-      ..style = PaintingStyle.fill;
-    _drawStar(
-        canvas, Offset(center.dx, center.dy + 8 * scale), 7 * scale, starPaint);
-
-    // Eyes
-    final eyePaint = Paint()..color = Colors.white;
-    canvas.drawCircle(
-      Offset(center.dx - 9 * scale, center.dy - 6 * scale),
-      3 * scale,
-      eyePaint,
-    );
-    canvas.drawCircle(
-      Offset(center.dx + 9 * scale, center.dy - 6 * scale),
-      3 * scale,
-      eyePaint,
-    );
-
-    // Muzzle
-    final muzzlePaint = Paint()
-      ..color = const Color(0xFF818CF8)
-      ..style = PaintingStyle.fill;
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(center.dx, center.dy + 1 * scale),
-        width: 14 * scale,
-        height: 10 * scale,
-      ),
-      muzzlePaint,
-    );
-  }
-
-  void _drawVoidDragon(Canvas canvas, Offset center, Size size) {
-    final scale = size.width / 140;
-
-    // Body
-    final bodyPaint = Paint()
-      ..color = const Color(0xFF8B5CF6) // Royal Violet
-      ..style = PaintingStyle.fill;
-
-    // Horns
-    final hornL = Path()
-      ..moveTo(center.dx - 12 * scale, center.dy - 16 * scale)
-      ..quadraticBezierTo(
-        center.dx - 34 * scale,
-        center.dy - 32 * scale,
-        center.dx - 24 * scale,
-        center.dy - 46 * scale,
-      )
-      ..lineTo(center.dx - 8 * scale, center.dy - 22 * scale)
-      ..close();
-    final hornR = Path()
-      ..moveTo(center.dx + 12 * scale, center.dy - 16 * scale)
-      ..quadraticBezierTo(
-        center.dx + 34 * scale,
-        center.dy - 32 * scale,
-        center.dx + 24 * scale,
-        center.dy - 46 * scale,
-      )
-      ..lineTo(center.dx + 8 * scale, center.dy - 22 * scale)
-      ..close();
-    canvas.drawPath(hornL, bodyPaint);
-    canvas.drawPath(hornR, bodyPaint);
-
-    // Head
-    final headRect = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: center, width: 44 * scale, height: 42 * scale),
-      Radius.circular(14 * scale),
-    );
-    canvas.drawRRect(headRect, bodyPaint);
-
-    // Slit Reptilian Eyes
-    final eyePaint = Paint()
-      ..color = animState == CompanionAnimState.sleep
-          ? const Color(0xFF4C1D95)
-          : const Color(0xFFEC4899)
-      ..style = PaintingStyle.fill;
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(center.dx - 10 * scale, center.dy - 4 * scale),
-        width: 8 * scale,
-        height: 12 * scale,
-      ),
-      eyePaint,
-    );
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(center.dx + 10 * scale, center.dy - 4 * scale),
-        width: 8 * scale,
-        height: 12 * scale,
-      ),
-      eyePaint,
-    );
-  }
-
-  void _drawStar(Canvas canvas, Offset center, double radius, Paint paint) {
-    final path = Path();
-    for (int i = 0; i < 5; i++) {
-      final aOuter = (i * 72 - 18) * math.pi / 180;
-      final aInner = (i * 72 + 18) * math.pi / 180;
-      final pOuter = Offset(
-        center.dx + radius * math.cos(aOuter),
-        center.dy + radius * math.sin(aOuter),
-      );
-      final pInner = Offset(
-        center.dx + (radius * 0.45) * math.cos(aInner),
-        center.dy + (radius * 0.45) * math.sin(aInner),
-      );
-      if (i == 0) {
-        path.moveTo(pOuter.dx, pOuter.dy);
-      } else {
-        path.lineTo(pOuter.dx, pOuter.dy);
-      }
-      path.lineTo(pInner.dx, pInner.dy);
-    }
-    path.close();
-    canvas.drawPath(path, paint);
-  }
-
-  void _drawSleepIndicators(Canvas canvas, Offset center, Size size) {
-    final textPainter = TextPainter(
-      text: const TextSpan(
-        text: 'z Z',
-        style: TextStyle(
-          color: AppColors.darkTextTertiary,
-          fontSize: 14,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    textPainter.paint(
-      canvas,
-      Offset(center.dx + size.width * 0.22, center.dy - size.height * 0.38),
-    );
-  }
-
-  void _drawCelebrationSparks(Canvas canvas, Offset center, Size size) {
-    final sparkPaint = Paint()
-      ..color = AppColors.primary
-      ..style = PaintingStyle.fill;
-    for (int i = 0; i < 6; i++) {
-      final angle = (i * 60 + progress * 30) * math.pi / 180;
-      final dist = size.width * 0.4;
-      final p = Offset(center.dx + math.cos(angle) * dist,
-          center.dy + math.sin(angle) * dist);
-      canvas.drawCircle(p, 2.5, sparkPaint);
+        return Container(
+          width: s,
+          height: s,
+          decoration: BoxDecoration(
+            color: const Color(0xFF312720),
+            borderRadius: BorderRadius.circular(s * 0.2),
+          ),
+          child: Opacity(
+            opacity: widget.animState == CompanionAnimState.sleep ? 0.78 : 0.92,
+            child: Stack(
+              children: [
+                _rel(s, 0.1134, 0.0483, 0.7732, 0.5017,
+                    FigmaAssets.companionNovaAntennaEars),
+                _rel(s, 0.1101, 0.3833, 0.7798, 0.5375,
+                    FigmaAssets.companionNovaHeadCasing),
+                _rel(s, 0.2493, 0.5083, 0.5014, 0.2232,
+                    FigmaAssets.companionNovaSleepingVisor),
+                _rel(s, 0.4167, 0.7167, 0.1666, 0.1333,
+                    FigmaAssets.companionNovaMuzzle),
+              ],
+            ),
+          ),
+        );
     }
   }
 
-  @override
-  bool shouldRepaint(covariant _CompanionCanvasPainter oldDelegate) {
-    return oldDelegate.progress != progress ||
-        oldDelegate.companionId != companionId ||
-        oldDelegate.animState != animState;
+  Widget _rel(
+    double size,
+    double leftPct,
+    double topPct,
+    double widthPct,
+    double heightPct,
+    String asset, {
+    double opacity = 1.0,
+  }) {
+    final svg = SvgPicture.asset(
+      asset,
+      fit: BoxFit.contain,
+    );
+    return Positioned(
+      left: size * leftPct,
+      top: size * topPct,
+      width: size * widthPct,
+      height: size * heightPct,
+      child: opacity < 1.0 ? Opacity(opacity: opacity, child: svg) : svg,
+    );
   }
 }

@@ -8,6 +8,7 @@ class UserProfile {
     this.weeklyGoal = 3,
     this.orbitRingStyle = 'classic',
     this.themeMode = 'dark',
+    this.languageCode = 'en',
     this.reduceMotion = false,
     this.hapticsEnabled = true,
     this.soundEnabled = false,
@@ -25,6 +26,7 @@ class UserProfile {
   final int weeklyGoal;
   final String orbitRingStyle; // 'classic', 'cosmic', 'minimal'
   final String themeMode; // 'system', 'dark', 'light'
+  final String languageCode; // 'en', 'ta'
   final bool reduceMotion;
   final bool hapticsEnabled;
   final bool soundEnabled;
@@ -87,6 +89,7 @@ class UserProfile {
     int? weeklyGoal,
     String? orbitRingStyle,
     String? themeMode,
+    String? languageCode,
     bool? reduceMotion,
     bool? hapticsEnabled,
     bool? soundEnabled,
@@ -104,6 +107,7 @@ class UserProfile {
       weeklyGoal: weeklyGoal ?? this.weeklyGoal,
       orbitRingStyle: orbitRingStyle ?? this.orbitRingStyle,
       themeMode: themeMode ?? this.themeMode,
+      languageCode: languageCode ?? this.languageCode,
       reduceMotion: reduceMotion ?? this.reduceMotion,
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
       soundEnabled: soundEnabled ?? this.soundEnabled,
@@ -132,6 +136,7 @@ class UserProfileNotifier extends StateNotifier<UserProfile> {
   static const _kWeeklyGoal = 'weekly_goal';
   static const _kOrbitRingStyle = 'profile_orbit_ring_style';
   static const _kThemeMode = 'settings_theme_mode';
+  static const _kLanguageCode = 'settings_language_code';
   static const _kReduceMotion = 'settings_reduce_motion';
   static const _kHapticsEnabled = 'settings_haptics_enabled';
   static const _kSoundEnabled = 'settings_sound_enabled';
@@ -154,6 +159,7 @@ class UserProfileNotifier extends StateNotifier<UserProfile> {
         weeklyGoal: prefs.getInt(_kWeeklyGoal) ?? 3,
         orbitRingStyle: prefs.getString(_kOrbitRingStyle) ?? 'classic',
         themeMode: prefs.getString(_kThemeMode) ?? 'dark',
+        languageCode: prefs.getString(_kLanguageCode) ?? 'en',
         reduceMotion: prefs.getBool(_kReduceMotion) ?? false,
         hapticsEnabled: prefs.getBool(_kHapticsEnabled) ?? true,
         soundEnabled: prefs.getBool(_kSoundEnabled) ?? false,
@@ -216,6 +222,15 @@ class UserProfileNotifier extends StateNotifier<UserProfile> {
     final modeStr =
         mode is String ? mode : mode.toString().split('.').last.toLowerCase();
     await updateThemeMode(modeStr);
+  }
+
+  Future<void> updateLanguageCode(String code) async {
+    final normalized = code == 'ta' ? 'ta' : 'en';
+    state = state.copyWith(languageCode: normalized);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_kLanguageCode, normalized);
+    } catch (_) {}
   }
 
   Future<void> updateReduceMotion({required bool value}) async {

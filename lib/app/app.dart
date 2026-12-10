@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:codeorbit/app/router.dart';
 import 'package:codeorbit/core/constants/app_strings.dart';
+import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_theme.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
 import 'package:codeorbit/main.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class CodeOrbitApp extends ConsumerStatefulWidget {
@@ -52,11 +54,17 @@ class _CodeOrbitAppState extends ConsumerState<CodeOrbitApp> {
 
   @override
   Widget build(BuildContext context) {
+    final languageCode =
+        ref.watch(userProfileProvider.select((p) => p.languageCode));
+
     return MaterialApp.router(
       title: AppStrings.appName,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
+      locale: Locale(languageCode),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      theme: AppTheme.lightThemeFor(languageCode),
+      darkTheme: AppTheme.darkThemeFor(languageCode),
       themeMode: ThemeMode.dark,
       routerConfig: appRouter,
       scrollBehavior: const MaterialScrollBehavior().copyWith(

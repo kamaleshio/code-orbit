@@ -191,7 +191,7 @@ void main() {
       // Profile Header card
       expect(find.text('Kamalesh'), findsOneWidget);
       expect(find.text('K'), findsOneWidget); // Initials
-      expect(find.textContaining('5d streak · 45 solved'), findsOneWidget);
+      expect(find.text('Profile'), findsOneWidget);
 
       // Section titles
       expect(find.text('Practice'), findsOneWidget);
@@ -207,8 +207,8 @@ void main() {
       // Appearance elements
       expect(find.text('Theme'), findsOneWidget);
       expect(find.text('Orbit Ring Style'), findsOneWidget);
-      expect(find.text('Reduce Motion'), findsOneWidget);
-      expect(find.text('Haptic Feedback'), findsOneWidget);
+      expect(find.text('Reduce motion'), findsOneWidget);
+      expect(find.text('Haptic feedback'), findsOneWidget);
 
       // Data elements (App Health & Diagnostics hidden behind 7-tap developer menu)
       expect(find.text('Export Practice History'), findsOneWidget);
@@ -252,13 +252,13 @@ void main() {
 
       // Header and step progress
       expect(find.text('Welcome to Code Orbit'), findsOneWidget);
-      expect(find.text('Step 1 of 3'), findsOneWidget);
+      expect(find.text('STEP 1 OF 3'), findsOneWidget);
 
       // Step A inputs
-      expect(find.text('Your Name or Handle'), findsOneWidget);
-      expect(find.text('Weekly Practice Target'), findsOneWidget);
-      expect(find.text('Daily Focus Hour'), findsOneWidget);
-      expect(find.text('Orbit Ring Style'), findsOneWidget);
+      expect(find.text('Your name or handle'), findsOneWidget);
+      expect(find.text('Weekly practice target'), findsOneWidget);
+      expect(find.text('Daily focus hour'), findsOneWidget);
+      expect(find.text('Orbit ring style'), findsOneWidget);
       expect(find.text('Continue to Accounts'), findsOneWidget);
     });
   });

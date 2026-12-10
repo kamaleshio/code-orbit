@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:codeorbit/core/constants/figma_assets.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_motion.dart';
 
@@ -156,21 +158,57 @@ class _OrbitPullRefreshOrbState extends State<OrbitPullRefreshOrb>
   @override
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final normProgress = widget.progress.clamp(0.0, 1.0);
+
     return SizedBox(
       width: widget.size,
       height: widget.size,
       child: AnimatedBuilder(
         animation: _controller,
         builder: (context, _) {
-          final angle = widget.isRefreshing && !reduceMotion
-              ? _controller.value * 2 * math.pi
-              : (-math.pi / 3) + (widget.progress.clamp(0.0, 1.0) * math.pi * 1.5);
-          return CustomPaint(
-            painter: _OrbitOrbPainter(
-              angle: angle,
-              isRefreshing: widget.isRefreshing,
-              pullProgress: widget.progress.clamp(0.0, 1.0),
-            ),
+          if (!widget.isRefreshing || reduceMotion) {
+            return Transform.rotate(
+              angle: reduceMotion ? 0.0 : normProgress * math.pi * 0.75,
+              child: SvgPicture.asset(
+                FigmaAssets.refreshOrbReady,
+                width: widget.size,
+                height: widget.size,
+              ),
+            );
+          }
+          // 4-phase Figma Pull-to-refresh loader (Ready -> Refreshing -> Orbit -> Finishing)
+          final t = _controller.value;
+          final String asset;
+          final double overflowFactor;
+          if (t < 0.34) {
+            asset = FigmaAssets.refreshOrbRefreshing;
+            overflowFactor = 1.225;
+          } else if (t < 0.68) {
+            asset = FigmaAssets.refreshOrbOrbit;
+            overflowFactor = 1.414;
+          } else {
+            asset = FigmaAssets.refreshOrbFinishing;
+            overflowFactor = 1.225;
+          }
+          final extraPad = widget.size * (overflowFactor - 1.0) / 2;
+          return Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              Positioned(
+                left: -extraPad,
+                top: -extraPad,
+                right: -extraPad,
+                bottom: -extraPad,
+                child: Transform.rotate(
+                  angle: t * 2 * math.pi,
+                  child: SvgPicture.asset(
+                    asset,
+                    fit: BoxFit.contain,
+                  ),
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -182,12 +220,11 @@ class _OrbitOrbPainter extends CustomPainter {
   const _OrbitOrbPainter({
     required this.angle,
     required this.isRefreshing,
-    this.pullProgress = 1.0,
   });
 
   final double angle;
   final bool isRefreshing;
-  final double pullProgress;
+  static const double _pullProgress = 1.0;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -195,8 +232,8 @@ class _OrbitOrbPainter extends CustomPainter {
     final radius = size.width * 0.42;
 
     // Subtle atmospheric radial glow when refreshing
-    if (isRefreshing || pullProgress > 0.3) {
-      final glowAlpha = isRefreshing ? 0.22 : (0.16 * pullProgress);
+    if (isRefreshing || _pullProgress > 0.3) {
+      final glowAlpha = isRefreshing ? 0.22 : (0.16 * _pullProgress);
       final glowPaint = Paint()
         ..shader = RadialGradient(
           colors: [
@@ -215,7 +252,7 @@ class _OrbitOrbPainter extends CustomPainter {
     canvas.drawCircle(center, radius, ringPaint);
 
     // Golden orbital arc
-    final arcSweep = isRefreshing ? math.pi * 1.15 : (math.pi * 0.65 * pullProgress.clamp(0.25, 1.0));
+    final arcSweep = isRefreshing ? math.pi * 1.15 : (math.pi * 0.65 * _pullProgress.clamp(0.25, 1.0));
     final arcPaint = Paint()
       ..shader = SweepGradient(
         startAngle: 0,
@@ -264,8 +301,7 @@ class _OrbitOrbPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _OrbitOrbPainter oldDelegate) {
     return oldDelegate.angle != angle ||
-        oldDelegate.isRefreshing != isRefreshing ||
-        oldDelegate.pullProgress != pullProgress;
+        oldDelegate.isRefreshing != isRefreshing;
   }
 }
 
@@ -383,7 +419,7 @@ class _OrbitPullRefreshViewState extends State<OrbitPullRefreshView> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             OrbitPullRefreshOrb(
-                              size: 22,
+                              size: 24,
                               progress: progress,
                               isRefreshing: _activeRefreshing,
                             ),
@@ -393,12 +429,11 @@ class _OrbitPullRefreshViewState extends State<OrbitPullRefreshView> {
                               style: TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 12,
-                                fontWeight: _activeRefreshing
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
+                                height: 16 / 12,
+                                fontWeight: FontWeight.w600,
                                 color: _activeRefreshing
                                     ? AppColors.darkTextPrimary
-                                    : AppColors.darkTextTertiary,
+                                    : const Color(0xFFA8ADB4),
                               ),
                             ),
                           ],

@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/services/undo_service.dart';
@@ -406,7 +407,8 @@ void main() {
       expect(find.text('Companions'), findsOneWidget);
 
       expect(find.text('Algorithmic Star Map'), findsOneWidget);
-      expect(find.textContaining('Array • The Great Matrix'), findsOneWidget);
+      expect(find.text('Array'), findsOneWidget);
+      expect(find.text('The Great Matrix'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Dismiss explainer'));
       await tester.pumpAndSettle();
@@ -510,8 +512,7 @@ void main() {
       expect(find.text('4 Solved'), findsOneWidget);
       expect(find.text('4 / 5 to Novice'), findsOneWidget);
       expect(find.byType(LinearProgressIndicator), findsWidgets);
-      expect(find.byIcon(Icons.star_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.star_outline_rounded), findsWidgets);
+      expect(find.byType(SvgPicture), findsWidgets);
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox());

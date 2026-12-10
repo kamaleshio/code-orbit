@@ -47,8 +47,12 @@ void main() {
       ),
     );
 
-    // Initial frame on splash screen
-    expect(find.text(AppStrings.appName.toUpperCase()), findsOneWidget);
+    // Initial frame on splash screen -> Terminal Build -> Centered Keycap Reveal
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('orb@local:~'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1100));
+    expect(find.text('CO'), findsOneWidget);
+    expect(find.text('BIT'), findsOneWidget);
 
     await pumpPastSplash(tester);
 

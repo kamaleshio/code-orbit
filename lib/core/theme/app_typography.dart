@@ -5,7 +5,16 @@ class AppTypography {
 
   static const String headingFamily = 'Inter';
   static const String bodyFamily = 'Inter';
+  static const String tamilFamily = 'NotoSansTamil';
   static const String monoFamily = 'JetBrainsMono';
+
+  static String fontFamilyForLanguage(String languageCode) =>
+      languageCode == 'ta' ? tamilFamily : bodyFamily;
+
+  static List<String> fontFallbackForLanguage(String languageCode) =>
+      languageCode == 'ta'
+          ? const [bodyFamily]
+          : const [tamilFamily];
 
   static const TextStyle displayLarge = TextStyle(
     fontFamily: headingFamily,

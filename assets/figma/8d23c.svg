@@ -1,0 +1,22 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="67.7197" height="34.5" viewBox="0 0 67.7197 34.5" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="torso">
+<path id="Vector" d="M11.8598 0.75C1.85984 4.75 -1.14016 17.75 1.85984 27.75C10.8598 35.75 56.8598 35.75 65.8598 27.75C68.8598 17.75 65.8598 4.75 55.8598 0.75H11.8598Z" fill="url(#paint0_linear_0_122)" stroke-width="1.5" stroke-linejoin="round" stroke="#393165"/>
+<path id="Vector_2" d="M14.8598 3.75H52.8598L56.8598 12.75C45.8598 21.75 21.8598 21.75 10.8598 12.75L14.8598 3.75Z" fill="#302B57"/>
+<path id="Vector_3" d="M7.85984 15.75C16.8598 21.75 50.8598 21.75 59.8598 15.75L58.8598 27.75C44.8598 33.75 22.8598 33.75 8.85984 27.75L7.85984 15.75Z" fill="url(#paint1_linear_0_122)" stroke-width="1.2" stroke="#51437F"/>
+<path id="Vector_4" d="M14.8598 22.75C25.8598 26.75 41.8598 26.75 52.8598 22.75" stroke-width="1.2" stroke-linecap="round" stroke="#CCB2F7"/>
+<path id="Vector_5" d="M27.8598 28.75H39.8598L37.8598 32.75H29.8598L27.8598 28.75Z" fill="#514386"/>
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_122" x1="11.8598" y1="0.749999" x2="56.8598" y2="34.75" gradientUnits="userSpaceOnUse">
+<stop stop-color="#A18AE5"/>
+<stop offset="0.5" stop-color="#6356B2"/>
+<stop offset="1" stop-color="#38356E"/>
+</linearGradient>
+<linearGradient id="paint1_linear_0_122" x1="2.85984" y1="-57.25" x2="63.8598" y2="24.75" gradientUnits="userSpaceOnUse">
+<stop stop-color="#D1B7FF"/>
+<stop offset="0.36" stop-color="#9B79E6"/>
+<stop offset="0.72" stop-color="#6B51BD"/>
+<stop offset="1" stop-color="#393674"/>
+</linearGradient>
+</defs>
+</svg>
