@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
+import 'package:codeorbit/core/theme/app_motion.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
@@ -32,6 +33,7 @@ class StonesTab extends ConsumerStatefulWidget {
 
 class _StonesTabState extends ConsumerState<StonesTab> {
   final _queuePlayer = StoneAnimationQueuePlayer();
+  final _stonesGridKey = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
@@ -168,7 +170,67 @@ class _StonesTabState extends ConsumerState<StonesTab> {
               const SizedBox(height: AppSpacing.md16),
               ProductionTrialCard(trial: snapshot.trial),
             ],
-            const SizedBox(height: AppSpacing.md16),
+            const SizedBox(height: 12),
+
+            // Figma "View all stones ↓" smooth scroll button (320ms easeOut)
+            InkWell(
+              onTap: () {
+                final targetContext = _stonesGridKey.currentContext;
+                if (targetContext != null) {
+                  Scrollable.ensureVisible(
+                    targetContext,
+                    duration:
+                        reduceMotion ? Duration.zero : AppMotion.scrollToStones,
+                    curve: AppMotion.figmaEaseOut,
+                  );
+                }
+              },
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                height: 44,
+                decoration: BoxDecoration(
+                  color: AppColors.darkSurface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.darkBorder),
+                ),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      'View all stones',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.darkTextPrimary,
+                      ),
+                    ),
+                    SizedBox(width: 6),
+                    Icon(
+                      Icons.arrow_downward_rounded,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+
+            Padding(
+              key: _stonesGridKey,
+              padding: const EdgeInsets.only(bottom: 10),
+              child: const Text(
+                'The six stones',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.35,
+                  color: AppColors.darkTextPrimary,
+                ),
+              ),
+            ),
 
             // 2x3 responsive Stone card grid (pair rows prevent overflow at 320dp @ 1.3x)
             for (var rowIdx = 0; rowIdx < 3; rowIdx++) ...[
@@ -243,11 +305,11 @@ class _StoneGridCard extends StatelessWidget {
           padding: const EdgeInsets.all(AppSpacing.md12),
           decoration: BoxDecoration(
             color: AppColors.darkSurface,
-            borderRadius: AppRadii.cardRadius,
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: eval.unlocked
                   ? def.color.withValues(alpha: 0.7)
-                  : AppColors.darkBorderSubtle,
+                  : AppColors.darkBorder,
               width: eval.unlocked ? 1.5 : 1.0,
             ),
           ),
@@ -321,8 +383,8 @@ class _StoneGridCard extends StatelessWidget {
                 borderRadius: AppRadii.fullBorder,
                 child: LinearProgressIndicator(
                   value: eval.progress,
-                  minHeight: 6,
-                  backgroundColor: AppColors.darkSurfaceHigh,
+                  minHeight: 4,
+                  backgroundColor: const Color(0xFF303640),
                   valueColor: AlwaysStoppedAnimation<Color>(accent),
                 ),
               ),

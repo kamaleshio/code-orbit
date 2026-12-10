@@ -211,7 +211,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
 
         expect(find.text('Practice'), findsOneWidget);
-        expect(find.text('Data & Storage'), findsOneWidget);
+        expect(find.text('Data & privacy'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         await tester.pumpWidget(const SizedBox());

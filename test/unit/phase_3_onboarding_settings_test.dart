@@ -195,15 +195,14 @@ void main() {
 
       // Section titles
       expect(find.text('Practice'), findsOneWidget);
-      expect(find.text('Accounts & Sync'), findsOneWidget);
-      expect(find.text('Appearance & Feedback'), findsOneWidget);
-      expect(find.text('Data & Storage'), findsOneWidget);
-      expect(find.text('Help'), findsOneWidget);
+      expect(find.text('Accounts & sync'), findsOneWidget);
+      expect(find.text('Appearance & feedback'), findsOneWidget);
+      expect(find.text('Data & privacy'), findsOneWidget);
       expect(find.text('About'), findsOneWidget);
 
       // Practice elements
-      expect(find.text('Weekly Goal'), findsOneWidget);
-      expect(find.text('Daily Reminders'), findsOneWidget);
+      expect(find.text('Weekly goal'), findsOneWidget);
+      expect(find.text('Daily reminders'), findsOneWidget);
 
       // Appearance elements
       expect(find.text('Theme'), findsOneWidget);

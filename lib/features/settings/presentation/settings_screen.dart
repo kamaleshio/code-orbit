@@ -15,10 +15,12 @@ import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/action_throttler.dart';
 import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
-import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/orbit_logo.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
+import 'package:codeorbit/features/stones/domain/stone_models.dart';
+import 'package:codeorbit/features/stones/presentation/controllers/stones_controller.dart';
+import 'package:codeorbit/features/stones/presentation/widgets/singularity_avatar_frame.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/session_wipe_service.dart';
@@ -514,48 +516,110 @@ class SettingsScreen extends ConsumerWidget {
     final connectedAccounts =
         ref.watch(connectedAccountsStreamProvider).valueOrNull ?? [];
     final cloudAccount = ref.watch(cloudSyncProvider);
+    final hasSingularity = ref
+            .watch(stonesSnapshotProvider)
+            .valueOrNull
+            ?.badges[RarityBadgeId.singularityArchitect]
+            ?.earned ??
+        false;
 
     return Scaffold(
       backgroundColor: AppColors.darkBackground,
-      appBar: AppBar(
-        title: Text(
-          AppStrings.navSettings,
-          style: AppTypography.headingLarge
-              .copyWith(color: AppColors.darkTextPrimary),
-        ),
-      ),
       body: SafeArea(
         child: ResponsiveContainer(
           child: ListView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.pageMargin,
-              vertical: AppSpacing.md16,
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg20,
+              12,
+              AppSpacing.lg20,
+              32,
             ),
             children: [
               // ==========================================
-              // 1. PROFILE HEADER CARD
+              // 1. FIGMA TOP BAR & HERO PROFILE HEADER
               // ==========================================
-              AppCard(
-                child: Row(
-                  children: [
-                    // Avatar circle with initials & ring style border
-                    Container(
-                      width: 56,
-                      height: 56,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      AppStrings.navSettings,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 31,
+                        height: 1.1,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.9,
+                        color: AppColors.darkTextPrimary,
+                      ),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => _editDisplayName(
+                      context,
+                      ref,
+                      profile.displayName,
+                    ),
+                    borderRadius: BorderRadius.circular(18),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
                       decoration: BoxDecoration(
-                        color: AppColors.darkSurfaceHigh,
+                        color: const Color(0xFF2B281A),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: const Color(0xFF534727)),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.edit_outlined,
+                            size: 14,
+                            color: AppColors.primary,
+                          ),
+                          SizedBox(width: 5),
+                          Text(
+                            'Edit profile',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+
+              Row(
+                children: [
+                  SingularityAvatarFrame(
+                    active: hasSingularity,
+                    reduceMotion: profile.reduceMotion,
+                    child: Container(
+                      width: 78,
+                      height: 78,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF332D1B),
                         shape: BoxShape.circle,
                         border: Border.all(
                           color: profile.orbitRingStyle == 'cosmic'
                               ? Colors.cyanAccent
-                              : AppColors.primary,
-                          width: 2.5,
+                              : const Color(0xFF534727),
+                          width: 3.5,
                         ),
                       ),
                       child: Center(
                         child: Text(
                           profile.initials,
-                          style: AppTypography.headingMedium.copyWith(
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 28,
                             fontWeight: FontWeight.w800,
                             color: profile.orbitRingStyle == 'cosmic'
                                 ? Colors.cyanAccent
@@ -564,143 +628,187 @@ class SettingsScreen extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.md16),
-                    Expanded(
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          profile.displayName.isNotEmpty
+                              ? profile.displayName
+                              : 'Set display name',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 26,
+                            height: 1.15,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.5,
+                            color: profile.displayName.isNotEmpty
+                                ? AppColors.darkTextPrimary
+                                : AppColors.darkTextTertiary,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Profile · ${stats.displayStreak}d streak · ${stats.displayTotalSolved} solved',
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.darkTextTertiary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 22),
+
+              // ==========================================
+              // 2. PRACTICE 2-COLUMN ROW (Weekly goal & Daily reminders)
+              // ==========================================
+              _buildSectionHeader('Practice'),
+              Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.darkSurface,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: AppColors.darkBorder),
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          const Text(
+                            'Weekly goal',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.darkTextTertiary,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
                           Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Flexible(
-                                child: Text(
-                                  profile.displayName.isNotEmpty
-                                      ? profile.displayName
-                                      : 'Set display name',
-                                  style: AppTypography.headingSmall.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color: profile.displayName.isNotEmpty
-                                        ? AppColors.darkTextPrimary
-                                        : AppColors.darkTextTertiary,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
+                              _buildStepperBox(
+                                icon: Icons.remove_rounded,
+                                enabled: weeklyGoal > 1,
+                                onTap: weeklyGoal > 1
+                                    ? () {
+                                        ref
+                                            .read(weeklyGoalProvider.notifier)
+                                            .setGoal(weeklyGoal - 1);
+                                        ref
+                                            .read(userProfileProvider.notifier)
+                                            .updateWeeklyGoal(weeklyGoal - 1);
+                                        Haptics.selectionClick();
+                                      }
+                                    : null,
+                              ),
+                              Text(
+                                '$weeklyGoal',
+                                style: const TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.primary,
+                                  fontFeatures: [FontFeature.tabularFigures()],
                                 ),
                               ),
-                              const SizedBox(width: 6),
-                              IconButton(
-                                icon: const Icon(Icons.edit_outlined, size: 16),
-                                color: AppColors.primary,
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(),
-                                tooltip: 'Edit Name',
-                                onPressed: () => _editDisplayName(
-                                  context,
-                                  ref,
-                                  profile.displayName,
-                                ),
+                              _buildStepperBox(
+                                icon: Icons.add_rounded,
+                                enabled: weeklyGoal < 14,
+                                onTap: weeklyGoal < 14
+                                    ? () {
+                                        ref
+                                            .read(weeklyGoalProvider.notifier)
+                                            .setGoal(weeklyGoal + 1);
+                                        ref
+                                            .read(userProfileProvider.notifier)
+                                            .updateWeeklyGoal(weeklyGoal + 1);
+                                        Haptics.selectionClick();
+                                      }
+                                    : null,
                               ),
                             ],
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${stats.displayStreak}d streak · ${stats.displayTotalSolved} solved',
-                            style: AppTypography.bodySmall.copyWith(
-                              color: AppColors.darkTextSecondary,
-                              fontWeight: FontWeight.w500,
-                            ),
                           ),
                         ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => context.push('/settings/reminders'),
+                      borderRadius: BorderRadius.circular(18),
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.darkSurface,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: AppColors.darkBorder),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Daily reminders',
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.darkTextTertiary,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    profile.reminderEnabled
+                                        ? _formatTime(
+                                            profile.reminderHour,
+                                            profile.reminderMinute,
+                                          )
+                                        : 'Disabled',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.darkTextPrimary,
+                                    ),
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 20,
+                                  color: AppColors.darkTextTertiary,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: AppSpacing.xl24),
+              const SizedBox(height: 20),
 
               // ==========================================
-              // 2. PRACTICE GROUP
+              // 3. ACCOUNTS & SYNC GROUP
               // ==========================================
-              _buildSectionHeader('Practice'),
-              _buildGroupedCard([
-                // Weekly Target Row with Stepper
-                ListTile(
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
-                  leading: const Icon(Icons.track_changes_rounded,
-                      color: AppColors.primary),
-                  title: const Text('Weekly Goal'),
-                  subtitle: Text(
-                    '$weeklyGoal problems / week',
-                    style: AppTypography.bodySmall
-                        .copyWith(color: AppColors.darkTextSecondary),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.remove_circle_outline_rounded,
-                            size: 22),
-                        color: weeklyGoal > 1
-                            ? AppColors.primary
-                            : AppColors.darkTextTertiary,
-                        onPressed: weeklyGoal > 1
-                            ? () {
-                                ref
-                                    .read(weeklyGoalProvider.notifier)
-                                    .setGoal(weeklyGoal - 1);
-                                ref
-                                    .read(userProfileProvider.notifier)
-                                    .updateWeeklyGoal(weeklyGoal - 1);
-                                Haptics.selectionClick();
-                              }
-                            : null,
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.add_circle_outline_rounded,
-                            size: 22),
-                        color: weeklyGoal < 14
-                            ? AppColors.primary
-                            : AppColors.darkTextTertiary,
-                        onPressed: weeklyGoal < 14
-                            ? () {
-                                ref
-                                    .read(weeklyGoalProvider.notifier)
-                                    .setGoal(weeklyGoal + 1);
-                                ref
-                                    .read(userProfileProvider.notifier)
-                                    .updateWeeklyGoal(weeklyGoal + 1);
-                                Haptics.selectionClick();
-                              }
-                            : null,
-                      ),
-                    ],
-                  ),
-                ),
-                const Divider(height: 1, indent: 56),
-                // Reminders Row
-                ListTile(
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
-                  leading:
-                      const Icon(Icons.alarm_rounded, color: AppColors.primary),
-                  title: const Text('Daily Reminders'),
-                  subtitle: Text(
-                    profile.reminderEnabled
-                        ? 'Scheduled for ${_formatTime(profile.reminderHour, profile.reminderMinute)}'
-                        : 'Disabled',
-                    style: AppTypography.bodySmall
-                        .copyWith(color: AppColors.darkTextSecondary),
-                  ),
-                  trailing: const Icon(Icons.chevron_right_rounded,
-                      color: AppColors.darkTextTertiary),
-                  onTap: () => context.push('/settings/reminders'),
-                ),
-              ]),
-              const SizedBox(height: AppSpacing.xl24),
-
-              // ==========================================
-              // 3. ACCOUNTS GROUP
-              // ==========================================
-              _buildSectionHeader('Accounts & Sync'),
+              _buildSectionHeader('Accounts & sync'),
               _buildGroupedCard([
                 ListTile(
                   contentPadding:
@@ -719,7 +827,7 @@ class SettingsScreen extends ConsumerWidget {
                       color: AppColors.darkTextTertiary),
                   onTap: () => context.push('/settings/connected-accounts'),
                 ),
-                const Divider(height: 1, indent: 56),
+                const Divider(height: 1, indent: 56, color: AppColors.darkBorderSubtle),
                 ListTile(
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
@@ -731,23 +839,16 @@ class SettingsScreen extends ConsumerWidget {
                       color: AppColors.darkTextTertiary),
                   onTap: () => context.push('/settings/github-repo'),
                 ),
-              ]),
-              const SizedBox(height: AppSpacing.xl24),
-
-              // ==========================================
-              // 4. CLOUD ACCOUNT & ONLINE SYNC (WP10)
-              // ==========================================
-              _buildSectionHeader('Cloud Account (Optional)'),
-              _buildGroupedCard([
+                const Divider(height: 1, indent: 56, color: AppColors.darkBorderSubtle),
                 if (!cloudAccount.isSignedIn)
                   ListTile(
                     contentPadding:
                         const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
                     leading: const Icon(Icons.cloud_outlined,
                         color: AppColors.primary),
-                    title: const Text('Sign In or Create Account'),
+                    title: const Text('Cloud Sync (Optional)'),
                     subtitle: const Text(
-                      'Sync across devices. Fully optional; Code Orbit is 100% local-first.',
+                      'Sync across devices · Code Orbit is 100% local-first',
                     ),
                     trailing: const Icon(Icons.chevron_right_rounded,
                         color: AppColors.darkTextTertiary),
@@ -758,7 +859,7 @@ class SettingsScreen extends ConsumerWidget {
                     contentPadding:
                         const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
                     leading: const Icon(Icons.cloud_done_rounded,
-                        color: AppColors.success),
+                        color: AppColors.easy),
                     title: Text(cloudAccount.email ?? 'Cloud Account'),
                     subtitle: Text(
                       cloudAccount.lastSyncedAt != null
@@ -781,20 +882,7 @@ class SettingsScreen extends ConsumerWidget {
                             child: const Text('Sync Now'),
                           ),
                   ),
-                  const Divider(height: 1, indent: 56),
-                  ListTile(
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
-                    leading: const Icon(Icons.devices_rounded,
-                        color: AppColors.primary),
-                    title: const Text('Connected Devices'),
-                    subtitle: Text(
-                      cloudAccount.connectedDevices.join(', '),
-                      style: AppTypography.bodySmall
-                          .copyWith(color: AppColors.darkTextSecondary),
-                    ),
-                  ),
-                  const Divider(height: 1, indent: 56),
+                  const Divider(height: 1, indent: 56, color: AppColors.darkBorderSubtle),
                   ListTile(
                     contentPadding:
                         const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
@@ -806,16 +894,16 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                     onTap: () => _signOutCloud(context, ref),
                   ),
-                  const Divider(height: 1, indent: 56),
+                  const Divider(height: 1, indent: 56, color: AppColors.darkBorderSubtle),
                   ListTile(
                     contentPadding:
                         const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
                     leading: const Icon(Icons.delete_sweep_outlined,
-                        color: AppColors.error),
+                        color: AppColors.dangerText),
                     title: Text(
                       'Delete Cloud Account',
                       style: AppTypography.labelLarge
-                          .copyWith(color: AppColors.error),
+                          .copyWith(color: AppColors.dangerText),
                     ),
                     subtitle: const Text(
                       'Deletes cloud copy with 10s staged countdown',
@@ -824,14 +912,13 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ],
               ]),
-              const SizedBox(height: AppSpacing.xl24),
+              const SizedBox(height: 20),
 
               // ==========================================
-              // 5. APPEARANCE GROUP
+              // 4. APPEARANCE & FEEDBACK GROUP
               // ==========================================
-              _buildSectionHeader('Appearance & Feedback'),
+              _buildSectionHeader('Appearance & feedback'),
               _buildGroupedCard([
-                // Ring Style
                 ListTile(
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
@@ -863,8 +950,7 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
-                const Divider(height: 1, indent: 56),
-                // Theme Mode
+                const Divider(height: 1, indent: 56, color: AppColors.darkBorderSubtle),
                 ListTile(
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
@@ -893,8 +979,7 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
-                const Divider(height: 1, indent: 56),
-                // Reduce Motion
+                const Divider(height: 1, indent: 56, color: AppColors.darkBorderSubtle),
                 SwitchListTile(
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
@@ -911,8 +996,7 @@ class SettingsScreen extends ConsumerWidget {
                     Haptics.selectionClick();
                   },
                 ),
-                const Divider(height: 1, indent: 56),
-                // Haptics
+                const Divider(height: 1, indent: 56, color: AppColors.darkBorderSubtle),
                 SwitchListTile(
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
@@ -929,12 +1013,12 @@ class SettingsScreen extends ConsumerWidget {
                   },
                 ),
               ]),
-              const SizedBox(height: AppSpacing.xl24),
+              const SizedBox(height: 20),
 
               // ==========================================
-              // 6. DATA & STORAGE GROUP
+              // 5. DATA & PRIVACY GROUP
               // ==========================================
-              _buildSectionHeader('Data & Storage'),
+              _buildSectionHeader('Data & privacy'),
               _buildGroupedCard([
                 ListTile(
                   contentPadding:
@@ -948,7 +1032,7 @@ class SettingsScreen extends ConsumerWidget {
                       color: AppColors.darkTextTertiary),
                   onTap: () => _pushAllToGitHub(context, ref),
                 ),
-                const Divider(height: 1, indent: 56),
+                const Divider(height: 1, indent: 56, color: AppColors.darkBorderSubtle),
                 ListTile(
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
@@ -961,7 +1045,7 @@ class SettingsScreen extends ConsumerWidget {
                       color: AppColors.darkTextTertiary),
                   onTap: () => context.push('/settings/recently-deleted'),
                 ),
-                const Divider(height: 1, indent: 56),
+                const Divider(height: 1, indent: 56, color: AppColors.darkBorderSubtle),
                 ListTile(
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
@@ -973,25 +1057,7 @@ class SettingsScreen extends ConsumerWidget {
                       color: AppColors.darkTextTertiary),
                   onTap: () => _exportData(context, ref),
                 ),
-                const Divider(height: 1, indent: 56),
-                ListTile(
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
-                  leading: const Icon(Icons.link_off_rounded,
-                      color: AppColors.warning),
-                  title: const Text('Disconnect All Accounts'),
-                  subtitle:
-                      const Text('Scrub tokens and reset sync connections'),
-                  onTap: () => _disconnectAllAccounts(context, ref),
-                ),
-              ]),
-              const SizedBox(height: AppSpacing.xl24),
-
-              // ==========================================
-              // 6. HELP GROUP
-              // ==========================================
-              _buildSectionHeader('Help'),
-              _buildGroupedCard([
+                const Divider(height: 1, indent: 56, color: AppColors.darkBorderSubtle),
                 ListTile(
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
@@ -1009,53 +1075,119 @@ class SettingsScreen extends ConsumerWidget {
                   },
                 ),
               ]),
-              const SizedBox(height: AppSpacing.xl24),
+              const SizedBox(height: 20),
 
               // ==========================================
-              // 7. ABOUT & HIDDEN DEVELOPER GROUP
+              // 6. HELP & ABOUT + HIDDEN DEVELOPER GROUP
               // ==========================================
               _AboutAndDeveloperSection(
                 onShowPrivacyPolicy: () => _showPrivacyPolicy(context),
                 buildSectionHeader: _buildSectionHeader,
                 buildGroupedCard: _buildGroupedCard,
               ),
-              const SizedBox(height: AppSpacing.xl28),
+              const SizedBox(height: 22),
 
               // ==========================================
-              // 7. DANGER ZONE GROUP
+              // 7. DANGER ZONE (Figma #251D21 card with #48323A border)
               // ==========================================
               Padding(
-                padding: const EdgeInsets.only(left: 4, bottom: AppSpacing.sm8),
+                padding: const EdgeInsets.only(left: 4, bottom: 8),
                 child: Text(
                   'Danger zone',
-                  style: AppTypography.headingSmall.copyWith(
-                    color: AppColors.error,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.dangerText,
                   ),
                 ),
               ),
               Container(
                 decoration: BoxDecoration(
-                  color: AppColors.darkSurface,
-                  borderRadius: AppRadii.cardRadius,
-                  border: Border.all(
-                    color: AppColors.error.withValues(alpha: 0.45),
-                  ),
+                  color: AppColors.dangerSurface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppColors.dangerDivider),
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: ListTile(
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: AppSpacing.md16),
-                  leading: const Icon(Icons.delete_forever_rounded,
-                      color: AppColors.error),
-                  title: Text(
-                    'Erase All Local Data',
-                    style: AppTypography.labelLarge
-                        .copyWith(color: AppColors.error),
-                  ),
-                  subtitle: const Text('Permanently wipe database and restart'),
-                  onTap: () => _clearAllData(context, ref),
+                child: Column(
+                  children: [
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md16),
+                      leading: Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: AppColors.dangerTileBg,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.link_off_rounded,
+                          size: 18,
+                          color: AppColors.dangerText,
+                        ),
+                      ),
+                      title: const Text(
+                        'Disconnect All Accounts',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.dangerText,
+                        ),
+                      ),
+                      subtitle: const Text(
+                        'Scrub tokens and reset sync connections',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12,
+                          color: AppColors.darkTextSecondary,
+                        ),
+                      ),
+                      onTap: () => _disconnectAllAccounts(context, ref),
+                    ),
+                    const Divider(
+                      height: 1,
+                      color: AppColors.dangerDivider,
+                      indent: 16,
+                      endIndent: 16,
+                    ),
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md16),
+                      leading: Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: AppColors.dangerTileBg,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.delete_forever_rounded,
+                          size: 18,
+                          color: AppColors.dangerText,
+                        ),
+                      ),
+                      title: const Text(
+                        'Erase All Local Data',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.dangerText,
+                        ),
+                      ),
+                      subtitle: const Text(
+                        'Permanently wipe database and restart',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12,
+                          color: AppColors.darkTextSecondary,
+                        ),
+                      ),
+                      onTap: () => _clearAllData(context, ref),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: AppSpacing.xl32),
@@ -1066,15 +1198,41 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
+  Widget _buildStepperBox({
+    required IconData icon,
+    required bool enabled,
+    required VoidCallback? onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(11),
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: const Color(0xFF22262E),
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: AppColors.darkBorder),
+        ),
+        child: Icon(
+          icon,
+          size: 18,
+          color: enabled ? AppColors.primary : AppColors.darkTextTertiary,
+        ),
+      ),
+    );
+  }
+
   Widget _buildSectionHeader(String title) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: AppSpacing.sm8),
+      padding: const EdgeInsets.only(left: 4, bottom: 8),
       child: Text(
         title,
-        style: AppTypography.headingSmall.copyWith(
-          color: AppColors.darkTextPrimary,
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
+        style: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+          color: AppColors.darkTextSecondary,
         ),
       ),
     );
@@ -1084,8 +1242,8 @@ class SettingsScreen extends ConsumerWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.darkSurface,
-        borderRadius: AppRadii.cardRadius,
-        border: Border.all(color: AppColors.darkBorderSubtle),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.darkBorder),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(

@@ -1,8 +1,10 @@
+import 'package:flutter/material.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
-import 'package:flutter/material.dart';
 
+/// Figma-aligned skeleton pulse placeholder (`#333944` <-> `#404755`).
+/// Respects `MediaQuery.disableAnimationsOf(context)`.
 class ShimmerBox extends StatefulWidget {
   const ShimmerBox({
     super.key,
@@ -26,10 +28,23 @@ class _ShimmerBoxState extends State<ShimmerBox>
   @override
   void initState() {
     super.initState();
+    // Figma Skeleton loading <-> Skeleton pulse cycle:
+    // 420ms ease-in-out up, ~300ms hold, 340ms ease-out down (~1060ms total).
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1200),
+      duration: const Duration(milliseconds: 1060),
     )..repeat();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+      _controller.value = 0.0;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
   }
 
   @override
@@ -38,30 +53,49 @@ class _ShimmerBoxState extends State<ShimmerBox>
     super.dispose();
   }
 
+  double _pulseFactor(double t) {
+    // 0..0.396 (420ms): easeInOut 0 -> 1
+    // 0.396..0.679 (300ms): hold 1
+    // 0.679..1.0 (340ms): easeOut 1 -> 0
+    if (t < 0.396) {
+      return Curves.easeInOut.transform((t / 0.396).clamp(0.0, 1.0));
+    }
+    if (t < 0.679) {
+      return 1.0;
+    }
+    return 1.0 - Curves.easeOut.transform(((t - 0.679) / 0.321).clamp(0.0, 1.0));
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final baseColor =
+        isDark ? AppColors.skeletonBase : const Color(0xFFE5E7EB);
+    final pulseColor =
+        isDark ? AppColors.skeletonPulse : const Color(0xFFF3F4F6);
+
+    if (reduceMotion) {
+      return Container(
+        width: widget.width,
+        height: widget.height,
+        decoration: BoxDecoration(
+          borderRadius: widget.borderRadius,
+          color: baseColor,
+        ),
+      );
+    }
+
     return AnimatedBuilder(
       animation: _controller,
-      builder: (context, child) {
+      builder: (context, _) {
+        final factor = _pulseFactor(_controller.value);
         return Container(
           width: widget.width,
           height: widget.height,
           decoration: BoxDecoration(
             borderRadius: widget.borderRadius,
-            gradient: LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              stops: [
-                (_controller.value - 0.3).clamp(0.0, 1.0),
-                _controller.value.clamp(0.0, 1.0),
-                (_controller.value + 0.3).clamp(0.0, 1.0),
-              ],
-              colors: const [
-                AppColors.darkSurfaceHigh,
-                AppColors.darkBorder,
-                AppColors.darkSurfaceHigh,
-              ],
-            ),
+            color: Color.lerp(baseColor, pulseColor, factor),
           ),
         );
       },
@@ -69,23 +103,28 @@ class _ShimmerBoxState extends State<ShimmerBox>
   }
 }
 
-/// Exact-height skeleton for an activity card (avoids CLS during fetch).
+/// Alias for semantic clarity when writing Figma pulse skeletons.
+typedef SkeletonPulseBox = ShimmerBox;
+
 class ActivityCardSkeleton extends StatelessWidget {
   const ActivityCardSkeleton({super.key});
 
-  /// Exact height matching ActivityListTile (84 px).
+  /// Must match actual ActivityListTile height to avoid layout shift.
   static const double targetHeight = 84;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return SizedBox(
       height: targetHeight,
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.md12),
         decoration: BoxDecoration(
-          color: AppColors.darkSurface,
-          borderRadius: AppRadii.cardRadius,
-          border: Border.all(color: AppColors.darkBorderSubtle),
+          color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+          borderRadius: const BorderRadius.all(Radius.circular(16)),
+          border: Border.all(
+            color: isDark ? const Color(0xFF2B303A) : AppColors.lightBorder,
+          ),
         ),
         child: const Row(
           children: [
@@ -97,8 +136,8 @@ class ActivityCardSkeleton extends StatelessWidget {
             SizedBox(width: AppSpacing.md12),
             Expanded(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   ShimmerBox(width: 140, height: 16),
                   SizedBox(height: AppSpacing.xs4),
@@ -113,7 +152,6 @@ class ActivityCardSkeleton extends StatelessWidget {
   }
 }
 
-/// Exact-height skeleton for the dashboard streak & orbit card (190 px).
 class DashboardMetricSkeleton extends StatelessWidget {
   const DashboardMetricSkeleton({super.key});
 
@@ -121,34 +159,37 @@ class DashboardMetricSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return SizedBox(
       height: targetHeight,
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.md16),
         decoration: BoxDecoration(
-          color: AppColors.darkSurface,
-          borderRadius: AppRadii.cardRadius,
-          border: Border.all(color: AppColors.darkBorderSubtle),
+          color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+          borderRadius: const BorderRadius.all(Radius.circular(18)),
+          border: Border.all(
+            color: isDark ? const Color(0xFF2B303A) : AppColors.lightBorder,
+          ),
         ),
         child: const Row(
           children: [
             Expanded(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   ShimmerBox(width: 120, height: 14),
                   SizedBox(height: AppSpacing.sm8),
-                  ShimmerBox(width: 80, height: 32),
+                  ShimmerBox(width: 80, height: 38),
                   SizedBox(height: AppSpacing.sm8),
-                  ShimmerBox(width: 140, height: 14),
+                  ShimmerBox(width: 150, height: 14),
                 ],
               ),
             ),
             ShimmerBox(
-              width: 130,
-              height: 130,
-              borderRadius: BorderRadius.all(Radius.circular(65)),
+              width: 110,
+              height: 110,
+              borderRadius: BorderRadius.all(Radius.circular(55)),
             ),
           ],
         ),
@@ -157,18 +198,20 @@ class DashboardMetricSkeleton extends StatelessWidget {
   }
 }
 
-/// Exact-height skeleton for milestone badges card (136 px).
 class MilestonesSkeleton extends StatelessWidget {
   const MilestonesSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md16),
       decoration: BoxDecoration(
-        color: AppColors.darkSurface,
-        borderRadius: AppRadii.cardRadius,
-        border: Border.all(color: AppColors.darkBorderSubtle),
+        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+        borderRadius: const BorderRadius.all(Radius.circular(18)),
+        border: Border.all(
+          color: isDark ? const Color(0xFF2B303A) : AppColors.lightBorder,
+        ),
       ),
       child: const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -238,19 +281,21 @@ class MilestonesSkeleton extends StatelessWidget {
   }
 }
 
-/// Exact-height skeleton for charts (220 px).
 class ChartCardSkeleton extends StatelessWidget {
   const ChartCardSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      height: 220,
+      height: 240,
       padding: const EdgeInsets.all(AppSpacing.md16),
       decoration: BoxDecoration(
-        color: AppColors.darkSurface,
-        borderRadius: AppRadii.cardRadius,
-        border: Border.all(color: AppColors.darkBorderSubtle),
+        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+        borderRadius: const BorderRadius.all(Radius.circular(18)),
+        border: Border.all(
+          color: isDark ? const Color(0xFF2B303A) : AppColors.lightBorder,
+        ),
       ),
       child: const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -265,8 +310,8 @@ class ChartCardSkeleton extends StatelessWidget {
           SizedBox(height: AppSpacing.md16),
           Expanded(
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 ShimmerBox(width: 28, height: 60),
                 ShimmerBox(width: 28, height: 110),
@@ -274,7 +319,6 @@ class ChartCardSkeleton extends StatelessWidget {
                 ShimmerBox(width: 28, height: 140),
                 ShimmerBox(width: 28, height: 95),
                 ShimmerBox(width: 28, height: 120),
-                ShimmerBox(width: 28, height: 40),
               ],
             ),
           ),
@@ -284,60 +328,67 @@ class ChartCardSkeleton extends StatelessWidget {
   }
 }
 
-/// Full-screen layout skeleton for Dashboard to eliminate layout shift.
 class DashboardFullSkeleton extends StatelessWidget {
   const DashboardFullSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
+    return SingleChildScrollView(
       physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.pageMargin,
+        horizontal: AppSpacing.lg20,
         vertical: AppSpacing.md16,
       ),
-      children: const [
-        // Daily status banner skeleton
-        ShimmerBox(
-          width: double.infinity,
-          height: 60,
-          borderRadius: AppRadii.cardRadius,
-        ),
-        SizedBox(height: AppSpacing.md16),
-        // Orbit ring / metric skeleton
-        DashboardMetricSkeleton(),
-        SizedBox(height: AppSpacing.xl24),
-        // Stats row
-        Row(
-          children: [
-            Expanded(
-              child: ShimmerBox(
-                width: double.infinity,
-                height: 80,
-                borderRadius: AppRadii.cardRadius,
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ShimmerBox(width: 200, height: 34),
+          SizedBox(height: 8),
+          ShimmerBox(width: 140, height: 28),
+          SizedBox(height: 16),
+          ShimmerBox(
+            width: double.infinity,
+            height: 48,
+            borderRadius: AppRadii.mdBorder,
+          ),
+          SizedBox(height: AppSpacing.md16),
+          DashboardMetricSkeleton(),
+          SizedBox(height: AppSpacing.md12),
+          Row(
+            children: [
+              Expanded(
+                child: ShimmerBox(
+                  width: double.infinity,
+                  height: 80,
+                  borderRadius: AppRadii.cardRadius,
+                ),
               ),
-            ),
-            SizedBox(width: AppSpacing.md12),
-            Expanded(
-              child: ShimmerBox(
-                width: double.infinity,
-                height: 80,
-                borderRadius: AppRadii.cardRadius,
+              SizedBox(width: AppSpacing.md12),
+              Expanded(
+                child: ShimmerBox(
+                  width: double.infinity,
+                  height: 80,
+                  borderRadius: AppRadii.cardRadius,
+                ),
               ),
-            ),
-          ],
-        ),
-        SizedBox(height: AppSpacing.xl24),
-        // Recent activity skeletons
-        ActivityCardSkeleton(),
-        SizedBox(height: AppSpacing.sm8),
-        ActivityCardSkeleton(),
-      ],
+            ],
+          ),
+          SizedBox(height: AppSpacing.md16),
+          ShimmerBox(
+            width: double.infinity,
+            height: 88,
+            borderRadius: AppRadii.cardRadius,
+          ),
+          SizedBox(height: AppSpacing.md16),
+          ActivityCardSkeleton(),
+          SizedBox(height: AppSpacing.sm8),
+          ActivityCardSkeleton(),
+        ],
+      ),
     );
   }
 }
 
-/// Full-screen layout skeleton for Insights screen.
 class InsightsFullSkeleton extends StatelessWidget {
   const InsightsFullSkeleton({super.key});
 
@@ -346,14 +397,211 @@ class InsightsFullSkeleton extends StatelessWidget {
     return ListView(
       physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.pageMargin,
+        horizontal: AppSpacing.lg20,
         vertical: AppSpacing.md16,
       ),
       children: const [
-        MilestonesSkeleton(),
-        SizedBox(height: AppSpacing.xl24),
+        ShimmerBox(width: 130, height: 34),
+        SizedBox(height: 8),
+        ShimmerBox(width: 220, height: 14),
+        SizedBox(height: AppSpacing.lg20),
         ChartCardSkeleton(),
-        SizedBox(height: AppSpacing.xl24),
+        SizedBox(height: AppSpacing.md16),
+        ShimmerBox(
+          width: double.infinity,
+          height: 140,
+          borderRadius: AppRadii.cardRadius,
+        ),
+        SizedBox(height: AppSpacing.md16),
+        MilestonesSkeleton(),
+      ],
+    );
+  }
+}
+
+/// Figma `History / Skeleton loading` & `Skeleton pulse`.
+class HistoryFullSkeleton extends StatelessWidget {
+  const HistoryFullSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg20,
+        vertical: AppSpacing.md16,
+      ),
+      children: [
+        const ShimmerBox(width: 120, height: 34),
+        const SizedBox(height: 8),
+        const ShimmerBox(width: 220, height: 14),
+        const SizedBox(height: 16),
+        const Row(
+          children: [
+            Expanded(
+              child: ShimmerBox(
+                width: double.infinity,
+                height: 44,
+                borderRadius: AppRadii.mdBorder,
+              ),
+            ),
+            SizedBox(width: 10),
+            ShimmerBox(
+              width: 92,
+              height: 44,
+              borderRadius: AppRadii.mdBorder,
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        const ShimmerBox(width: 110, height: 18),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+            borderRadius: const BorderRadius.all(Radius.circular(18)),
+            border: Border.all(
+              color: isDark ? const Color(0xFF2B303A) : AppColors.lightBorder,
+            ),
+          ),
+          child: const Column(
+            children: [
+              _HistoryRowSkeleton(),
+              SizedBox(height: 20),
+              _HistoryRowSkeleton(),
+              SizedBox(height: 20),
+              _HistoryRowSkeleton(),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HistoryRowSkeleton extends StatelessWidget {
+  const _HistoryRowSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Row(
+      children: [
+        Column(
+          children: [
+            ShimmerBox(width: 24, height: 22),
+            SizedBox(height: 4),
+            ShimmerBox(width: 26, height: 10),
+          ],
+        ),
+        SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ShimmerBox(width: 170, height: 16),
+              SizedBox(height: 6),
+              ShimmerBox(width: 120, height: 12),
+            ],
+          ),
+        ),
+        SizedBox(width: 10),
+        ShimmerBox(width: 34, height: 34, borderRadius: AppRadii.smBorder),
+        SizedBox(width: 8),
+        ShimmerBox(width: 34, height: 34, borderRadius: AppRadii.smBorder),
+      ],
+    );
+  }
+}
+
+/// Figma Collection skeleton pulse card group.
+class CollectionFullSkeleton extends StatelessWidget {
+  const CollectionFullSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg20,
+        vertical: AppSpacing.md16,
+      ),
+      children: const [
+        ShimmerBox(
+          width: double.infinity,
+          height: 112,
+          borderRadius: AppRadii.cardRadius,
+        ),
+        SizedBox(height: 16),
+        ShimmerBox(
+          width: double.infinity,
+          height: 92,
+          borderRadius: AppRadii.cardRadius,
+        ),
+        SizedBox(height: 12),
+        ShimmerBox(
+          width: double.infinity,
+          height: 92,
+          borderRadius: AppRadii.cardRadius,
+        ),
+      ],
+    );
+  }
+}
+
+/// Figma Settings skeleton pulse layout.
+class SettingsFullSkeleton extends StatelessWidget {
+  const SettingsFullSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg20,
+        vertical: AppSpacing.md16,
+      ),
+      children: const [
+        Row(
+          children: [
+            ShimmerBox(
+              width: 78,
+              height: 78,
+              borderRadius: BorderRadius.all(Radius.circular(39)),
+            ),
+            SizedBox(width: 16),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ShimmerBox(width: 130, height: 26),
+                SizedBox(height: 6),
+                ShimmerBox(width: 80, height: 14),
+              ],
+            ),
+          ],
+        ),
+        SizedBox(height: 20),
+        Row(
+          children: [
+            Expanded(
+              child: ShimmerBox(
+                width: double.infinity,
+                height: 100,
+                borderRadius: AppRadii.cardRadius,
+              ),
+            ),
+            SizedBox(width: 12),
+            Expanded(
+              child: ShimmerBox(
+                width: double.infinity,
+                height: 100,
+                borderRadius: AppRadii.cardRadius,
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: 16),
         ShimmerBox(
           width: double.infinity,
           height: 160,

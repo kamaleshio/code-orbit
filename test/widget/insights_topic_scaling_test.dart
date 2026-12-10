@@ -135,6 +135,19 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
+      final scrollable = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(
+        find.text('3d · Scout Probe'),
+        300,
+        scrollable: scrollable,
+      );
+      await tester.scrollUntilVisible(
+        find.text('60d · Interplanetary Voyager'),
+        200,
+        scrollable: scrollable,
+      );
+      await tester.pump();
+
       expect(find.text('3d · Scout Probe'), findsOneWidget);
       expect(find.text('7d · Orbital Shuttle'), findsOneWidget);
       expect(find.text('14d · Solar Cruiser'), findsOneWidget);

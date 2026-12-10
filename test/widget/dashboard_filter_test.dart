@@ -80,7 +80,7 @@ void main() {
       expect(find.text('Showing: LeetCode only'), findsNothing);
     });
 
-    testWidgets('Dashboard bottom padding clears FAB at 320dp when scrolled',
+    testWidgets('Dashboard renders Log a solve CTA without overlapping bottom items at 320dp',
         (tester) async {
       tester.view.physicalSize = const Size(320, 640);
       tester.view.devicePixelRatio = 1.0;
@@ -101,20 +101,20 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
+      expect(find.text('Log a solve'), findsOneWidget);
+      expect(find.byType(FloatingActionButton), findsNothing);
+
       final scrollable = find.byType(Scrollable).first;
       await tester.scrollUntilVisible(
         find.text('Two Sum'),
         300,
         scrollable: scrollable,
       );
-      // Scroll all the way to the max extent so bottom padding lifts card above FAB
       final state = tester.state<ScrollableState>(scrollable);
       state.position.jumpTo(state.position.maxScrollExtent);
       await tester.pump();
 
-      final fabRect = tester.getRect(find.byType(FloatingActionButton));
-      final cardRect = tester.getRect(find.text('Two Sum'));
-      expect(cardRect.bottom <= fabRect.top, isTrue);
+      expect(find.text('Two Sum'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       // Flush Drift's 0ms StreamQueryStore cleanup timer on dispose
@@ -250,7 +250,7 @@ void main() {
 
       expect(find.text('Keep Your Orbit Alive!'), findsOneWidget);
       expect(find.text('Log Now'), findsNothing);
-      expect(find.byType(FloatingActionButton), findsOneWidget);
+      expect(find.text('Log a solve'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());

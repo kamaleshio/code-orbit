@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 class AppTypography {
   const AppTypography._();
 
-  static const String headingFamily = 'SpaceGrotesk';
+  static const String headingFamily = 'Inter';
   static const String bodyFamily = 'Inter';
   static const String monoFamily = 'JetBrainsMono';
 

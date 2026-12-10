@@ -26,28 +26,44 @@ class DifficultyBreakdownCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.md16),
       decoration: BoxDecoration(
         color: AppColors.darkSurface,
-        borderRadius: AppRadii.cardRadius,
-        border: Border.all(color: AppColors.darkBorderSubtle),
+        borderRadius: const BorderRadius.all(Radius.circular(18)),
+        border: Border.all(color: AppColors.darkBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Difficulty Breakdown',
-            style: AppTypography.headingSmall.copyWith(
-              color: AppColors.darkTextPrimary,
-              fontWeight: FontWeight.w600,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Difficulty breakdown',
+                  style: AppTypography.headingSmall.copyWith(
+                    color: AppColors.darkTextPrimary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Text(
+                '$totalSolved total',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.darkTextTertiary,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: AppSpacing.md16),
+          const SizedBox(height: 14),
 
-          // Multi-segmented bar
+          // Multi-segmented bar with 2px Figma gaps
           ClipRRect(
             borderRadius: AppRadii.pillRadius,
             child: SizedBox(
-              height: 10,
+              height: 8,
               child: totalSolved == 0
-                  ? Container(color: AppColors.darkSurfaceHigh)
+                  ? Container(color: AppColors.heatmapEmpty)
                   : Row(
                       children: [
                         if (easyCount > 0)
@@ -56,12 +72,17 @@ class DifficultyBreakdownCard extends StatelessWidget {
                             child:
                                 Container(color: ProblemDifficulty.easy.color),
                           ),
+                        if (easyCount > 0 &&
+                            (mediumCount > 0 || hardCount > 0))
+                          const SizedBox(width: 2),
                         if (mediumCount > 0)
                           Expanded(
                             flex: mediumCount,
                             child: Container(
                                 color: ProblemDifficulty.medium.color),
                           ),
+                        if (mediumCount > 0 && hardCount > 0)
+                          const SizedBox(width: 2),
                         if (hardCount > 0)
                           Expanded(
                             flex: hardCount,
@@ -72,15 +93,25 @@ class DifficultyBreakdownCard extends StatelessWidget {
                     ),
             ),
           ),
-          const SizedBox(height: AppSpacing.md16),
+          const SizedBox(height: 14),
 
-          // 3 Stat Columns
+          // 3 Stat Tiles
           Row(
             children: [
-              _buildDiffColumn('Easy', easyCount, ProblemDifficulty.easy.color),
-              _buildDiffColumn(
-                  'Medium', mediumCount, ProblemDifficulty.medium.color),
-              _buildDiffColumn('Hard', hardCount, ProblemDifficulty.hard.color),
+              Expanded(
+                child: _buildDiffColumn(
+                    'Easy', easyCount, ProblemDifficulty.easy.color),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildDiffColumn(
+                    'Medium', mediumCount, ProblemDifficulty.medium.color),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildDiffColumn(
+                    'Hard', hardCount, ProblemDifficulty.hard.color),
+              ),
             ],
           ),
         ],
@@ -89,7 +120,13 @@ class DifficultyBreakdownCard extends StatelessWidget {
   }
 
   Widget _buildDiffColumn(String label, int count, Color color) {
-    return Expanded(
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFF15181C),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.darkBorderSubtle),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -107,7 +144,10 @@ class DifficultyBreakdownCard extends StatelessWidget {
               Flexible(
                 child: Text(
                   label,
-                  style: AppTypography.codeSmall.copyWith(
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
                     color: AppColors.darkTextSecondary,
                   ),
                   maxLines: 1,
@@ -116,12 +156,15 @@ class DifficultyBreakdownCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           CountUpText(
             target: count,
-            style: AppTypography.headingMedium.copyWith(
-              color: AppColors.darkTextPrimary,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 22,
               fontWeight: FontWeight.w700,
+              color: AppColors.darkTextPrimary,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],

@@ -106,86 +106,162 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.darkBackground,
-      appBar: AppBar(
-        title: Text(
-          AppStrings.historyTitle,
-          style: AppTypography.headingMedium,
-        ),
-        actions: [
-          IconButton(
-            icon: Badge(
-              isLabelVisible: filterState.hasActiveFilters,
-              backgroundColor: AppColors.primary,
-              smallSize: 8,
-              child: const Icon(Icons.filter_list_rounded),
-            ),
-            tooltip: 'Filter problems',
-            onPressed: _openFilterSheet,
-          ),
-        ],
-      ),
-      body: ResponsiveContainer(
-        child: RefreshIndicator(
-          color: AppColors.primary,
-          backgroundColor: AppColors.darkSurface,
-          onRefresh: () =>
-              ref.read(pagedActivitiesProvider.notifier).loadFirstPage(),
-          child: Column(
-            children: [
-              // Search Bar
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.pageMargin,
-                  vertical: AppSpacing.sm8,
+      body: SafeArea(
+        child: ResponsiveContainer(
+          child: OrbitPullRefreshView(
+            showIdleHint: false,
+            refreshingLabel: 'Refreshing history…',
+            onRefresh: () =>
+                ref.read(pagedActivitiesProvider.notifier).loadFirstPage(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Figma History Header
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg20,
+                    12,
+                    AppSpacing.lg20,
+                    4,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        AppStrings.historyTitle,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 32,
+                          height: 1.1,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.95,
+                          color: AppColors.darkTextPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      const Text(
+                        'Your synced and logged coding practice',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12,
+                          color: AppColors.darkTextTertiary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                child: TextField(
-                  controller: _searchController,
-                  onChanged: _onSearchChanged,
-                  style: AppTypography.bodyMedium,
-                  decoration: InputDecoration(
-                    hintText: 'Search problems by title...',
-                    prefixIcon: const Icon(
-                      Icons.search_rounded,
-                      color: AppColors.darkTextSecondary,
-                    ),
-                    suffixIcon: _searchController.text.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(
-                              Icons.close_rounded,
+
+                // Side-by-side Search + Filters Row
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg20,
+                    8,
+                    AppSpacing.lg20,
+                    8,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _searchController,
+                          onChanged: _onSearchChanged,
+                          style: AppTypography.bodyMedium,
+                          decoration: InputDecoration(
+                            hintText: 'Search by title',
+                            hintStyle: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13,
+                              color: AppColors.darkTextTertiary,
+                            ),
+                            prefixIcon: const Icon(
+                              Icons.search_rounded,
                               size: 18,
                               color: AppColors.darkTextSecondary,
                             ),
-                            onPressed: _clearSearch,
-                          )
-                        : null,
-                    filled: true,
-                    fillColor: AppColors.darkSurface,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md16,
-                      vertical: AppSpacing.md12,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: AppRadii.inputRadius,
-                      borderSide: const BorderSide(
-                        color: AppColors.darkBorderSubtle,
+                            suffixIcon: _searchController.text.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(
+                                      Icons.close_rounded,
+                                      size: 18,
+                                      color: AppColors.darkTextSecondary,
+                                    ),
+                                    onPressed: _clearSearch,
+                                  )
+                                : null,
+                            filled: true,
+                            fillColor: AppColors.darkSurface,
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 11,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide:
+                                  const BorderSide(color: AppColors.darkBorder),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide:
+                                  const BorderSide(color: AppColors.darkBorder),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(
+                                color: AppColors.primary,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: AppRadii.inputRadius,
-                      borderSide: const BorderSide(
-                        color: AppColors.darkBorderSubtle,
+                      const SizedBox(width: 10),
+                      InkWell(
+                        onTap: _openFilterSheet,
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          height: 44,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          decoration: BoxDecoration(
+                            color: filterState.hasActiveFilters
+                                ? AppColors.goldPillBg
+                                : AppColors.darkSurface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: filterState.hasActiveFilters
+                                  ? AppColors.goldBorder
+                                  : AppColors.darkBorder,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.tune_rounded,
+                                size: 16,
+                                color: filterState.hasActiveFilters
+                                    ? AppColors.primary
+                                    : AppColors.darkTextPrimary,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Filters',
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: filterState.hasActiveFilters
+                                      ? AppColors.primary
+                                      : AppColors.darkTextPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: AppRadii.inputRadius,
-                      borderSide: const BorderSide(
-                        color: AppColors.primary,
-                        width: 1.5,
-                      ),
-                    ),
+                    ],
                   ),
                 ),
-              ),
 
               // Active filter tags row
               if (filterState.hasActiveFilters)
@@ -252,16 +328,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 child: Builder(
                   builder: (context) {
                     if (pagedState.isLoading && pagedState.items.isEmpty) {
-                      return ListView.separated(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.pageMargin,
-                          vertical: AppSpacing.md12,
-                        ),
-                        itemCount: 5,
-                        separatorBuilder: (_, __) =>
-                            const SizedBox(height: AppSpacing.sm8),
-                        itemBuilder: (_, __) => const ActivityCardSkeleton(),
-                      );
+                      return const HistoryFullSkeleton();
                     }
 
                     if (pagedState.items.isEmpty) {
@@ -371,7 +438,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   },
                 ),
               ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

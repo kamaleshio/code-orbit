@@ -109,12 +109,12 @@ class ActivityListTile extends StatelessWidget {
       ),
       onDismissed: (_) => onDelete(),
       child: Container(
-        margin: const EdgeInsets.only(bottom: 6),
+        margin: const EdgeInsets.only(bottom: 8),
         decoration: BoxDecoration(
           color: AppColors.darkSurface,
-          borderRadius: AppRadii.cardRadius,
+          borderRadius: const BorderRadius.all(Radius.circular(16)),
           border: Border.all(
-            color: AppColors.darkBorderSubtle,
+            color: const Color(0xFF2D3238),
           ),
         ),
         child: Material(

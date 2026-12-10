@@ -401,10 +401,9 @@ void main() {
 
       expect(find.text('Stellar Collection'), findsOneWidget);
       expect(find.text('Constellations'), findsOneWidget);
-      expect(find.text('Orbital Fleet'), findsOneWidget);
-      expect(find.text('Companions'), findsOneWidget);
+      expect(find.text('Stones'), findsOneWidget);
       expect(find.text('Titles'), findsOneWidget);
-      expect(find.text('Cosmetic Shop'), findsOneWidget);
+      expect(find.text('Companions'), findsOneWidget);
 
       expect(find.text('Algorithmic Star Map'), findsOneWidget);
       expect(find.textContaining('Array • The Great Matrix'), findsOneWidget);
@@ -413,21 +412,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Algorithmic Star Map'), findsNothing);
 
-      await tester.tap(find.text('Orbital Fleet'));
+      await tester.tap(find.text('Titles'));
       await tester.pumpAndSettle();
-      expect(find.text('Orbital Streak Fleet'), findsOneWidget);
-
-      await tester.tap(find.byTooltip('Dismiss explainer'));
-      await tester.pumpAndSettle();
-      expect(find.text('Orbital Streak Fleet'), findsNothing);
+      expect(find.text('Honorary Titles'), findsOneWidget);
 
       final prefs = await SharedPreferences.getInstance();
       expect(
         prefs.getBool('collection_star_map_explainer_dismissed'),
-        isTrue,
-      );
-      expect(
-        prefs.getBool('collection_streak_fleet_explainer_dismissed'),
         isTrue,
       );
 

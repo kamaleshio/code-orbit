@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:codeorbit/core/constants/app_strings.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
+import 'package:codeorbit/core/theme/app_motion.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
@@ -52,36 +53,46 @@ final GoRouter appRouter = GoRouter(
         GoRoute(
           path: '/dashboard',
           name: 'dashboard',
-          pageBuilder: (context, state) => const NoTransitionPage(
-            child: DashboardScreen(),
+          pageBuilder: (context, state) => _buildTabTransitionPage(
+            context,
+            state,
+            const DashboardScreen(),
           ),
         ),
         GoRoute(
           path: '/history',
           name: 'history',
-          pageBuilder: (context, state) => const NoTransitionPage(
-            child: HistoryScreen(),
+          pageBuilder: (context, state) => _buildTabTransitionPage(
+            context,
+            state,
+            const HistoryScreen(),
           ),
         ),
         GoRoute(
           path: '/collection',
           name: 'collection',
-          pageBuilder: (context, state) => const NoTransitionPage(
-            child: CollectionScreen(),
+          pageBuilder: (context, state) => _buildTabTransitionPage(
+            context,
+            state,
+            const CollectionScreen(),
           ),
         ),
         GoRoute(
           path: '/insights',
           name: 'insights',
-          pageBuilder: (context, state) => const NoTransitionPage(
-            child: InsightsScreen(),
+          pageBuilder: (context, state) => _buildTabTransitionPage(
+            context,
+            state,
+            const InsightsScreen(),
           ),
         ),
         GoRoute(
           path: '/settings',
           name: 'settings',
-          pageBuilder: (context, state) => const NoTransitionPage(
-            child: SettingsScreen(),
+          pageBuilder: (context, state) => _buildTabTransitionPage(
+            context,
+            state,
+            const SettingsScreen(),
           ),
         ),
       ],
@@ -235,20 +246,22 @@ class ScaffoldWithNavBar extends StatelessWidget {
       body: child,
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
-          color: AppColors.darkSurface,
+          color: AppColors.navBarBg,
           border: Border(
-            top: BorderSide(color: AppColors.darkBorder),
+            top: BorderSide(color: Color(0xFF2A2D31)),
           ),
         ),
         child: SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
             child: Row(
               children: [
                 Expanded(
                   child: _NavBarItem(
-                    icon: Icons.dashboard_rounded,
+                    icon: currentIndex == 0
+                        ? Icons.home_rounded
+                        : Icons.home_outlined,
                     label: AppStrings.navDashboard,
                     isSelected: currentIndex == 0,
                     onTap: () => _onItemTapped(0, context),
@@ -264,7 +277,7 @@ class ScaffoldWithNavBar extends StatelessWidget {
                 ),
                 Expanded(
                   child: _NavBarItem(
-                    icon: Icons.auto_awesome_rounded,
+                    icon: Icons.auto_awesome,
                     label: AppStrings.navCollection,
                     isSelected: currentIndex == 2,
                     onTap: () => _onItemTapped(2, context),
@@ -272,7 +285,7 @@ class ScaffoldWithNavBar extends StatelessWidget {
                 ),
                 Expanded(
                   child: _NavBarItem(
-                    icon: Icons.insights_rounded,
+                    icon: Icons.bar_chart_rounded,
                     label: AppStrings.navInsights,
                     isSelected: currentIndex == 3,
                     onTap: () => _onItemTapped(3, context),
@@ -280,7 +293,7 @@ class ScaffoldWithNavBar extends StatelessWidget {
                 ),
                 Expanded(
                   child: _NavBarItem(
-                    icon: Icons.settings_rounded,
+                    icon: Icons.tune_rounded,
                     label: AppStrings.navSettings,
                     isSelected: currentIndex == 4,
                     onTap: () => _onItemTapped(4, context),
@@ -293,6 +306,32 @@ class ScaffoldWithNavBar extends StatelessWidget {
       ),
     );
   }
+}
+
+Page<void> _buildTabTransitionPage(
+  BuildContext context,
+  GoRouterState state,
+  Widget child,
+) {
+  final reduceMotion = MediaQuery.disableAnimationsOf(context);
+  if (reduceMotion) {
+    return NoTransitionPage<void>(key: state.pageKey, child: child);
+  }
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: AppMotion.navDissolve,
+    reverseTransitionDuration: Duration.zero,
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      return FadeTransition(
+        opacity: CurvedAnimation(
+          parent: animation,
+          curve: AppMotion.figmaEaseOut,
+        ),
+        child: child,
+      );
+    },
+  );
 }
 
 class _NavBarItem extends StatelessWidget {
@@ -310,42 +349,59 @@ class _NavBarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: AppRadii.mdBorder,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? AppColors.primary.withValues(alpha: 0.15)
-              : Colors.transparent,
-          borderRadius: AppRadii.mdBorder,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 22,
-              color:
-                  isSelected ? AppColors.primary : AppColors.darkTextTertiary,
-            ),
-            const SizedBox(height: 2),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                maxLines: 1,
-                style: AppTypography.labelSmall.copyWith(
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      selected: isSelected,
+      button: true,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadii.mdBorder,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedContainer(
+                duration: reduceMotion
+                    ? Duration.zero
+                    : const Duration(milliseconds: 200),
+                curve: AppMotion.figmaEaseOut,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 13, vertical: 4),
+                decoration: BoxDecoration(
+                  color:
+                      isSelected ? AppColors.navPillBg : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  icon,
+                  size: 20,
                   color: isSelected
                       ? AppColors.primary
                       : AppColors.darkTextTertiary,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                 ),
               ),
-            ),
-          ],
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 10,
+                    height: 1.2,
+                    color: isSelected
+                        ? AppColors.primary
+                        : AppColors.darkTextTertiary,
+                    fontWeight:
+                        isSelected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

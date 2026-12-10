@@ -1,17 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
-import 'package:codeorbit/core/theme/app_radii.dart';
+import 'package:codeorbit/core/theme/app_motion.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/haptics.dart';
-import 'package:codeorbit/core/widgets/app_button.dart';
-import 'package:codeorbit/core/widgets/app_card.dart';
-import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/orbit_logo.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
-import 'package:codeorbit/core/services/user_profile_service.dart';
-import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_catalog.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
 import 'package:codeorbit/features/rewards/presentation/widgets/companion_view.dart';
@@ -27,9 +23,16 @@ class CollectionScreen extends ConsumerStatefulWidget {
   ConsumerState<CollectionScreen> createState() => _CollectionScreenState();
 }
 
-class _CollectionScreenState extends ConsumerState<CollectionScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
+class _CollectionScreenState extends ConsumerState<CollectionScreen> {
+  static const _tabs = [
+    'Constellations',
+    'Stones',
+    'Titles',
+    'Companions',
+  ];
+
+  int _selectedIndex = 0;
+
   final Map<String, CompanionAnimState> _companionStates = {
     'companion_fox': CompanionAnimState.idle,
     'companion_owl': CompanionAnimState.idle,
@@ -38,112 +41,174 @@ class _CollectionScreenState extends ConsumerState<CollectionScreen>
   };
 
   @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 6, vsync: this);
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final rewards = ref.watch(rewardsProvider);
-    final stats = ref.watch(allStatsProvider);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return Scaffold(
       backgroundColor: AppColors.darkBackground,
-      appBar: AppBar(
-        title: Row(
-          children: [
-            const OrbitLogo(size: 26),
-            const SizedBox(width: AppSpacing.sm8),
-            Expanded(
-              child: Text(
-                'Stellar Collection',
-                style: AppTypography.headingLarge.copyWith(
-                  color: AppColors.darkTextPrimary,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          // Stardust balance badge
-          Container(
-            margin: const EdgeInsets.only(right: AppSpacing.md16),
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.sm8 + 2,
-              vertical: AppSpacing.xs4,
-            ),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.15),
-              borderRadius: AppRadii.fullBorder,
-              border: Border.all(
-                color: AppColors.primary.withValues(alpha: 0.4),
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.auto_awesome,
-                  size: 14,
-                  color: AppColors.primary,
-                ),
-                const SizedBox(width: AppSpacing.xs4),
-                Text(
-                  '${rewards.stardustBalance} Stardust',
-                  style: AppTypography.labelSmall.copyWith(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-        bottom: TabBar(
-          controller: _tabController,
-          isScrollable: true,
-          indicatorColor: AppColors.primary,
-          labelColor: AppColors.primary,
-          unselectedLabelColor: AppColors.darkTextSecondary,
-          labelStyle:
-              AppTypography.labelLarge.copyWith(fontWeight: FontWeight.w700),
-          unselectedLabelStyle: AppTypography.labelLarge,
-          tabAlignment: TabAlignment.start,
-          tabs: const [
-            Tab(text: 'Constellations'),
-            Tab(text: 'Stones'),
-            Tab(text: 'Orbital Fleet'),
-            Tab(text: 'Companions'),
-            Tab(text: 'Titles'),
-            Tab(text: 'Cosmetic Shop'),
-          ],
-        ),
-      ),
       body: SafeArea(
         child: ResponsiveContainer(
-          child: TabBarView(
-            controller: _tabController,
+          child: Column(
             children: [
-              _ConstellationsTab(rewards: rewards),
-              const StonesTab(),
-              _FleetTab(rewards: rewards, bestStreak: stats.bestStreak),
-              _CompanionsTab(
-                rewards: rewards,
-                states: _companionStates,
-                onStateChanged: (id, state) {
-                  setState(() => _companionStates[id] = state);
-                },
+              // Figma Collection Header
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg20,
+                  12,
+                  AppSpacing.lg20,
+                  10,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 33,
+                      height: 33,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2B2818),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: const Center(
+                        child: OrbitLogo(size: 22),
+                      ),
+                    ),
+                    const SizedBox(width: 9),
+                    const Expanded(
+                      child: Text(
+                        'Stellar Collection',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.4,
+                          color: AppColors.darkTextPrimary,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.goldPillBg,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: AppColors.goldBorder),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.auto_awesome,
+                            size: 13,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            '${rewards.stardustBalance} Stardust',
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              _TitlesTab(rewards: rewards),
-              _ShopTab(rewards: rewards),
+
+              // 4-Tab Underline Strip matching Figma (200ms easeOut dissolve)
+              Container(
+                decoration: const BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: AppColors.darkBorderSubtle),
+                  ),
+                ),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: List.generate(_tabs.length, (i) {
+                      final isSelected = _selectedIndex == i;
+                      return GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          if (_selectedIndex != i) {
+                            setState(() => _selectedIndex = i);
+                          }
+                        },
+                        child: AnimatedContainer(
+                          duration: reduceMotion
+                              ? Duration.zero
+                              : AppMotion.subTabDissolve,
+                          curve: AppMotion.figmaEaseOut,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 11,
+                          ),
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(
+                                color: isSelected
+                                    ? AppColors.primaryVariant
+                                    : Colors.transparent,
+                                width: 2,
+                              ),
+                            ),
+                          ),
+                          child: Text(
+                            _tabs[i],
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13,
+                              fontWeight: isSelected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: isSelected
+                                  ? AppColors.primaryVariant
+                                  : AppColors.darkTextTertiary,
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+              ),
+
+              // Dissolving Tab Body (200ms easeOut per Figma)
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : AppMotion.subTabDissolve,
+                  switchInCurve: AppMotion.figmaEaseOut,
+                  switchOutCurve: AppMotion.figmaEaseOut,
+                  transitionBuilder: (child, anim) => FadeTransition(
+                    opacity: anim,
+                    child: child,
+                  ),
+                  child: KeyedSubtree(
+                    key: ValueKey(_selectedIndex),
+                    child: switch (_selectedIndex) {
+                      0 => _ConstellationsTab(rewards: rewards),
+                      1 => const StonesTab(),
+                      2 => _TitlesTab(rewards: rewards),
+                      _ => _CompanionsTab(
+                          rewards: rewards,
+                          states: _companionStates,
+                          onStateChanged: (id, state) {
+                            setState(() => _companionStates[id] = state);
+                          },
+                        ),
+                    },
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -164,31 +229,59 @@ class _ConstellationsTab extends ConsumerWidget {
     final profile = ref.watch(userProfileProvider);
 
     return ListView(
-      padding: AppSpacing.pagePadding,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg20,
+        16,
+        AppSpacing.lg20,
+        28,
+      ),
       children: [
         if (!profile.starMapExplainerDismissed) ...[
-          AppCard(
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.goldSurface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.goldBorder),
+            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.explore_outlined,
-                    color: AppColors.primary, size: 28),
-                const SizedBox(width: AppSpacing.md12),
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: AppColors.goldTileBg,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.explore_outlined,
+                    color: AppColors.primary,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      const Text(
                         'Algorithmic Star Map',
-                        style: AppTypography.headingSmall.copyWith(
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.darkTextPrimary,
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.xs4),
-                      Text(
+                      const SizedBox(height: 4),
+                      const Text(
                         'Topic stars light up automatically as you solve real problems. Novice (5), Apprentice (10), Adept (25), Master (50).',
-                        style: AppTypography.bodySmall.copyWith(
-                          color: AppColors.darkTextSecondary,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12,
+                          height: 1.4,
+                          color: Color(0xFFC2AF78),
                         ),
                       ),
                     ],
@@ -207,86 +300,94 @@ class _ConstellationsTab extends ConsumerWidget {
               ],
             ),
           ),
-          const SizedBox(height: AppSpacing.md16),
+          const SizedBox(height: 16),
         ],
         ...RewardsCatalog.constellations.map((c) {
           final count = rewards.topicCounts[c.topicKey] ?? 0;
           final tier = c.currentTier(count);
 
-          return Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.md16),
-            child: AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: c.primaryColor,
-                          boxShadow: [
-                            BoxShadow(
-                              color: c.primaryColor.withValues(alpha: 0.6),
-                              blurRadius: 6,
-                            ),
-                          ],
-                        ),
+          return Container(
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.darkSurface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.darkBorder),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 35,
+                      height: 35,
+                      decoration: BoxDecoration(
+                        color: c.primaryColor.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                      const SizedBox(width: AppSpacing.sm8),
-                      Expanded(
-                        child: Text(
-                          '${c.topicKey} • ${c.displayName}',
-                          style: AppTypography.labelLarge.copyWith(
-                            color: AppColors.darkTextPrimary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                      child: Icon(
+                        Icons.auto_awesome_rounded,
+                        size: 18,
+                        color: c.primaryColor,
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: tier != null
-                              ? c.primaryColor.withValues(alpha: 0.15)
-                              : AppColors.darkSurfaceMedium,
-                          borderRadius: AppRadii.smBorder,
-                          border: Border.all(
-                            color: tier != null
-                                ? c.primaryColor.withValues(alpha: 0.5)
-                                : AppColors.darkBorder,
-                          ),
-                        ),
-                        child: Text(
-                          tier != null ? tier.displayName : 'Dormant',
-                          style: AppTypography.labelSmall.copyWith(
-                            color: tier != null
-                                ? c.primaryColor
-                                : AppColors.darkTextTertiary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.sm8),
-                  Text(
-                    c.mythology,
-                    style: AppTypography.bodySmall.copyWith(
-                      color: AppColors.darkTextSecondary,
-                      fontStyle: FontStyle.italic,
                     ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '${c.topicKey} • ${c.displayName}',
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.darkTextPrimary,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: tier != null
+                            ? c.primaryColor.withValues(alpha: 0.15)
+                            : const Color(0xFF22262E),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: tier != null
+                              ? c.primaryColor.withValues(alpha: 0.45)
+                              : AppColors.darkBorder,
+                        ),
+                      ),
+                      child: Text(
+                        tier != null ? tier.displayName : 'Dormant',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 11,
+                          color: tier != null
+                              ? c.primaryColor
+                              : AppColors.darkTextTertiary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  c.mythology,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 12,
+                    color: AppColors.darkTextSecondary,
+                    fontStyle: FontStyle.italic,
                   ),
-                  const SizedBox(height: AppSpacing.md12),
-                  // Star & tier progress display
-                  _ConstellationProgressDisplay(
-                    constellation: c,
-                    count: count,
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 12),
+                _ConstellationProgressDisplay(
+                  constellation: c,
+                  count: count,
+                ),
+              ],
             ),
           );
         }),
@@ -331,8 +432,8 @@ class _ConstellationProgressDisplay extends StatelessWidget {
             vertical: AppSpacing.sm8,
           ),
           decoration: BoxDecoration(
-            color: AppColors.darkSurfaceMedium,
-            borderRadius: AppRadii.smBorder,
+            color: const Color(0xFF15181C),
+            borderRadius: BorderRadius.circular(10),
             border: Border.all(color: AppColors.darkBorderSubtle),
           ),
           child: Wrap(
@@ -371,18 +472,18 @@ class _ConstellationProgressDisplay extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: AppSpacing.sm8),
+        const SizedBox(height: 10),
         ClipRRect(
           borderRadius: BorderRadius.circular(999),
           child: LinearProgressIndicator(
             value: progress,
-            minHeight: 6,
-            backgroundColor: AppColors.darkSurfaceHigh,
+            minHeight: 5,
+            backgroundColor: const Color(0xFF303640),
             valueColor:
                 AlwaysStoppedAnimation<Color>(constellation.primaryColor),
           ),
         ),
-        const SizedBox(height: AppSpacing.sm8),
+        const SizedBox(height: 8),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -414,183 +515,287 @@ class _ConstellationProgressDisplay extends StatelessWidget {
 }
 
 // -------------------------------------------------------------
-// TAB 2: Orbital Fleet
+// TAB 3: Titles (Figma Grouped Earned & Locked Sections)
 // -------------------------------------------------------------
-class _FleetTab extends ConsumerWidget {
-  const _FleetTab({required this.rewards, required this.bestStreak});
+class _TitlesTab extends ConsumerWidget {
+  const _TitlesTab({required this.rewards});
   final UserRewardsState rewards;
-  final int bestStreak;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final profile = ref.watch(userProfileProvider);
+    final notifier = ref.read(rewardsProvider.notifier);
+    final singularityEarned = ref
+            .watch(stonesSnapshotProvider)
+            .valueOrNull
+            ?.badges[RarityBadgeId.singularityArchitect]
+            ?.earned ??
+        false;
+
+    final earnedTitles = <OrbitTitle>[];
+    final lockedTitles = <OrbitTitle>[];
+    for (final title in RewardsCatalog.titles) {
+      final isUnlocked = rewards.isTitleUnlocked(title.id) ||
+          (title.id == 'title_singularity_architect' && singularityEarned);
+      if (isUnlocked) {
+        earnedTitles.add(title);
+      } else {
+        lockedTitles.add(title);
+      }
+    }
 
     return ListView(
-      padding: AppSpacing.pagePadding,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg20,
+        16,
+        AppSpacing.lg20,
+        28,
+      ),
       children: [
-        if (!profile.streakFleetExplainerDismissed) ...[
-          AppCard(
-            child: Row(
+        // Warm Gold Intro Card
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.goldSurface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.goldBorder),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: AppColors.goldTileBg,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.military_tech_outlined,
+                  color: AppColors.primary,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Honorary Titles',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.darkTextPrimary,
+                      ),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'Earn badges for specialized accomplishments and equip one beside your profile.',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 12,
+                        color: Color(0xFFC2AF78),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (earnedTitles.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          const Text(
+            'Earned',
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: AppColors.darkTextPrimary,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.darkSurface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.darkBorder),
+            ),
+            child: Column(
+              children: [
+                for (var i = 0; i < earnedTitles.length; i++) ...[
+                  if (i > 0)
+                    const Divider(
+                      height: 1,
+                      color: AppColors.darkBorderSubtle,
+                      indent: 16,
+                      endIndent: 16,
+                    ),
+                  _buildTitleRow(
+                    title: earnedTitles[i],
+                    isUnlocked: true,
+                    isEquipped:
+                        rewards.equippedTitleId == earnedTitles[i].id,
+                    onEquipTap: () async {
+                      await AppHaptics.lightImpact();
+                      if (rewards.equippedTitleId == earnedTitles[i].id) {
+                        await notifier.equipTitle(null);
+                      } else {
+                        await notifier.equipTitle(earnedTitles[i].id);
+                      }
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+        if (lockedTitles.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          const Text(
+            'Locked',
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: AppColors.darkTextPrimary,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.darkSurface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.darkBorder),
+            ),
+            child: Column(
+              children: [
+                for (var i = 0; i < lockedTitles.length; i++) ...[
+                  if (i > 0)
+                    const Divider(
+                      height: 1,
+                      color: AppColors.darkBorderSubtle,
+                      indent: 16,
+                      endIndent: 16,
+                    ),
+                  _buildTitleRow(
+                    title: lockedTitles[i],
+                    isUnlocked: false,
+                    isEquipped: false,
+                    onEquipTap: null,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildTitleRow({
+    required OrbitTitle title,
+    required bool isUnlocked,
+    required bool isEquipped,
+    required VoidCallback? onEquipTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: isUnlocked
+                  ? AppColors.goldTileBg
+                  : const Color(0xFF22262E),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: isUnlocked
+                    ? AppColors.goldBorder
+                    : AppColors.darkBorder,
+              ),
+            ),
+            child: Icon(
+              title.icon,
+              color:
+                  isUnlocked ? AppColors.primary : AppColors.darkTextTertiary,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.rocket_launch_outlined,
-                    color: AppColors.primary, size: 28),
-                const SizedBox(width: AppSpacing.md12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Orbital Streak Fleet',
-                        style: AppTypography.headingSmall.copyWith(
-                          color: AppColors.darkTextPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xs4),
-                      Text(
-                        'Vessels commission into service as your practice streak extends through unbroken days.',
-                        style: AppTypography.bodySmall.copyWith(
-                          color: AppColors.darkTextSecondary,
-                        ),
-                      ),
-                    ],
+                Text(
+                  title.title,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.darkTextPrimary,
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.close_rounded, size: 18),
-                  color: AppColors.darkTextSecondary,
-                  tooltip: 'Dismiss explainer',
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  onPressed: () => ref
-                      .read(userProfileProvider.notifier)
-                      .dismissStreakFleetExplainer(),
+                const SizedBox(height: 2),
+                Text(
+                  title.criteria,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 12,
+                    color: AppColors.darkTextSecondary,
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: AppSpacing.md16),
-        ],
-        ...StreakFleetTier.sharedMilestones.map((tier) {
-          final isUnlocked = rewards.isFleetUnlocked(tier.id);
-          final progressCount = bestStreak.clamp(0, tier.requiredStreak);
-          final progressValue =
-              (progressCount / tier.requiredStreak).clamp(0.0, 1.0);
-
-          return Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.md12),
-            child: AppCard(
-              child: Row(
-                children: [
-                  Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      color: isUnlocked
-                          ? AppColors.primary.withValues(alpha: 0.15)
-                          : AppColors.darkSurfaceMedium,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: isUnlocked
-                            ? AppColors.primary.withValues(alpha: 0.5)
-                            : AppColors.darkBorder,
-                      ),
-                    ),
-                    child: Icon(
-                      tier.icon,
-                      color: isUnlocked
-                          ? AppColors.primary
-                          : AppColors.darkTextTertiary,
-                      size: 26,
-                    ),
+          const SizedBox(width: 8),
+          if (isUnlocked)
+            InkWell(
+              onTap: onEquipTap,
+              borderRadius: BorderRadius.circular(18),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: isEquipped
+                      ? AppColors.primary
+                      : const Color(0xFF2B281A),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: isEquipped
+                        ? AppColors.primary
+                        : const Color(0xFF534727),
                   ),
-                  const SizedBox(width: AppSpacing.md16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                tier.title,
-                                style: AppTypography.labelLarge.copyWith(
-                                  color: AppColors.darkTextPrimary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.xs4),
-                            Text(
-                              '(${tier.subtitle})',
-                              style: AppTypography.labelSmall.copyWith(
-                                color: isUnlocked
-                                    ? AppColors.primary
-                                    : AppColors.darkTextSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: AppSpacing.xs4),
-                        Text(
-                          tier.description,
-                          style: AppTypography.bodySmall.copyWith(
-                            color: AppColors.darkTextSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs4),
-                        if (isUnlocked)
-                          Text(
-                            '${tier.requiredStreak}-day streak unlocked',
-                            style: AppTypography.labelSmall.copyWith(
-                              color: AppColors.success,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          )
-                        else ...[
-                          Text(
-                            '$progressCount / ${tier.requiredStreak} days',
-                            style: AppTypography.labelSmall.copyWith(
-                              color: AppColors.darkTextSecondary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                          LinearProgressIndicator(
-                            value: progressValue,
-                            backgroundColor: AppColors.darkSurfaceHigh,
-                            valueColor: const AlwaysStoppedAnimation<Color>(
-                              AppColors.primary,
-                            ),
-                            borderRadius: AppRadii.pillRadius,
-                            minHeight: 5,
-                          ),
-                        ],
-                      ],
-                    ),
+                ),
+                child: Text(
+                  isEquipped ? 'Equipped' : 'Equip',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: isEquipped
+                        ? const Color(0xFF19170E)
+                        : AppColors.primary,
                   ),
-                  const SizedBox(width: AppSpacing.sm8),
-                  Icon(
-                    isUnlocked
-                        ? Icons.check_circle_rounded
-                        : Icons.lock_outline_rounded,
-                    color: isUnlocked
-                        ? AppColors.success
-                        : AppColors.darkTextTertiary,
-                    size: 22,
-                  ),
-                ],
+                ),
               ),
+            )
+          else
+            const Icon(
+              Icons.lock_outline_rounded,
+              color: AppColors.darkTextTertiary,
+              size: 18,
             ),
-          );
-        }),
-      ],
+        ],
+      ),
     );
   }
 }
 
 // -------------------------------------------------------------
-// TAB 3: Companions
+// TAB 4: Companions (Figma Violet Mascot Showcase + Locked List)
 // -------------------------------------------------------------
 class _CompanionsTab extends ConsumerWidget {
   const _CompanionsTab({
@@ -607,204 +812,269 @@ class _CompanionsTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final notifier = ref.read(rewardsProvider.notifier);
 
+    final unlocked = <OrbitCompanion>[];
+    final locked = <OrbitCompanion>[];
+    for (final c in RewardsCatalog.companions) {
+      if (rewards.isCompanionUnlocked(c.id)) {
+        unlocked.add(c);
+      } else {
+        locked.add(c);
+      }
+    }
+
     return ListView(
-      padding: AppSpacing.pagePadding,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg20,
+        16,
+        AppSpacing.lg20,
+        28,
+      ),
       children: [
-        AppCard(
-          child: Row(
-            children: [
-              const Icon(Icons.pets_rounded,
-                  color: AppColors.primary, size: 28),
-              const SizedBox(width: AppSpacing.md12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        // Featured / Unlocked Mascots
+        ...unlocked.map((companion) {
+          final isEquipped = rewards.equippedCompanionId == companion.id;
+          final currentState = states[companion.id] ?? CompanionAnimState.idle;
+          return Container(
+            margin: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: const Color(0xFF211F2F),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFF413757)),
+            ),
+            child: Column(
+              children: [
+                Row(
                   children: [
-                    Text(
-                      'Orbital Habitat Mascots',
-                      style: AppTypography.headingSmall.copyWith(
-                        color: AppColors.darkTextPrimary,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF23362D),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Text(
+                        'Unlocked',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF80DDAD),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.xs4),
-                    Text(
-                      'Cosmic companions that inhabit your station as you hit key milestones.',
-                      style: AppTypography.bodySmall.copyWith(
-                        color: AppColors.darkTextSecondary,
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2D263E),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        companion.species,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFFC3B7E8),
+                        ),
                       ),
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md16),
-        ...RewardsCatalog.companions.map((companion) {
-          final isUnlocked = rewards.isCompanionUnlocked(companion.id);
-          final isEquipped = rewards.equippedCompanionId == companion.id;
-          final currentState = states[companion.id] ?? CompanionAnimState.idle;
-
-          return Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.md16),
-            child: AppCard(
-              child: Column(
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                const SizedBox(height: 14),
+                CompanionView(
+                  companionId: companion.id,
+                  animState: currentState,
+                  size: 100,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  companion.name,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.darkTextPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  companion.tagline,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 12,
+                    color: Color(0xFFB5AECB),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                // Segmented Idle / Cheer / Rest Pill
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF191824),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
                     children: [
-                      // Companion Canvas Render
-                      CompanionView(
-                        companionId: companion.id,
-                        animState: isUnlocked
-                            ? currentState
-                            : CompanionAnimState.sleep,
-                        size: 96,
-                      ),
-                      const SizedBox(width: AppSpacing.md16),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    companion.name,
-                                    style: AppTypography.headingSmall.copyWith(
-                                      color: AppColors.darkTextPrimary,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: isUnlocked
-                                        ? AppColors.primary
-                                            .withValues(alpha: 0.15)
-                                        : AppColors.darkSurfaceMedium,
-                                    borderRadius: AppRadii.smBorder,
-                                    border: Border.all(
-                                      color: isUnlocked
-                                          ? AppColors.primary
-                                              .withValues(alpha: 0.4)
-                                          : AppColors.darkBorder,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    companion.species,
-                                    style: AppTypography.labelSmall.copyWith(
-                                      color: isUnlocked
-                                          ? AppColors.primary
-                                          : AppColors.darkTextTertiary,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: AppSpacing.xs4),
-                            Text(
-                              companion.tagline,
-                              style: AppTypography.bodySmall.copyWith(
-                                color: AppColors.darkTextSecondary,
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.sm8),
-                            Text(
-                              companion.unlockCriteria,
-                              style: AppTypography.labelSmall.copyWith(
-                                color: isUnlocked
-                                    ? AppColors.success
-                                    : AppColors.darkTextTertiary,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
+                        child: _CompanionSegmentBtn(
+                          label: 'Idle',
+                          isSelected: currentState == CompanionAnimState.idle,
+                          onTap: () => onStateChanged(
+                            companion.id,
+                            CompanionAnimState.idle,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: _CompanionSegmentBtn(
+                          label: 'Cheer',
+                          isSelected:
+                              currentState == CompanionAnimState.celebrate,
+                          onTap: () => onStateChanged(
+                            companion.id,
+                            CompanionAnimState.celebrate,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: _CompanionSegmentBtn(
+                          label: 'Rest',
+                          isSelected: currentState == CompanionAnimState.sleep,
+                          onTap: () => onStateChanged(
+                            companion.id,
+                            CompanionAnimState.sleep,
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  if (isUnlocked) ...[
-                    const Divider(
-                        color: AppColors.darkBorderSubtle, height: 24),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        // State toggles
-                        Row(
-                          children: [
-                            _StateChip(
-                              label: 'Idle',
-                              isSelected:
-                                  currentState == CompanionAnimState.idle,
-                              onTap: () => onStateChanged(
-                                companion.id,
-                                CompanionAnimState.idle,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            _StateChip(
-                              label: 'Cheer',
-                              isSelected:
-                                  currentState == CompanionAnimState.celebrate,
-                              onTap: () => onStateChanged(
-                                companion.id,
-                                CompanionAnimState.celebrate,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            _StateChip(
-                              label: 'Rest',
-                              isSelected:
-                                  currentState == CompanionAnimState.sleep,
-                              onTap: () => onStateChanged(
-                                companion.id,
-                                CompanionAnimState.sleep,
-                              ),
-                            ),
-                          ],
-                        ),
-                        // Equip button
-                        TextButton(
-                          onPressed: () async {
-                            await AppHaptics.lightImpact();
-                            if (isEquipped) {
-                              await notifier.equipCompanion(null);
-                            } else {
-                              await notifier.equipCompanion(companion.id);
-                            }
-                          },
-                          child: Text(
-                            isEquipped ? 'Station Mascot' : 'Set as Mascot',
-                            style: AppTypography.labelMedium.copyWith(
-                              color: isEquipped
-                                  ? AppColors.primary
-                                  : AppColors.darkTextSecondary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  height: 44,
+                  child: FilledButton(
+                    onPressed: () async {
+                      await AppHaptics.lightImpact();
+                      if (isEquipped) {
+                        await notifier.equipCompanion(null);
+                      } else {
+                        await notifier.equipCompanion(companion.id);
+                      }
+                    },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: isEquipped
+                          ? const Color(0xFF393050)
+                          : AppColors.primary,
+                      foregroundColor: isEquipped
+                          ? AppColors.darkTextPrimary
+                          : const Color(0xFF19170E),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                  ],
-                ],
-              ),
+                    child: Text(
+                      isEquipped ? 'Station Mascot (Tap to unequip)' : 'Set as mascot',
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           );
         }),
+
+        if (locked.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          const Text(
+            'Locked companions',
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: AppColors.darkTextPrimary,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.darkSurface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.darkBorder),
+            ),
+            child: Column(
+              children: [
+                for (var i = 0; i < locked.length; i++) ...[
+                  if (i > 0)
+                    const Divider(
+                      height: 1,
+                      color: AppColors.darkBorderSubtle,
+                      indent: 16,
+                      endIndent: 16,
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        CompanionView(
+                          companionId: locked[i].id,
+                          animState: CompanionAnimState.sleep,
+                          size: 62,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                locked[i].name,
+                                style: const TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.darkTextPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                locked[i].unlockCriteria,
+                                style: const TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 12,
+                                  color: AppColors.darkTextTertiary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.lock_outline_rounded,
+                          size: 18,
+                          color: AppColors.darkTextTertiary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }
 }
 
-class _StateChip extends StatelessWidget {
-  const _StateChip({
+class _CompanionSegmentBtn extends StatelessWidget {
+  const _CompanionSegmentBtn({
     required this.label,
     required this.isSelected,
     required this.onTap,
@@ -818,349 +1088,27 @@ class _StateChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      child: AnimatedContainer(
+        duration: AppMotion.fast,
+        padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected
-              ? AppColors.primary.withValues(alpha: 0.2)
-              : AppColors.darkSurfaceMedium,
-          borderRadius: AppRadii.smBorder,
-          border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.darkBorder,
-          ),
+          color: isSelected ? const Color(0xFF393050) : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
         ),
-        child: Text(
-          label,
-          style: AppTypography.labelSmall.copyWith(
-            color: isSelected ? AppColors.primary : AppColors.darkTextSecondary,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+        child: Center(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 12,
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+              color: isSelected
+                  ? AppColors.darkTextPrimary
+                  : AppColors.darkTextTertiary,
+            ),
           ),
         ),
       ),
-    );
-  }
-}
-
-// -------------------------------------------------------------
-// TAB 4: Titles
-// -------------------------------------------------------------
-class _TitlesTab extends ConsumerWidget {
-  const _TitlesTab({required this.rewards});
-  final UserRewardsState rewards;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final notifier = ref.read(rewardsProvider.notifier);
-    final singularityEarned = ref
-            .watch(stonesSnapshotProvider)
-            .valueOrNull
-            ?.badges[RarityBadgeId.singularityArchitect]
-            ?.earned ??
-        false;
-
-    return ListView(
-      padding: AppSpacing.pagePadding,
-      children: [
-        AppCard(
-          child: Row(
-            children: [
-              const Icon(Icons.military_tech_outlined,
-                  color: AppColors.primary, size: 28),
-              const SizedBox(width: AppSpacing.md12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Honorary Titles',
-                      style: AppTypography.headingSmall.copyWith(
-                        color: AppColors.darkTextPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs4),
-                    Text(
-                      'Earn badges for specialized accomplishments and equip one beside your profile.',
-                      style: AppTypography.bodySmall.copyWith(
-                        color: AppColors.darkTextSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md16),
-        ...RewardsCatalog.titles.map((title) {
-          final isUnlocked = rewards.isTitleUnlocked(title.id) ||
-              (title.id == 'title_singularity_architect' && singularityEarned);
-          final isEquipped = rewards.equippedTitleId == title.id;
-
-          return Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.md12),
-            child: AppCard(
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: isUnlocked
-                          ? AppColors.primary.withValues(alpha: 0.15)
-                          : AppColors.darkSurfaceMedium,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: isUnlocked
-                            ? AppColors.primary.withValues(alpha: 0.5)
-                            : AppColors.darkBorder,
-                      ),
-                    ),
-                    child: Icon(
-                      title.icon,
-                      color: isUnlocked
-                          ? AppColors.primary
-                          : AppColors.darkTextTertiary,
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title.title,
-                          style: AppTypography.labelLarge.copyWith(
-                            color: AppColors.darkTextPrimary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs4),
-                        Text(
-                          title.criteria,
-                          style: AppTypography.bodySmall.copyWith(
-                            color: AppColors.darkTextSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm8),
-                  if (isUnlocked)
-                    TextButton(
-                      onPressed: () async {
-                        await AppHaptics.lightImpact();
-                        if (isEquipped) {
-                          await notifier.equipTitle(null);
-                        } else {
-                          await notifier.equipTitle(title.id);
-                        }
-                      },
-                      child: Text(
-                        isEquipped ? 'Equipped' : 'Equip',
-                        style: AppTypography.labelMedium.copyWith(
-                          color: isEquipped
-                              ? AppColors.primary
-                              : AppColors.darkTextSecondary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    )
-                  else
-                    const Icon(
-                      Icons.lock_outline_rounded,
-                      color: AppColors.darkTextTertiary,
-                      size: 20,
-                    ),
-                ],
-              ),
-            ),
-          );
-        }),
-      ],
-    );
-  }
-}
-
-// -------------------------------------------------------------
-// TAB 5: Cosmetic Shop
-// -------------------------------------------------------------
-class _ShopTab extends ConsumerWidget {
-  const _ShopTab({required this.rewards});
-  final UserRewardsState rewards;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final notifier = ref.read(rewardsProvider.notifier);
-
-    return ListView(
-      padding: AppSpacing.pagePadding,
-      children: [
-        AppCard(
-          child: Row(
-            children: [
-              const Icon(Icons.palette_outlined,
-                  color: AppColors.primary, size: 28),
-              const SizedBox(width: AppSpacing.md12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Orbital Cosmetic Shop',
-                      style: AppTypography.headingSmall.copyWith(
-                        color: AppColors.darkTextPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs4),
-                    Text(
-                      'Spend earned Stardust to unlock custom aura gradients for your dashboard progress ring.',
-                      style: AppTypography.bodySmall.copyWith(
-                        color: AppColors.darkTextSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md16),
-        ...RewardsCatalog.ringSkins.map((skin) {
-          final isUnlocked = rewards.isSkinUnlocked(skin.id);
-          final isEquipped = rewards.equippedSkinId == skin.id;
-          final canAfford = rewards.stardustBalance >= skin.price;
-
-          return Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.md16),
-            child: AppCard(
-              child: Row(
-                children: [
-                  // Gradient preview ring
-                  Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        colors: skin.gradientColors,
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color:
-                              skin.gradientColors.first.withValues(alpha: 0.4),
-                          blurRadius: 10,
-                        ),
-                      ],
-                    ),
-                    child: Center(
-                      child: Container(
-                        width: 32,
-                        height: 32,
-                        decoration: const BoxDecoration(
-                          color: AppColors.darkSurface,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                skin.name,
-                                style: AppTypography.labelLarge.copyWith(
-                                  color: AppColors.darkTextPrimary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            if (skin.price > 0 && !isUnlocked) ...[
-                              const SizedBox(width: AppSpacing.xs4),
-                              Text(
-                                '• ${skin.price} Stardust',
-                                style: AppTypography.labelSmall.copyWith(
-                                  color: AppColors.primary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: AppSpacing.xs4),
-                        Text(
-                          skin.description,
-                          style: AppTypography.bodySmall.copyWith(
-                            color: AppColors.darkTextSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm8),
-                  if (isEquipped)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.15),
-                        borderRadius: AppRadii.smBorder,
-                      ),
-                      child: Text(
-                        'Active',
-                        style: AppTypography.labelSmall.copyWith(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    )
-                  else if (isUnlocked)
-                    AppButton(
-                      text: 'Equip',
-                      variant: AppButtonVariant.outline,
-                      isFullWidth: false,
-                      onPressed: () async {
-                        await AppHaptics.lightImpact();
-                        await notifier.equipSkin(skin.id);
-                      },
-                    )
-                  else
-                    AppButton(
-                      text: 'Unlock',
-                      isFullWidth: false,
-                      onPressed: !canAfford
-                          ? null
-                          : () async {
-                              final success = await notifier.purchaseSkin(skin);
-                              if (!context.mounted) return;
-                              if (success) {
-                                await AppHaptics.mediumImpact();
-                                if (!context.mounted) return;
-                                AppSnackbar.showSuccess(
-                                  context,
-                                  'Unlocked and equipped ${skin.name}!',
-                                );
-                              } else {
-                                AppSnackbar.showError(
-                                  context,
-                                  'Not enough Stardust (${rewards.stardustBalance}/${skin.price})',
-                                );
-                              }
-                            },
-                    ),
-                ],
-              ),
-            ),
-          );
-        }),
-      ],
     );
   }
 }

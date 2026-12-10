@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
-import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/date_formatter.dart';
@@ -43,37 +42,61 @@ class Heatmap12Weeks extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.md16),
       decoration: BoxDecoration(
         color: AppColors.darkSurface,
-        borderRadius: AppRadii.cardRadius,
-        border: Border.all(color: AppColors.darkBorderSubtle),
+        borderRadius: const BorderRadius.all(Radius.circular(18)),
+        border: Border.all(color: AppColors.darkBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
             children: [
-              Expanded(
-                child: Text(
-                  '12-Week Orbit Heatmap',
-                  style: AppTypography.headingSmall.copyWith(
-                    color: AppColors.darkTextPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
+              Text(
+                '12-week orbit heatmap',
+                style: AppTypography.headingSmall.copyWith(
+                  color: AppColors.darkTextPrimary,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm8),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: AppColors.heatmapEmpty,
+                      borderRadius: BorderRadius.circular(2),
+                      border: Border.all(
+                        color: const Color(0xFF928049),
+                        width: 1.2,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Today',
+                    style: AppTypography.codeSmall.copyWith(
+                      color: AppColors.darkTextTertiary,
+                      fontSize: 10,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   Text(
                     'Less',
                     style: AppTypography.codeSmall.copyWith(
                       color: AppColors.darkTextTertiary,
+                      fontSize: 10,
                     ),
                   ),
                   const SizedBox(width: 4),
-                  _buildLegendCell(AppColors.darkSurfaceHigh),
+                  _buildLegendCell(AppColors.heatmapEmpty),
                   const SizedBox(width: 2),
-                  _buildLegendCell(AppColors.primary.withValues(alpha: 0.4)),
+                  _buildLegendCell(AppColors.heatmapMid),
                   const SizedBox(width: 2),
                   _buildLegendCell(AppColors.primary),
                   const SizedBox(width: 4),
@@ -81,6 +104,7 @@ class Heatmap12Weeks extends StatelessWidget {
                     'More',
                     style: AppTypography.codeSmall.copyWith(
                       color: AppColors.darkTextTertiary,
+                      fontSize: 10,
                     ),
                   ),
                 ],
@@ -174,7 +198,7 @@ class Heatmap12Weeks extends StatelessWidget {
     } else if (cell.hasSolve) {
       color = AppColors.primary;
     } else {
-      color = AppColors.darkSurfaceHigh;
+      color = AppColors.heatmapEmpty;
     }
 
     final isToday = DateFormatter.isToday(cell.date);
@@ -188,8 +212,9 @@ class Heatmap12Weeks extends StatelessWidget {
         decoration: BoxDecoration(
           color: color,
           borderRadius: BorderRadius.circular(3),
-          border:
-              isToday ? Border.all(color: AppColors.white, width: 1.5) : null,
+          border: isToday
+              ? Border.all(color: const Color(0xFF928049), width: 1.5)
+              : null,
         ),
       ),
     );

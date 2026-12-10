@@ -285,8 +285,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.text('Cloud Account (Optional)'), findsOneWidget);
-      expect(find.text('Sign In or Create Account'), findsOneWidget);
+      expect(find.text('Cloud Sync (Optional)'), findsOneWidget);
       expect(find.text('Push All to GitHub'), findsOneWidget);
       expect(find.text('Export Practice History'), findsOneWidget);
 

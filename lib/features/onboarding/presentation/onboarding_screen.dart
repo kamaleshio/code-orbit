@@ -5,6 +5,7 @@ import 'package:codeorbit/core/services/cloud_sync_service.dart';
 import 'package:codeorbit/core/services/notification_service.dart';
 import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
+import 'package:codeorbit/core/theme/app_motion.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
@@ -27,8 +28,8 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 }
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
-  late final PageController _pageController;
   int _currentStep = 0;
+  int? _leetCodeImportedCount;
 
   // Step A controllers
   final _nameController = TextEditingController();
@@ -62,7 +63,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     super.initState();
     final profile = ref.read(userProfileProvider);
     _currentStep = profile.onboardingStep.clamp(0, 2);
-    _pageController = PageController(initialPage: _currentStep);
 
     _nameController.text = profile.displayName;
     _weeklyGoal = profile.weeklyGoal;
@@ -75,7 +75,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   @override
   void dispose() {
-    _pageController.dispose();
     _nameController.dispose();
     _leetCodeController.dispose();
     _codeforcesController.dispose();
@@ -87,11 +86,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (step < 0 || step > 2) return;
     setState(() => _currentStep = step);
     ref.read(userProfileProvider.notifier).saveOnboardingStep(step);
-    _pageController.animateToPage(
-      step,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOutCubic,
-    );
   }
 
   Future<void> _finishOnboarding() async {
@@ -207,7 +201,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
     if (mounted) {
       if (res.success) {
-        setState(() => _leetCodeConnected = true);
+        setState(() {
+          _leetCodeConnected = true;
+          _leetCodeImportedCount = res.importedCount;
+        });
         AppSnackbar.showSuccess(context,
             'Connected @$username with ${res.importedCount} solves imported.');
       } else {
@@ -267,64 +264,124 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return Scaffold(
       backgroundColor: AppColors.darkBackground,
       body: SafeArea(
         child: ResponsiveContainer(
           child: Column(
             children: [
-              // Top Navigation Header
+              // Figma Onboarding Header: Back + 3-bar progress + Step badge + Skip
               Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.pageMargin,
-                  vertical: AppSpacing.sm8,
+                  horizontal: AppSpacing.lg20,
+                  vertical: 10,
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     if (_currentStep > 0)
-                      IconButton(
-                        icon: const Icon(Icons.arrow_back_rounded),
-                        onPressed: () => _goToStep(_currentStep - 1),
-                        tooltip: 'Back',
+                      GestureDetector(
+                        onTap: () => _goToStep(_currentStep - 1),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.darkSurface,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: AppColors.darkBorder),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.chevron_left_rounded,
+                                size: 16,
+                                color: AppColors.darkTextPrimary,
+                              ),
+                              const SizedBox(width: 2),
+                              Text(
+                                'Back',
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.darkTextPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       )
                     else
-                      const SizedBox(width: 40),
-                    // Step Badge
-                    Flexible(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm8 + 2,
-                          vertical: AppSpacing.xs4,
+                      const SizedBox(width: 64),
+
+                    // Segmented 3-bar progress + Step X of 3 label
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: List.generate(3, (index) {
+                            final isActive = index <= _currentStep;
+                            return AnimatedContainer(
+                              duration: reduceMotion
+                                  ? Duration.zero
+                                  : AppMotion.onboardingDissolve,
+                              margin: EdgeInsets.only(right: index < 2 ? 5 : 0),
+                              width: 26,
+                              height: 3,
+                              decoration: BoxDecoration(
+                                color: isActive
+                                    ? AppColors.primary
+                                    : const Color(0xFF303640),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            );
+                          }),
                         ),
-                        decoration: BoxDecoration(
-                          color: AppColors.darkSurfaceHigh,
-                          borderRadius: AppRadii.pillRadius,
-                          border: Border.all(color: AppColors.darkBorderSubtle),
-                        ),
-                        child: Text(
+                        const SizedBox(height: 5),
+                        Text(
                           'Step ${_currentStep + 1} of 3',
-                          style: AppTypography.labelMedium.copyWith(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w600,
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
+                            color: _currentStep > 0
+                                ? AppColors.primary
+                                : AppColors.darkTextTertiary,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
-                      ),
+                      ],
                     ),
+
                     // Skip button
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      onPressed: _finishOnboarding,
-                      child: Text(
-                        'Skip',
-                        style: AppTypography.labelMedium.copyWith(
-                          color: AppColors.darkTextSecondary,
+                    SizedBox(
+                      width: 64,
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          onPressed: _finishOnboarding,
+                          child: Text(
+                            'Skip',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.darkTextSecondary,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -332,16 +389,33 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ),
               ),
 
-              // Page Content
+              // Dissolve page switcher (220ms easeInOut per Figma prototype)
               Expanded(
-                child: PageView(
-                  controller: _pageController,
-                  physics: const NeverScrollableScrollPhysics(),
-                  children: [
-                    _buildStepAAboutYou(),
-                    _buildStepBAccounts(),
-                    _buildStepCCloudSync(),
-                  ],
+                child: AnimatedSwitcher(
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : AppMotion.onboardingDissolve,
+                  switchInCurve: AppMotion.figmaEaseInOut,
+                  switchOutCurve: AppMotion.figmaEaseInOut,
+                  layoutBuilder: (currentChild, previousChildren) => Stack(
+                    alignment: Alignment.topCenter,
+                    children: [
+                      ...previousChildren,
+                      if (currentChild != null) currentChild,
+                    ],
+                  ),
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: child,
+                  ),
+                  child: KeyedSubtree(
+                    key: ValueKey(_currentStep),
+                    child: switch (_currentStep) {
+                      0 => _buildStepAAboutYou(),
+                      1 => _buildStepBAccounts(),
+                      _ => _buildStepCCloudSync(),
+                    },
+                  ),
                 ),
               ),
             ],
@@ -683,9 +757,23 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     ),
                     const Spacer(),
                     if (_leetCodeConnected)
-                      const Chip(
-                        label: Text('Connected'),
-                        backgroundColor: AppColors.success,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF20342D),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFF345346)),
+                        ),
+                        child: const Text(
+                          'Connected',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF8BE8C1),
+                          ),
+                        ),
                       ),
                   ],
                 ),
@@ -721,39 +809,78 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       style: AppTypography.bodySmall
                           .copyWith(color: AppColors.error)),
                 ],
-                if (_leetCodePreview != null) ...[
-                  const SizedBox(height: AppSpacing.md12),
-                  Container(
-                    padding: const EdgeInsets.all(AppSpacing.md12),
-                    decoration: BoxDecoration(
-                      color: AppColors.darkSurfaceHigh,
-                      borderRadius: AppRadii.mdBorder,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _buildStatPreviewCol(
-                            'Total',
-                            '${_leetCodePreview!.totalSolved}',
-                            AppColors.primary),
-                        _buildStatPreviewCol('Easy',
-                            '${_leetCodePreview!.easySolved}', AppColors.easy),
-                        _buildStatPreviewCol(
-                            'Medium',
-                            '${_leetCodePreview!.mediumSolved}',
-                            AppColors.medium),
-                        _buildStatPreviewCol('Hard',
-                            '${_leetCodePreview!.hardSolved}', AppColors.hard),
-                      ],
-                    ),
+            if (_leetCodePreview != null) ...[
+              const SizedBox(height: AppSpacing.md12),
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF15181C),
+                  borderRadius: AppRadii.mdBorder,
+                  border: Border.all(color: AppColors.darkBorder),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _buildStatPreviewCol(
+                        'Total',
+                        '${_leetCodePreview!.totalSolved}',
+                        AppColors.primary),
+                    _buildStatPreviewCol('Easy',
+                        '${_leetCodePreview!.easySolved}', AppColors.easy),
+                    _buildStatPreviewCol(
+                        'Medium',
+                        '${_leetCodePreview!.mediumSolved}',
+                        AppColors.medium),
+                    _buildStatPreviewCol('Hard',
+                        '${_leetCodePreview!.hardSolved}', AppColors.hard),
+                  ],
+                ),
+              ),
+              if (_leetCodeConnected) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
                   ),
-                  const SizedBox(height: AppSpacing.sm8),
-                  if (!_leetCodeConnected)
-                    AppButton(
-                      text: 'Connect @${_leetCodePreview!.username}',
-                      onPressed: _connectLeetCode,
-                    ),
-                ],
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF20342D),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFF345346)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.check_circle_outline_rounded,
+                        size: 16,
+                        color: Color(0xFF69E1AE),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _leetCodeImportedCount != null
+                              ? 'Connected @${_leetCodePreview!.username} · $_leetCodeImportedCount solves imported'
+                              : 'Connected @${_leetCodePreview!.username}',
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF8BE8C1),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ] else ...[
+                const SizedBox(height: AppSpacing.sm8),
+                AppButton(
+                  text: 'Connect @${_leetCodePreview!.username}',
+                  onPressed: _connectLeetCode,
+                ),
+              ],
+            ],
               ],
             ),
           ),
@@ -783,9 +910,23 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     ),
                     const Spacer(),
                     if (_codeforcesConnected)
-                      const Chip(
-                        label: Text('Connected'),
-                        backgroundColor: AppColors.success,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF20342D),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFF345346)),
+                        ),
+                        child: const Text(
+                          'Connected',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF8BE8C1),
+                          ),
+                        ),
                       ),
                   ],
                 ),
@@ -916,11 +1057,17 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   // STEP C: CLOUD SYNC (OPTIONAL)
   // ==========================================
   Widget _buildStepCCloudSync() {
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.pageMargin),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.pageMargin),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: constraints.maxHeight - AppSpacing.pageMargin * 2,
+          ),
+          child: IntrinsicHeight(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
           Row(
             children: [
               Text(
@@ -1033,6 +1180,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             ),
           ),
         ],
+      ),
+          ),
+        ),
       ),
     );
   }
