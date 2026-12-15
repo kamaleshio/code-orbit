@@ -22,6 +22,33 @@ if (flutterVersionName == null) {
     flutterVersionName = '1.0'
 }
 
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('key.properties')
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withReader('UTF-8') { reader ->
+        keystoreProperties.load(reader)
+    }
+}
+
+def releaseStoreFilePath = System.getenv('CODEORBIT_KEYSTORE_PATH') ?: keystoreProperties.getProperty('storeFile')
+def releaseStorePassword = System.getenv('CODEORBIT_KEYSTORE_PASSWORD') ?: keystoreProperties.getProperty('storePassword')
+def releaseKeyAlias = System.getenv('CODEORBIT_KEY_ALIAS') ?: keystoreProperties.getProperty('keyAlias')
+def releaseKeyPassword = System.getenv('CODEORBIT_KEY_PASSWORD') ?: keystoreProperties.getProperty('keyPassword')
+
+def resolvedReleaseStoreFile = null
+if (releaseStoreFilePath != null && !releaseStoreFilePath.trim().isEmpty()) {
+    def trimmedPath = releaseStoreFilePath.trim()
+    def directFile = file(trimmedPath)
+    def rootRelativeFile = rootProject.file(trimmedPath)
+    resolvedReleaseStoreFile = directFile.exists() ? directFile : rootRelativeFile
+}
+
+def hasReleaseSigningConfig = resolvedReleaseStoreFile != null &&
+    resolvedReleaseStoreFile.exists() &&
+    releaseStorePassword != null && !releaseStorePassword.trim().isEmpty() &&
+    releaseKeyAlias != null && !releaseKeyAlias.trim().isEmpty() &&
+    releaseKeyPassword != null && !releaseKeyPassword.trim().isEmpty()
+
 android {
     namespace "com.codeorbit.app"
     compileSdk 35
@@ -50,13 +77,45 @@ android {
         multiDexEnabled true
     }
 
-    buildTypes {
+    signingConfigs {
         release {
+            if (hasReleaseSigningConfig) {
+                storeFile resolvedReleaseStoreFile
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
             signingConfig signingConfigs.debug
+        }
+        release {
+            signingConfig signingConfigs.release
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
+    }
+}
+
+gradle.taskGraph.whenReady { taskGraph ->
+    def isReleaseTask = taskGraph.allTasks.any { task ->
+        def lowerName = task.name.toLowerCase()
+        lowerName.contains('release') && (
+            lowerName.contains('assemble') ||
+            lowerName.contains('bundle') ||
+            lowerName.contains('package') ||
+            lowerName.contains('validateSigning'.toLowerCase()) ||
+            lowerName.contains('sign')
+        )
+    }
+    if (isReleaseTask && !hasReleaseSigningConfig) {
+        throw new GradleException(
+            'Missing release signing configuration. Set CODEORBIT_KEYSTORE_PATH, CODEORBIT_KEYSTORE_PASSWORD, CODEORBIT_KEY_ALIAS, and CODEORBIT_KEY_PASSWORD environment variables or create android/key.properties pointing to an existing keystore.'
+        )
     }
 }
 

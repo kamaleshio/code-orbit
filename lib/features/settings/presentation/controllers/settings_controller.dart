@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/services/notification_service.dart';
-import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/session_wipe_service.dart';
 import 'package:codeorbit/main.dart';
 
@@ -82,7 +81,7 @@ class SettingsRepository {
     );
   }
 
-  Future<void> clearAllData() async {
+  Future<SessionWipeResult> clearAllData() async {
     await _db.transaction(() async {
       await _db.delete(_db.activities).go();
       await _db.delete(_db.connectedAccounts).go();
@@ -103,10 +102,8 @@ class SettingsRepository {
       } catch (_) {}
     }
 
-    try {
-      await SecureStore().deleteAllCredentials();
-      await const SessionWipeService().clearWebViewData();
-    } catch (_) {}
+    final wipeResult =
+        await const SessionWipeService().wipeAllSessionsAndCredentials();
 
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -133,6 +130,7 @@ class SettingsRepository {
     } catch (_) {}
 
     await _notificationService.cancelAll();
+    return wipeResult;
   }
 }
 

@@ -2,9 +2,11 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
+import 'package:codeorbit/core/utils/app_logger.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
+import 'package:codeorbit/features/integrations/domain/webview_security_policy.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/leetcode_manual_cookie_dialog.dart';
 import 'package:flutter/material.dart';
@@ -123,7 +125,11 @@ class _LeetCodeLoginWebViewState extends ConsumerState<LeetCodeLoginWebView> {
         }
       }
     } catch (e) {
-      // Background cookie check failure is non-fatal
+      AppLogger.instance.debug(
+        'leetcode_webview_cookie_check_error',
+        feature: 'integrations',
+        message: 'Background cookie check failed (${e.runtimeType}).',
+      );
     }
   }
 
@@ -217,10 +223,35 @@ class _LeetCodeLoginWebViewState extends ConsumerState<LeetCodeLoginWebView> {
                     mediaPlaybackRequiresUserGesture: false,
                     javaScriptEnabled: true,
                     cacheEnabled: true,
-                    thirdPartyCookiesEnabled: true,
+                    thirdPartyCookiesEnabled: false,
+                    allowFileAccess: false,
+                    allowContentAccess: false,
+                    allowFileAccessFromFileURLs: false,
+                    allowUniversalAccessFromFileURLs: false,
+                    javaScriptCanOpenWindowsAutomatically: false,
+                    supportMultipleWindows: false,
                     userAgent:
                         'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
                   ),
+                  shouldOverrideUrlLoading:
+                      (controller, navigationAction) async {
+                    final uri = navigationAction.request.url?.uriValue;
+                    final allowed =
+                        WebViewSecurityPolicy.isAllowedLoginNavigationUri(
+                      uri,
+                      isMainFrame: navigationAction.isForMainFrame,
+                    );
+                    if (!allowed) {
+                      AppLogger.instance.warning(
+                        'leetcode_login_webview_blocked_navigation',
+                        feature: 'integrations',
+                        message:
+                            'Blocked non-allowlisted WebView navigation scheme=${uri?.scheme ?? 'unknown'} host=${uri?.host ?? 'unknown'}',
+                      );
+                      return NavigationActionPolicy.CANCEL;
+                    }
+                    return NavigationActionPolicy.ALLOW;
+                  },
                   onProgressChanged: (controller, progress) {
                     setState(() {
                       _progress = progress / 100;

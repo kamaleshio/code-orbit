@@ -19,6 +19,29 @@ class SecureStore {
   static const String _keyGitHubScope = 'auth_github_scope';
   static const String _keyLeetCodeSession = 'auth_leetcode_session';
   static const String _keyLeetCodeCsrf = 'auth_leetcode_csrf';
+  static const String _keyCloudSyncEmail = 'cloud_sync_email';
+  static const String _keyCloudSyncAccountId = 'cloud_sync_account_id';
+
+  // --- Cloud Sync Account Identity ---
+
+  Future<void> saveCloudSyncIdentity({
+    required String email,
+    required String accountId,
+  }) async {
+    await _storage.write(key: _keyCloudSyncEmail, value: email);
+    await _storage.write(key: _keyCloudSyncAccountId, value: accountId);
+  }
+
+  Future<({String? email, String? accountId})> getCloudSyncIdentity() async {
+    final email = await _storage.read(key: _keyCloudSyncEmail);
+    final accountId = await _storage.read(key: _keyCloudSyncAccountId);
+    return (email: email, accountId: accountId);
+  }
+
+  Future<void> deleteCloudSyncIdentity() async {
+    await _storage.delete(key: _keyCloudSyncEmail);
+    await _storage.delete(key: _keyCloudSyncAccountId);
+  }
 
   // --- GitHub ---
 

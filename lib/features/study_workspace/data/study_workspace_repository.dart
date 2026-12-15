@@ -1,4 +1,5 @@
 import 'package:codeorbit/core/database/app_database.dart';
+import 'package:codeorbit/features/integrations/data/github/path_builder.dart';
 import 'package:codeorbit/features/study_workspace/domain/default_templates.dart';
 import 'package:codeorbit/features/study_workspace/domain/sketch_model.dart';
 import 'package:drift/drift.dart';
@@ -59,8 +60,12 @@ class StudyWorkspaceRepository {
   }) async {
     final existing = await getSketches(problemSlug);
     final count = existing.length;
-    final sketchName =
+    final rawName =
         name ?? (count == 0 ? 'sketch.svg' : 'sketch-${count + 1}.svg');
+    final sketchName = GitHubPathBuilder.assertValidSketchFilename(
+      rawName,
+      extraReservedLowerNames: existing.map((s) => s.name),
+    );
     final id = _uuid.v4();
 
     final entry = SketchesCompanion(
@@ -85,6 +90,12 @@ class StudyWorkspaceRepository {
     required int sortOrder,
     required SketchCanvasModel canvasModel,
   }) async {
+    final existing = await getSketches(problemSlug);
+    final safeName = GitHubPathBuilder.assertValidSketchFilename(
+      name,
+      extraReservedLowerNames:
+          existing.where((s) => s.id != id).map((s) => s.name),
+    );
     final json = canvasModel.toJsonString();
     final svg = canvasModel.toSvg();
 
@@ -92,7 +103,7 @@ class StudyWorkspaceRepository {
       SketchesCompanion(
         id: Value(id),
         problemSlug: Value(problemSlug),
-        name: Value(name),
+        name: Value(safeName),
         sortOrder: Value(sortOrder),
         strokeDataJson: Value(json),
         svgData: Value(svg),
@@ -107,11 +118,18 @@ class StudyWorkspaceRepository {
         .getSingleOrNull();
     if (existing == null) return;
 
+    final siblings = await getSketches(existing.problemSlug);
+    final safeName = GitHubPathBuilder.assertValidSketchFilename(
+      newName,
+      extraReservedLowerNames:
+          siblings.where((s) => s.id != id).map((s) => s.name),
+    );
+
     await _db.scratchpadDao.upsertSketch(
       SketchesCompanion(
         id: Value(id),
         problemSlug: Value(existing.problemSlug),
-        name: Value(newName),
+        name: Value(safeName),
         sortOrder: Value(existing.sortOrder),
         strokeDataJson: Value(existing.strokeDataJson),
         svgData: Value(existing.svgData),

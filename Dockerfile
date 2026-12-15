@@ -62,8 +62,10 @@ FROM base AS deps
 
 COPY --chown=developer:developer pubspec.yaml ./
 COPY --chown=developer:developer pubspec.lock* ./
+COPY --chown=developer:developer l10n.yaml ./
+COPY --chown=developer:developer lib/l10n ./lib/l10n
 
-RUN flutter pub get
+RUN flutter pub get && flutter gen-l10n
 
 # ------------------------------------------------------------------------------
 # Stage 3: CI (Codegen, format check, analyze, test)
@@ -73,16 +75,17 @@ FROM deps AS ci
 COPY --chown=developer:developer . .
 
 RUN flutter pub get && \
+    flutter gen-l10n && \
     dart run build_runner build --delete-conflicting-outputs && \
     dart format . && \
     dart format --output=none --set-exit-if-changed . && \
     flutter analyze && \
     flutter test
 
-CMD ["bash", "-c", "dart run build_runner build --delete-conflicting-outputs && dart format --output=none --set-exit-if-changed . && flutter analyze && flutter test"]
+CMD ["bash", "-c", "set -euo pipefail && flutter pub get && flutter gen-l10n && dart run build_runner build --delete-conflicting-outputs && dart format --output=none --set-exit-if-changed . && flutter analyze && flutter test"]
 
 # ------------------------------------------------------------------------------
-# Stage 4: APK Build (Minified, Obfuscated, Split-per-ABI)
+# Stage 4: APK Build (Minified, Obfuscated, Split-per-ABI + Universal)
 # ------------------------------------------------------------------------------
 FROM deps AS apk
 
@@ -92,7 +95,11 @@ USER developer
 
 COPY --chown=developer:developer . .
 
-CMD ["bash", "-c", "dart run build_runner build --delete-conflicting-outputs && flutter build apk --release --obfuscate --split-debug-info=/out/symbols --split-per-abi && cp build/app/outputs/flutter-apk/*.apk /dist/"]
+RUN flutter pub get --offline && \
+    flutter gen-l10n && \
+    dart run build_runner build --delete-conflicting-outputs
+
+CMD ["bash", "-c", "set -euo pipefail && flutter pub get && flutter gen-l10n && dart run build_runner build --delete-conflicting-outputs && flutter build apk --release --obfuscate --split-debug-info=/out/symbols --split-per-abi && flutter build apk --release --obfuscate --split-debug-info=/out/symbols && mkdir -p /dist && cp -f build/app/outputs/flutter-apk/*.apk /dist/"]
 
 # ------------------------------------------------------------------------------
 # Stage 5: Web Build

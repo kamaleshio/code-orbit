@@ -22,7 +22,9 @@ services:
       - ./coverage:/app/coverage
       - pub-cache:/home/developer/.pub-cache
     command: >
-      bash -c "flutter pub get &&
+      bash -c "set -euo pipefail &&
+               flutter pub get &&
+               flutter gen-l10n &&
                dart run build_runner build --delete-conflicting-outputs &&
                flutter test --coverage"
 
@@ -34,13 +36,20 @@ services:
       - .:/app
       - pub-cache:/home/developer/.pub-cache
     command: >
-      bash -c "flutter pub get &&
+      bash -c "set -euo pipefail &&
+               flutter pub get &&
+               flutter gen-l10n &&
                dart run build_runner build --delete-conflicting-outputs"
 
   apk:
     build:
       context: .
       target: apk
+    environment:
+      - CODEORBIT_KEYSTORE_PATH
+      - CODEORBIT_KEYSTORE_PASSWORD
+      - CODEORBIT_KEY_ALIAS
+      - CODEORBIT_KEY_PASSWORD
     volumes:
       - ./dist:/dist
       - gradle-cache:/home/developer/.gradle
@@ -53,7 +62,16 @@ services:
     deploy:
       replicas: 2
     ports:
-      - "8080:80"
+      - "127.0.0.1:8080:80"
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - CHOWN
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1/healthz || exit 1"]
       interval: 15s

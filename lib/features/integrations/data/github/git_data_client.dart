@@ -6,6 +6,7 @@ import 'package:codeorbit/core/utils/app_logger.dart';
 import 'package:codeorbit/features/integrations/data/github/github_auth_client.dart';
 import 'package:codeorbit/features/integrations/data/github/github_http_logger.dart';
 import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
+import 'package:codeorbit/features/integrations/data/github/path_builder.dart';
 import 'package:dio/dio.dart';
 import 'package:uuid/uuid.dart';
 
@@ -178,12 +179,16 @@ class GitDataClient {
     );
   }
 
-  static String _encodeRepoPath(String path) =>
-      path.split('/').where((s) => s.isNotEmpty).map(Uri.encodeComponent).join('/');
+  static String _encodeRepoPath(String path) => path
+      .split('/')
+      .where((s) => s.isNotEmpty)
+      .map(Uri.encodeComponent)
+      .join('/');
 
   Duration? _extractRetryDelay(DioException e, int attempt) {
     final headers = e.response?.headers;
-    final retryAfter = int.tryParse(headers?.value('retry-after')?.trim() ?? '');
+    final retryAfter =
+        int.tryParse(headers?.value('retry-after')?.trim() ?? '');
     if (retryAfter != null && retryAfter > 0) {
       return Duration(seconds: retryAfter.clamp(1, 60));
     }
@@ -193,8 +198,7 @@ class GitDataClient {
       final resetSec =
           int.tryParse(headers?.value('x-ratelimit-reset')?.trim() ?? '');
       if (resetSec != null) {
-        final waitMs =
-            resetSec * 1000 - DateTime.now().millisecondsSinceEpoch;
+        final waitMs = resetSec * 1000 - DateTime.now().millisecondsSinceEpoch;
         if (waitMs > 0 && waitMs <= 60000) {
           return Duration(milliseconds: waitMs);
         }
@@ -350,8 +354,7 @@ class GitDataClient {
           }
         }
         if (e.response?.statusCode == 403 && isPrivate) {
-          final scopeHeader =
-              e.response?.headers.value('x-oauth-scopes') ?? '';
+          final scopeHeader = e.response?.headers.value('x-oauth-scopes') ?? '';
           if (!GitHubAuthClient.scopeIncludesRepo(scopeHeader)) {
             throw const GitHubPrivateScopeRequiredException();
           }
@@ -455,7 +458,8 @@ class GitDataClient {
         GitHubConnectionCheckItem(
           label: 'Repo reachable',
           passed: true,
-          detail: '${repoSummary.fullName} (${repoSummary.isPrivate ? 'Private' : 'Public'})',
+          detail:
+              '${repoSummary.fullName} (${repoSummary.isPrivate ? 'Private' : 'Public'})',
         ),
       );
 
@@ -582,6 +586,14 @@ class GitDataClient {
     }
   }
 
+  String _assertValidTreePath(String rawPath) {
+    final error = GitHubPathBuilder.validateRepoPath(rawPath);
+    if (error != null) {
+      throw GitDataException('Unsafe GitHub repository path rejected: $error');
+    }
+    return GitHubPathBuilder.validateAndNormalizeRepoPath(rawPath);
+  }
+
   /// Creates or updates a single file via GitHub Contents API
   /// (`PUT /repos/{owner}/{repo}/contents/{path}`).
   Future<({String commitSha, String? commitUrl, String? contentSha})>
@@ -596,16 +608,17 @@ class GitDataClient {
     String? authorName,
     String? authorEmail,
   }) async {
+    final safePath = _assertValidTreePath(path);
     return _runWithRetry(() async {
       final opts = await _authOptions();
-      final encodedPath = _encodeRepoPath(path);
+      final encodedPath = _encodeRepoPath(safePath);
       String? resolvedSha = sha;
       if (resolvedSha == null) {
         final existing = await getFileContent(
           owner: owner,
           repo: repo,
           branch: branch,
-          path: path,
+          path: safePath,
         );
         resolvedSha = existing?.sha;
       }
@@ -719,10 +732,20 @@ class GitDataClient {
     String? baseTreeSha,
     String? operationId,
   }) async {
+    final normalizedEntries = entries
+        .map(
+          (e) => GitTreeEntry(
+            path: _assertValidTreePath(e.path),
+            sha: e.sha,
+            mode: e.mode,
+            type: e.type,
+          ),
+        )
+        .toList();
     return _runWithRetry(() async {
       final opts = await _authOptions();
       final payload = <String, dynamic>{
-        'tree': entries.map((e) => e.toJson()).toList(),
+        'tree': normalizedEntries.map((e) => e.toJson()).toList(),
       };
       if (baseTreeSha != null && baseTreeSha.isNotEmpty) {
         payload['base_tree'] = baseTreeSha;
@@ -756,8 +779,10 @@ class GitDataClient {
           authorName.trim().isNotEmpty &&
           authorEmail != null &&
           authorEmail.trim().isNotEmpty;
-      final commitNow = (committerDate ?? DateTime.now()).toUtc().toIso8601String();
-      final authoredAt = (authorDate ?? DateTime.now()).toUtc().toIso8601String();
+      final commitNow =
+          (committerDate ?? DateTime.now()).toUtc().toIso8601String();
+      final authoredAt =
+          (authorDate ?? DateTime.now()).toUtc().toIso8601String();
 
       final response = await _dio.post<Map<String, dynamic>>(
         '/repos/$owner/$repo/git/commits',
@@ -867,9 +892,19 @@ class GitDataClient {
         }
       }
 
+      // Validate all target repository paths before uploading any blobs or creating trees.
+      final validatedTextPaths = <String, String>{
+        for (final entry in textFiles.entries)
+          _assertValidTreePath(entry.key): entry.value,
+      };
+      final validatedBinaryPaths = <String, String>{
+        for (final entry in binaryBase64Files.entries)
+          _assertValidTreePath(entry.key): entry.value,
+      };
+
       // Upload blobs once (reused even if updateRef needs one ref-moved retry).
       final treeEntries = <GitTreeEntry>[];
-      for (final entry in textFiles.entries) {
+      for (final entry in validatedTextPaths.entries) {
         final blobSha = await createBlob(
           owner,
           repo,
@@ -878,7 +913,7 @@ class GitDataClient {
         );
         treeEntries.add(GitTreeEntry(path: entry.key, sha: blobSha));
       }
-      for (final entry in binaryBase64Files.entries) {
+      for (final entry in validatedBinaryPaths.entries) {
         final blobSha = await createBlob(
           owner,
           repo,

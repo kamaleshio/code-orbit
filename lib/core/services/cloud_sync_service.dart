@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/services/undo_service.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
+import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
 import 'package:codeorbit/main.dart';
 
 /// Represents the local view of an optional, local-first Cloud Sync account.
@@ -59,17 +60,23 @@ class CloudAccountState {
 }
 
 class CloudSyncNotifier extends StateNotifier<CloudAccountState> {
-  CloudSyncNotifier(this._db, this._ref) : super(CloudAccountState.initial) {
+  CloudSyncNotifier(
+    this._db,
+    this._ref, {
+    SecureStore? secureStore,
+  })  : _secureStore = secureStore ?? SecureStore(),
+        super(CloudAccountState.initial) {
     _loadFromPrefs();
   }
 
   final AppDatabase _db;
   final Ref _ref;
+  final SecureStore _secureStore;
   static const _uuid = Uuid();
 
   static const _kSignedIn = 'cloud_sync_signed_in';
-  static const _kEmail = 'cloud_sync_email';
-  static const _kAccountId = 'cloud_sync_account_id';
+  static const _kLegacyEmail = 'cloud_sync_email';
+  static const _kLegacyAccountId = 'cloud_sync_account_id';
   static const _kLastSynced = 'cloud_sync_last_synced';
   static const _kDevices = 'cloud_sync_devices';
 
@@ -78,12 +85,41 @@ class CloudSyncNotifier extends StateNotifier<CloudAccountState> {
       final prefs = await SharedPreferences.getInstance();
       final signedIn = prefs.getBool(_kSignedIn) ?? false;
       if (!signedIn) {
+        await prefs.remove(_kLegacyEmail);
+        await prefs.remove(_kLegacyAccountId);
         state = CloudAccountState.initial;
         return;
       }
 
-      final email = prefs.getString(_kEmail);
-      final accountId = prefs.getString(_kAccountId);
+      String? email;
+      String? accountId;
+      try {
+        final identity = await _secureStore.getCloudSyncIdentity();
+        email = identity.email;
+        accountId = identity.accountId;
+      } catch (_) {}
+
+      // One-time migration off plaintext SharedPreferences into EncryptedSharedPreferences.
+      final legacyEmail = prefs.getString(_kLegacyEmail);
+      final legacyAccountId = prefs.getString(_kLegacyAccountId);
+      if ((email == null || email.isEmpty) &&
+          legacyEmail != null &&
+          legacyEmail.isNotEmpty) {
+        email = legacyEmail;
+        accountId ??= legacyAccountId;
+        try {
+          await _secureStore.saveCloudSyncIdentity(
+            email: email,
+            accountId: accountId ?? '',
+          );
+        } catch (_) {}
+      }
+      if (prefs.containsKey(_kLegacyEmail)) {
+        await prefs.remove(_kLegacyEmail);
+      }
+      if (prefs.containsKey(_kLegacyAccountId)) {
+        await prefs.remove(_kLegacyAccountId);
+      }
       final lastSyncedMs = prefs.getInt(_kLastSynced);
       final rawDevices =
           prefs.getStringList(_kDevices) ?? ['This Device (Android)'];
@@ -132,10 +168,18 @@ class CloudSyncNotifier extends StateNotifier<CloudAccountState> {
 
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_kSignedIn, true);
-      await prefs.setString(_kEmail, trimmed);
-      await prefs.setString(_kAccountId, accountId);
+      await prefs.remove(_kLegacyEmail);
+      await prefs.remove(_kLegacyAccountId);
       await prefs.setInt(_kLastSynced, now.millisecondsSinceEpoch);
       await prefs.setStringList(_kDevices, defaultDevices);
+      try {
+        await _secureStore.saveCloudSyncIdentity(
+          email: trimmed,
+          accountId: accountId,
+        );
+      } catch (_) {
+        // Headless test environments without platform secure-storage channel continue safely in memory.
+      }
 
       state = CloudAccountState(
         isSignedIn: true,
@@ -149,13 +193,18 @@ class CloudSyncNotifier extends StateNotifier<CloudAccountState> {
       AppLogger.instance.info(
         'cloud_account_sign_in_success',
         feature: 'cloud_sync',
-        message: 'Signed in as $trimmed',
+        message: 'Signed in to cloud account.',
       );
       return true;
     } catch (e) {
+      AppLogger.instance.error(
+        'cloud_account_sign_in_failed',
+        feature: 'cloud_sync',
+        message: 'Cloud account sign-in failed (${e.runtimeType}).',
+      );
       state = state.copyWith(
         isSyncing: false,
-        lastError: 'Failed to connect to cloud: $e',
+        lastError: 'Failed to connect to cloud. Please try again.',
       );
       return false;
     }
@@ -226,10 +275,13 @@ class CloudSyncNotifier extends StateNotifier<CloudAccountState> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_kSignedIn);
-      await prefs.remove(_kEmail);
-      await prefs.remove(_kAccountId);
+      await prefs.remove(_kLegacyEmail);
+      await prefs.remove(_kLegacyAccountId);
       await prefs.remove(_kLastSynced);
       await prefs.remove(_kDevices);
+      try {
+        await _secureStore.deleteCloudSyncIdentity();
+      } catch (_) {}
 
       state = CloudAccountState.initial;
     } catch (_) {}

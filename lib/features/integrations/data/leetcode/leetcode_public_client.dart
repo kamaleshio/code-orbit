@@ -222,8 +222,7 @@ class LeetCodePublicClient implements PlatformProvider {
       },
       operationId: operationId,
     );
-    final listWrapper =
-        data['problemsetQuestionList'] as Map<String, dynamic>?;
+    final listWrapper = data['problemsetQuestionList'] as Map<String, dynamic>?;
     final questions =
         (listWrapper?['questions'] as List<dynamic>? ?? <dynamic>[])
             .whereType<Map<String, dynamic>>()
@@ -233,8 +232,7 @@ class LeetCodePublicClient implements PlatformProvider {
     final exact = questions.firstWhere(
       (q) =>
           q['questionFrontendId']?.toString() == trimmed ||
-          (q['titleSlug'] as String?)?.toLowerCase() ==
-              trimmed.toLowerCase() ||
+          (q['titleSlug'] as String?)?.toLowerCase() == trimmed.toLowerCase() ||
           (q['title'] as String?)?.toLowerCase() == trimmed.toLowerCase(),
       orElse: () => questions.first,
     );
@@ -330,12 +328,28 @@ class LeetCodePublicClient implements PlatformProvider {
     if (trimmed.isEmpty) return null;
 
     final uri = Uri.tryParse(trimmed);
-    if (uri != null &&
-        uri.host.toLowerCase().contains('leetcode.com') &&
-        uri.pathSegments.length >= 2 &&
-        uri.pathSegments[0] == 'problems') {
-      final seg = uri.pathSegments[1].trim().toLowerCase();
-      return seg.isNotEmpty ? seg : null;
+    final looksLikeUrl = trimmed.contains('://') ||
+        trimmed.contains('/') ||
+        (uri?.hasScheme ?? false);
+    if (looksLikeUrl) {
+      if (uri == null || !uri.hasAuthority || uri.userInfo.isNotEmpty) {
+        return null;
+      }
+      final scheme = uri.scheme.toLowerCase();
+      if (scheme != 'https' && scheme != 'http') return null;
+      if (uri.hasPort) {
+        final expectedPort = scheme == 'https' ? 443 : 80;
+        if (uri.port != expectedPort) return null;
+      }
+      final host = uri.host.toLowerCase();
+      if (host != 'leetcode.com' && host != 'www.leetcode.com') {
+        return null;
+      }
+      if (uri.pathSegments.length >= 2 && uri.pathSegments[0] == 'problems') {
+        final seg = uri.pathSegments[1].trim().toLowerCase();
+        return seg.isNotEmpty ? seg : null;
+      }
+      return null;
     }
 
     // Pure numeric frontend id or multi-word search goes through GraphQL search

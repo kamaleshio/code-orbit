@@ -8,6 +8,7 @@ import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
+import 'package:codeorbit/features/integrations/data/github/path_builder.dart';
 import 'package:codeorbit/features/study_workspace/domain/sketch_model.dart';
 import 'package:codeorbit/features/study_workspace/presentation/controllers/study_workspace_controller.dart';
 import 'package:codeorbit/features/study_workspace/presentation/widgets/sketch_canvas.dart';
@@ -126,8 +127,13 @@ class _ScratchpadViewState extends ConsumerState<ScratchpadView> {
     if ((confirmed ?? false) && mounted) {
       final newName = textController.text.trim();
       if (newName.isNotEmpty) {
-        final repo = ref.read(studyWorkspaceRepositoryProvider);
-        await repo.renameSketch(sketch.id, newName);
+        final error = GitHubPathBuilder.validateSketchFilename(newName);
+        if (error != null) {
+          AppSnackbar.showError(context, error);
+        } else {
+          final repo = ref.read(studyWorkspaceRepositoryProvider);
+          await repo.renameSketch(sketch.id, newName);
+        }
       }
     }
     textController.dispose();

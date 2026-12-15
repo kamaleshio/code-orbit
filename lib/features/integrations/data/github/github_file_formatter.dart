@@ -139,12 +139,17 @@ class GitHubFileFormatter {
     final memoryStr = memoryBytes != null
         ? '${(memoryBytes / (1024 * 1024)).toStringAsFixed(1)} MB${memoryPercentile != null ? ' (beats ${memoryPercentile.toStringAsFixed(1)}%)' : ''}'
         : 'N/A';
-    final dateStr = (solvedAt ?? DateTime.now()).toLocal().toIso8601String().split('T').first;
+    final dateStr = (solvedAt ?? DateTime.now())
+        .toLocal()
+        .toIso8601String()
+        .split('T')
+        .first;
 
     final buffer = StringBuffer()
       ..writeln('# $numPrefix$problemTitle')
       ..writeln('- Difficulty: $difficulty')
-      ..writeln('- Topics: ${cleanTags.isNotEmpty ? cleanTags.join(', ') : 'General'}')
+      ..writeln(
+          '- Topics: ${cleanTags.isNotEmpty ? cleanTags.join(', ') : 'General'}')
       ..writeln('- Language: ${language ?? 'Unknown'}')
       ..writeln('- Runtime: $runtimeStr')
       ..writeln('- Memory: $memoryStr')
@@ -256,9 +261,23 @@ class GitHubFileFormatter {
         textFiles['${folderPath}memo.txt'] = scratchpadMemo.trim();
       }
       if (sketchesByName != null && sketchesByName.isNotEmpty) {
+        final reservedLowerNames = <String>{
+          ...GitHubPathBuilder.reservedProblemFilenames,
+          solutionFilename.toLowerCase(),
+        };
         for (final entry in sketchesByName.entries) {
+          final safeSketchName = GitHubPathBuilder.assertValidSketchFilename(
+            entry.key,
+            extraReservedLowerNames: reservedLowerNames,
+          );
+          reservedLowerNames.add(safeSketchName.toLowerCase());
           if (entry.value.trim().isNotEmpty) {
-            textFiles['$folderPath${entry.key}'] = entry.value.trim();
+            final fullSketchPath =
+                GitHubPathBuilder.validateAndNormalizeRepoPath(
+              '$folderPath$safeSketchName',
+              requiredPrefix: folder,
+            );
+            textFiles[fullSketchPath] = entry.value.trim();
           }
         }
       } else if (sketchSvg != null && sketchSvg.trim().isNotEmpty) {
@@ -267,6 +286,15 @@ class GitHubFileFormatter {
       if (solutionNotes != null && solutionNotes.trim().isNotEmpty) {
         textFiles['${folderPath}Solution.md'] = solutionNotes.trim();
       }
+    }
+
+    for (final path in textFiles.keys) {
+      GitHubPathBuilder.validateAndNormalizeRepoPath(path,
+          requiredPrefix: folder);
+    }
+    for (final path in binaryFiles.keys) {
+      GitHubPathBuilder.validateAndNormalizeRepoPath(path,
+          requiredPrefix: folder);
     }
 
     final hash = computeContentHash(textFiles);
@@ -328,9 +356,15 @@ class GitHubFileFormatter {
     // 3. templates.json and template files
     final templatesIndex = templates.map((t) {
       final ext = GitHubPathBuilder.getExtensionForLanguage(t.language);
+      final safeLang =
+          GitHubPathBuilder.sanitizeSingleSegmentPreservingCase(t.language);
       final filename = '${GitHubPathBuilder.sanitizeSlug(t.templateName)}$ext';
-      final relativePath = 'templates/${t.language}/$filename';
-      files['$topicFolder$relativePath'] = t.code;
+      final relativePath = 'templates/$safeLang/$filename';
+      final fullPath = GitHubPathBuilder.validateAndNormalizeRepoPath(
+        '$topicFolder$relativePath',
+        requiredPrefix: 'Topics/$cleanTopic',
+      );
+      files[fullPath] = t.code;
 
       return {
         'id': t.id,
@@ -380,10 +414,8 @@ class GitHubFileFormatter {
       ..writeln('- **Medium:** $medium')
       ..writeln('- **Hard:** $hard\n')
       ..writeln('### Solved Problems\n')
-      ..writeln(
-          '| # | Title | Difficulty | Language | Date | Link |')
-      ..writeln(
-          '|---|-------|------------|----------|------|------|');
+      ..writeln('| # | Title | Difficulty | Language | Date | Link |')
+      ..writeln('|---|-------|------------|----------|------|------|');
 
     final sorted = List<ActivityEntry>.from(solvedActivities)
       ..sort((a, b) {
@@ -404,8 +436,11 @@ class GitHubFileFormatter {
       final title = act.title;
       final diff = act.difficulty;
       final lang = act.language ?? '-';
-      final date =
-          (act.solvedAt ?? act.completionDate).toLocal().toIso8601String().split('T').first;
+      final date = (act.solvedAt ?? act.completionDate)
+          .toLocal()
+          .toIso8601String()
+          .split('T')
+          .first;
       final link = act.problemUrl != null && act.problemUrl!.isNotEmpty
           ? '[Problem](${act.problemUrl})'
           : '-';

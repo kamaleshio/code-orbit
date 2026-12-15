@@ -37,6 +37,16 @@ class GitHubRedactingLogInterceptor extends Interceptor {
     return LogRecord.sanitize(cleaned);
   }
 
+  /// Strips query parameters, fragments, and userinfo from URIs before logging.
+  static String redactUri(Uri uri) {
+    return Uri(
+      scheme: uri.scheme,
+      host: uri.host,
+      port: uri.hasPort ? uri.port : null,
+      path: uri.path,
+    ).toString();
+  }
+
   @override
   void onResponse(
     Response<dynamic> response,
@@ -46,7 +56,7 @@ class GitHubRedactingLogInterceptor extends Interceptor {
       'github_http_response',
       feature: 'github_http',
       message:
-          '${response.requestOptions.method} ${response.requestOptions.uri} -> ${response.statusCode} ${redactText(response.data)}',
+          '${response.requestOptions.method} ${redactUri(response.requestOptions.uri)} -> ${response.statusCode} ${redactText(response.data)}',
     );
     handler.next(response);
   }
@@ -60,7 +70,7 @@ class GitHubRedactingLogInterceptor extends Interceptor {
       feature: 'github_http',
       error: err.type.name,
       message:
-          '${err.requestOptions.method} ${err.requestOptions.uri} -> ${status ?? err.type.name} $body',
+          '${err.requestOptions.method} ${redactUri(err.requestOptions.uri)} -> ${status ?? err.type.name} $body',
     );
     handler.next(err);
   }

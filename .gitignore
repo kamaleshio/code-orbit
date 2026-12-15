@@ -40,9 +40,13 @@ migrate_working_dir/
 **/android/gradlew.bat
 **/android/local.properties
 **/android/**/GeneratedPluginRegistrant.java
+**/key.properties
 key.properties
 *.keystore
 *.jks
+*.p12
+*.pem
+**/android/signing/
 
 # iOS/macOS related
 **/ios/**/*.mode1v3

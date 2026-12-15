@@ -15,6 +15,7 @@ import 'package:codeorbit/features/activity/presentation/controllers/activity_co
 import 'package:codeorbit/features/integrations/data/github/git_data_client.dart';
 import 'package:codeorbit/features/integrations/data/github/github_auth_client.dart';
 import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
+import 'package:codeorbit/features/integrations/data/github/path_builder.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
 import 'package:codeorbit/features/integrations/sync/github_sync_pipeline.dart';
@@ -287,14 +288,26 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
   Future<void> _saveRepoSettings(GitHubRepoSummary summary) async {
     final parts = summary.fullName.split('/');
     if (parts.length != 2) return;
-    final folder = _syncFolderController.text.trim();
+    final rawFolder = _syncFolderController.text.trim();
+    final folderError = GitHubPathBuilder.validateSyncFolder(rawFolder);
+    if (folderError != null) {
+      if (mounted) {
+        setState(() => _repoActionError = folderError);
+      }
+      throw ArgumentError.value(rawFolder, 'syncFolder', folderError);
+    }
+    final normalizedFolder = rawFolder.isEmpty
+        ? 'solutions'
+        : (rawFolder.toLowerCase() == 'root'
+            ? 'root'
+            : GitHubPathBuilder.normalizeSyncFolder(rawFolder));
     final db = ref.read(databaseProvider);
     await db.repoSettingsDao.updateSettings(
       RepoSettingsCompanion(
         repoOwner: drift.Value(parts[0]),
         repoName: drift.Value(parts[1]),
         defaultBranch: drift.Value(summary.defaultBranch),
-        syncFolder: drift.Value(folder.isEmpty ? 'solutions' : folder),
+        syncFolder: drift.Value(normalizedFolder),
       ),
     );
     try {
@@ -1275,7 +1288,8 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
                                       children: [
                                         Text(
                                           '${check.label}: ${check.detail}',
-                                          style: AppTypography.bodySmall.copyWith(
+                                          style:
+                                              AppTypography.bodySmall.copyWith(
                                             fontSize: 12,
                                             color: AppColors.darkTextPrimary,
                                           ),
@@ -1283,10 +1297,11 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
                                         if (check.fixHint != null)
                                           Text(
                                             check.fixHint!,
-                                            style:
-                                                AppTypography.bodySmall.copyWith(
+                                            style: AppTypography.bodySmall
+                                                .copyWith(
                                               fontSize: 12,
-                                              color: AppColors.darkTextSecondary,
+                                              color:
+                                                  AppColors.darkTextSecondary,
                                             ),
                                           ),
                                       ],

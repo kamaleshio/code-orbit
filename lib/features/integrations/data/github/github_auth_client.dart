@@ -94,8 +94,9 @@ class GitHubUser {
       hasPrivateAccess ||
       grantedScopes.any((s) => s.trim().toLowerCase() == 'public_repo');
 
-  String get noreplyCommitEmail =>
-      id != null ? '$id+$login@users.noreply.github.com' : '$login@users.noreply.github.com';
+  String get noreplyCommitEmail => id != null
+      ? '$id+$login@users.noreply.github.com'
+      : '$login@users.noreply.github.com';
 }
 
 class GitHubAuthException implements Exception {
@@ -283,6 +284,7 @@ class GitHubAuthClient {
     bool Function()? isCancelled,
     void Function(String statusMessage)? onStatus,
     DeviceFlowPollSignal? pollSignal,
+    CancelToken? cancelToken,
   }) async {
     final effectiveClientId = (clientId ?? _configuredClientId).trim();
     final opId = operationId ?? _uuid.v4();
@@ -328,17 +330,34 @@ class GitHubAuthClient {
             'device_code': deviceCode,
             'grant_type': 'urn:ietf:params:oauth:grant-type:device_code',
           },
+          cancelToken: cancelToken,
           options: Options(
             contentType: Headers.formUrlEncodedContentType,
             headers: const {'Accept': 'application/json'},
           ),
         );
 
+        // Immediately reject any response that resolved after flow cancellation.
+        if ((isCancelled?.call() ?? false) ||
+            (cancelToken?.isCancelled ?? false)) {
+          throw const GitHubAuthException(
+            'Sign-in cancelled.',
+            errorCode: 'CANCELLED',
+          );
+        }
+
         final data = response.data;
         if (data == null) continue;
 
         final accessToken = data['access_token'] as String?;
         if (accessToken != null && accessToken.isNotEmpty) {
+          if ((isCancelled?.call() ?? false) ||
+              (cancelToken?.isCancelled ?? false)) {
+            throw const GitHubAuthException(
+              'Sign-in cancelled.',
+              errorCode: 'CANCELLED',
+            );
+          }
           final grantedScope = data['scope'] as String? ?? '';
           AppLogger.instance.info(
             'github_token_poll_success',
@@ -374,6 +393,14 @@ class GitHubAuthClient {
             throw GitHubAuthException(desc, errorCode: error);
         }
       } on DioException catch (e) {
+        if (e.type == DioExceptionType.cancel ||
+            (isCancelled?.call() ?? false) ||
+            (cancelToken?.isCancelled ?? false)) {
+          throw const GitHubAuthException(
+            'Sign-in cancelled.',
+            errorCode: 'CANCELLED',
+          );
+        }
         if (GitHubErrorMapper.isConnectivityDioError(e)) {
           // Transient connectivity drop (common while app was backgrounded in Chrome):
           // keep polling until expires_in rather than aborting the flow.
@@ -401,6 +428,7 @@ class GitHubAuthClient {
     bool Function()? isCancelled,
     void Function(String statusMessage)? onStatus,
     DeviceFlowPollSignal? pollSignal,
+    CancelToken? cancelToken,
   }) async {
     final result = await pollForAccessTokenWithScope(
       deviceCode: deviceCode,
@@ -411,6 +439,7 @@ class GitHubAuthClient {
       isCancelled: isCancelled,
       onStatus: onStatus,
       pollSignal: pollSignal,
+      cancelToken: cancelToken,
     );
     return result.accessToken;
   }
@@ -444,7 +473,8 @@ class GitHubAuthClient {
           );
         }
 
-        final scopes = parseScopeHeader(response.headers.value('x-oauth-scopes'));
+        final scopes =
+            parseScopeHeader(response.headers.value('x-oauth-scopes'));
         final user = GitHubUser.fromJson(data, grantedScopes: scopes);
         AppLogger.instance.info(
           'github.user_profile.fetched',

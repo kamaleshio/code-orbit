@@ -5,6 +5,7 @@ import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
+import 'package:codeorbit/core/utils/app_logger.dart';
 import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
@@ -15,6 +16,7 @@ import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_error_mapper.dart';
 import 'package:codeorbit/features/integrations/domain/leetcode_submission_detector.dart';
 import 'package:codeorbit/features/integrations/domain/platform_provider.dart';
+import 'package:codeorbit/features/integrations/domain/webview_security_policy.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
 import 'package:codeorbit/features/rewards/presentation/success_moment_sheet.dart';
@@ -53,11 +55,15 @@ class _SolveOnLeetCodeScreenState extends ConsumerState<SolveOnLeetCodeScreen> {
   InAppWebViewController? _webViewController;
   Timer? _fallbackPollTimer;
   String? _baselineLatestSubmissionId;
+  late final String _bridgeNonce = WebViewSecurityPolicy.generateBridgeNonce();
 
-  static const String _observerScript = r'''
+  String _buildObserverScript() {
+    final encodedNonce = jsonEncode(_bridgeNonce);
+    return '''
 (function() {
   if (window.__codeOrbitObserverInstalled) return;
   window.__codeOrbitObserverInstalled = true;
+  var bridgeNonce = $encodedNonce;
 
   function readEditorCodeAndLang() {
     try {
@@ -71,7 +77,7 @@ class _SolveOnLeetCodeScreenState extends ConsumerState<SolveOnLeetCodeScreen> {
       if (!code) {
         var lines = document.querySelectorAll('.view-lines .view-line');
         if (lines && lines.length > 0) {
-          code = Array.from(lines).map(function(el) { return el.innerText; }).join('\n');
+          code = Array.from(lines).map(function(el) { return el.innerText; }).join('\\n');
         }
       }
       var langBtn = document.querySelector('button[id*="lang"], button[data-cy="lang-select"]');
@@ -83,14 +89,18 @@ class _SolveOnLeetCodeScreenState extends ConsumerState<SolveOnLeetCodeScreen> {
   }
 
   function handlePayload(url, data) {
-    if (!url || !data) return;
+    if (!url || !data || typeof data !== 'object') return;
+    if (window.location && window.location.protocol !== 'https:') return;
     if (url.indexOf('/submissions/detail/') !== -1 && url.indexOf('/check/') !== -1) {
       if (data.state === 'SUCCESS' || data.status_code) {
         var editor = readEditorCodeAndLang();
-        data.code = data.code || editor.code || '';
-        data.lang = data.lang || data.pretty_lang || editor.lang || '';
+        var payload = Object.assign({}, data, {
+          code: data.code || editor.code || '',
+          lang: data.lang || data.pretty_lang || editor.lang || '',
+          __coBridgeNonce: bridgeNonce
+        });
         if (window.flutter_inappwebview && window.flutter_inappwebview.callHandler) {
-          window.flutter_inappwebview.callHandler('onLeetCodeCheck', data);
+          window.flutter_inappwebview.callHandler('onLeetCodeCheck', payload);
         }
       }
     }
@@ -133,6 +143,7 @@ class _SolveOnLeetCodeScreenState extends ConsumerState<SolveOnLeetCodeScreen> {
   };
 })();
 ''';
+  }
 
   @override
   void dispose() {
@@ -626,31 +637,70 @@ class _SolveOnLeetCodeScreenState extends ConsumerState<SolveOnLeetCodeScreen> {
             children: [
               InAppWebView(
                 initialUrlRequest: URLRequest(
-                  url: WebUri(
-                    problem.problemUrl ??
-                        'https://leetcode.com/problems/${problem.titleSlug}/',
+                  url: WebUri.uri(
+                    WebViewSecurityPolicy.resolveSafeProblemInitialUri(
+                      problem.problemUrl,
+                      problem.titleSlug,
+                    ),
                   ),
                 ),
                 initialSettings: InAppWebViewSettings(
+                  useShouldOverrideUrlLoading: true,
                   javaScriptEnabled: true,
                   domStorageEnabled: true,
-                  thirdPartyCookiesEnabled: true,
+                  thirdPartyCookiesEnabled: false,
+                  allowFileAccess: false,
+                  allowContentAccess: false,
+                  allowFileAccessFromFileURLs: false,
+                  allowUniversalAccessFromFileURLs: false,
+                  javaScriptCanOpenWindowsAutomatically: false,
+                  supportMultipleWindows: false,
                 ),
+                shouldOverrideUrlLoading: (controller, navigationAction) async {
+                  final uri = navigationAction.request.url?.uriValue;
+                  final allowed =
+                      WebViewSecurityPolicy.isAllowedSolveNavigationUri(
+                    uri,
+                    isMainFrame: navigationAction.isForMainFrame,
+                  );
+                  if (!allowed) {
+                    AppLogger.instance.warning(
+                      'solve_webview_blocked_navigation',
+                      feature: 'integrations',
+                      message:
+                          'Blocked non-allowlisted navigation scheme=${uri?.scheme ?? 'unknown'} host=${uri?.host ?? 'unknown'}',
+                    );
+                    return NavigationActionPolicy.CANCEL;
+                  }
+                  return NavigationActionPolicy.ALLOW;
+                },
                 onWebViewCreated: (controller) {
                   _webViewController = controller;
                   controller.addJavaScriptHandler(
                     handlerName: 'onLeetCodeCheck',
-                    callback: (args) {
-                      if (args.isNotEmpty && args.first is Map) {
-                        final raw = Map<String, dynamic>.from(
-                          args.first as Map<dynamic, dynamic>,
+                    callback: (args) async {
+                      if (args.isEmpty) return null;
+                      final currentUri = (await controller.getUrl())?.uriValue;
+                      final validated =
+                          WebViewSecurityPolicy.validateSubmissionBridgePayload(
+                        currentPageUri: currentUri,
+                        expectedNonce: _bridgeNonce,
+                        rawArg: args.first,
+                      );
+                      if (validated == null) {
+                        AppLogger.instance.warning(
+                          'solve_webview_rejected_bridge_call',
+                          feature: 'integrations',
+                          message:
+                              'Rejected untrusted or malformed onLeetCodeCheck call from host=${currentUri?.host ?? 'unknown'}',
                         );
-                        unawaited(
-                          _handleSubmissionCheck(
-                            LeetCodeSubmissionCheckEvent.fromJson(raw),
-                          ),
-                        );
+                        return null;
                       }
+                      unawaited(
+                        _handleSubmissionCheck(
+                          LeetCodeSubmissionCheckEvent.fromJson(validated),
+                        ),
+                      );
                       return null;
                     },
                   );
@@ -660,8 +710,14 @@ class _SolveOnLeetCodeScreenState extends ConsumerState<SolveOnLeetCodeScreen> {
                     setState(() => _loadProgress = progress / 100.0);
                   }
                 },
-                onLoadStop: (controller, _) async {
-                  await controller.evaluateJavascript(source: _observerScript);
+                onLoadStop: (controller, url) async {
+                  final loadedUri = url?.uriValue;
+                  if (!WebViewSecurityPolicy.isTrustedLeetCodeUri(loadedUri)) {
+                    return;
+                  }
+                  await controller.evaluateJavascript(
+                    source: _buildObserverScript(),
+                  );
                 },
               ),
               if (_isHandlingAccepted)

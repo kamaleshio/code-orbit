@@ -70,7 +70,8 @@ class CodeforcesClient implements PlatformProvider {
         'codeforces_api_request',
         operationId: opId,
         feature: 'codeforces_client',
-        message: 'Calling $endpoint with params: $queryParameters',
+        message:
+            'Calling $endpoint (paramKeys=${queryParameters?.keys.join(',') ?? 'none'})',
       );
 
       try {

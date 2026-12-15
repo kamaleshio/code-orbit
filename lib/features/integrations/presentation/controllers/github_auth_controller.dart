@@ -9,6 +9,7 @@ import 'package:codeorbit/features/integrations/data/github/github_repo_link_par
 import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
 import 'package:codeorbit/features/integrations/sync/github_sync_pipeline.dart';
 import 'package:codeorbit/main.dart';
+import 'package:dio/dio.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -150,13 +151,22 @@ class GitHubDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState> {
 
   final Ref ref;
   bool _cancelled = false;
+  int _flowGeneration = 0;
   DeviceFlowPollSignal? _pollSignal;
+  CancelToken? _activePollCancelToken;
+
+  bool _isFlowStale(int flowGen) =>
+      _cancelled || flowGen != _flowGeneration || !mounted;
 
   Future<void> startFlow({
     String? clientId,
     bool allowPrivateRepos = false,
   }) async {
     _cancelled = false;
+    final flowGen = ++_flowGeneration;
+    _activePollCancelToken?.cancel('Superseded by new sign-in flow');
+    final cancelToken = CancelToken();
+    _activePollCancelToken = cancelToken;
     _pollSignal = DeviceFlowPollSignal();
     state = state.copyWith(
       status: DeviceFlowStatus.requesting,
@@ -171,6 +181,8 @@ class GitHubDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState> {
         allowPrivateRepos: allowPrivateRepos,
       );
 
+      if (_isFlowStale(flowGen)) return;
+
       state = state.copyWith(
         status: DeviceFlowStatus.codeReceived,
         deviceCodeResponse: response,
@@ -181,15 +193,19 @@ class GitHubDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState> {
       unawaited(
         _pollForToken(
           response,
+          flowGen: flowGen,
+          cancelToken: cancelToken,
           clientId: clientId,
           requestedScope: allowPrivateRepos ? 'repo' : 'public_repo',
         ),
       );
     } catch (e) {
-      state = state.copyWith(
-        status: DeviceFlowStatus.error,
-        errorMessage: GitHubErrorMapper.toFriendlyMessage(e),
-      );
+      if (!_isFlowStale(flowGen)) {
+        state = state.copyWith(
+          status: DeviceFlowStatus.error,
+          errorMessage: GitHubErrorMapper.toFriendlyMessage(e),
+        );
+      }
     }
   }
 
@@ -204,6 +220,8 @@ class GitHubDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState> {
 
   Future<void> _pollForToken(
     DeviceCodeResponse response, {
+    required int flowGen,
+    required CancelToken cancelToken,
     String? clientId,
     required String requestedScope,
   }) async {
@@ -214,10 +232,11 @@ class GitHubDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState> {
         interval: response.interval,
         expiresIn: response.expiresIn,
         clientId: clientId,
-        isCancelled: () => _cancelled,
+        isCancelled: () => _isFlowStale(flowGen),
         pollSignal: _pollSignal,
+        cancelToken: cancelToken,
         onStatus: (statusMessage) {
-          if (!_cancelled && mounted) {
+          if (!_isFlowStale(flowGen)) {
             state = state.copyWith(
               status: DeviceFlowStatus.polling,
               pollingStatus: statusMessage,
@@ -226,22 +245,33 @@ class GitHubDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState> {
         },
       );
 
+      if (_isFlowStale(flowGen)) return;
+
       final store = ref.read(secureStoreProvider);
       await store.saveGitHubToken(tokenResult.accessToken);
+      if (_isFlowStale(flowGen)) {
+        await store.deleteGitHubToken();
+        return;
+      }
+
       final effectiveScope = tokenResult.scope.trim().isNotEmpty
           ? tokenResult.scope.trim()
           : requestedScope;
       await store.saveGitHubScope(effectiveScope);
+      if (_isFlowStale(flowGen)) {
+        await store.deleteGitHubToken();
+        return;
+      }
 
-      if (mounted) {
+      if (!_isFlowStale(flowGen)) {
         state = state.copyWith(
           status: DeviceFlowStatus.success,
           clearError: true,
         );
+        ref.invalidate(gitHubUserFutureProvider);
       }
-      ref.invalidate(gitHubUserFutureProvider);
     } catch (e) {
-      if (!_cancelled && mounted) {
+      if (!_isFlowStale(flowGen)) {
         state = state.copyWith(
           status: DeviceFlowStatus.error,
           errorMessage: GitHubErrorMapper.toFriendlyMessage(e),
@@ -252,11 +282,23 @@ class GitHubDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState> {
 
   void cancel() {
     _cancelled = true;
+    _flowGeneration++;
+    _activePollCancelToken?.cancel('Sign-in cancelled by user');
+    _activePollCancelToken = null;
     _pollSignal?.triggerNow();
     state = const GitHubDeviceFlowState();
   }
 
   Future<void> disconnect() async {
+    _cancelled = true;
+    _flowGeneration++;
+    _activePollCancelToken?.cancel('Account disconnected');
+    _activePollCancelToken = null;
+    _pollSignal?.triggerNow();
+    if (mounted) {
+      state = const GitHubDeviceFlowState();
+    }
+
     final store = ref.read(secureStoreProvider);
     await store.deleteGitHubToken();
 

@@ -15,12 +15,23 @@ class ExportService {
 
   static const _uuid = Uuid();
 
+  static final RegExp _csvFormulaTrigger = RegExp(r'^[\s]*[=+\-@\t\r]');
+
+  /// Neutralizes spreadsheet formula injection (CWE-1236) and applies RFC-4180
+  /// quoting when required.
   static String _escapeCsv(String? value) {
-    if (value == null) return '';
-    if (value.contains(',') || value.contains('"') || value.contains('\n')) {
-      return '"${value.replaceAll('"', '""')}"';
+    if (value == null || value.isEmpty) return '';
+    var sanitized = value;
+    if (_csvFormulaTrigger.hasMatch(sanitized)) {
+      sanitized = "'$sanitized";
     }
-    return value;
+    if (sanitized.contains(',') ||
+        sanitized.contains('"') ||
+        sanitized.contains('\n') ||
+        sanitized.contains('\r')) {
+      return '"${sanitized.replaceAll('"', '""')}"';
+    }
+    return sanitized;
   }
 
   /// Generates the raw CSV string in a separate isolate.

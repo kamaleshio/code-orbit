@@ -434,12 +434,20 @@ class SettingsScreen extends ConsumerWidget {
     );
 
     if ((confirmed ?? false) && context.mounted) {
-      await ref.read(settingsRepositoryProvider).clearAllData();
+      final wipeResult =
+          await ref.read(settingsRepositoryProvider).clearAllData();
       await ref.read(cloudSyncProvider.notifier).signOut();
       ref.invalidate(userProfileProvider);
       await Haptics.heavyImpact();
       if (context.mounted) {
-        AppSnackbar.showInfo(context, 'All practice data has been reset.');
+        if (wipeResult.isCompleteSuccess) {
+          AppSnackbar.showInfo(context, 'All practice data has been reset.');
+        } else {
+          AppSnackbar.showError(
+            context,
+            'Practice data reset, but credential cleanup failed (${wipeResult.failureSummary}). Please retry.',
+          );
+        }
       }
     }
   }
@@ -489,7 +497,8 @@ class SettingsScreen extends ConsumerWidget {
       await syncEngine.disconnectAccount(
           platform: 'codeforces', deleteImportedData: true);
       await ref.read(githubDeviceFlowProvider.notifier).disconnect();
-      await const SessionWipeService().wipeAllSessionsAndCredentials();
+      final wipeResult =
+          await const SessionWipeService().wipeAllSessionsAndCredentials();
       try {
         final prefs = await SharedPreferences.getInstance();
         await prefs.remove('github_push_consent_granted');
@@ -498,8 +507,15 @@ class SettingsScreen extends ConsumerWidget {
       ref.invalidate(connectedAccountsStreamProvider);
 
       if (context.mounted) {
-        AppSnackbar.showSuccess(context,
-            'All accounts disconnected and credentials & cookies scrubbed.');
+        if (wipeResult.isCompleteSuccess) {
+          AppSnackbar.showSuccess(context,
+              'All accounts disconnected and credentials & cookies scrubbed.');
+        } else {
+          AppSnackbar.showError(
+            context,
+            'Accounts disconnected, but cleanup failed (${wipeResult.failureSummary}). Retry before sharing device.',
+          );
+        }
       }
     }
   }
@@ -777,8 +793,7 @@ class SettingsScreen extends ConsumerWidget {
                                           isIncrement: false,
                                           size: isNarrow ? 34.0 : 44.0,
                                           enabled: weeklyGoal > 1,
-                                          semanticLabel:
-                                              'Decrease weekly goal',
+                                          semanticLabel: 'Decrease weekly goal',
                                           onTap: weeklyGoal > 1
                                               ? () {
                                                   ref
@@ -818,8 +833,7 @@ class SettingsScreen extends ConsumerWidget {
                                           isIncrement: true,
                                           size: isNarrow ? 34.0 : 44.0,
                                           enabled: weeklyGoal < 14,
-                                          semanticLabel:
-                                              'Increase weekly goal',
+                                          semanticLabel: 'Increase weekly goal',
                                           onTap: weeklyGoal < 14
                                               ? () {
                                                   ref
@@ -924,10 +938,9 @@ class SettingsScreen extends ConsumerWidget {
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
                                               fontFamily: 'Inter',
-                                              fontSize:
-                                                  profile.reminderEnabled
-                                                      ? 24
-                                                      : 18,
+                                              fontSize: profile.reminderEnabled
+                                                  ? 24
+                                                  : 18,
                                               letterSpacing:
                                                   profile.reminderEnabled
                                                       ? -0.5
@@ -1035,8 +1048,7 @@ class SettingsScreen extends ConsumerWidget {
                       // 4. APPEARANCE & FEEDBACK GROUP
                       // ==========================================
                       _buildSectionHeader(
-                        l10n?.appearanceAndFeedback ??
-                            'Appearance & feedback',
+                        l10n?.appearanceAndFeedback ?? 'Appearance & feedback',
                       ),
                       _buildGroupedCard([
                         _buildSettingsRow(
@@ -1117,7 +1129,8 @@ class SettingsScreen extends ConsumerWidget {
                                       l10n?.languageEnglish ?? 'English',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontFamily: 'Inter'),
+                                      style:
+                                          const TextStyle(fontFamily: 'Inter'),
                                     ),
                                   ),
                                   DropdownMenuItem(
@@ -1160,8 +1173,7 @@ class SettingsScreen extends ConsumerWidget {
                         const Divider(height: 1, color: Color(0xFF2C3033)),
                         _buildSettingsSwitchRow(
                           svgPath: FigmaAssets.hapticFeedbackIcon,
-                          title:
-                              l10n?.hapticFeedbackTitle ?? 'Haptic feedback',
+                          title: l10n?.hapticFeedbackTitle ?? 'Haptic feedback',
                           value: profile.hapticsEnabled,
                           onChanged: (val) {
                             ref
@@ -1322,9 +1334,8 @@ class SettingsScreen extends ConsumerWidget {
           width: size,
           height: 44,
           decoration: BoxDecoration(
-            color: isIncrement
-                ? const Color(0xFF322B19)
-                : const Color(0xFF252A32),
+            color:
+                isIncrement ? const Color(0xFF322B19) : const Color(0xFF252A32),
             borderRadius: BorderRadius.circular(13),
           ),
           alignment: Alignment.center,

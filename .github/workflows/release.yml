@@ -12,6 +12,9 @@ on:
         required: false
         default: ''
 
+permissions:
+  contents: read
+
 jobs:
   friday-guard:
     name: Check Friday Deployment Gate (Item 40)
@@ -24,8 +27,10 @@ jobs:
         uses: dart-lang/setup-dart@v1
 
       - name: Run Friday Deployment Guard
+        env:
+          OVERRIDE_REASON: ${{ github.event.inputs.override_reason }}
         run: |
-          dart tool/check_friday_deploy.dart --reason="${{ github.event.inputs.override_reason }}"
+          dart tool/check_friday_deploy.dart --reason="$OVERRIDE_REASON"
 
   build-release:
     name: Build & Release Verification
@@ -40,14 +45,17 @@ jobs:
 
       - name: Run Full CI Verification
         run: |
+          set -euo pipefail
           docker compose build ci
           docker compose run --rm ci
 
       - name: Build Release APK
         run: |
+          set -euo pipefail
           mkdir -p dist
           docker compose build apk
           docker compose run --rm apk
+          ls -lh dist/app-release.apk dist/app-*-release.apk
 
       - name: Upload Release Artifacts
         uses: actions/upload-artifact@v4
@@ -55,3 +63,5 @@ jobs:
           name: codeorbit-${{ github.event.inputs.version }}-release
           path: |
             dist/app-release.apk
+            dist/app-*-release.apk
+          if-no-files-found: error
