@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:codeorbit/core/database/app_database.dart';
+import 'package:codeorbit/core/database/repositories/codeorbit_repository.dart';
+import 'package:codeorbit/core/network/api_client.dart';
 import 'package:codeorbit/core/services/undo_service.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
 import 'package:codeorbit/features/integrations/data/codeforces/codeforces_client.dart';
@@ -43,12 +45,14 @@ class SyncEngine {
     PlatformProvider? codeforcesClient,
     SecureStore? secureStore,
     UndoService? undoService,
+    CodeOrbitRepository? repository,
   })  : _db = db,
         _leetCodeClient = leetCodeClient ?? LeetCodePublicClient(),
         _leetCodeAuthClient = leetCodeAuthClient ?? LeetCodeAuthClient(),
         _codeforcesClient = codeforcesClient ?? CodeforcesClient(),
         _secureStore = secureStore ?? SecureStore(),
-        _undoService = undoService ?? UndoService(db);
+        _undoService = undoService ?? UndoService(db),
+        _repo = repository ?? CodeOrbitRepository(db);
 
   final AppDatabase _db;
   final PlatformProvider _leetCodeClient;
@@ -56,6 +60,7 @@ class SyncEngine {
   final PlatformProvider _codeforcesClient;
   final SecureStore _secureStore;
   final UndoService _undoService;
+  final CodeOrbitRepository _repo;
   static const _uuid = Uuid();
   final Map<String, Future<({bool success, int importedCount, String? error})>>
       _inFlightSyncs = {};
@@ -195,6 +200,7 @@ class SyncEngine {
     void Function(SyncProgress progress)? onProgress,
     String? operationId,
     bool reconcileUnmatched = false,
+    bool forceFullSync = false,
   }) {
     final normalizedPlatform = platform.toLowerCase();
     final existing = _inFlightSyncs[normalizedPlatform];
@@ -205,6 +211,7 @@ class SyncEngine {
       onProgress: onProgress,
       operationId: operationId,
       reconcileUnmatched: reconcileUnmatched,
+      forceFullSync: forceFullSync,
     ).whenComplete(() {
       _inFlightSyncs.remove(normalizedPlatform);
     });
@@ -218,6 +225,7 @@ class SyncEngine {
     void Function(SyncProgress progress)? onProgress,
     String? operationId,
     bool reconcileUnmatched = false,
+    bool forceFullSync = false,
   }) async {
     final opId = operationId ?? _uuid.v4();
     final normalizedPlatform = platform.toLowerCase();
@@ -231,6 +239,11 @@ class SyncEngine {
       await _db.connectedAccountDao.updateSyncStatus(
         platform: normalizedPlatform,
         status: 'syncing',
+      );
+      await _repo.recordSyncAttempt(
+        source: normalizedPlatform,
+        status: 'syncing',
+        attemptAt: DateTime.now(),
       );
 
       final provider = _getProvider(platform, mode: account.mode);
@@ -254,19 +267,23 @@ class SyncEngine {
         }
       }
 
-      // Authenticated LeetCode full reconciliation fetches without since cutoff so full solved set is seen.
-      final isIncompleteFullSync = normalizedPlatform == 'leetcode' &&
-          account.mode == 'authenticated' &&
-          account.status == 'syncing';
+      // Authenticated LeetCode full reconciliation runs once per username/switch
+      // (or when forced/incomplete), then switches to incremental since-cursor fetches.
+      final fullDoneKey =
+          'lc_full_history_done_${account.username.trim().toLowerCase()}';
+      final fullDoneFlag =
+          (await _db.foundationDao.getPreference(fullDoneKey)) == 'true';
       final useFullLeetCodeFetch = normalizedPlatform == 'leetcode' &&
-          (account.mode == 'authenticated' ||
+          (forceFullSync ||
               reconcileUnmatched ||
-              isIncompleteFullSync);
+              (account.mode == 'authenticated' && !fullDoneFlag));
 
       final workingActivities =
           List<ActivityEntry>.from(await _db.activityDao.getAllActivities());
       final detailCache = <String, PlatformProblemDetail?>{};
       var importedDelta = 0;
+      var rawFetchedCount = 0;
+      var uniqueTargetCount = 0;
       String? newestSubmissionId = account.lastSyncedSubmissionId;
 
       final List<PlatformSubmission> remoteSubs;
@@ -308,10 +325,12 @@ class SyncEngine {
             );
           },
         );
+        rawFetchedCount = rawAccepted.length;
 
         final deduped =
             LeetCodeAuthClient.deduplicateByProblemAndLanguage(rawAccepted);
         final targets = deduped.latestPerProblemAndLang;
+        uniqueTargetCount = targets.length;
         final earliestBySlug = deduped.earliestSolvedAtBySlug;
         final enrichedList = <PlatformSubmission>[];
         final totalTargets = targets.length;
@@ -403,6 +422,12 @@ class SyncEngine {
           since: useFullLeetCodeFetch ? null : account.lastSyncAt,
           operationId: opId,
         );
+        rawFetchedCount = remoteSubs.length;
+        uniqueTargetCount = remoteSubs
+            .map((s) =>
+                '${s.problemSlug.toLowerCase()}::${(s.language ?? 'unknown').toLowerCase()}')
+            .toSet()
+            .length;
 
         // Process oldest-to-newest within incremental window so latest timestamp wins cleanly.
         final chronologicalSubs = List<PlatformSubmission>.from(remoteSubs)
@@ -494,12 +519,27 @@ class SyncEngine {
         normalizedPlatform,
       );
 
+      AppLogger.instance.info(
+        'sync_reconcile_summary',
+        operationId: opId,
+        feature: 'sync_engine',
+        message:
+            'reconcile: fetched=$rawFetchedCount -> unique=$uniqueTargetCount -> stored=$importedDelta -> visible=$actualPlatformSyncedCount',
+      );
+
+      if (normalizedPlatform == 'leetcode' &&
+          provider is LeetCodeAuthClient &&
+          provider.lastFetchWasCompleteHistory) {
+        await _db.foundationDao.setPreference(fullDoneKey, 'true');
+      }
+
+      final completedAt = DateTime.now();
       await (_db.update(_db.connectedAccounts)
             ..where((t) => t.platform.equals(normalizedPlatform)))
           .write(
         ConnectedAccountsCompanion(
           status: const Value('connected'),
-          lastSyncAt: Value(DateTime.now()),
+          lastSyncAt: Value(completedAt),
           lastSyncedSubmissionId: newestSubmissionId != null
               ? Value(newestSubmissionId)
               : const Value.absent(),
@@ -530,12 +570,21 @@ class SyncEngine {
         ),
       );
 
+      await _repo.recordSyncAttempt(
+        source: normalizedPlatform,
+        status: 'idle',
+        attemptAt: completedAt,
+        successAt: completedAt,
+        cursor: newestSubmissionId,
+      );
+
       return (
         success: true,
         importedCount: importedDelta,
         error: privateNotice
       );
     } catch (e, stack) {
+      final classified = ApiClient.classifyError(e);
       final isSessionExpired = normalizedPlatform == 'leetcode' &&
           e is LeetCodeSyncException &&
           e.code == 'SESSION_EXPIRED';
@@ -546,7 +595,7 @@ class SyncEngine {
       }
       final friendly = normalizedPlatform == 'leetcode'
           ? LeetCodeErrorMapper.toFriendlyMessage(e)
-          : 'Could not sync $platform right now. Will retry.';
+          : classified.userMessage;
       AppLogger.instance.error(
         'sync_account_failed',
         operationId: opId,
@@ -558,7 +607,16 @@ class SyncEngine {
       await _db.connectedAccountDao.updateSyncStatus(
         platform: normalizedPlatform,
         status: 'needs_attention',
-        errorCode: isSessionExpired ? 'SESSION_EXPIRED' : 'SYNC_ERROR',
+        errorCode:
+            isSessionExpired ? 'SESSION_EXPIRED' : classified.errorClassName,
+        errorMessage: friendly,
+      );
+      await _repo.recordSyncAttempt(
+        source: normalizedPlatform,
+        status: 'error',
+        attemptAt: DateTime.now(),
+        errorClass:
+            isSessionExpired ? 'AuthFailure' : classified.errorClassName,
         errorMessage: friendly,
       );
 
@@ -611,6 +669,7 @@ class SyncEngine {
       externalId: sub.id,
       slug: sub.problemSlug,
       solvedAt: sub.solvedAt,
+      language: sub.language,
     );
 
     Future<PlatformProblemDetail?> loadDetail() async {
@@ -710,12 +769,52 @@ class SyncEngine {
             : null;
 
         final isManualSource = matched.source.toLowerCase() == 'manual';
+        final existingHasCode = matched.solutionCode != null &&
+            matched.solutionCode!.trim().isNotEmpty;
+        final pid = detail?.problemNumber.isNotEmpty ?? false
+            ? detail!.problemNumber
+            : (matched.problemNumber != null &&
+                    matched.problemNumber!.trim().isNotEmpty
+                ? matched.problemNumber!.trim()
+                : (sub.problemSlug.isNotEmpty ? sub.problemSlug : sub.id));
+        final problemKey = '$normalizedPlatform::$pid';
+        final normLang = (sub.language == null || sub.language!.trim().isEmpty)
+            ? 'unknown'
+            : sub.language!.trim().toLowerCase();
+        final existingSolve =
+            await _db.foundationDao.getSolveRecord(problemKey, normLang);
+        final allSolvesForProblem =
+            await _db.foundationDao.getSolveRecordsForProblem(problemKey);
+        final hasLocalEditedCode = existingSolve != null
+            ? (existingSolve.codeLocallyEditedAt != null ||
+                existingSolve.codeSource == 'manual')
+            : (allSolvesForProblem.isEmpty &&
+                isManualSource &&
+                existingHasCode);
+
         final preserveExistingNotes = isManualSource ||
             (matched.notes != null && matched.notes!.trim().isNotEmpty);
         final hasImportedNotes =
             sub.notes != null && sub.notes!.trim().isNotEmpty;
         final hasNewCode =
             sub.solutionCode != null && sub.solutionCode!.trim().isNotEmpty;
+        final allowCodeUpdate = hasNewCode && !hasLocalEditedCode;
+
+        if (allSolvesForProblem.isEmpty && isManualSource && existingHasCode) {
+          await _repo.upsertProblemAndSolve(
+            platform: normalizedPlatform,
+            platformProblemId: pid,
+            titleSlug: sub.problemSlug,
+            title: matched.title,
+            difficulty: matched.difficulty,
+            url: matched.problemUrl,
+            solvedAt: matched.solvedAt ?? matched.completionDate,
+            language: matched.language,
+            code: matched.solutionCode,
+            notes: matched.notes,
+            isManualEdit: true,
+          );
+        }
 
         await _db.activityDao.updateActivity(
           ActivitiesCompanion(
@@ -757,13 +856,38 @@ class SyncEngine {
             notes: (!preserveExistingNotes && hasImportedNotes)
                 ? Value(sub.notes!.trim())
                 : const Value.absent(),
-            solutionCode:
-                hasNewCode ? Value(sub.solutionCode) : const Value.absent(),
-            githubSyncState: hasNewCode && matched.githubSyncState != 'synced'
-                ? const Value('pending')
+            solutionCode: allowCodeUpdate
+                ? Value(sub.solutionCode)
                 : const Value.absent(),
+            githubSyncState:
+                allowCodeUpdate && matched.githubSyncState != 'synced'
+                    ? const Value('pending')
+                    : const Value.absent(),
           ),
           operationId: opId,
+        );
+
+        await _repo.upsertProblemAndSolve(
+          platform: normalizedPlatform,
+          platformProblemId: detail?.problemNumber.isNotEmpty ?? false
+              ? detail!.problemNumber
+              : (sub.problemSlug.isNotEmpty ? sub.problemSlug : sub.id),
+          titleSlug: sub.problemSlug,
+          title: detail?.title.isNotEmpty ?? false
+              ? detail!.title
+              : sub.problemTitle,
+          difficulty: detail?.difficulty ??
+              (sub.difficulty.isEmpty ? matched.difficulty : sub.difficulty),
+          topics: detail?.tags ?? sub.tags,
+          url: sub.problemUrl,
+          solvedAt: latestAccepted ?? sub.solvedAt,
+          language: sub.language,
+          code: allowCodeUpdate ? sub.solutionCode : null,
+          codeSource: allowCodeUpdate ? 'remote' : 'none',
+          notes: hasImportedNotes ? sub.notes!.trim() : null,
+          runtimeMs: sub.runtimeMs,
+          memoryBytes: sub.memoryBytes,
+          isManualEdit: false,
         );
 
         final idx = workingActivities.indexWhere((a) => a.id == matched.id);
@@ -777,7 +901,7 @@ class SyncEngine {
             notes: (!preserveExistingNotes && hasImportedNotes)
                 ? Value(sub.notes!.trim())
                 : Value(matched.notes),
-            solutionCode: hasNewCode
+            solutionCode: allowCodeUpdate
                 ? Value(sub.solutionCode)
                 : Value(matched.solutionCode),
           );
@@ -788,8 +912,9 @@ class SyncEngine {
       case DeduplicationAction.insertNew:
         final firstAt = overrideFirstAccepted ?? sub.solvedAt;
         ActivitiesCompanion companion;
+        PlatformProblemDetail? detail;
         if (normalizedPlatform == 'leetcode') {
-          final detail = await loadDetail();
+          detail = await loadDetail();
           companion = LeetCodeMapper.toActivityCompanion(
             sub,
             detail: detail,
@@ -801,6 +926,31 @@ class SyncEngine {
         }
 
         await _db.activityDao.insertActivity(companion, operationId: opId);
+        await _repo.upsertProblemAndSolve(
+          platform: normalizedPlatform,
+          platformProblemId: detail?.problemNumber.isNotEmpty ?? false
+              ? detail!.problemNumber
+              : (sub.problemSlug.isNotEmpty ? sub.problemSlug : sub.id),
+          titleSlug: sub.problemSlug,
+          title: detail?.title.isNotEmpty ?? false
+              ? detail!.title
+              : sub.problemTitle,
+          difficulty: detail?.difficulty ??
+              (sub.difficulty.isEmpty ? 'Unknown' : sub.difficulty),
+          topics: detail?.tags ?? sub.tags,
+          url: sub.problemUrl,
+          solvedAt: sub.solvedAt,
+          language: sub.language,
+          code: sub.solutionCode,
+          codeSource:
+              (sub.solutionCode != null && sub.solutionCode!.trim().isNotEmpty)
+                  ? 'remote'
+                  : 'none',
+          notes: sub.notes,
+          runtimeMs: sub.runtimeMs,
+          memoryBytes: sub.memoryBytes,
+          isManualEdit: false,
+        );
         final inserted =
             await _db.activityDao.getActivityById(companion.id.value);
         if (inserted != null) {

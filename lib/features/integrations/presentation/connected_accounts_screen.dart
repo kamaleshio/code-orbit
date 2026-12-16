@@ -11,10 +11,15 @@ import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
+import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_error_mapper.dart';
+import 'package:codeorbit/features/integrations/data/leetcode/leetcode_public_client.dart';
+import 'package:codeorbit/features/integrations/data/leetcode/leetcode_sync_summary.dart';
 import 'package:codeorbit/features/integrations/presentation/connect_account_sheet.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
+import 'package:codeorbit/features/integrations/presentation/leetcode_export_import_dialog.dart';
 import 'package:codeorbit/features/integrations/presentation/leetcode_login_webview.dart';
+import 'package:codeorbit/features/integrations/presentation/missing_code_dialog.dart';
 import 'package:codeorbit/features/integrations/presentation/widgets/sync_status_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
@@ -40,9 +45,7 @@ class _ConnectedAccountsScreenState
 
     try {
       final engine = ref.read(syncEngineProvider);
-      final result = await engine
-          .syncAccount(platform: platform)
-          .timeout(const Duration(seconds: 45));
+      final result = await engine.syncAccount(platform: platform);
       if (mounted) {
         if (result.success) {
           AppSnackbar.showSuccess(
@@ -512,6 +515,19 @@ class _ConnectedAccountsScreenState
                                   icon: Icons.login_rounded,
                                   onPressed: _openLeetCodeLoginWebView,
                                 ),
+                              AppButton(
+                                text: 'Import JSON/CSV',
+                                variant: AppButtonVariant.outlined,
+                                isFullWidth: false,
+                                icon: Icons.upload_file_rounded,
+                                onPressed: () async {
+                                  await showDialog<bool>(
+                                    context: context,
+                                    builder: (_) =>
+                                        const LeetCodeExportImportDialog(),
+                                  );
+                                },
+                              ),
                               if (leetCodeAccount.mode == 'authenticated')
                                 AppButton(
                                   text: AppLocalizations.of(context)
@@ -526,6 +542,17 @@ class _ConnectedAccountsScreenState
                           )
                         : null,
                   ),
+
+                  if (leetCodeAccount != null) ...[
+                    const SizedBox(height: AppSpacing.sm8),
+                    _buildLeetCodeBreakdownCard(
+                      context,
+                      leetCodeAccount,
+                      ref.watch(allActivitiesStreamProvider).valueOrNull ??
+                          const [],
+                      ref.watch(leetCodePublicClientProvider),
+                    ),
+                  ],
 
                   const SizedBox(height: AppSpacing.md16),
 
@@ -808,6 +835,109 @@ class _ConnectedAccountsScreenState
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildLeetCodeBreakdownCard(
+    BuildContext context,
+    ConnectedAccountEntry account,
+    List<ActivityEntry> activities,
+    LeetCodePublicClient publicClient,
+  ) {
+    final summary = LeetCodeSyncSummary.fromDatabaseRows(
+      activities: activities,
+      account: account,
+      publicCapDetected: publicClient.lastPublicCapDetected,
+    );
+
+    Widget statPill(String label, String value, {Color? valueColor}) {
+      return Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm8,
+          vertical: 6,
+        ),
+        decoration: BoxDecoration(
+          color: AppColors.darkBackground,
+          borderRadius: AppRadii.smBorder,
+          border: Border.all(color: AppColors.darkBorder),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: AppTypography.codeSmall.copyWith(
+                fontSize: 10,
+                color: AppColors.darkTextTertiary,
+              ),
+            ),
+            Text(
+              value,
+              style: AppTypography.labelLarge.copyWith(
+                color: valueColor ?? AppColors.darkTextPrimary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            summary.buildTruthfulStatusMessage(),
+            style: AppTypography.bodySmall.copyWith(
+              color: AppColors.darkTextSecondary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm8),
+          Wrap(
+            spacing: AppSpacing.sm8,
+            runSpacing: AppSpacing.sm8,
+            children: [
+              statPill('Detected', '${summary.detectedTotal ?? '--'}'),
+              statPill('Imported', '${summary.importedUniqueCount}'),
+              statPill(
+                'With Code',
+                '${summary.withSourceCodeCount}',
+                valueColor: AppColors.success,
+              ),
+              statPill(
+                'Need Code',
+                '${summary.needManualCodeCount}',
+                valueColor: summary.needManualCodeCount > 0
+                    ? AppColors.warning
+                    : AppColors.darkTextPrimary,
+              ),
+              statPill(
+                'Failed',
+                '${summary.failedCount}',
+                valueColor: summary.failedCount > 0
+                    ? AppColors.error
+                    : AppColors.darkTextSecondary,
+              ),
+            ],
+          ),
+          if (summary.needManualCodeCount > 0) ...[
+            const SizedBox(height: AppSpacing.md12),
+            AppButton(
+              text: 'View Missing Code (${summary.needManualCodeCount})',
+              variant: AppButtonVariant.outlined,
+              icon: Icons.code_rounded,
+              onPressed: () async {
+                await showDialog<void>(
+                  context: context,
+                  builder: (_) => const MissingCodeDialog(),
+                );
+              },
+            ),
+          ],
+        ],
       ),
     );
   }

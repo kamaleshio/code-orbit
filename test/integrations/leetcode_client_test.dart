@@ -20,7 +20,7 @@ void main() {
     breaker = CircuitBreaker(
       serviceName: 'test_leetcode_breaker',
       failureThreshold: 2,
-      resetTimeout: const Duration(milliseconds: 50),
+      resetTimeout: const Duration(seconds: 5),
     );
     client = LeetCodePublicClient(
       dio: mockDio,

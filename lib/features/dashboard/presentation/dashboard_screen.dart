@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:confetti/confetti.dart';
 import 'package:flutter/material.dart';
@@ -35,9 +34,12 @@ import 'package:codeorbit/features/dashboard/presentation/widgets/difficulty_bre
 import 'package:codeorbit/features/dashboard/presentation/widgets/heatmap_12_weeks.dart';
 import 'package:codeorbit/features/history/presentation/widgets/activity_list_tile.dart';
 import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
+import 'package:codeorbit/features/integrations/data/leetcode/leetcode_sync_summary.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
+import 'package:codeorbit/features/integrations/presentation/leetcode_export_import_dialog.dart';
 import 'package:codeorbit/features/integrations/presentation/leetcode_login_webview.dart';
+import 'package:codeorbit/features/integrations/presentation/missing_code_dialog.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
 import 'package:codeorbit/features/rewards/services/rewards_service.dart';
 import 'package:codeorbit/features/settings/presentation/controllers/settings_controller.dart';
@@ -262,21 +264,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                           break;
                         }
                       }
-                      final leetCodeActivityCount = activities.where((a) {
-                        final plat = a.platform.toLowerCase();
-                        final src = a.source.toLowerCase();
-                        return plat == 'leetcode' &&
-                            (src == 'synced' ||
-                                src == 'leetcode' ||
-                                src == 'leetcode_api' ||
-                                src == 'leetcode_github');
-                      }).length;
-                      final leetCodeSyncedCount = math.max(
-                        leetCodeActivityCount,
-                        leetCodeAccount?.importedCount ?? 0,
+                      final summary = LeetCodeSyncSummary.fromDatabaseRows(
+                        activities: activities,
+                        account: leetCodeAccount,
+                        publicCapDetected: ref
+                            .watch(leetCodePublicClientProvider)
+                            .lastPublicCapDetected,
                       );
-                      final platformLcTotal =
-                          leetCodeAccount?.platformTotalSolved;
+                      final leetCodeSyncedCount = summary.importedUniqueCount;
+                      final platformLcTotal = summary.detectedTotal;
                       final hasAnyFullImport = importPrefs
                           .hasFullImport(leetCodeAccount?.username ?? '');
                       final isSessionExpired =
@@ -366,8 +362,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                 _buildPartialImportCard(
                                   context,
                                   username: leetCodeAccount.username,
-                                  importedCount: leetCodeSyncedCount,
-                                  platformTotal: platformLcTotal,
+                                  summary: summary,
                                   l10n: l10n,
                                 ),
                                 const SizedBox(height: 16),
@@ -1534,10 +1529,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   Widget _buildPartialImportCard(
     BuildContext context, {
     required String username,
-    required int importedCount,
-    required int platformTotal,
+    required LeetCodeSyncSummary summary,
     AppLocalizations? l10n,
   }) {
+    final importedCount = summary.importedUniqueCount;
+    final platformTotal = summary.detectedTotal ?? importedCount;
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md16),
       decoration: BoxDecoration(
@@ -1558,8 +1554,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
               const SizedBox(width: AppSpacing.sm8),
               Expanded(
                 child: Text(
-                  l10n?.partialImportTitle(importedCount, platformTotal) ??
-                      '$importedCount of $platformTotal solves imported. Sign in to LeetCode for full history.',
+                  summary.buildTruthfulStatusMessage(),
                   style: AppTypography.labelLarge.copyWith(
                     color: AppColors.darkTextPrimary,
                     fontWeight: FontWeight.bold,
@@ -1570,8 +1565,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
           ),
           const SizedBox(height: 6),
           Text(
+            'Detected: $platformTotal • Imported: $importedCount • With code: ${summary.withSourceCodeCount} • Need code: ${summary.needManualCodeCount}',
+            style: AppTypography.codeSmall.copyWith(
+              color: AppColors.darkTextTertiary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
             l10n?.partialImportSubtitle ??
-                'Public LeetCode queries return only the latest 20 submissions. Sign in to LeetCode to import your full solve history, source code, and notes.',
+                'Public LeetCode queries expose at most 20 recent solves without code. Use Tier 2 import or add manual code to complete your history.',
             style: AppTypography.bodySmall.copyWith(
               color: AppColors.darkTextSecondary,
             ),
@@ -1583,23 +1585,51 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
             onPressed: () => _handleSignInLeetCodeForFullImport(context),
           ),
           const SizedBox(height: AppSpacing.xs4),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: AppButton(
-              text: l10n?.keepPublicDataOnly ?? 'Keep public data only',
-              variant: AppButtonVariant.text,
-              isFullWidth: false,
-              foregroundColor: AppColors.darkTextTertiary,
-              onPressed: () {
-                ref
-                    .read(leetCodeImportPreferencesProvider.notifier)
-                    .dismissBannerForSnapshot(
-                      username: username,
-                      importedCount: importedCount,
-                      totalSolved: platformTotal,
+          Wrap(
+            spacing: AppSpacing.sm8,
+            runSpacing: AppSpacing.xs4,
+            children: [
+              AppButton(
+                text: 'Import JSON/CSV',
+                variant: AppButtonVariant.text,
+                isFullWidth: false,
+                foregroundColor: AppColors.primary,
+                onPressed: () async {
+                  await showDialog<bool>(
+                    context: context,
+                    builder: (_) => const LeetCodeExportImportDialog(),
+                  );
+                },
+              ),
+              if (summary.needManualCodeCount > 0)
+                AppButton(
+                  text: 'Missing code (${summary.needManualCodeCount})',
+                  variant: AppButtonVariant.text,
+                  isFullWidth: false,
+                  foregroundColor: AppColors.warning,
+                  onPressed: () async {
+                    await showDialog<void>(
+                      context: context,
+                      builder: (_) => const MissingCodeDialog(),
                     );
-              },
-            ),
+                  },
+                ),
+              AppButton(
+                text: l10n?.keepPublicDataOnly ?? 'Keep public data only',
+                variant: AppButtonVariant.text,
+                isFullWidth: false,
+                foregroundColor: AppColors.darkTextTertiary,
+                onPressed: () {
+                  ref
+                      .read(leetCodeImportPreferencesProvider.notifier)
+                      .dismissBannerForSnapshot(
+                        username: username,
+                        importedCount: importedCount,
+                        totalSolved: platformTotal,
+                      );
+                },
+              ),
+            ],
           ),
         ],
       ),

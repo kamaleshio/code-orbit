@@ -497,12 +497,10 @@ class SyncCoordinator {
     };
     try {
       final engine = _ref.read(syncEngineProvider);
-      final res = await engine
-          .syncAccount(
-            platform: normalized,
-            reconcileUnmatched: reconcileUnmatched,
-          )
-          .timeout(const Duration(seconds: 45));
+      final res = await engine.syncAccount(
+        platform: normalized,
+        reconcileUnmatched: reconcileUnmatched,
+      );
       return res;
     } on TimeoutException {
       return (

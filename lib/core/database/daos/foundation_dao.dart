@@ -78,6 +78,11 @@ class FoundationDao extends DatabaseAccessor<AppDatabase>
         .getSingleOrNull();
   }
 
+  Future<List<SolveRecordEntry>> getSolveRecordsForProblem(String problemKey) {
+    return (select(solveRecords)..where((t) => t.problemKey.equals(problemKey)))
+        .get();
+  }
+
   Future<List<SolveRecordEntry>> getAllSolveRecords() =>
       select(solveRecords).get();
 

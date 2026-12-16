@@ -48,6 +48,11 @@ class LeetCodePublicClient implements PlatformProvider {
   final Future<void> Function(Duration) _delayFn;
   static const _uuid = Uuid();
 
+  /// Actual count returned in the most recent `recentAcSubmissionList` call,
+  /// recorded so the UI can detect and report LeetCode's ~20-item public cap.
+  int? lastRecentListReturnedCount;
+  bool lastPublicCapDetected = false;
+
   @override
   String get platformId => 'leetcode';
 
@@ -177,6 +182,17 @@ class LeetCodePublicClient implements PlatformProvider {
       LeetCodeQueries.getRecentAcSubmissions,
       <String, dynamic>{'username': username, 'limit': limit},
       operationId: operationId,
+    );
+    final rawList =
+        data['recentAcSubmissionList'] as List<dynamic>? ?? const [];
+    lastRecentListReturnedCount = rawList.length;
+    lastPublicCapDetected = limit > rawList.length && rawList.length <= 20;
+    AppLogger.instance.info(
+      'leetcode_public_recent_list',
+      operationId: operationId,
+      feature: 'leetcode_client',
+      message:
+          'requested=$limit rawReturned=${rawList.length} capDetected=$lastPublicCapDetected',
     );
     return LeetCodeMapper.parseRecentAcList(data, since: since);
   }
