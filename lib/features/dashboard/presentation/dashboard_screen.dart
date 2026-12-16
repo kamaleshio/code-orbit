@@ -108,8 +108,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
           context,
           res.errorMessage ??
               (l10n?.refreshFailedRetry ??
-                  'Sync failed. Please check your connection and retry.'),
-          actionLabel: l10n?.retryAction ?? 'Retry',
+                  'Could not complete sync. Please retry.'),
+          actionLabel: res.error?.actionLabel ?? l10n?.retryAction ?? 'Retry',
           onAction: _handleSyncAll,
         );
       }

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:codeorbit/core/database/app_database.dart';
+import 'package:codeorbit/core/network/api_client.dart';
+import 'package:codeorbit/core/network/app_network_error.dart';
 import 'package:codeorbit/core/services/undo_service.dart';
 import 'package:codeorbit/core/utils/async_timeout.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
@@ -416,6 +418,15 @@ final backgroundImportProvider =
 /// Emits the most recent successful sync timestamp for subtle UI display.
 final lastSyncedAtProvider = StateProvider<DateTime?>((ref) => null);
 
+/// Emits true while a deduplicated refresh/sync cycle is actively running.
+final isRefreshingProvider = StateProvider<bool>((ref) => false);
+
+typedef RefreshResult = ({
+  bool success,
+  String? errorMessage,
+  AppNetworkError? error,
+});
+
 /// Single-flight coordinator for throttled app-open/resume auto-sync,
 /// pull-to-refresh, and Home quick sync actions.
 class SyncCoordinator {
@@ -426,6 +437,7 @@ class SyncCoordinator {
   final Ref _ref;
   static const _prefLastAutoSyncMs = 'auto_sync_last_at_ms';
   Future<void>? _autoSyncInFlight;
+  Future<RefreshResult>? _refreshInFlight;
   DateTime? _lastAutoSyncAt;
 
   Future<void> _loadLastSyncTime() async {
@@ -437,6 +449,15 @@ class SyncCoordinator {
         _lastAutoSyncAt = dt;
         _ref.read(lastSyncedAtProvider.notifier).state = dt;
       }
+    } catch (_) {}
+  }
+
+  Future<void> _recordSuccessfulSyncTimestamp(DateTime timestamp) async {
+    _lastAutoSyncAt = timestamp;
+    _ref.read(lastSyncedAtProvider.notifier).state = timestamp;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_prefLastAutoSyncMs, timestamp.millisecondsSinceEpoch);
     } catch (_) {}
   }
 
@@ -470,10 +491,7 @@ class SyncCoordinator {
       final accounts = await db.connectedAccountDao.getAllAccounts();
       if (accounts.isEmpty) return;
 
-      _lastAutoSyncAt = now;
-      await prefs.setInt(_prefLastAutoSyncMs, now.millisecondsSinceEpoch);
-      _ref.read(lastSyncedAtProvider.notifier).state = now;
-      await syncAllNow();
+      await refreshAllAndCheckStatus();
     } catch (_) {}
   }
 
@@ -527,26 +545,33 @@ class SyncCoordinator {
         results[plat] = await syncPlatform(plat);
       }
     }
-    try {
-      final now = DateTime.now();
-      _lastAutoSyncAt = now;
-      _ref.read(lastSyncedAtProvider.notifier).state = now;
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt(_prefLastAutoSyncMs, now.millisecondsSinceEpoch);
-    } catch (_) {}
     return results;
   }
 
-  /// Complete pull-to-refresh routine shared across Dashboard, History, Collection,
-  /// and Insights: syncs LeetCode/Codeforces accounts, validates/refreshes GitHub
-  /// token & repo status, reloads local paged/derived providers, and reports any
-  /// failure cleanly so callers can display a Snackbar with Retry.
-  Future<({bool success, String? errorMessage})>
-      refreshAllAndCheckStatus() async {
+  /// Deduplicated pull-to-refresh routine shared across Dashboard, History,
+  /// Collection, Insights, and Settings:
+  /// - 5 rapid taps share ONE single-flight future
+  /// - Loader (`isRefreshingProvider`) always clears in `finally`
+  /// - `lastSyncedAtProvider` advances ONLY when sync & status checks commit cleanly
+  /// - Errors classify into typed [AppNetworkError] instead of generic messages
+  Future<RefreshResult> refreshAllAndCheckStatus() {
+    final existing = _refreshInFlight;
+    if (existing != null) return existing;
+
+    final job = _refreshInternal().whenComplete(() {
+      _refreshInFlight = null;
+    });
+    _refreshInFlight = job;
+    return job;
+  }
+
+  Future<RefreshResult> _refreshInternal() async {
+    _ref.read(isRefreshingProvider.notifier).state = true;
     try {
       final results = await syncAllNow();
 
       // Refresh GitHub connection/user status if a token is stored.
+      AppNetworkError? gitHubTypedError;
       String? gitHubError;
       try {
         final store = _ref.read(secureStoreProvider);
@@ -569,11 +594,17 @@ class SyncCoordinator {
               .read(gitHubReconnectRequiredProvider.notifier)
               .setRequired(required: true);
           _ref.invalidate(gitHubUserFutureProvider);
-          gitHubError = 'GitHub session expired. Reconnect GitHub in Settings.';
+          gitHubTypedError = const AuthFailure(
+            401,
+            'GitHub session expired. Reconnect GitHub in Settings.',
+          );
+          gitHubError = gitHubTypedError.userMessage;
         } else {
+          gitHubTypedError = ApiClient.classifyError(e);
           gitHubError = GitHubErrorMapper.toFriendlyMessage(e);
         }
       } catch (e) {
+        gitHubTypedError = ApiClient.classifyError(e);
         gitHubError = GitHubErrorMapper.toFriendlyMessage(e);
       }
 
@@ -581,31 +612,56 @@ class SyncCoordinator {
       _ref.invalidate(connectedAccountsStreamProvider);
       _ref.invalidate(rewardsProvider);
       _ref.invalidate(stonesSnapshotProvider);
-      await _ref.read(pagedActivitiesProvider.notifier).loadFirstPage();
+      try {
+        await _ref.read(pagedActivitiesProvider.notifier).loadFirstPage();
+      } catch (_) {}
 
       final failedAccount =
           results.entries.where((e) => !e.value.success).toList();
       if (failedAccount.isNotEmpty) {
-        final firstFail = failedAccount.first.value.error ??
-            'Could not refresh ${failedAccount.first.key}.';
-        return (success: false, errorMessage: firstFail);
+        final firstKey = failedAccount.first.key;
+        final syncRow = await _ref
+            .read(databaseProvider)
+            .foundationDao
+            .getSyncState(firstKey);
+        final errMsg =
+            failedAccount.first.value.error ?? 'Could not refresh $firstKey.';
+        final typedErr = _errorFromClassName(syncRow?.lastErrorClass, errMsg);
+        return (success: false, errorMessage: errMsg, error: typedErr);
       }
       if (gitHubError != null) {
-        return (success: false, errorMessage: gitHubError);
+        return (
+          success: false,
+          errorMessage: gitHubError,
+          error: gitHubTypedError,
+        );
       }
 
-      return (success: true, errorMessage: null);
+      await _recordSuccessfulSyncTimestamp(DateTime.now());
+      return (success: true, errorMessage: null, error: null);
     } on TimeoutException {
-      return (
-        success: false,
-        errorMessage: 'Request timed out after 15 seconds. Please try again.',
-      );
-    } catch (_) {
-      return (
-        success: false,
-        errorMessage: 'Sync failed. Check your internet connection and retry.',
-      );
+      final err = Timeout(AsyncTimeout.networkTimeout);
+      return (success: false, errorMessage: err.userMessage, error: err);
+    } catch (e) {
+      final typed = ApiClient.classifyError(e);
+      return (success: false, errorMessage: typed.userMessage, error: typed);
+    } finally {
+      _ref.read(isRefreshingProvider.notifier).state = false;
     }
+  }
+
+  static AppNetworkError _errorFromClassName(String? name, String message) {
+    return switch (name) {
+      'DeviceOffline' => DeviceOffline(message),
+      'DnsFailure' => DnsFailure('leetcode.com', message),
+      'Timeout' => Timeout(AsyncTimeout.networkTimeout, message),
+      'ServerUnavailable' => ServerUnavailable(503, message),
+      'AuthFailure' => AuthFailure(401, message),
+      'RateLimited' => RateLimited(null, message),
+      'InvalidResponse' => InvalidResponse(message),
+      'LocalDatabaseFailure' => LocalDatabaseFailure(message),
+      _ => InvalidResponse(message),
+    };
   }
 }
 
