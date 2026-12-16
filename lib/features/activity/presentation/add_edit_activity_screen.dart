@@ -9,7 +9,6 @@ import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/action_throttler.dart';
 import 'package:codeorbit/core/utils/date_formatter.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/utils/url_validator.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
@@ -175,8 +174,6 @@ class _AddEditActivityScreenState extends ConsumerState<AddEditActivityScreen> {
           );
         }
 
-        await AppHaptics.mediumImpact();
-
         if (mounted) {
           if (!isEditing) {
             await SuccessMomentSheet.show(
@@ -253,7 +250,6 @@ class _AddEditActivityScreenState extends ConsumerState<AddEditActivityScreen> {
 
       if (activity != null) {
         final entity = await undoService.softDeleteActivity(activity);
-        await AppHaptics.lightImpact();
         if (mounted) {
           Navigator.of(context).pop();
           UndoService.showUndoSnackbar(
@@ -323,7 +319,6 @@ class _AddEditActivityScreenState extends ConsumerState<AddEditActivityScreen> {
                       onSelected: (selected) {
                         if (selected) {
                           setState(() => _platform = platform);
-                          Haptics.selectionClick();
                         }
                       },
                       selectedColor: platform.color.withValues(alpha: 0.25),
@@ -404,7 +399,6 @@ class _AddEditActivityScreenState extends ConsumerState<AddEditActivityScreen> {
                           onSelected: (selected) {
                             if (selected) {
                               setState(() => _difficulty = diff);
-                              Haptics.selectionClick();
                             }
                           },
                           selectedColor: diff.color,
@@ -451,7 +445,6 @@ class _AddEditActivityScreenState extends ConsumerState<AddEditActivityScreen> {
                   onChanged: (topic) {
                     if (topic != null) {
                       setState(() => _topic = topic);
-                      Haptics.selectionClick();
                     }
                   },
                 ),

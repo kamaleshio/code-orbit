@@ -5,7 +5,6 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/features/stones/domain/stone_models.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_gem_painter.dart';
@@ -74,9 +73,6 @@ class _StoneStageUpOverlayState extends ConsumerState<StoneStageUpOverlay>
       });
 
     unawaited(_controller!.forward());
-    if (profile.hapticsEnabled) {
-      unawaited(AppHaptics.selectionClick());
-    }
   }
 
   @override

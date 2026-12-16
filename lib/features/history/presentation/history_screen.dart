@@ -9,7 +9,6 @@ import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/date_formatter.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/empty_state.dart';
@@ -73,7 +72,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   Future<void> _deleteActivity(ActivityEntry activity) async {
     final undoService = ref.read(undoServiceProvider);
     final entity = await undoService.softDeleteActivity(activity);
-    await Haptics.lightImpact();
 
     if (mounted) {
       unawaited(ref.read(pagedActivitiesProvider.notifier).loadFirstPage());

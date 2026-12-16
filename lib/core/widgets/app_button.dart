@@ -4,7 +4,6 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:flutter/material.dart';
 
 enum AppButtonVariant {
@@ -123,12 +122,6 @@ class _AppButtonState extends State<AppButton>
       return;
     }
     _lastTapAt = now;
-
-    try {
-      unawaited(
-        AppHaptics.lightImpact().then((_) {}, onError: (_) {}),
-      );
-    } catch (_) {}
 
     if (widget.onPressedAsync != null) {
       if (!mounted) return;
@@ -391,9 +384,6 @@ class _AppTapSurfaceState extends State<AppTapSurface>
     final now = DateTime.now();
     if (now.difference(_lastTapAt) < widget.debounceDuration) return;
     _lastTapAt = now;
-    try {
-      unawaited(AppHaptics.lightImpact());
-    } catch (_) {}
     widget.onTap?.call();
   }
 

@@ -1,3 +1,4 @@
+import 'package:codeorbit/core/theme/motion_policy.dart';
 import 'package:flutter/material.dart';
 
 class StaggeredEntrance extends StatelessWidget {
@@ -18,7 +19,7 @@ class StaggeredEntrance extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (MotionPolicy.resolve(context).reduced) {
       return child;
     }
 

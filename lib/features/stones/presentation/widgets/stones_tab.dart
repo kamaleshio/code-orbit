@@ -176,7 +176,6 @@ class _StonesTabState extends ConsumerState<StonesTab> {
                     ? DeployHoldButton(
                         alreadyDeployed: snapshot.deployCompletedAt != null,
                         reduceMotion: reduceMotion,
-                        hapticsEnabled: profile.hapticsEnabled,
                         onDeployTriggered: () async {
                           await ref
                               .read(stonesActionControllerProvider)

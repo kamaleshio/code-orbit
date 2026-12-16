@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:codeorbit/core/constants/figma_assets.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
+import 'package:codeorbit/core/theme/motion_policy.dart';
 
 /// Signature orbital loading indicator matching Figma's orbiting dot emblem.
 class OrbitLoader extends StatefulWidget {
@@ -35,7 +36,7 @@ class _OrbitLoaderState extends State<OrbitLoader>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (MotionPolicy.resolve(context).reduced) {
       _controller.stop();
       _controller.value = 0.25;
     } else if (!_controller.isAnimating) {
@@ -51,7 +52,7 @@ class _OrbitLoaderState extends State<OrbitLoader>
 
   @override
   Widget build(BuildContext context) {
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final reduceMotion = MotionPolicy.resolve(context).reduced;
     return Column(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -157,7 +158,7 @@ class _OrbitPullRefreshOrbState extends State<OrbitPullRefreshOrb>
 
   @override
   Widget build(BuildContext context) {
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final reduceMotion = MotionPolicy.resolve(context).reduced;
     final normProgress = widget.progress.clamp(0.0, 1.0);
 
     return SizedBox(

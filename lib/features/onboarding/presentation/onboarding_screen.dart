@@ -14,7 +14,6 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_motion.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/async_timeout.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
@@ -43,7 +42,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final _formKey = GlobalKey<FormState>();
   int _weeklyGoal = 3;
   TimeOfDay _reminderTime = const TimeOfDay(hour: 20, minute: 0);
-  String _orbitRingStyle = 'classic';
   bool _notificationGranted = false;
 
   // Step B controllers
@@ -84,7 +82,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       hour: profile.reminderHour,
       minute: profile.reminderMinute,
     );
-    _orbitRingStyle = profile.orbitRingStyle;
   }
 
   @override
@@ -113,7 +110,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       }
       await profileNotifier.updateWeeklyGoal(_weeklyGoal);
       await ref.read(weeklyGoalProvider.notifier).setGoal(_weeklyGoal);
-      await profileNotifier.updateOrbitRingStyle(_orbitRingStyle);
       await profileNotifier.updateReminderTime(
           _reminderTime.hour, _reminderTime.minute);
 
@@ -731,7 +727,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       onTap: _weeklyGoal > 1
                           ? () {
                               setState(() => _weeklyGoal--);
-                              Haptics.selectionClick();
                             }
                           : null,
                       child: Center(
@@ -789,7 +784,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       onTap: _weeklyGoal < 14
                           ? () {
                               setState(() => _weeklyGoal++);
-                              Haptics.selectionClick();
                             }
                           : null,
                       child: Center(
@@ -897,44 +891,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             const SizedBox(height: 24),
 
             // Cosmetic Orbit Ring Style
-            const Text(
-              'Orbit ring style',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontFamilyFallback: ['NotoSansTamil'],
-                fontSize: 14,
-                height: 19 / 14,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFFF5F6F8),
-              ),
-            ),
-            const SizedBox(height: 9),
-            Row(
-              children: [
-                _buildRingStyleOption(
-                  'classic',
-                  'Classic',
-                  'Solar Gold',
-                  FigmaAssets.onboardingRingClassic,
-                ),
-                const SizedBox(width: 8),
-                _buildRingStyleOption(
-                  'cosmic',
-                  'Cosmic',
-                  'Cyan Aurora',
-                  FigmaAssets.onboardingRingNova,
-                ),
-                const SizedBox(width: 8),
-                _buildRingStyleOption(
-                  'minimal',
-                  'Minimal',
-                  'Mono Line',
-                  FigmaAssets.onboardingRingPulse,
-                ),
-              ],
-            ),
-            const SizedBox(height: 28),
-
             // Continue Button
             AppButton(
               text: 'Continue to Accounts',
@@ -950,71 +906,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               onPressed: _submitStepA,
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRingStyleOption(
-    String id,
-    String title,
-    String subtitle,
-    String assetPath,
-  ) {
-    final isSelected = _orbitRingStyle == id;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          setState(() => _orbitRingStyle = id);
-          Haptics.selectionClick();
-        },
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 76),
-          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
-          decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF2A2415) : AppColors.darkSurface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: isSelected ? AppColors.primary : const Color(0xFF303640),
-            ),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              SvgPicture.asset(
-                assetPath,
-                width: 16,
-                height: 16,
-                colorFilter: isSelected ? null : null,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                title,
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontFamilyFallback: const ['NotoSansTamil'],
-                  fontSize: 12,
-                  height: 16 / 12,
-                  fontWeight: FontWeight.w600,
-                  color:
-                      isSelected ? AppColors.primary : const Color(0xFFF5F6F8),
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontFamilyFallback: ['NotoSansTamil'],
-                  fontSize: 10,
-                  height: 14 / 10,
-                  color: Color(0xFFAAB2BF),
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

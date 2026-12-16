@@ -6,7 +6,6 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
@@ -434,7 +433,6 @@ class _SolveOnLeetCodeScreenState extends ConsumerState<SolveOnLeetCodeScreen> {
     );
 
     ref.invalidate(allActivitiesStreamProvider);
-    await Haptics.mediumImpact();
 
     if (!mounted) return;
     setState(() {

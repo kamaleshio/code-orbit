@@ -8,7 +8,6 @@ import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/features/activity/data/repositories/activity_repository.dart';
 import 'package:codeorbit/main.dart';
@@ -413,7 +412,6 @@ class UndoService {
           label: 'UNDO',
           textColor: AppColors.primary,
           onPressed: () async {
-            await Haptics.selectionClick();
             await onUndo();
           },
         ),

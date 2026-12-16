@@ -5,7 +5,6 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
@@ -188,7 +187,6 @@ class _TopicsViewState extends ConsumerState<TopicsView> {
                   ),
                   onSelected: (val) {
                     if (val) {
-                      Haptics.selectionClick();
                       ref.read(activeTopicStateProvider.notifier).state = t;
                     }
                   },

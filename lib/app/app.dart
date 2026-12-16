@@ -4,6 +4,7 @@ import 'package:codeorbit/app/router.dart';
 import 'package:codeorbit/core/constants/app_strings.dart';
 import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_theme.dart';
+import 'package:codeorbit/core/theme/motion_policy.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
 import 'package:codeorbit/main.dart';
@@ -66,6 +67,7 @@ class _CodeOrbitAppState extends ConsumerState<CodeOrbitApp> {
   Widget build(BuildContext context) {
     final languageCode =
         ref.watch(userProfileProvider.select((p) => p.languageCode));
+    final motionPolicy = ref.watch(motionPolicyProvider);
 
     return MaterialApp.router(
       title: AppStrings.appName,
@@ -77,6 +79,16 @@ class _CodeOrbitAppState extends ConsumerState<CodeOrbitApp> {
       darkTheme: AppTheme.darkThemeFor(languageCode),
       themeMode: ThemeMode.dark,
       routerConfig: appRouter,
+      builder: (context, child) {
+        final effective = MotionPolicy(
+          reduced: motionPolicy.reduced ||
+              (MediaQuery.maybeDisableAnimationsOf(context) ?? false),
+        );
+        return MotionPolicyScope(
+          policy: effective,
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       scrollBehavior: const MaterialScrollBehavior().copyWith(
         dragDevices: {
           PointerDeviceKind.touch,

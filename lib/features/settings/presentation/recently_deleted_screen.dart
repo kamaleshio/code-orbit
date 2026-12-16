@@ -5,7 +5,6 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
@@ -31,7 +30,6 @@ class RecentlyDeletedScreen extends ConsumerWidget {
     if (context.mounted) {
       if (success) {
         ref.invalidate(recentlyDeletedStreamProvider);
-        await Haptics.lightImpact();
         if (!context.mounted) return;
         AppSnackbar.showSuccess(context, 'Restored "${item.title}" to orbit.');
       } else {
@@ -84,7 +82,6 @@ class RecentlyDeletedScreen extends ConsumerWidget {
     if (confirmed ?? false) {
       final undoService = ref.read(undoServiceProvider);
       await undoService.deleteForever(item.id);
-      await Haptics.lightImpact();
       if (!context.mounted) return;
       ref.invalidate(recentlyDeletedStreamProvider);
       AppSnackbar.showInfo(context, 'Permanently deleted "${item.title}".');
@@ -131,7 +128,6 @@ class RecentlyDeletedScreen extends ConsumerWidget {
     if (confirmed ?? false) {
       final undoService = ref.read(undoServiceProvider);
       await undoService.emptyTrash();
-      await Haptics.heavyImpact();
       if (!context.mounted) return;
       ref.invalidate(recentlyDeletedStreamProvider);
       AppSnackbar.showSuccess(context, 'Trash emptied.');

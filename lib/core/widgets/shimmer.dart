@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
+import 'package:codeorbit/core/theme/motion_policy.dart';
 
 /// Figma-aligned skeleton pulse placeholder (`#333944` <-> `#404755`).
 /// Respects `MediaQuery.disableAnimationsOf(context)`.
@@ -39,7 +40,7 @@ class _ShimmerBoxState extends State<ShimmerBox>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (MotionPolicy.resolve(context).reduced) {
       _controller.stop();
       _controller.value = 0.0;
     } else if (!_controller.isAnimating) {

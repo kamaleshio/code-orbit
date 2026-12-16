@@ -2,7 +2,6 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/features/study_workspace/domain/syntax_highlighter.dart';
 import 'package:flutter/material.dart';
@@ -24,7 +23,6 @@ class CodeViewer extends StatelessWidget {
 
   Future<void> _copyToClipboard(BuildContext context) async {
     await Clipboard.setData(ClipboardData(text: code));
-    await Haptics.selectionClick();
     if (context.mounted) {
       AppSnackbar.showSuccess(context, 'Copied code to clipboard');
     }

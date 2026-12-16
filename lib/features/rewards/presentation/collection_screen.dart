@@ -6,7 +6,6 @@ import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_motion.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
@@ -730,7 +729,6 @@ class _TitlesTab extends ConsumerWidget {
                       isUnlocked: true,
                       isEquipped: rewards.equippedTitleId == earnedTitles[i].id,
                       onEquipTap: () async {
-                        await AppHaptics.lightImpact();
                         if (rewards.equippedTitleId == earnedTitles[i].id) {
                           await notifier.equipTitle(null);
                         } else {
@@ -1176,7 +1174,6 @@ class _CompanionsTab extends ConsumerWidget {
                       const Spacer(),
                       InkWell(
                         onTap: () async {
-                          await AppHaptics.lightImpact();
                           if (isEquipped) {
                             await notifier.equipCompanion(null);
                           } else {

@@ -1,7 +1,6 @@
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/features/study_workspace/domain/sketch_model.dart';
 import 'package:flutter/material.dart';
 
@@ -59,7 +58,6 @@ class _SketchCanvasWidgetState extends State<SketchCanvasWidget> {
 
   void _onPanStart(DragStartDetails details) {
     if (_isPanZoomMode) return;
-    Haptics.selectionClick();
     final localPos = details.localPosition;
     final newStroke = SketchStroke(
       color: _selectedColor,
@@ -92,7 +90,6 @@ class _SketchCanvasWidgetState extends State<SketchCanvasWidget> {
 
   void _undo() {
     if (!_model.canUndo) return;
-    Haptics.selectionClick();
     setState(() {
       _model.undo();
     });
@@ -101,7 +98,6 @@ class _SketchCanvasWidgetState extends State<SketchCanvasWidget> {
 
   void _redo() {
     if (!_model.canRedo) return;
-    Haptics.selectionClick();
     setState(() {
       _model.redo();
     });
@@ -109,7 +105,6 @@ class _SketchCanvasWidgetState extends State<SketchCanvasWidget> {
   }
 
   void _clear() {
-    Haptics.selectionClick();
     setState(() {
       _model.clear();
     });
@@ -166,7 +161,6 @@ class _SketchCanvasWidgetState extends State<SketchCanvasWidget> {
                   final isSelected = _selectedColor == color;
                   return GestureDetector(
                     onTap: () {
-                      Haptics.selectionClick();
                       setState(() => _selectedColor = color);
                     },
                     child: Container(
@@ -201,7 +195,6 @@ class _SketchCanvasWidgetState extends State<SketchCanvasWidget> {
                   ),
                   selected: _isPanZoomMode,
                   onSelected: (val) {
-                    Haptics.selectionClick();
                     setState(() => _isPanZoomMode = val);
                   },
                 ),

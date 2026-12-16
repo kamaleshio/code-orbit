@@ -5,7 +5,6 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
@@ -79,7 +78,6 @@ class _ScratchpadViewState extends ConsumerState<ScratchpadView> {
 
   Future<void> _addNewSketch(int currentCount) async {
     final repo = ref.read(studyWorkspaceRepositoryProvider);
-    await Haptics.selectionClick();
     await repo.createSketch(
       problemSlug: _slug,
       name: currentCount == 0 ? 'sketch.svg' : 'sketch-${currentCount + 1}.svg',
@@ -375,7 +373,6 @@ class _ScratchpadViewState extends ConsumerState<ScratchpadView> {
                                         selected: isSelected,
                                         onSelected: (val) {
                                           if (val) {
-                                            Haptics.selectionClick();
                                             setState(() =>
                                                 _selectedSketchIndex = idx);
                                           }

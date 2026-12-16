@@ -3,7 +3,6 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/features/study_workspace/domain/html_markdown_parser.dart';
 import 'package:flutter/material.dart';
@@ -36,7 +35,6 @@ class ProblemStatementView extends StatelessWidget {
 
     final uri = Uri.parse(url);
     if (await canLaunchUrl(uri)) {
-      await Haptics.selectionClick();
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
   }

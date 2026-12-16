@@ -18,7 +18,6 @@ import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/action_throttler.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
@@ -94,7 +93,6 @@ class SettingsScreen extends ConsumerWidget {
 
     if (updated != null && context.mounted) {
       await ref.read(userProfileProvider.notifier).updateDisplayName(updated);
-      await Haptics.selectionClick();
       if (context.mounted) {
         AppSnackbar.showSuccess(context, 'Display name updated');
       }
@@ -275,7 +273,6 @@ class SettingsScreen extends ConsumerWidget {
     final result = await notifier.syncNow();
     if (!context.mounted) return;
     if (result.success) {
-      await Haptics.lightImpact();
       if (!context.mounted) return;
       AppSnackbar.showSuccess(context,
           'Cloud sync complete (${result.syncedCount} items in sync).');
@@ -286,7 +283,6 @@ class SettingsScreen extends ConsumerWidget {
 
   Future<void> _signOutCloud(BuildContext context, WidgetRef ref) async {
     await ref.read(cloudSyncProvider.notifier).signOut();
-    await Haptics.lightImpact();
     if (!context.mounted) return;
     AppSnackbar.showInfo(
         context, 'Signed out of cloud sync. Local data preserved.');
@@ -303,7 +299,6 @@ class SettingsScreen extends ConsumerWidget {
 
     if (confirmed && context.mounted) {
       await ref.read(cloudSyncProvider.notifier).deleteAccount();
-      await Haptics.heavyImpact();
       if (!context.mounted) return;
       AppSnackbar.showSuccess(context, 'Cloud account deleted.');
     }
@@ -478,7 +473,14 @@ class SettingsScreen extends ConsumerWidget {
         } else {
           await ExportService.exportActivitiesToCsv(activities);
         }
-        await Haptics.lightImpact();
+        if (context.mounted) {
+          AppSnackbar.showSuccess(
+            context,
+            choice == 'csv'
+                ? 'Practice history CSV (${activities.length} solves) exported cleanly.'
+                : 'Practice history JSON (${activities.length} solves) exported cleanly.',
+          );
+        }
       } catch (e) {
         if (context.mounted) {
           AppSnackbar.showError(context, 'Export failed: $e');
@@ -498,7 +500,6 @@ class SettingsScreen extends ConsumerWidget {
           await ref.read(settingsRepositoryProvider).clearAllData();
       await ref.read(cloudSyncProvider.notifier).signOut();
       ref.invalidate(userProfileProvider);
-      await Haptics.heavyImpact();
       if (context.mounted) {
         if (wipeResult.isCompleteSuccess) {
           AppSnackbar.showInfo(context, 'All practice data has been reset.');
@@ -551,7 +552,6 @@ class SettingsScreen extends ConsumerWidget {
     );
 
     if (confirmed ?? false) {
-      await Haptics.heavyImpact();
       final syncEngine = ref.read(syncEngineProvider);
       await syncEngine.disconnectAccount(
           platform: 'leetcode', deleteImportedData: true);
@@ -721,9 +721,7 @@ class SettingsScreen extends ConsumerWidget {
                                 color: const Color(0xFF332D1B),
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color: profile.orbitRingStyle == 'cosmic'
-                                      ? Colors.cyanAccent
-                                      : const Color(0xFF534727),
+                                  color: const Color(0xFF534727),
                                   width: 4,
                                 ),
                               ),
@@ -734,9 +732,7 @@ class SettingsScreen extends ConsumerWidget {
                                     fontFamily: 'Inter',
                                     fontSize: 32,
                                     fontWeight: FontWeight.w700,
-                                    color: profile.orbitRingStyle == 'cosmic'
-                                        ? Colors.cyanAccent
-                                        : AppColors.primary,
+                                    color: AppColors.primary,
                                   ),
                                 ),
                               ),
@@ -876,7 +872,6 @@ class SettingsScreen extends ConsumerWidget {
                                                           .notifier)
                                                       .updateWeeklyGoal(
                                                           weeklyGoal - 1);
-                                                  Haptics.selectionClick();
                                                 }
                                               : null,
                                         ),
@@ -916,7 +911,6 @@ class SettingsScreen extends ConsumerWidget {
                                                           .notifier)
                                                       .updateWeeklyGoal(
                                                           weeklyGoal + 1);
-                                                  Haptics.selectionClick();
                                                 }
                                               : null,
                                         ),
@@ -1125,35 +1119,6 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                       _buildGroupedCard([
                         _buildSettingsRow(
-                          icon: Icons.donut_large_rounded,
-                          iconColor: AppColors.primary,
-                          title: 'Orbit Ring Style',
-                          trailing: DropdownButtonHideUnderline(
-                            child: DropdownButton<String>(
-                              isDense: true,
-                              value: profile.orbitRingStyle,
-                              dropdownColor: const Color(0xFF191C22),
-                              items: const [
-                                DropdownMenuItem(
-                                    value: 'classic', child: Text('Classic')),
-                                DropdownMenuItem(
-                                    value: 'cosmic', child: Text('Cosmic')),
-                                DropdownMenuItem(
-                                    value: 'minimal', child: Text('Minimal')),
-                              ],
-                              onChanged: (val) {
-                                if (val != null) {
-                                  ref
-                                      .read(userProfileProvider.notifier)
-                                      .updateOrbitRingStyle(val);
-                                  Haptics.selectionClick();
-                                }
-                              },
-                            ),
-                          ),
-                        ),
-                        const Divider(height: 1, color: Color(0xFF2C3033)),
-                        _buildSettingsRow(
                           icon: Icons.palette_outlined,
                           iconColor: AppColors.primary,
                           title: 'Theme',
@@ -1175,7 +1140,6 @@ class SettingsScreen extends ConsumerWidget {
                                   ref
                                       .read(userProfileProvider.notifier)
                                       .updateThemeMode(val);
-                                  Haptics.selectionClick();
                                 }
                               },
                             ),
@@ -1223,7 +1187,6 @@ class SettingsScreen extends ConsumerWidget {
                                     ref
                                         .read(userProfileProvider.notifier)
                                         .updateLanguageCode(val);
-                                    Haptics.selectionClick();
                                   }
                                 },
                               ),
@@ -1240,19 +1203,6 @@ class SettingsScreen extends ConsumerWidget {
                             ref
                                 .read(userProfileProvider.notifier)
                                 .updateReduceMotion(value: val);
-                            Haptics.selectionClick();
-                          },
-                        ),
-                        const Divider(height: 1, color: Color(0xFF2C3033)),
-                        _buildSettingsSwitchRow(
-                          svgPath: FigmaAssets.hapticFeedbackIcon,
-                          title: l10n?.hapticFeedbackTitle ?? 'Haptic feedback',
-                          value: profile.hapticsEnabled,
-                          onChanged: (val) {
-                            ref
-                                .read(userProfileProvider.notifier)
-                                .updateHapticsEnabled(value: val);
-                            Haptics.selectionClick();
                           },
                         ),
                       ]),
@@ -1629,11 +1579,8 @@ class _AboutAndDeveloperSectionState extends State<_AboutAndDeveloperSection> {
       }
     });
     if (_developerMenuUnlocked) {
-      Haptics.mediumImpact();
       AppSnackbar.showInfo(context, 'Developer options unlocked.');
-    } else if (_versionTapCount >= 4) {
-      Haptics.selectionClick();
-    }
+    } else if (_versionTapCount >= 4) {}
   }
 
   @override

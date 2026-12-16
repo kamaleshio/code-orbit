@@ -6,7 +6,6 @@ import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/async_timeout.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
@@ -241,7 +240,6 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
   }
 
   Future<void> _startDeviceFlow({bool? allowPrivateOverride}) async {
-    await Haptics.selectionClick();
     final allowPrivate = allowPrivateOverride ?? _allowPrivateRepos;
     if (allowPrivateOverride != null && mounted) {
       setState(() {
@@ -272,7 +270,6 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
 
   Future<void> _copyUserCode(String code) async {
     await Clipboard.setData(ClipboardData(text: code));
-    await Haptics.selectionClick();
     if (mounted) {
       AppSnackbar.showSuccess(context, 'Code copied: $code');
     }
@@ -495,7 +492,6 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
         _connectionChecks = const [];
       });
     }
-    await Haptics.selectionClick();
     ref.invalidate(repoSettingsStreamProvider);
   }
 

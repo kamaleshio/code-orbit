@@ -4,7 +4,6 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:flutter/material.dart';
 
@@ -14,14 +13,12 @@ class DeployHoldButton extends StatefulWidget {
   const DeployHoldButton({
     required this.alreadyDeployed,
     required this.reduceMotion,
-    required this.hapticsEnabled,
     required this.onDeployTriggered,
     super.key,
   });
 
   final bool alreadyDeployed;
   final bool reduceMotion;
-  final bool hapticsEnabled;
   final Future<void> Function() onDeployTriggered;
 
   static const Duration holdDuration = Duration(seconds: 2);
@@ -36,7 +33,6 @@ class _DeployHoldButtonState extends State<DeployHoldButton>
   bool _isHolding = false;
   bool _releasedEarly = false;
   bool _triggered = false;
-  int _lastTickStep = -1;
 
   @override
   void initState() {
@@ -44,9 +40,7 @@ class _DeployHoldButtonState extends State<DeployHoldButton>
     _holdController = AnimationController(
       vsync: this,
       duration: DeployHoldButton.holdDuration,
-    )
-      ..addListener(_handleTick)
-      ..addStatusListener(_handleStatus);
+    )..addStatusListener(_handleStatus);
   }
 
   @override
@@ -55,26 +49,12 @@ class _DeployHoldButtonState extends State<DeployHoldButton>
     super.dispose();
   }
 
-  void _handleTick() {
-    if (!widget.hapticsEnabled || !_isHolding || _triggered) return;
-    final v = _holdController.value;
-    final step = v >= 0.75 ? 3 : (v >= 0.50 ? 2 : (v >= 0.25 ? 1 : 0));
-    if (step > _lastTickStep) {
-      _lastTickStep = step;
-      unawaited(AppHaptics.lightImpact());
-    }
-  }
-
   void _handleStatus(AnimationStatus status) {
     if (status == AnimationStatus.completed && !_triggered) {
       _triggered = true;
       _isHolding = false;
       _releasedEarly = false;
-      if (widget.hapticsEnabled) {
-        unawaited(AppHaptics.mediumImpact());
-      }
       _holdController.value = 0.0;
-      _lastTickStep = -1;
       setState(() {});
       unawaited(widget.onDeployTriggered().whenComplete(() {
         if (mounted) {
@@ -89,7 +69,6 @@ class _DeployHoldButtonState extends State<DeployHoldButton>
     setState(() {
       _isHolding = true;
       _releasedEarly = false;
-      _lastTickStep = -1;
     });
     _holdController.forward(from: 0.0);
   }
@@ -101,7 +80,6 @@ class _DeployHoldButtonState extends State<DeployHoldButton>
     _holdController.value = 0.0;
     setState(() {
       _isHolding = false;
-      _lastTickStep = -1;
       _releasedEarly = wasIncomplete;
     });
   }

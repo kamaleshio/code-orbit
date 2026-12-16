@@ -13,10 +13,10 @@ import 'package:codeorbit/core/services/undo_service.dart';
 import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_motion.dart';
+import 'package:codeorbit/core/theme/motion_policy.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/empty_state.dart';
@@ -91,7 +91,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     if (_milestoneTriggered) return;
     if (solvedToday && StreakFleetTier.milestoneDays.contains(currentStreak)) {
       _milestoneTriggered = true;
-      _confettiController.play();
+      if (MotionPolicy.of(context, ref).allowParticles) {
+        _confettiController.play();
+      }
     }
   }
 
@@ -791,7 +793,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                           ref.read(undoServiceProvider);
                                       final entity = await undoService
                                           .softDeleteActivity(act);
-                                      await Haptics.lightImpact();
                                       if (context.mounted) {
                                         UndoService.showUndoSnackbar(
                                           context: context,
