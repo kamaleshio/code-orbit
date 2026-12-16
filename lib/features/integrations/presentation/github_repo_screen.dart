@@ -74,6 +74,7 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
 
   bool _isPushing = false;
   String? _pushStatusMessage;
+  GitHubBatchPushResult? _lastBatchResult;
 
   Timer? _countdownTimer;
   Duration _remainingExpiry = Duration.zero;
@@ -782,24 +783,39 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
     }
   }
 
-  Future<void> _pushAllPending() async {
+  Future<void> _pushAllPending({bool onlyFailed = false}) async {
     setState(() {
       _isPushing = true;
-      _pushStatusMessage = 'Preparing pending solves...';
+      _pushStatusMessage = onlyFailed
+          ? 'Retrying failed pushes...'
+          : 'Preparing pending solves...';
     });
 
     try {
       final pipeline = ref.read(githubSyncPipelineProvider);
-      final result = await pipeline.pushAllPending(
-        onProgress: (p) {
-          if (mounted && p.totalCount > 0) {
-            setState(() {
-              _pushStatusMessage =
-                  'Pushing ${p.currentIndex}/${p.totalCount}: ${p.currentProblemTitle}';
-            });
-          }
-        },
-      );
+      Future<GitHubBatchPushResult> run() => onlyFailed
+          ? pipeline.pushOnlyFailed(
+              onProgress: (p) {
+                if (mounted && p.totalCount > 0) {
+                  setState(() {
+                    _pushStatusMessage =
+                        'Retrying ${p.currentIndex}/${p.totalCount}: ${p.currentProblemTitle}';
+                  });
+                }
+              },
+            )
+          : pipeline.pushAllPending(
+              onProgress: (p) {
+                if (mounted && p.totalCount > 0) {
+                  setState(() {
+                    _pushStatusMessage =
+                        'Pushing ${p.currentIndex}/${p.totalCount}: ${p.currentProblemTitle}';
+                  });
+                }
+              },
+            );
+
+      final result = await run();
 
       ref.invalidate(gitHubLastPushSummaryProvider);
 
@@ -807,12 +823,13 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
       setState(() {
         _isPushing = false;
         _pushStatusMessage = null;
+        _lastBatchResult = result;
       });
 
       if (result.failed == 0 && result.pushed > 0) {
         AppSnackbar.showSuccess(
           context,
-          'Pushed ${result.pushed} solution${result.pushed == 1 ? '' : 's'} to ${result.repoFullName}.',
+          'Verified ${result.pushed} pushed (${result.updated} updated, ${result.skipped} unchanged, ${result.codeMissingCount} skipped missing code) to ${result.repoFullName}.',
         );
       } else if (result.failed == 0 && result.codeMissingCount > 0) {
         _showCodeMissingFixSheet(result.codeMissingTitles);
@@ -834,9 +851,9 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
         if (!mounted) return;
         AppSnackbar.showError(
           context,
-          'Pushed ${result.pushed}, ${result.failed} failed${result.errors.isNotEmpty ? ': ${result.errors.first}' : ''}',
-          actionLabel: 'Retry',
-          onAction: _pushAllPending,
+          'Verified ${result.pushed} pushed, ${result.failed} failed, ${result.remaining} remaining.',
+          actionLabel: 'Retry failed',
+          onAction: () => _pushAllPending(onlyFailed: true),
         );
       }
     } catch (e) {
@@ -849,7 +866,7 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
         context,
         GitHubErrorMapper.toFriendlyMessage(e),
         actionLabel: 'Retry',
-        onAction: _pushAllPending,
+        onAction: () => _pushAllPending(onlyFailed: onlyFailed),
       );
     }
   }
@@ -1727,6 +1744,21 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
                             ),
                           ),
                         ],
+                        if (_lastBatchResult != null) ...[
+                          const SizedBox(height: AppSpacing.sm8),
+                          Text(
+                            'Last push breakdown: ${_lastBatchResult!.pushed} pushed '
+                            '(${_lastBatchResult!.updated} updated) • '
+                            '${_lastBatchResult!.skipped} unchanged • '
+                            '${_lastBatchResult!.codeMissingCount} missing code • '
+                            '${_lastBatchResult!.failed} failed • '
+                            '${_lastBatchResult!.remaining} remaining',
+                            style: AppTypography.codeSmall.copyWith(
+                              fontSize: 11,
+                              color: AppColors.darkTextSecondary,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: AppSpacing.md12),
                         Wrap(
                           spacing: AppSpacing.sm8,
@@ -1747,6 +1779,17 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
                               icon: Icons.cloud_upload_outlined,
                               onPressed: _pushAllPending,
                             ),
+                            if ((_lastBatchResult?.failed ?? 0) > 0)
+                              AppButton(
+                                text:
+                                    'Retry failed (${_lastBatchResult!.failed})',
+                                variant: AppButtonVariant.outlined,
+                                isFullWidth: false,
+                                isLoading: _isPushing,
+                                icon: Icons.refresh_rounded,
+                                onPressed: () =>
+                                    _pushAllPending(onlyFailed: true),
+                              ),
                             AppButton(
                               text: _editingRepoSelection
                                   ? 'Hide repo options'

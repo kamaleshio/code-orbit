@@ -299,16 +299,30 @@ class GitDataClient {
     });
   }
 
-  /// Lists repositories owned or accessible by the authenticated user where `push` is allowed.
+  /// Lists ALL pushable repositories owned or accessible by the authenticated user
+  /// by paging `/user/repos` until exhausted.
   Future<List<GitHubRepoSummary>> listUserRepositories({
     String? operationId,
   }) async {
-    final paged = await listUserRepositoriesPaged(
-      page: 1,
-      perPage: 100,
-      operationId: operationId,
-    );
-    return paged.repos;
+    final allRepos = <GitHubRepoSummary>[];
+    final seen = <String>{};
+    var page = 1;
+    var hasMore = true;
+    while (hasMore && page <= 20) {
+      final paged = await listUserRepositoriesPaged(
+        page: page,
+        perPage: 100,
+        operationId: operationId,
+      );
+      for (final r in paged.repos) {
+        if (seen.add(r.fullName.toLowerCase())) {
+          allRepos.add(r);
+        }
+      }
+      hasMore = paged.hasMore;
+      page++;
+    }
+    return allRepos;
   }
 
   /// Fetches repository metadata including default branch, empty state, and push permission.
@@ -343,8 +357,10 @@ class GitDataClient {
     return summary;
   }
 
-  /// Creates a new repository on the authenticated user's account with optional
-  /// description and Code Orbit root README initialization.
+  static final RegExp _validRepoNameRegex = RegExp(r'^[A-Za-z0-9._-]{1,100}$');
+
+  /// Creates a new repository (`auto_init: true` so a default branch exists)
+  /// and confirms availability via a verifying `GET /repos/{owner}/{repo}`.
   Future<GitHubRepoSummary> createRepository({
     required String name,
     String? description,
@@ -352,6 +368,17 @@ class GitDataClient {
     bool initReadme = true,
     String? operationId,
   }) async {
+    final trimmedName = name.trim();
+    if (trimmedName.isEmpty ||
+        trimmedName == '.' ||
+        trimmedName == '..' ||
+        !_validRepoNameRegex.hasMatch(trimmedName)) {
+      throw const GitDataException(
+        'Invalid repository name. Use 1-100 characters: letters, numbers, ".", "-", or "_".',
+        statusCode: 422,
+      );
+    }
+
     final trimmedDescription = description?.trim() ?? '';
     final effectiveDescription = trimmedDescription.isNotEmpty
         ? trimmedDescription
@@ -363,39 +390,56 @@ class GitDataClient {
         final response = await _dio.post<Map<String, dynamic>>(
           '/user/repos',
           data: {
-            'name': name,
+            'name': trimmedName,
             'private': isPrivate,
-            'auto_init': initReadme,
+            // Always initialize with a default commit/branch so pushes work immediately.
+            'auto_init': true,
             'description': effectiveDescription,
           },
           options: opts,
         );
-        final summary = GitHubRepoSummary.fromJson(response.data!);
-        final parts = summary.fullName.split('/');
-        if (initReadme && parts.length == 2) {
-          final readme = '# ${summary.name}\n\n'
-              '$effectiveDescription\n\n'
-              '| # | Title | Difficulty | Language | Date | Link |\n'
-              '|---|---|---|---|---|---|\n';
-          try {
-            await putFileContent(
-              owner: parts[0],
-              repo: parts[1],
-              branch: summary.defaultBranch,
-              path: 'README.md',
-              content: readme,
-              message: 'Initialize Code Orbit repository README',
-            );
-          } catch (_) {
-            // Repository still has auto_init README if propagation takes a moment.
+        if (response.statusCode != null &&
+            response.statusCode != 201 &&
+            response.statusCode != 200) {
+          throw GitDataException(
+            'Unexpected repository creation status: ${response.statusCode}',
+            statusCode: response.statusCode,
+          );
+        }
+        final created = GitHubRepoSummary.fromJson(response.data!);
+        final parts = created.fullName.split('/');
+        GitHubRepoSummary verified = created;
+        if (parts.length == 2) {
+          verified = await getRepository(
+            parts[0],
+            parts[1],
+            operationId: operationId,
+          );
+          if (initReadme) {
+            final readme = '# ${verified.name}\n\n'
+                '$effectiveDescription\n\n'
+                '| # | Title | Difficulty | Language | Date | Link |\n'
+                '|---|---|---|---|---|---|\n';
+            try {
+              await putFileContent(
+                owner: parts[0],
+                repo: parts[1],
+                branch: verified.defaultBranch,
+                path: 'README.md',
+                content: readme,
+                message: 'Initialize Code Orbit repository README',
+              );
+            } catch (_) {
+              // Auto-init README still exists if concurrent update hits rate/timing.
+            }
           }
         }
-        return summary;
+        return verified;
       } on DioException catch (e) {
         if (e.response?.statusCode == 422) {
           final bodyText = e.response?.data?.toString().toLowerCase() ?? '';
           if (bodyText.contains('already exists')) {
-            throw GitHubRepoAlreadyExistsException(name);
+            throw GitHubRepoAlreadyExistsException(trimmedName);
           }
         }
         if (e.response?.statusCode == 403 && isPrivate) {
@@ -675,31 +719,57 @@ class GitDataClient {
         resolvedSha = existing?.sha;
       }
 
-      final payload = <String, dynamic>{
-        'message': message,
-        'content': base64Encode(utf8.encode(content)),
-        'branch': branch,
-        if (resolvedSha != null) 'sha': resolvedSha,
-        if (authorName != null &&
-            authorName.trim().isNotEmpty &&
-            authorEmail != null &&
-            authorEmail.trim().isNotEmpty) ...{
-          'author': {
-            'name': authorName.trim(),
-            'email': authorEmail.trim(),
+      Future<Response<Map<String, dynamic>>> sendPut(String? currentSha) {
+        final payload = <String, dynamic>{
+          'message': message,
+          'content': base64Encode(utf8.encode(content)),
+          'branch': branch,
+          if (currentSha != null) 'sha': currentSha,
+          if (authorName != null &&
+              authorName.trim().isNotEmpty &&
+              authorEmail != null &&
+              authorEmail.trim().isNotEmpty) ...{
+            'author': {
+              'name': authorName.trim(),
+              'email': authorEmail.trim(),
+            },
+            'committer': {
+              'name': authorName.trim(),
+              'email': authorEmail.trim(),
+            },
           },
-          'committer': {
-            'name': authorName.trim(),
-            'email': authorEmail.trim(),
-          },
-        },
-      };
+        };
+        return _dio.put<Map<String, dynamic>>(
+          '/repos/$owner/$repo/contents/$encodedPath',
+          data: payload,
+          options: opts,
+        );
+      }
 
-      final response = await _dio.put<Map<String, dynamic>>(
-        '/repos/$owner/$repo/contents/$encodedPath',
-        data: payload,
-        options: opts,
-      );
+      Response<Map<String, dynamic>> response;
+      try {
+        response = await sendPut(resolvedSha);
+      } on DioException catch (e) {
+        final code = e.response?.statusCode;
+        if (code == 409 || code == 422) {
+          final refreshed = await getFileContent(
+            owner: owner,
+            repo: repo,
+            branch: branch,
+            path: safePath,
+          );
+          if (refreshed != null && refreshed.content == content) {
+            return (
+              commitSha: '',
+              commitUrl: null,
+              contentSha: refreshed.sha,
+            );
+          }
+          response = await sendPut(refreshed?.sha);
+        } else {
+          rethrow;
+        }
+      }
       final data = response.data ?? <String, dynamic>{};
       final commitObj = data['commit'] as Map<String, dynamic>?;
       final contentObj = data['content'] as Map<String, dynamic>?;

@@ -186,7 +186,9 @@ class GitHubFileFormatter {
     final folder = GitHubPathBuilder.buildProblemDirectory(
       syncFolder: settings.syncFolder,
       useDifficultyFolders: settings.useDifficultyFolders,
+      useLanguageFolders: settings.useLanguageFolders,
       difficulty: activity.difficulty,
+      language: activity.language,
       rawNumber: activity.problemNumber,
       rawSlug: activity.slug ?? activity.title,
     );
@@ -201,9 +203,15 @@ class GitHubFileFormatter {
         GitHubPathBuilder.sanitizeSlug(activity.slug ?? activity.title);
     final useNumberedFilename =
         settings.syncFolder.trim().toLowerCase() == 'solutions';
+    final timestampSuffix = (settings.useTimestampFilenames &&
+            (activity.solvedAt ?? activity.completionDate)
+                    .millisecondsSinceEpoch >
+                0)
+        ? '-${(activity.solvedAt ?? activity.completionDate).millisecondsSinceEpoch ~/ 1000}'
+        : '';
     final solutionFilename = useNumberedFilename
-        ? '${GitHubPathBuilder.padProblemNumber(activity.problemNumber)}-$sanitizedSlug$ext'
-        : '$sanitizedSlug$ext';
+        ? '${GitHubPathBuilder.padProblemNumber(activity.problemNumber)}-$sanitizedSlug$timestampSuffix$ext'
+        : '$sanitizedSlug$timestampSuffix$ext';
     final solutionPath = '$folderPath$solutionFilename';
 
     final header = buildSolutionHeader(
