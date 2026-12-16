@@ -1,15 +1,21 @@
+import 'dart:async';
+
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
+import 'package:codeorbit/core/utils/async_timeout.dart';
+import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
+import 'package:codeorbit/features/integrations/data/leetcode/leetcode_error_mapper.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
 import 'package:codeorbit/features/integrations/domain/webview_security_policy.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/leetcode_manual_cookie_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -35,17 +41,21 @@ class _LeetCodeLoginWebViewState extends ConsumerState<LeetCodeLoginWebView> {
 
     try {
       final cookieManager = CookieManager.instance();
-      final cookies = await cookieManager.getCookies(
-        url: WebUri('https://leetcode.com'),
-      );
+      final cookies = <Cookie>[
+        ...await cookieManager.getCookies(url: WebUri('https://leetcode.com')),
+        ...await cookieManager.getCookies(
+            url: WebUri('https://www.leetcode.com')),
+      ];
 
       String? session;
       String? csrf;
 
       for (final cookie in cookies) {
-        if (cookie.name == 'LEETCODE_SESSION') {
+        if (cookie.name == 'LEETCODE_SESSION' &&
+            cookie.value.toString().isNotEmpty) {
           session = cookie.value.toString();
-        } else if (cookie.name == 'csrftoken') {
+        } else if (cookie.name == 'csrftoken' &&
+            cookie.value.toString().isNotEmpty) {
           csrf = cookie.value.toString();
         }
       }
@@ -58,10 +68,12 @@ class _LeetCodeLoginWebViewState extends ConsumerState<LeetCodeLoginWebView> {
         });
 
         final authClient = ref.read(leetCodeAuthClientProvider);
-        final isValid = await authClient.checkSession(
-          sessionCookie: session,
-          csrfToken: csrf,
-        );
+        final isValid = await authClient
+            .checkSession(
+              sessionCookie: session,
+              csrfToken: csrf,
+            )
+            .timeout(AsyncTimeout.networkTimeout);
 
         if (!isValid) {
           if (!mounted) return;
@@ -74,10 +86,12 @@ class _LeetCodeLoginWebViewState extends ConsumerState<LeetCodeLoginWebView> {
           return;
         }
 
-        final username = await authClient.getAuthenticatedUsername(
-          sessionCookie: session,
-          csrfToken: csrf,
-        );
+        final username = await authClient
+            .getAuthenticatedUsername(
+              sessionCookie: session,
+              csrfToken: csrf,
+            )
+            .timeout(AsyncTimeout.networkTimeout);
 
         if (username == null || username.isEmpty) {
           if (!mounted) return;
@@ -90,39 +104,38 @@ class _LeetCodeLoginWebViewState extends ConsumerState<LeetCodeLoginWebView> {
         }
 
         setState(() {
-          _statusMessage = 'Verified @$username! Importing full history...';
+          _statusMessage =
+              'Verified @$username! Starting full history import...';
         });
 
-        // Store credentials in hardware-backed secure storage
+        // Store credentials ONLY in hardware-backed secure storage; never log them.
         final secureStore = SecureStore();
         await secureStore.saveLeetCodeSession(
           session: session,
           csrf: csrf ?? '',
         );
 
-        final engine = ref.read(syncEngineProvider);
-        final result = await engine.connectAndInitialImport(
-          platform: 'leetcode',
-          username: username,
-          mode: 'authenticated',
+        unawaited(
+          ref
+              .read(backgroundImportProvider.notifier)
+              .startAuthenticatedLeetCodeImport(username: username),
         );
 
         if (!mounted) return;
-
-        if (result.success) {
-          ref.invalidate(connectedAccountsStreamProvider);
-          Navigator.of(context).pop(true);
-          AppSnackbar.showSuccess(
-            context,
-            'LeetCode Authenticated! Imported ${result.importedCount} solves with code.',
-          );
-        } else {
-          setState(() {
-            _hasCaptured = false;
-            _isVerifying = false;
-            _statusMessage = 'Import failed: ${result.error}';
-          });
-        }
+        Navigator.of(context).pop(true);
+        AppSnackbar.showSuccess(
+          context,
+          'Signed in as @$username! Importing your full LeetCode history...',
+        );
+      }
+    } on TimeoutException {
+      if (mounted) {
+        setState(() {
+          _hasCaptured = false;
+          _isVerifying = false;
+          _statusMessage =
+              'Request timed out after 15 seconds. Please try again.';
+        });
       }
     } catch (e) {
       AppLogger.instance.debug(
@@ -130,6 +143,13 @@ class _LeetCodeLoginWebViewState extends ConsumerState<LeetCodeLoginWebView> {
         feature: 'integrations',
         message: 'Background cookie check failed (${e.runtimeType}).',
       );
+      if (mounted && _isVerifying) {
+        setState(() {
+          _hasCaptured = false;
+          _isVerifying = false;
+          _statusMessage = LeetCodeErrorMapper.toFriendlyMessage(e);
+        });
+      }
     }
   }
 
@@ -158,13 +178,12 @@ class _LeetCodeLoginWebViewState extends ConsumerState<LeetCodeLoginWebView> {
           ),
         ),
         actions: [
-          TextButton.icon(
-            icon: const Icon(Icons.key, color: AppColors.accent, size: 18),
-            label: Text(
-              'Paste Cookie',
-              style:
-                  AppTypography.labelMedium.copyWith(color: AppColors.accent),
-            ),
+          AppButton(
+            text: 'Paste Cookie',
+            variant: AppButtonVariant.text,
+            isFullWidth: false,
+            icon: Icons.key,
+            foregroundColor: AppColors.accent,
             onPressed: _openManualCookieDialog,
           ),
         ],
@@ -185,7 +204,7 @@ class _LeetCodeLoginWebViewState extends ConsumerState<LeetCodeLoginWebView> {
         children: [
           Column(
             children: [
-              // Notice banner explaining SSO limitations honestly
+              // Clear explanation of what the LeetCode session cookie is used for
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(
@@ -203,7 +222,7 @@ class _LeetCodeLoginWebViewState extends ConsumerState<LeetCodeLoginWebView> {
                     const SizedBox(width: AppSpacing.sm8),
                     Expanded(
                       child: Text(
-                        'Google/GitHub SSO may be blocked by Cloudflare inside embedded views. If so, use Email login or "Paste Cookie".',
+                        '${AppLocalizations.of(context)?.leetCodeSessionExplanation ?? 'Used only on-device to fetch your full LeetCode submission history and source code. Stored encrypted in secure device storage and never logged.'} If SSO fails inside WebView, use Email login or "Paste Cookie".',
                         style: AppTypography.bodySmall.copyWith(
                           color: AppColors.darkTextSecondary,
                           fontSize: 11,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,6 +28,7 @@ import 'package:codeorbit/features/stones/domain/stone_models.dart';
 import 'package:codeorbit/features/stones/presentation/controllers/stones_controller.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/singularity_avatar_frame.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
+import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/session_wipe_service.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
@@ -69,21 +72,21 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ),
         actions: [
-          TextButton(
+          AppButton(
+            text: 'Cancel',
+            variant: AppButtonVariant.text,
+            isFullWidth: false,
+            foregroundColor: AppColors.darkTextSecondary,
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.black,
-            ),
+          AppButton(
+            text: 'Save',
+            isFullWidth: false,
             onPressed: () {
               if (formKey.currentState?.validate() ?? false) {
                 Navigator.of(context).pop(controller.text.trim());
               }
             },
-            child: const Text('Save'),
           ),
         ],
       ),
@@ -147,13 +150,10 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ),
         actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.black,
-            ),
+          AppButton(
+            text: 'Done',
+            isFullWidth: false,
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Done'),
           ),
         ],
       ),
@@ -310,20 +310,81 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   Future<void> _pushAllToGitHub(BuildContext context, WidgetRef ref) async {
-    final pipeline = ref.read(githubSyncPipelineProvider);
-    AppSnackbar.showInfo(context, 'Pushing pending solutions to GitHub...');
-    final result = await pipeline.pushAllPending();
+    final repoSettings = ref.read(repoSettingsStreamProvider).valueOrNull;
+    final token = await ref.read(secureStoreProvider).getGitHubToken();
+    final reconnectRequired = ref.read(gitHubReconnectRequiredProvider);
     if (!context.mounted) return;
-    if (result.failed == 0) {
-      AppSnackbar.showSuccess(
-        context,
-        'Pushed ${result.pushed} problem(s) to GitHub (${result.skipped} already synced).',
-      );
-    } else {
-      AppSnackbar.showError(
-        context,
-        'Pushed ${result.pushed}, ${result.failed} failed: ${result.errors.join(", ")}',
-      );
+    if (token == null ||
+        token.isEmpty ||
+        reconnectRequired ||
+        repoSettings == null ||
+        repoSettings.repoOwner.isEmpty ||
+        repoSettings.repoName.isEmpty) {
+      await context.push('/settings/github-repo');
+      return;
+    }
+
+    try {
+      final pipeline = ref.read(githubSyncPipelineProvider);
+      AppSnackbar.showInfo(context, 'Pushing pending solutions to GitHub...');
+      final result = await pipeline
+          .pushAllPending()
+          .timeout(const Duration(seconds: 45));
+      ref.invalidate(gitHubLastPushSummaryProvider);
+      if (!context.mounted) return;
+      if (result.failed == 0 && result.pushed > 0) {
+        AppSnackbar.showSuccess(
+          context,
+          'Pushed ${result.pushed} problem(s) to GitHub (${result.skipped} already synced).',
+        );
+      } else if (result.failed == 0) {
+        AppSnackbar.showInfo(
+          context,
+          result.skipped > 0
+              ? 'All ${result.skipped} solution(s) already up to date.'
+              : 'No pending solutions to push.',
+        );
+      } else {
+        final joined = result.errors.join(' ');
+        if (joined.contains('Sign in again')) {
+          await ref
+              .read(gitHubReconnectRequiredProvider.notifier)
+              .setRequired(required: true);
+          ref.invalidate(gitHubUserFutureProvider);
+          if (!context.mounted) return;
+          AppSnackbar.showError(
+            context,
+            'GitHub session expired. Please reconnect GitHub.',
+            actionLabel: 'Reconnect',
+            onAction: () => context.push('/settings/github-repo'),
+          );
+        } else {
+          AppSnackbar.showError(
+            context,
+            'Pushed ${result.pushed}, ${result.failed} failed: ${result.errors.isNotEmpty ? result.errors.first : 'Check your connection and try again.'}',
+            actionLabel: 'Retry',
+            onAction: () => _pushAllToGitHub(context, ref),
+          );
+        }
+      }
+    } on TimeoutException {
+      if (context.mounted) {
+        AppSnackbar.showError(
+          context,
+          'Request timed out after 15 seconds. Please try again.',
+          actionLabel: 'Retry',
+          onAction: () => _pushAllToGitHub(context, ref),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        AppSnackbar.showError(
+          context,
+          GitHubErrorMapper.toFriendlyMessage(e),
+          actionLabel: 'Retry',
+          onAction: () => _pushAllToGitHub(context, ref),
+        );
+      }
     }
   }
 
@@ -473,17 +534,18 @@ class SettingsScreen extends ConsumerWidget {
               .copyWith(color: AppColors.darkTextSecondary),
         ),
         actions: [
-          TextButton(
+          AppButton(
+            text: 'Cancel',
+            variant: AppButtonVariant.text,
+            isFullWidth: false,
+            foregroundColor: AppColors.darkTextSecondary,
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
-              foregroundColor: AppColors.white,
-            ),
+          AppButton(
+            text: 'Disconnect & Scrub',
+            variant: AppButtonVariant.danger,
+            isFullWidth: false,
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Disconnect & Scrub'),
           ),
         ],
       ),
@@ -620,16 +682,26 @@ class SettingsScreen extends ConsumerWidget {
               // Pull-to-refresh below Settings heading matching Figma 46:2024
               Expanded(
                 child: OrbitPullRefreshView(
-                  showIdleHint: true,
-                  refreshingLabel: l10n?.refreshing ?? 'Refreshing...',
                   onRefresh: () async {
-                    ref.invalidate(connectedAccountsStreamProvider);
-                    ref.invalidate(stonesSnapshotProvider);
-                    await Future<void>.delayed(
-                      const Duration(milliseconds: 250),
-                    );
+                    final res = await ref
+                        .read(syncCoordinatorProvider)
+                        .refreshAllAndCheckStatus();
+                    if (!context.mounted) return;
+                    if (!res.success) {
+                      AppSnackbar.showError(
+                        context,
+                        res.errorMessage ??
+                            (l10n?.refreshFailedRetry ??
+                                'Sync failed. Please check your connection and retry.'),
+                        actionLabel: l10n?.retryAction ?? 'Retry',
+                        onAction: () => ref
+                            .read(syncCoordinatorProvider)
+                            .refreshAllAndCheckStatus(),
+                      );
+                    }
                   },
                   child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(
                       AppSpacing.lg20,
                       6,
@@ -1016,9 +1088,11 @@ class SettingsScreen extends ConsumerWidget {
                                       color: AppColors.primary,
                                     ),
                                   )
-                                : TextButton(
+                                : AppButton(
+                                    text: 'Sync Now',
+                                    variant: AppButtonVariant.text,
+                                    isFullWidth: false,
                                     onPressed: () => _syncCloud(context, ref),
-                                    child: const Text('Sync Now'),
                                   ),
                           ),
                           const Divider(height: 1, color: Color(0xFF2C3033)),
@@ -1686,27 +1760,19 @@ class _EraseConfirmationDialogState extends State<_EraseConfirmationDialog> {
         ],
       ),
       actions: [
-        TextButton(
+        AppButton(
+          text: 'Cancel',
+          variant: AppButtonVariant.text,
+          isFullWidth: false,
+          foregroundColor: AppColors.darkTextSecondary,
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
         ),
-        TextButton(
-          onPressed:
-              isEraseTyped ? () => Navigator.of(context).pop(true) : null,
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.error,
-            disabledForegroundColor:
-                AppColors.darkTextTertiary.withValues(alpha: 0.45),
-          ),
-          child: Text(
-            'Erase Data',
-            style: AppTypography.labelLarge.copyWith(
-              color: isEraseTyped
-                  ? AppColors.error
-                  : AppColors.darkTextTertiary.withValues(alpha: 0.45),
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+        AppButton(
+          text: 'Erase Data',
+          variant: AppButtonVariant.text,
+          isFullWidth: false,
+          foregroundColor: AppColors.error,
+          onPressed: isEraseTyped ? () => Navigator.of(context).pop(true) : null,
         ),
       ],
     );

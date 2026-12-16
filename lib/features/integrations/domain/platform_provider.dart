@@ -38,6 +38,7 @@ class PlatformSubmission with _$PlatformSubmission {
     double? memoryPercentile,
     @Default(<String>[]) List<String> tags,
     String? solutionCode,
+    String? notes,
     String? problemUrl,
   }) = _PlatformSubmission;
 }

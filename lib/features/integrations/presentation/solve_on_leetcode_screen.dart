@@ -381,17 +381,23 @@ class _SolveOnLeetCodeScreenState extends ConsumerState<SolveOnLeetCodeScreen> {
                   .copyWith(color: AppColors.darkTextSecondary),
             ),
             actions: [
-              TextButton(
+              AppButton(
+                text: 'Save Locally',
+                variant: AppButtonVariant.text,
+                isFullWidth: false,
+                foregroundColor: AppColors.darkTextSecondary,
                 onPressed: () => Navigator.of(ctx).pop('local'),
-                child: const Text('Save Locally'),
               ),
-              TextButton(
+              AppButton(
+                text: 'Push Once',
+                variant: AppButtonVariant.text,
+                isFullWidth: false,
                 onPressed: () => Navigator.of(ctx).pop('once'),
-                child: const Text('Push Once'),
               ),
-              ElevatedButton(
+              AppButton(
+                text: 'Always Allow',
+                isFullWidth: false,
                 onPressed: () => Navigator.of(ctx).pop('always'),
-                child: const Text('Always Allow'),
               ),
             ],
           ),
@@ -481,18 +487,12 @@ class _SolveOnLeetCodeScreenState extends ConsumerState<SolveOnLeetCodeScreen> {
         ),
         actions: [
           if (_problem != null)
-            TextButton.icon(
+            AppButton(
+              text: 'Check',
+              variant: AppButtonVariant.text,
+              isFullWidth: false,
+              icon: Icons.refresh_rounded,
               onPressed: () => _pollRecentAcceptedFallback(manual: true),
-              icon: const Icon(
-                Icons.refresh_rounded,
-                size: 16,
-                color: AppColors.primary,
-              ),
-              label: Text(
-                'Check',
-                style: AppTypography.labelMedium
-                    .copyWith(color: AppColors.primary),
-              ),
             ),
         ],
       ),

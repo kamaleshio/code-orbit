@@ -96,5 +96,79 @@
   "aboutSection": "About",
   "resetAndDisconnect": "Reset & disconnect",
   "reduceMotionTitle": "Reduce motion",
-  "hapticFeedbackTitle": "Haptic feedback"
+  "hapticFeedbackTitle": "Haptic feedback",
+  "retryAction": "Retry",
+  "cancelAction": "Cancel",
+  "reconnectGitHub": "Reconnect GitHub",
+  "openGitHub": "Open GitHub",
+  "copyCode": "Copy Code",
+  "disconnectAction": "Disconnect",
+  "switchAccountAction": "Switch account",
+  "skipForNowAction": "Skip for now",
+  "changeRepository": "Change repository",
+  "changeRepoLaterNote": "You can change your repository anytime from Settings.",
+  "allowPrivateRepos": "Allow private repositories",
+  "scopeDifferenceHint": "Default uses public_repo (public repos only). Enable to request repo scope (required to read or push to private repositories).",
+  "codeExpiresIn": "Expires in {time}",
+  "@codeExpiresIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "useExistingRepo": "Use existing repo",
+  "createNewRepo": "Create new repo",
+  "repoDescriptionLabel": "Description (optional)",
+  "initWithReadmeLabel": "Initialize with README",
+  "loadMoreRepos": "Load more repositories",
+  "requestTimedOutRetry": "Request timed out after 15 seconds. Please try again.",
+  "statusNotConnected": "Not connected",
+  "statusVerifying": "Verifying",
+  "statusConnected": "Connected",
+  "verifyAction": "Verify",
+  "verifiedAction": "Verified",
+  "connectedAsUser": "Connected as @{username}",
+  "@connectedAsUser": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "partialImportTitle": "{imported} of {total} solves imported. Sign in to LeetCode for full history.",
+  "@partialImportTitle": {
+    "placeholders": {
+      "imported": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "partialImportSubtitle": "Public LeetCode queries return only the latest 20 submissions. Sign in to LeetCode to import your full solve history, source code, and notes.",
+  "signInToLeetCode": "Sign in to LeetCode",
+  "keepPublicDataOnly": "Keep public data only",
+  "importingInBackground": "Importing history in background...",
+  "leetCodeSessionExplanation": "Used only on-device to fetch your full LeetCode submission history and source code. Stored encrypted in secure device storage and never logged.",
+  "disconnectLeetCodeSession": "Disconnect Session",
+  "leetCodeSessionExpired": "LeetCode session expired. Sign in to LeetCode again.",
+  "solvesImportedCount": "{count} solves imported",
+  "@solvesImportedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "refreshFailedRetry": "Sync failed. Please check your connection and retry.",
+  "lastSyncedAgo": "Last synced {time}",
+  "@lastSyncedAgo": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  }
 }

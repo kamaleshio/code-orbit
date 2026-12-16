@@ -23,6 +23,7 @@ class AsyncTimeout {
   static const Duration notificationTimeout = Duration(seconds: 5);
   static const Duration databaseTimeout = Duration(seconds: 6);
   static const Duration exportTimeout = Duration(seconds: 8);
+  static const Duration networkTimeout = Duration(seconds: 15);
 
   /// Executes [action] with a strict [timeout].
   ///

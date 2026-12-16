@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:codeorbit/core/utils/async_timeout.dart';
 import 'package:codeorbit/features/integrations/data/github/git_data_client.dart';
 import 'package:codeorbit/features/integrations/data/github/github_auth_client.dart';
 import 'package:dio/dio.dart';
@@ -171,6 +173,10 @@ class GitHubErrorMapper {
   }
 
   static String toFriendlyMessage(Object error) {
+    if (error is TimeoutException || error is OperationTimeoutException) {
+      return 'Request timed out after 15 seconds. Please try again.';
+    }
+
     if (error is GitHubRepoAlreadyExistsException) {
       return 'A repository named "${error.repoName}" already exists on your account.';
     }
@@ -186,11 +192,17 @@ class GitHubErrorMapper {
     if (error is GitHubAuthException) {
       switch (error.errorCode) {
         case 'MISSING_CLIENT_ID':
-          return 'GitHub sign-in is not configured in this build yet (kGithubClientId is empty).';
+          return kDebugMode
+              ? 'GitHub sign-in is not configured. Run with:\n${GitHubAuthClient.developerRunCommand}'
+              : 'GitHub sign-in is not configured in this build.';
+        case 'TIMEOUT':
+          return 'Request timed out after 15 seconds. Please try again.';
         case 'expired_token':
           return 'Verification code expired. Request a new code to sign in.';
         case 'access_denied':
           return 'Access was denied on GitHub. Try signing in again.';
+        case 'device_flow_disabled':
+          return 'Device Flow is disabled for this GitHub OAuth app. Enable Device Flow in GitHub OAuth App settings.';
         case 'NETWORK_ERROR':
           return 'No internet. Will retry';
         case 'CANCELLED':
@@ -234,6 +246,11 @@ class GitHubErrorMapper {
           headers: error.response?.headers,
           responseBody: error.response?.data,
         );
+      }
+      if (error.type == DioExceptionType.connectionTimeout ||
+          error.type == DioExceptionType.receiveTimeout ||
+          error.type == DioExceptionType.sendTimeout) {
+        return 'Request timed out after 15 seconds. Please try again.';
       }
       if (isConnectivityDioError(error)) {
         return 'No internet. Will retry';

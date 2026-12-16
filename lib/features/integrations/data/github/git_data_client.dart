@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:codeorbit/core/services/circuit_breaker.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
+import 'package:codeorbit/core/utils/async_timeout.dart';
 import 'package:codeorbit/features/integrations/data/github/github_auth_client.dart';
 import 'package:codeorbit/features/integrations/data/github/github_http_logger.dart';
 import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
@@ -140,8 +141,9 @@ class GitDataClient {
             (Dio(
               BaseOptions(
                 baseUrl: 'https://api.github.com',
-                connectTimeout: const Duration(seconds: 15),
-                receiveTimeout: const Duration(seconds: 25),
+                connectTimeout: AsyncTimeout.networkTimeout,
+                receiveTimeout: AsyncTimeout.networkTimeout,
+                sendTimeout: AsyncTimeout.networkTimeout,
                 headers: const <String, String>{
                   'Accept': 'application/vnd.github+json',
                   'X-GitHub-Api-Version': kGithubApiVersion,
@@ -216,7 +218,12 @@ class GitDataClient {
       const maxAttempts = 3;
       for (var attempt = 0; attempt < maxAttempts; attempt++) {
         try {
-          return await fn();
+          return await fn().timeout(AsyncTimeout.networkTimeout);
+        } on TimeoutException {
+          throw const GitDataException(
+            'Request timed out after 15 seconds. Please try again.',
+            statusCode: 408,
+          );
         } on DioException catch (e) {
           final status = e.response?.statusCode;
           final bodyLower = e.response?.data?.toString().toLowerCase() ?? '';
@@ -240,8 +247,22 @@ class GitDataClient {
     });
   }
 
-  /// Lists repositories owned or accessible by the authenticated user where `push` is allowed.
-  Future<List<GitHubRepoSummary>> listUserRepositories({
+  /// Identifies repositories matching LeetCode / LeetHub naming conventions.
+  static List<GitHubRepoSummary> findLeetHubCandidates(
+    List<GitHubRepoSummary> repos,
+  ) {
+    return repos.where((repo) {
+      final lower = repo.name.toLowerCase();
+      return lower.contains('leethub') || lower.contains('leetcode');
+    }).toList();
+  }
+
+  /// Lists repositories owned or accessible by the authenticated user where `push` is allowed
+  /// with explicit pagination metadata.
+  Future<({List<GitHubRepoSummary> repos, bool hasMore})>
+      listUserRepositoriesPaged({
+    int page = 1,
+    int perPage = 30,
     String? operationId,
   }) async {
     final opId = operationId ?? _uuid.v4();
@@ -249,7 +270,7 @@ class GitDataClient {
       'git_list_repos',
       operationId: opId,
       feature: 'git_data_client',
-      message: 'Fetching user repositories.',
+      message: 'Fetching user repositories (page=$page, perPage=$perPage).',
     );
 
     return _runWithRetry(() async {
@@ -258,19 +279,36 @@ class GitDataClient {
         '/user/repos',
         queryParameters: {
           'sort': 'updated',
-          'per_page': 100,
+          'page': page,
+          'per_page': perPage,
           'affiliation': 'owner,collaborator,organization_member',
         },
         options: opts,
       );
 
-      final list = response.data ?? [];
-      return list
+      final linkHeader = response.headers.value('link') ?? '';
+      final rawList = response.data ?? [];
+      final hasMore = linkHeader.contains('rel="next"') ||
+          rawList.length >= perPage;
+      final pushable = rawList
           .map((item) =>
               GitHubRepoSummary.fromJson(item as Map<String, dynamic>))
           .where((repo) => repo.canPush)
           .toList();
+      return (repos: pushable, hasMore: hasMore);
     });
+  }
+
+  /// Lists repositories owned or accessible by the authenticated user where `push` is allowed.
+  Future<List<GitHubRepoSummary>> listUserRepositories({
+    String? operationId,
+  }) async {
+    final paged = await listUserRepositoriesPaged(
+      page: 1,
+      perPage: 100,
+      operationId: operationId,
+    );
+    return paged.repos;
   }
 
   /// Fetches repository metadata including default branch, empty state, and push permission.
@@ -305,13 +343,20 @@ class GitDataClient {
     return summary;
   }
 
-  /// Creates a new repository on the authenticated user's account with `auto_init: true`
-  /// and a generated Code Orbit root README.
+  /// Creates a new repository on the authenticated user's account with optional
+  /// description and Code Orbit root README initialization.
   Future<GitHubRepoSummary> createRepository({
     required String name,
+    String? description,
     bool isPrivate = true,
+    bool initReadme = true,
     String? operationId,
   }) async {
+    final trimmedDescription = description?.trim() ?? '';
+    final effectiveDescription = trimmedDescription.isNotEmpty
+        ? trimmedDescription
+        : 'Coding practice solutions synced by Code Orbit';
+
     return _runWithRetry(() async {
       final opts = await _authOptions();
       try {
@@ -320,16 +365,16 @@ class GitDataClient {
           data: {
             'name': name,
             'private': isPrivate,
-            'auto_init': true,
-            'description': 'Coding practice solutions synced by Code Orbit',
+            'auto_init': initReadme,
+            'description': effectiveDescription,
           },
           options: opts,
         );
         final summary = GitHubRepoSummary.fromJson(response.data!);
         final parts = summary.fullName.split('/');
-        if (parts.length == 2) {
+        if (initReadme && parts.length == 2) {
           final readme = '# ${summary.name}\n\n'
-              'Coding practice solutions archived automatically by Code Orbit.\n\n'
+              '$effectiveDescription\n\n'
               '| # | Title | Difficulty | Language | Date | Link |\n'
               '|---|---|---|---|---|---|\n';
           try {
@@ -620,6 +665,13 @@ class GitDataClient {
           branch: branch,
           path: safePath,
         );
+        if (existing != null && existing.content == content) {
+          return (
+            commitSha: '',
+            commitUrl: null,
+            contentSha: existing.sha,
+          );
+        }
         resolvedSha = existing?.sha;
       }
 
@@ -938,6 +990,9 @@ class GitDataClient {
           baseTreeSha: baseTreeSha,
           operationId: opId,
         );
+        if (treeSha == baseTreeSha) {
+          return parentSha;
+        }
         final newCommitSha = await createCommit(
           owner,
           repo,

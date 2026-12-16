@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:codeorbit/core/services/circuit_breaker.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
+import 'package:codeorbit/core/utils/async_timeout.dart';
+import 'package:codeorbit/features/integrations/data/leetcode/leetcode_error_mapper.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_mapper.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_public_client.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_queries.dart';
@@ -20,12 +22,15 @@ class LeetCodeAuthClient implements PlatformProvider {
     SecureStore? secureStore,
     LeetCodePublicClient? publicClient,
     String baseUrl = 'https://leetcode.com',
+    Future<void> Function(Duration)? delayFn,
+    Duration requestDelay = const Duration(milliseconds: 200),
   })  : _dio = dio ??
             Dio(
               BaseOptions(
                 baseUrl: baseUrl,
-                connectTimeout: const Duration(seconds: 12),
-                receiveTimeout: const Duration(seconds: 20),
+                connectTimeout: AsyncTimeout.networkTimeout,
+                receiveTimeout: AsyncTimeout.networkTimeout,
+                sendTimeout: AsyncTimeout.networkTimeout,
                 headers: <String, String>{
                   'Content-Type': 'application/json',
                   'User-Agent':
@@ -38,17 +43,31 @@ class LeetCodeAuthClient implements PlatformProvider {
         _breaker = circuitBreaker ??
             CircuitBreaker(
               serviceName: 'leetcode_auth',
-              failureThreshold: 3,
+              failureThreshold: 5,
               resetTimeout: const Duration(seconds: 30),
             ),
         _secureStore = secureStore ?? SecureStore(),
-        _publicClient = publicClient ?? LeetCodePublicClient(baseUrl: baseUrl);
+        _publicClient = publicClient ?? LeetCodePublicClient(baseUrl: baseUrl),
+        _delayFn = delayFn ?? Future<void>.delayed,
+        _requestDelay = requestDelay;
 
   final Dio _dio;
   final CircuitBreaker _breaker;
   final SecureStore _secureStore;
   final LeetCodePublicClient _publicClient;
+  final Future<void> Function(Duration) _delayFn;
+  final Duration _requestDelay;
   static const _uuid = Uuid();
+
+  Duration _extractRetryDelay(DioException e, int attempt) {
+    final retryAfter = int.tryParse(
+      e.response?.headers.value('retry-after')?.trim() ?? '',
+    );
+    if (retryAfter != null && retryAfter > 0) {
+      return Duration(seconds: retryAfter.clamp(1, 60));
+    }
+    return Duration(milliseconds: 1000 * (1 << attempt));
+  }
 
   @override
   String get platformId => 'leetcode_auth';
@@ -104,7 +123,7 @@ class LeetCodeAuthClient implements PlatformProvider {
         message: 'Variables: ${variables.keys.toList()}',
       );
 
-      const maxAttempts = 3;
+      const maxAttempts = 5;
       for (var attempt = 0; attempt < maxAttempts; attempt++) {
         try {
           final headers = await _buildAuthHeaders(
@@ -112,14 +131,16 @@ class LeetCodeAuthClient implements PlatformProvider {
             csrfToken: csrfToken,
           );
 
-          final response = await _dio.post<Map<String, dynamic>>(
-            '/graphql',
-            data: <String, dynamic>{
-              'query': query,
-              'variables': variables,
-            },
-            options: Options(headers: headers),
-          );
+          final response = await _dio
+              .post<Map<String, dynamic>>(
+                '/graphql',
+                data: <String, dynamic>{
+                  'query': query,
+                  'variables': variables,
+                },
+                options: Options(headers: headers),
+              )
+              .timeout(AsyncTimeout.networkTimeout);
 
           sw.stop();
           final body = response.data;
@@ -134,6 +155,15 @@ class LeetCodeAuthClient implements PlatformProvider {
                 (first is Map<String, dynamic> ? first['message'] : null)
                         ?.toString() ??
                     'GraphQL Error';
+            final lower = firstError.toLowerCase();
+            if (lower.contains('not signed in') ||
+                lower.contains('authentication') ||
+                lower.contains('permission denied')) {
+              throw const LeetCodeSyncException(
+                'LeetCode session expired. Sign in to LeetCode again.',
+                code: 'SESSION_EXPIRED',
+              );
+            }
             throw FormatException('LeetCode GraphQL error: $firstError');
           }
 
@@ -148,11 +178,16 @@ class LeetCodeAuthClient implements PlatformProvider {
           return data;
         } on DioException catch (e) {
           final status = e.response?.statusCode;
+          if (status == 401 || status == 403) {
+            throw const LeetCodeSyncException(
+              'LeetCode session expired. Sign in to LeetCode again.',
+              code: 'SESSION_EXPIRED',
+            );
+          }
           final isRetryableRateOrServer = status == 429 ||
               (status != null && status >= 500 && status < 600);
           if (isRetryableRateOrServer && attempt < maxAttempts - 1) {
-            await Future<void>.delayed(
-                Duration(milliseconds: 500 * (1 << attempt)));
+            await _delayFn(_extractRetryDelay(e, attempt));
             continue;
           }
 
@@ -214,7 +249,7 @@ class LeetCodeAuthClient implements PlatformProvider {
     }
   }
 
-  /// Fetches raw submission details (source code, percentiles, runtime, memory).
+  /// Fetches raw submission details (source code, percentiles, runtime, memory, tags, notes).
   Future<
       ({
         String? code,
@@ -224,6 +259,7 @@ class LeetCodeAuthClient implements PlatformProvider {
         int? memoryBytes,
         double? memoryPercentile,
         List<String> tags,
+        String? notes,
       })> fetchSubmissionDetails(
     int submissionId, {
     String? sessionCookie,
@@ -240,27 +276,38 @@ class LeetCodeAuthClient implements PlatformProvider {
     return LeetCodeMapper.parseSubmissionDetails(data);
   }
 
-  /// Paginates through full submission history, filtering for accepted solves,
-  /// and retrieves source code for each solve.
+  /// Paginates through full submission history until `hasNext` is false (never
+  /// truncating at 20), filtering for accepted solves.
   Future<List<PlatformSubmission>> fetchAllAcceptedSubmissions({
-    int maxPages = 25,
+    int? maxPages,
     int pageSize = 20,
+    int startOffset = 0,
+    String? initialLastKey,
     DateTime? since,
     void Function(int count)? onProgress,
+    void Function(int nextOffset, String? lastKey, int totalAccepted)?
+        onPageCheckpoint,
     String? operationId,
   }) async {
     final allAccepted = <PlatformSubmission>[];
-    var offset = 0;
+    var offset = startOffset;
+    String? lastKey = initialLastKey;
     var hasNext = true;
     var page = 0;
 
-    while (hasNext && page < maxPages) {
+    while (hasNext && (maxPages == null || page < maxPages)) {
+      if (page > 0 && _requestDelay > Duration.zero) {
+        await _delayFn(_requestDelay);
+      }
+
+      final variables = <String, dynamic>{
+        'offset': offset,
+        'limit': pageSize,
+        if (lastKey != null && lastKey.isNotEmpty) 'lastKey': lastKey,
+      };
       final data = await _postGraphQL(
         LeetCodeQueries.getSubmissionList,
-        <String, dynamic>{
-          'offset': offset,
-          'limit': pageSize,
-        },
+        variables,
         operationId: operationId,
       );
 
@@ -269,17 +316,78 @@ class LeetCodeAuthClient implements PlatformProvider {
         allAccepted.add(sub);
       }
 
-      onProgress?.call(allAccepted.length);
-      hasNext = result.hasNext;
+      final rawSubList = data['submissionList'] as Map<String, dynamic>?;
+      final rawItems =
+          rawSubList?['submissions'] as List<dynamic>? ?? const <dynamic>[];
+      final hitSinceCutoff = since != null &&
+          rawItems.any((item) {
+            if (item is! Map<String, dynamic>) return false;
+            final rawTs = item['timestamp'];
+            final tsSeconds = rawTs is num
+                ? rawTs.toInt()
+                : int.tryParse(rawTs?.toString() ?? '') ?? 0;
+            if (tsSeconds <= 0) return false;
+            final dt = DateTime.fromMillisecondsSinceEpoch(
+              tsSeconds * 1000,
+              isUtc: true,
+            );
+            return dt.isBefore(since);
+          });
+
       offset += pageSize;
+      final nextLastKey = result.lastKey;
+      final stalledPagination =
+          rawItems.isEmpty && (nextLastKey == null || nextLastKey == lastKey);
+      lastKey = nextLastKey;
+      hasNext = result.hasNext && !hitSinceCutoff && !stalledPagination;
       page++;
 
-      if (result.submissions.isEmpty && !result.hasNext) {
+      onProgress?.call(allAccepted.length);
+      onPageCheckpoint?.call(offset, lastKey, allAccepted.length);
+
+      if (rawItems.isEmpty && !result.hasNext) {
         break;
       }
     }
 
+    lastFetchWasCompleteHistory = !hasNext && since == null;
     return allAccepted;
+  }
+
+  /// Keeps the latest Accepted submission for each `(problemSlug, language)` pair,
+  /// sorting newest-first and tracking the earliest solve date per `problemSlug`.
+  static ({
+    List<PlatformSubmission> latestPerProblemAndLang,
+    Map<String, DateTime> earliestSolvedAtBySlug,
+  }) deduplicateByProblemAndLanguage(List<PlatformSubmission> submissions) {
+    final bySlugAndLang = <String, PlatformSubmission>{};
+    final earliestBySlug = <String, DateTime>{};
+
+    for (final sub in submissions) {
+      final slug = sub.problemSlug.trim().toLowerCase();
+      if (slug.isEmpty) continue;
+      final langKey = (sub.language ?? 'unknown').trim().toLowerCase();
+      final compositeKey = '$slug::$langKey';
+
+      if (sub.solvedAt.millisecondsSinceEpoch > 86400000) {
+        final prevEarliest = earliestBySlug[slug];
+        if (prevEarliest == null || sub.solvedAt.isBefore(prevEarliest)) {
+          earliestBySlug[slug] = sub.solvedAt;
+        }
+      }
+
+      final existing = bySlugAndLang[compositeKey];
+      if (existing == null || sub.solvedAt.isAfter(existing.solvedAt)) {
+        bySlugAndLang[compositeKey] = sub;
+      }
+    }
+
+    final list = bySlugAndLang.values.toList()
+      ..sort((a, b) => a.solvedAt.compareTo(b.solvedAt));
+    return (
+      latestPerProblemAndLang: list,
+      earliestSolvedAtBySlug: earliestBySlug,
+    );
   }
 
   @override
@@ -320,99 +428,76 @@ class LeetCodeAuthClient implements PlatformProvider {
     int limit = 20,
     DateTime? since,
     String? operationId,
+    void Function(int processed, int total, String title)? onDetailsProgress,
+    void Function(int fetchedCount)? onListProgress,
   }) async {
-    // If authenticated session is valid, fetch via submissionList and enrich with code
+    // Check whether an authenticated session is still valid. If expired,
+    // throw SESSION_EXPIRED so SyncEngine clears stale cookies cleanly.
     final isAuthed = await checkSession(operationId: operationId);
-    if (isAuthed) {
-      final maxPages = limit >= 100 ? 100 : (limit / 20).ceil().clamp(1, 10);
-      final allAccepted = <PlatformSubmission>[];
-      var offset = 0;
-      var hasNext = true;
-      var page = 0;
-
-      while (hasNext && page < maxPages) {
-        final data = await _postGraphQL(
-          LeetCodeQueries.getSubmissionList,
-          <String, dynamic>{
-            'offset': offset,
-            'limit': 20,
-          },
-          operationId: operationId,
-        );
-        final result = LeetCodeMapper.parseAuthSubmissions(data, since: since);
-        allAccepted.addAll(result.submissions);
-        hasNext = result.hasNext;
-        offset += 20;
-        page++;
-        if (result.submissions.isEmpty && !result.hasNext) {
-          break;
-        }
-      }
-
-      // True only when pagination exhausted all pages without hitting cap or incremental cutoff.
-      lastFetchWasCompleteHistory = !hasNext && since == null;
-
-      // Deduplicate by titleSlug preserving earliest & latest timestamps, enriching only the latest accepted solve per problem.
-      final bySlug = <String, PlatformSubmission>{};
-      final earliestBySlug = <String, DateTime>{};
-      for (final sub in allAccepted) {
-        final slug = sub.problemSlug.trim().toLowerCase();
-        if (slug.isEmpty) continue;
-        final prevEarliest = earliestBySlug[slug];
-        if (prevEarliest == null ||
-            (sub.solvedAt.millisecondsSinceEpoch > 86400000 &&
-                sub.solvedAt.isBefore(prevEarliest))) {
-          earliestBySlug[slug] = sub.solvedAt;
-        }
-        final existing = bySlug[slug];
-        if (existing == null || sub.solvedAt.isAfter(existing.solvedAt)) {
-          bySlug[slug] = sub;
-        }
-      }
-
-      final sliced = limit >= 100
-          ? bySlug.values.toList()
-          : bySlug.values.take(limit).toList();
-
-      // Enrich unique accepted submissions with source code & percentiles.
-      final enriched = <PlatformSubmission>[];
-      for (final sub in sliced) {
-        final subIdInt = int.tryParse(sub.id);
-        if (subIdInt != null) {
-          try {
-            final details = await fetchSubmissionDetails(
-              subIdInt,
-              operationId: operationId,
-            );
-            enriched.add(
-              sub.copyWith(
-                solutionCode: details.code,
-                language: details.language ?? sub.language,
-                runtimeMs: details.runtimeMs ?? sub.runtimeMs,
-                runtimePercentile: details.runtimePercentile,
-                memoryBytes: details.memoryBytes ?? sub.memoryBytes,
-                memoryPercentile: details.memoryPercentile,
-                tags: details.tags.isNotEmpty ? details.tags : sub.tags,
-              ),
-            );
-          } catch (_) {
-            enriched.add(sub);
-          }
-        } else {
-          enriched.add(sub);
-        }
-      }
-      return enriched;
+    if (!isAuthed) {
+      lastFetchWasCompleteHistory = false;
+      throw const LeetCodeSyncException(
+        'LeetCode session expired. Sign in to LeetCode again.',
+        code: 'SESSION_EXPIRED',
+      );
     }
 
-    lastFetchWasCompleteHistory = false;
-    // Fallback to public client if session is not active
-    return _publicClient.fetchRecentAcceptedSubmissions(
-      username,
-      limit: limit,
+    final allAccepted = await fetchAllAcceptedSubmissions(
+      maxPages: since == null ? null : (limit / 20).ceil().clamp(1, 100),
+      pageSize: 20,
       since: since,
+      onProgress: onListProgress,
       operationId: operationId,
     );
+
+    // Take the latest Accepted submission per (problemSlug, language) so multi-language
+    // solves each keep their own latest code and notes.
+    final deduped = deduplicateByProblemAndLanguage(allAccepted);
+    final targets = deduped.latestPerProblemAndLang;
+
+    final enriched = <PlatformSubmission>[];
+    for (var i = 0; i < targets.length; i++) {
+      final sub = targets[i];
+      onDetailsProgress?.call(i + 1, targets.length, sub.problemTitle);
+
+      final subIdInt = int.tryParse(sub.id);
+      if (subIdInt != null) {
+        if (i > 0 && _requestDelay > Duration.zero) {
+          await _delayFn(_requestDelay);
+        }
+        try {
+          final details = await fetchSubmissionDetails(
+            subIdInt,
+            operationId: operationId,
+          );
+          enriched.add(
+            sub.copyWith(
+              solutionCode: details.code,
+              language: details.language ?? sub.language,
+              runtimeMs: details.runtimeMs ?? sub.runtimeMs,
+              runtimePercentile: details.runtimePercentile,
+              memoryBytes: details.memoryBytes ?? sub.memoryBytes,
+              memoryPercentile: details.memoryPercentile,
+              tags: details.tags.isNotEmpty ? details.tags : sub.tags,
+              notes: details.notes ?? sub.notes,
+            ),
+          );
+        } on LeetCodeSyncException {
+          rethrow;
+        } on DioException catch (e) {
+          final status = e.response?.statusCode;
+          if (status == 429 || status == 401 || status == 403) {
+            rethrow;
+          }
+          enriched.add(sub);
+        } on FormatException {
+          enriched.add(sub);
+        }
+      } else {
+        enriched.add(sub);
+      }
+    }
+    return enriched;
   }
 
   @override

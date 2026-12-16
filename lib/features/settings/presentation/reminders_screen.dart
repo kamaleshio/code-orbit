@@ -321,9 +321,11 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                     ),
                     if (!_permissionGranted) ...[
                       const SizedBox(width: AppSpacing.sm8),
-                      TextButton(
+                      AppButton(
+                        text: 'Allow',
+                        variant: AppButtonVariant.text,
+                        isFullWidth: false,
                         onPressed: _requestPermission,
-                        child: const Text('Allow'),
                       ),
                     ],
                   ],

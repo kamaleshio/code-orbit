@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:codeorbit/core/services/circuit_breaker.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
+import 'package:codeorbit/core/utils/async_timeout.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_mapper.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_queries.dart';
 import 'package:codeorbit/features/integrations/domain/platform_provider.dart';
@@ -23,8 +24,9 @@ class LeetCodePublicClient implements PlatformProvider {
             Dio(
               BaseOptions(
                 baseUrl: baseUrl,
-                connectTimeout: const Duration(seconds: 10),
-                receiveTimeout: const Duration(seconds: 15),
+                connectTimeout: AsyncTimeout.networkTimeout,
+                receiveTimeout: AsyncTimeout.networkTimeout,
+                sendTimeout: AsyncTimeout.networkTimeout,
                 headers: <String, String>{
                   'Content-Type': 'application/json',
                   'User-Agent':
@@ -69,13 +71,15 @@ class LeetCodePublicClient implements PlatformProvider {
       const maxAttempts = 3;
       for (var attempt = 0; attempt < maxAttempts; attempt++) {
         try {
-          final response = await _dio.post<Map<String, dynamic>>(
-            '/graphql',
-            data: <String, dynamic>{
-              'query': query,
-              'variables': variables,
-            },
-          );
+          final response = await _dio
+              .post<Map<String, dynamic>>(
+                '/graphql',
+                data: <String, dynamic>{
+                  'query': query,
+                  'variables': variables,
+                },
+              )
+              .timeout(AsyncTimeout.networkTimeout);
 
           sw.stop();
           final body = response.data;

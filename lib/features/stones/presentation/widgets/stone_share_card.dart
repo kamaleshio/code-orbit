@@ -336,14 +336,11 @@ class _StoneShareSheetState extends State<StoneShareSheet> {
               onPressed: _isSharing ? null : _shareCard,
             ),
             const SizedBox(height: AppSpacing.xs4 + 2),
-            TextButton(
+            AppButton(
+              text: 'Close',
+              variant: AppButtonVariant.text,
+              foregroundColor: AppColors.darkTextSecondary,
               onPressed: _isSharing ? null : () => Navigator.of(context).pop(),
-              child: Text(
-                'Close',
-                style: AppTypography.labelLarge.copyWith(
-                  color: AppColors.darkTextSecondary,
-                ),
-              ),
             ),
           ],
         ),

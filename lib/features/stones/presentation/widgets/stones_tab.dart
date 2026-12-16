@@ -6,7 +6,9 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_motion.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
+import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
+import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/stones/domain/stone_models.dart';
 import 'package:codeorbit/features/stones/presentation/controllers/stones_controller.dart';
 import 'package:codeorbit/features/stones/presentation/services/stone_animation_coordinator.dart';
@@ -136,13 +138,26 @@ class _StonesTabState extends ConsumerState<StonesTab> {
 
         final l10n = AppLocalizations.of(context);
         return OrbitPullRefreshView(
-          showIdleHint: true,
-          idleLabel: l10n?.pullToRefresh ?? 'Pull to refresh',
-          refreshingLabel: l10n?.refreshing ?? 'Refreshing…',
           onRefresh: () async {
-            ref.invalidate(stonesSnapshotProvider);
+            final res = await ref
+                .read(syncCoordinatorProvider)
+                .refreshAllAndCheckStatus();
+            if (!context.mounted) return;
+            if (!res.success) {
+              AppSnackbar.showError(
+                context,
+                res.errorMessage ??
+                    (l10n?.refreshFailedRetry ??
+                        'Sync failed. Please check your connection and retry.'),
+                actionLabel: l10n?.retryAction ?? 'Retry',
+                onAction: () => ref
+                    .read(syncCoordinatorProvider)
+                    .refreshAllAndCheckStatus(),
+              );
+            }
           },
           child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.lg20,
               10,

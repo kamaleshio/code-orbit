@@ -44,9 +44,19 @@ class _CodeOrbitAppState extends ConsumerState<CodeOrbitApp> {
         }
       }
 
-      // Retry any pending GitHub pushes if connected.
-      final pipeline = ref.read(githubSyncPipelineProvider);
-      await pipeline.pushAllPending();
+      // Validate any stored GitHub token via GET /user on app start.
+      // Revoked/invalid tokens (401) are scrubbed and flagged for Reconnect.
+      var hasValidGitHubSession = false;
+      try {
+        final ghUser = await ref.read(gitHubUserFutureProvider.future);
+        hasValidGitHubSession = ghUser != null;
+      } catch (_) {}
+
+      // Retry any pending GitHub pushes only if GitHub session & repo are valid.
+      if (hasValidGitHubSession) {
+        final pipeline = ref.read(githubSyncPipelineProvider);
+        await pipeline.pushAllPending();
+      }
     } catch (_) {
       // Non-blocking startup sync; errors are recorded on account rows cleanly.
     }

@@ -1,6 +1,7 @@
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/services/notification_service.dart';
 import 'package:codeorbit/core/theme/app_theme.dart';
+import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/features/settings/presentation/settings_screen.dart';
 import 'package:codeorbit/main.dart';
 import 'package:drift/native.dart';
@@ -76,30 +77,30 @@ void main() {
       expect(find.text('Erase All Local Data?'), findsOneWidget);
 
       // Erase button disabled until ERASE is typed
-      final disabledButton = tester.widget<TextButton>(
+      final disabledButton = tester.widget<AppButton>(
         find.ancestor(
           of: find.text('Erase Data'),
-          matching: find.byType(TextButton),
+          matching: find.byType(AppButton),
         ),
       );
       expect(disabledButton.onPressed, isNull);
 
       await tester.enterText(find.byType(TextField), 'wrong');
       await tester.pump();
-      final stillDisabled = tester.widget<TextButton>(
+      final stillDisabled = tester.widget<AppButton>(
         find.ancestor(
           of: find.text('Erase Data'),
-          matching: find.byType(TextButton),
+          matching: find.byType(AppButton),
         ),
       );
       expect(stillDisabled.onPressed, isNull);
 
       await tester.enterText(find.byType(TextField), 'ERASE');
       await tester.pump();
-      final enabledButton = tester.widget<TextButton>(
+      final enabledButton = tester.widget<AppButton>(
         find.ancestor(
           of: find.text('Erase Data'),
-          matching: find.byType(TextButton),
+          matching: find.byType(AppButton),
         ),
       );
       expect(enabledButton.onPressed, isNotNull);

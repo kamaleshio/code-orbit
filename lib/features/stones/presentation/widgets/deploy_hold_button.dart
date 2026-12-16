@@ -5,6 +5,7 @@ import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/haptics.dart';
+import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:flutter/material.dart';
 
 /// Press-and-hold (2 seconds) button unlocking the Deploy finale once all 6
@@ -111,31 +112,17 @@ class _DeployHoldButtonState extends State<DeployHoldButton>
       return Semantics(
         button: true,
         label: 'Replay Deploy finale animation',
-        child: SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: _triggered ? null : () => widget.onDeployTriggered(),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.primary,
-              side: BorderSide(color: AppColors.primary.withValues(alpha: 0.7)),
-              backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md16,
-                vertical: AppSpacing.md12,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: AppRadii.inputBorder,
-              ),
-            ),
-            icon: const Icon(Icons.replay_rounded, size: 18),
-            label: Text(
-              'Replay Deploy',
-              style: AppTypography.headingSmall.copyWith(
-                fontSize: 14,
-                color: AppColors.primary,
-              ),
-            ),
-          ),
+        child: AppButton(
+          text: 'Replay Deploy',
+          variant: AppButtonVariant.outlined,
+          icon: Icons.replay_rounded,
+          isLoading: _triggered,
+          foregroundColor: AppColors.primary,
+          backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+          borderColor: AppColors.primary.withValues(alpha: 0.7),
+          borderRadius: AppRadii.inputBorder,
+          textStyle: AppTypography.headingSmall.copyWith(fontSize: 14),
+          onPressed: _triggered ? null : () => widget.onDeployTriggered(),
         ),
       );
     }

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:codeorbit/core/constants/figma_assets.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
-import 'package:codeorbit/core/theme/app_motion.dart';
 
 /// Signature orbital loading indicator matching Figma's orbiting dot emblem.
 class OrbitLoader extends StatefulWidget {
@@ -305,147 +304,28 @@ class _OrbitOrbPainter extends CustomPainter {
   }
 }
 
-/// Interactive pull-to-refresh wrapper using Figma's `Pull-to-refresh loader` strip
-/// (`Ready` -> `Refreshing` -> `Orbit` -> `Finishing`) with overscroll + tap-to-refresh support.
-class OrbitPullRefreshView extends StatefulWidget {
+/// Native pull-to-refresh wrapper using Code Orbit's yellow accent
+/// `RefreshIndicator` so no static "Pull to refresh" banner occupies layout
+/// when idle; the indicator appears only while pulling or refreshing.
+class OrbitPullRefreshView extends StatelessWidget {
   const OrbitPullRefreshView({
     super.key,
     required this.onRefresh,
     required this.child,
     this.isRefreshing = false,
-    this.idleLabel = 'Pull to refresh',
-    this.refreshingLabel = 'Refreshing…',
-    this.showIdleHint = true,
   });
 
   final Future<void> Function() onRefresh;
   final Widget child;
   final bool isRefreshing;
-  final String idleLabel;
-  final String refreshingLabel;
-  final bool showIdleHint;
-
-  @override
-  State<OrbitPullRefreshView> createState() => _OrbitPullRefreshViewState();
-}
-
-class _OrbitPullRefreshViewState extends State<OrbitPullRefreshView> {
-  static const double _triggerDistance = 64.0;
-  double _pullExtent = 0.0;
-  bool _internalRefreshing = false;
-
-  bool get _activeRefreshing => widget.isRefreshing || _internalRefreshing;
-
-  Future<void> _triggerRefresh() async {
-    if (_activeRefreshing) return;
-    setState(() {
-      _internalRefreshing = true;
-      _pullExtent = 0.0;
-    });
-    try {
-      await widget.onRefresh();
-    } finally {
-      if (mounted) {
-        setState(() {
-          _internalRefreshing = false;
-          _pullExtent = 0.0;
-        });
-      }
-    }
-  }
-
-  bool _handleScroll(ScrollNotification notification) {
-    if (_activeRefreshing) return false;
-    if (notification is OverscrollNotification && notification.overscroll < 0) {
-      setState(() {
-        _pullExtent = (_pullExtent - notification.overscroll * 0.55)
-            .clamp(0.0, _triggerDistance * 1.4);
-      });
-    } else if (notification is ScrollUpdateNotification &&
-        notification.metrics.pixels < 0) {
-      setState(() {
-        _pullExtent = (-notification.metrics.pixels).clamp(0.0, _triggerDistance * 1.4);
-      });
-    } else if (notification is ScrollEndNotification && _pullExtent > 0) {
-      if (_pullExtent >= _triggerDistance) {
-        _triggerRefresh();
-      } else {
-        setState(() => _pullExtent = 0.0);
-      }
-    }
-    return false;
-  }
 
   @override
   Widget build(BuildContext context) {
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final progress = (_pullExtent / _triggerDistance).clamp(0.0, 1.0);
-    final showBar = widget.showIdleHint || _activeRefreshing || _pullExtent > 4;
-    final barHeight = _activeRefreshing
-        ? 48.0
-        : (_pullExtent > 4
-            ? 38.0 + (10.0 * progress)
-            : (widget.showIdleHint ? 36.0 : 0.0));
-
-    final label = _activeRefreshing
-        ? widget.refreshingLabel
-        : (progress >= 0.95 ? 'Release to refresh' : widget.idleLabel);
-
-    return NotificationListener<ScrollNotification>(
-      onNotification: _handleScroll,
-      child: Column(
-        children: [
-          AnimatedContainer(
-            duration: reduceMotion
-                ? Duration.zero
-                : (_activeRefreshing
-                    ? AppMotion.pullRefreshEnter
-                    : AppMotion.refreshExit),
-            curve: AppMotion.figmaEaseOut,
-            height: showBar ? barHeight : 0.0,
-            clipBehavior: Clip.hardEdge,
-            decoration: const BoxDecoration(),
-            child: showBar
-                ? Center(
-                    child: InkWell(
-                      onTap: _activeRefreshing ? null : _triggerRefresh,
-                      borderRadius: BorderRadius.circular(16),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            OrbitPullRefreshOrb(
-                              size: 24,
-                              progress: progress,
-                              isRefreshing: _activeRefreshing,
-                            ),
-                            const SizedBox(width: 7),
-                            Text(
-                              label,
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 12,
-                                height: 16 / 12,
-                                fontWeight: FontWeight.w600,
-                                color: _activeRefreshing
-                                    ? AppColors.darkTextPrimary
-                                    : const Color(0xFFA8ADB4),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  )
-                : const SizedBox.shrink(),
-          ),
-          Expanded(child: widget.child),
-        ],
-      ),
+    return RefreshIndicator(
+      color: AppColors.primary,
+      backgroundColor: AppColors.darkSurface,
+      onRefresh: onRefresh,
+      child: child,
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
 import 'package:codeorbit/features/integrations/data/github/git_data_client.dart';
+import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
 import 'package:codeorbit/features/integrations/domain/deduplicator.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
@@ -787,7 +788,7 @@ class GitHubRepoImporter {
         importedCount: importedCount,
         updatedCount: updatedCount,
         skippedCount: skippedCount,
-        error: e.toString(),
+        error: GitHubErrorMapper.toFriendlyMessage(e),
       );
     }
   }

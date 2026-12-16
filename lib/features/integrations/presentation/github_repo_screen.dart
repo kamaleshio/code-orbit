@@ -5,6 +5,7 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
+import 'package:codeorbit/core/utils/async_timeout.dart';
 import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
@@ -16,13 +17,13 @@ import 'package:codeorbit/features/integrations/data/github/git_data_client.dart
 import 'package:codeorbit/features/integrations/data/github/github_auth_client.dart';
 import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
 import 'package:codeorbit/features/integrations/data/github/path_builder.dart';
-import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
 import 'package:codeorbit/features/integrations/sync/github_sync_pipeline.dart';
 import 'package:codeorbit/main.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -37,30 +38,45 @@ class GitHubRepoScreen extends ConsumerStatefulWidget {
 class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
     with WidgetsBindingObserver {
   static const _prefRepoVisibility = 'gh_connected_repo_is_private';
+  static final RegExp _validRepoNamePattern = RegExp(r'^[A-Za-z0-9._-]{1,100}$');
 
   final _existingRepoController = TextEditingController();
+  final _repoSearchController = TextEditingController();
   final _newRepoNameController =
       TextEditingController(text: 'code-orbit-solutions');
+  final _newRepoDescController = TextEditingController();
   final _newRepoFocusNode = FocusNode();
   final _syncFolderController = TextEditingController(text: 'solutions');
 
   bool _allowPrivateRepos = false;
   bool _useExistingMode = true;
   bool? _createPrivateOverride;
+  bool _initNewRepoWithReadme = true;
   bool? _connectedRepoIsPrivate;
+  bool _editingRepoSelection = false;
 
   bool _isVerifyingRepo = false;
   String? _repoActionError;
   String? _repoAlreadyExistsName;
   bool _repoNeedsPrivateReauth = false;
 
+  // Paginated repository browser state
+  List<GitHubRepoSummary> _loadedRepos = const [];
+  int _reposPage = 0;
+  bool _reposHasMore = false;
+  bool _isLoadingRepos = false;
+  String? _reposLoadError;
+  String _loadedReposForLogin = '';
+
   bool _isTestingConnection = false;
   List<GitHubConnectionCheckItem> _connectionChecks = const [];
 
   bool _isPushing = false;
   String? _pushStatusMessage;
-  bool _isImporting = false;
-  String? _importStatusMessage;
+
+  Timer? _countdownTimer;
+  Duration _remainingExpiry = Duration.zero;
+  String? _activeCountdownDeviceCode;
 
   @override
   void initState() {
@@ -89,12 +105,137 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
 
   @override
   void dispose() {
+    _countdownTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _existingRepoController.dispose();
+    _repoSearchController.dispose();
     _newRepoNameController.dispose();
+    _newRepoDescController.dispose();
     _newRepoFocusNode.dispose();
     _syncFolderController.dispose();
     super.dispose();
+  }
+
+  void _syncExpiryCountdown(GitHubDeviceFlowState flowState) {
+    final isPairing = flowState.status == DeviceFlowStatus.codeReceived ||
+        flowState.status == DeviceFlowStatus.polling;
+    final resp = flowState.deviceCodeResponse;
+    if (!isPairing || resp == null) {
+      if (_countdownTimer != null) {
+        _countdownTimer?.cancel();
+        _countdownTimer = null;
+        _activeCountdownDeviceCode = null;
+      }
+      return;
+    }
+
+    if (_activeCountdownDeviceCode == resp.deviceCode &&
+        _countdownTimer != null) {
+      return;
+    }
+
+    _activeCountdownDeviceCode = resp.deviceCode;
+    _countdownTimer?.cancel();
+    final expiresAt = flowState.expiresAt;
+    if (expiresAt == null) {
+      _remainingExpiry = Duration(seconds: resp.expiresIn);
+      return;
+    }
+
+    _remainingExpiry = expiresAt.difference(DateTime.now());
+    if (_remainingExpiry.isNegative) {
+      _remainingExpiry = Duration.zero;
+    }
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      final left = expiresAt.difference(DateTime.now());
+      if (left <= Duration.zero) {
+        timer.cancel();
+        setState(() => _remainingExpiry = Duration.zero);
+      } else {
+        setState(() => _remainingExpiry = left);
+      }
+    });
+  }
+
+  String _formatCountdown(Duration d) {
+    final totalSec = d.inSeconds < 0 ? 0 : d.inSeconds;
+    final mins = (totalSec ~/ 60).toString().padLeft(2, '0');
+    final secs = (totalSec % 60).toString().padLeft(2, '0');
+    return '$mins:$secs';
+  }
+
+  void _ensureInitialReposLoaded(GitHubUser user) {
+    if (_loadedReposForLogin == user.login || _isLoadingRepos) return;
+    _loadedReposForLogin = user.login;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(_fetchReposPage(reset: true));
+      }
+    });
+  }
+
+  Future<void> _fetchReposPage({bool reset = false}) async {
+    if (_isLoadingRepos) return;
+    final nextPage = reset ? 1 : _reposPage + 1;
+    setState(() {
+      _isLoadingRepos = true;
+      _reposLoadError = null;
+    });
+
+    try {
+      final gitClient = ref.read(gitDataClientProvider);
+      final result = await gitClient
+          .listUserRepositoriesPaged(page: nextPage, perPage: 30)
+          .timeout(AsyncTimeout.networkTimeout);
+
+      if (!mounted) return;
+      final existingFullNames = reset
+          ? <String>{}
+          : _loadedRepos.map((r) => r.fullName.toLowerCase()).toSet();
+      final merged = reset
+          ? List<GitHubRepoSummary>.from(result.repos)
+          : [
+              ..._loadedRepos,
+              ...result.repos.where(
+                (r) => !existingFullNames.contains(r.fullName.toLowerCase()),
+              ),
+            ];
+
+      setState(() {
+        _isLoadingRepos = false;
+        _loadedRepos = merged;
+        _reposPage = nextPage;
+        _reposHasMore = result.hasMore;
+      });
+    } on TimeoutException {
+      if (mounted) {
+        setState(() {
+          _isLoadingRepos = false;
+          _reposLoadError =
+              'Request timed out after 15 seconds. Please try again.';
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        if (e is GitHubAuthException && e.errorCode == '401' ||
+            e is GitDataException && e.statusCode == 401) {
+          await ref.read(secureStoreProvider).deleteGitHubToken();
+          await ref
+              .read(gitHubReconnectRequiredProvider.notifier)
+              .setRequired(required: true);
+          ref.invalidate(gitHubUserFutureProvider);
+          return;
+        }
+        setState(() {
+          _isLoadingRepos = false;
+          _reposLoadError = GitHubErrorMapper.toFriendlyMessage(e);
+        });
+      }
+    }
   }
 
   Future<void> _startDeviceFlow({bool? allowPrivateOverride}) async {
@@ -172,8 +313,9 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
 
     try {
       final gitClient = ref.read(gitDataClientProvider);
-      final summary =
-          await gitClient.verifyRepoAccess(parsed.owner, parsed.repo);
+      final summary = await gitClient
+          .verifyRepoAccess(parsed.owner, parsed.repo)
+          .timeout(AsyncTimeout.networkTimeout);
       if (summary.isPrivate && !user.hasPrivateAccess) {
         if (mounted) {
           setState(() {
@@ -187,11 +329,23 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
       }
       await _saveRepoSettings(summary);
       if (mounted) {
-        setState(() => _isVerifyingRepo = false);
+        setState(() {
+          _isVerifyingRepo = false;
+          _editingRepoSelection = false;
+          _existingRepoController.text = summary.fullName;
+        });
         AppSnackbar.showSuccess(
           context,
           'Connected ${summary.fullName} (${summary.defaultBranch}).',
         );
+      }
+    } on TimeoutException {
+      if (mounted) {
+        setState(() {
+          _isVerifyingRepo = false;
+          _repoActionError =
+              'Request timed out after 15 seconds. Please try again.';
+        });
       }
     } catch (e) {
       if (mounted) {
@@ -210,10 +364,13 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
 
   Future<void> _createNewRepo(GitHubUser user) async {
     final repoName = _newRepoNameController.text.trim();
-    if (repoName.isEmpty || repoName.contains(RegExp(r'\s|/'))) {
+    if (repoName.isEmpty ||
+        repoName == '.' ||
+        repoName == '..' ||
+        !_validRepoNamePattern.hasMatch(repoName)) {
       setState(() {
         _repoActionError =
-            'Enter a valid repository name without spaces or slashes.';
+            'Enter a valid repository name (letters, numbers, ".", "-", "_"; no spaces or slashes).';
         _repoAlreadyExistsName = null;
         _repoNeedsPrivateReauth = false;
       });
@@ -239,20 +396,33 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
 
     try {
       final gitClient = ref.read(gitDataClientProvider);
-      final summary = await gitClient.createRepository(
-        name: repoName,
-        isPrivate: wantPrivate,
-      );
+      final summary = await gitClient
+          .createRepository(
+            name: repoName,
+            description: _newRepoDescController.text.trim(),
+            isPrivate: wantPrivate,
+            initReadme: _initNewRepoWithReadme,
+          )
+          .timeout(AsyncTimeout.networkTimeout);
       await _saveRepoSettings(summary);
       if (mounted) {
         setState(() {
           _isVerifyingRepo = false;
+          _editingRepoSelection = false;
           _existingRepoController.text = summary.fullName;
         });
         AppSnackbar.showSuccess(
           context,
           'Created and connected ${summary.fullName}.',
         );
+      }
+    } on TimeoutException {
+      if (mounted) {
+        setState(() {
+          _isVerifyingRepo = false;
+          _repoActionError =
+              'Request timed out after 15 seconds. Please try again.';
+        });
       }
     } on GitHubRepoAlreadyExistsException catch (e) {
       if (mounted) {
@@ -310,6 +480,9 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
         syncFolder: drift.Value(normalizedFolder),
       ),
     );
+    await ref
+        .read(gitHubRepoSkippedProvider.notifier)
+        .setSkipped(skipped: false);
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_prefRepoVisibility, summary.isPrivate);
@@ -332,15 +505,31 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
 
     try {
       final gitClient = ref.read(gitDataClientProvider);
-      final checks = await gitClient.testConnectionChecks(
-        owner: settings.repoOwner,
-        repo: settings.repoName,
-        branch: settings.defaultBranch,
-      );
+      final checks = await gitClient
+          .testConnectionChecks(
+            owner: settings.repoOwner,
+            repo: settings.repoName,
+            branch: settings.defaultBranch,
+          )
+          .timeout(AsyncTimeout.networkTimeout);
       if (mounted) {
         setState(() {
           _isTestingConnection = false;
           _connectionChecks = checks;
+        });
+      }
+    } on TimeoutException {
+      if (mounted) {
+        setState(() {
+          _isTestingConnection = false;
+          _connectionChecks = const [
+            GitHubConnectionCheckItem(
+              label: 'Connection test',
+              passed: false,
+              detail: 'Request timed out after 15 seconds. Please try again.',
+              fixHint: 'Check internet connectivity and retry.',
+            ),
+          ];
         });
       }
     } catch (e) {
@@ -362,9 +551,15 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
 
   Future<void> _showRepoPicker(
     GitHubUser user,
-    List<GitHubRepoSummary> repos,
+    List<GitHubRepoSummary> initialRepos,
   ) async {
     var query = '';
+    var modalRepos = List<GitHubRepoSummary>.from(initialRepos);
+    var modalPage = _reposPage > 0 ? _reposPage : 1;
+    var modalHasMore = _reposHasMore;
+    var modalLoading = false;
+    String? modalError;
+
     final selected = await showModalBottomSheet<GitHubRepoSummary>(
       context: context,
       isScrollControlled: true,
@@ -377,12 +572,45 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
         return StatefulBuilder(
           builder: (ctx, setModalState) {
             final filtered = query.trim().isEmpty
-                ? repos
-                : repos
+                ? modalRepos
+                : modalRepos
                     .where((r) => r.fullName
                         .toLowerCase()
                         .contains(query.trim().toLowerCase()))
                     .toList();
+
+            Future<void> loadNextPage() async {
+              if (modalLoading) return;
+              setModalState(() {
+                modalLoading = true;
+                modalError = null;
+              });
+              try {
+                final gitClient = ref.read(gitDataClientProvider);
+                final res = await gitClient
+                    .listUserRepositoriesPaged(
+                      page: modalPage + 1,
+                      perPage: 30,
+                    )
+                    .timeout(AsyncTimeout.networkTimeout);
+                final existing =
+                    modalRepos.map((r) => r.fullName.toLowerCase()).toSet();
+                modalRepos = [
+                  ...modalRepos,
+                  ...res.repos.where(
+                    (r) => !existing.contains(r.fullName.toLowerCase()),
+                  ),
+                ];
+                modalPage += 1;
+                modalHasMore = res.hasMore;
+                modalLoading = false;
+                if (ctx.mounted) setModalState(() {});
+              } catch (e) {
+                modalLoading = false;
+                modalError = GitHubErrorMapper.toFriendlyMessage(e);
+                if (ctx.mounted) setModalState(() {});
+              }
+            }
 
             return SafeArea(
               child: SizedBox(
@@ -433,8 +661,23 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
                               ),
                             )
                           : ListView.builder(
-                              itemCount: filtered.length,
+                              itemCount:
+                                  filtered.length + (modalHasMore ? 1 : 0),
                               itemBuilder: (context, index) {
+                                if (index >= filtered.length) {
+                                  return Padding(
+                                    padding:
+                                        const EdgeInsets.all(AppSpacing.md16),
+                                    child: AppButton(
+                                      text: modalLoading
+                                          ? 'Loading...'
+                                          : 'Load more repositories',
+                                      variant: AppButtonVariant.outlined,
+                                      isLoading: modalLoading,
+                                      onPressed: loadNextPage,
+                                    ),
+                                  );
+                                }
                                 final r = filtered[index];
                                 return ListTile(
                                   leading: Icon(
@@ -452,10 +695,30 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
                                     ),
                                   ),
                                   subtitle: Text(
-                                    'Branch: ${r.defaultBranch} · ${r.isPrivate ? 'Private' : 'Public'}',
+                                    'Branch: ${r.defaultBranch}',
                                     style: AppTypography.codeSmall.copyWith(
                                       fontSize: 12,
                                       color: AppColors.darkTextTertiary,
+                                    ),
+                                  ),
+                                  trailing: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.darkSurfaceHigh,
+                                      borderRadius: AppRadii.fullBorder,
+                                      border: Border.all(
+                                        color: AppColors.darkBorderSubtle,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      r.isPrivate ? 'Private' : 'Public',
+                                      style: AppTypography.labelSmall.copyWith(
+                                        fontSize: 11,
+                                        color: AppColors.darkTextPrimary,
+                                      ),
                                     ),
                                   ),
                                   onTap: () => Navigator.of(ctx).pop(r),
@@ -463,6 +726,15 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
                               },
                             ),
                     ),
+                    if (modalError != null)
+                      Padding(
+                        padding: const EdgeInsets.all(AppSpacing.md12),
+                        child: Text(
+                          modalError!,
+                          style: AppTypography.bodySmall
+                              .copyWith(color: AppColors.error),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -483,7 +755,11 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
   Future<void> _fetchAndSelectRepos(GitHubUser user) async {
     try {
       final gitClient = ref.read(gitDataClientProvider);
-      final repos = await gitClient.listUserRepositories();
+      final repos = _loadedRepos.isNotEmpty
+          ? _loadedRepos
+          : await gitClient
+              .listUserRepositories()
+              .timeout(AsyncTimeout.networkTimeout);
       if (!mounted) return;
       if (repos.isEmpty) {
         AppSnackbar.showInfo(
@@ -495,7 +771,12 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
       await _showRepoPicker(user, repos);
     } catch (e) {
       if (mounted) {
-        AppSnackbar.showError(context, GitHubErrorMapper.toFriendlyMessage(e));
+        AppSnackbar.showError(
+          context,
+          GitHubErrorMapper.toFriendlyMessage(e),
+          actionLabel: 'Retry',
+          onAction: () => _fetchAndSelectRepos(user),
+        );
       }
     }
   }
@@ -506,44 +787,68 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
       _pushStatusMessage = 'Preparing pending solves...';
     });
 
-    final pipeline = ref.read(githubSyncPipelineProvider);
-    final result = await pipeline.pushAllPending(
-      onProgress: (p) {
-        if (mounted && p.totalCount > 0) {
-          setState(() {
-            _pushStatusMessage =
-                'Pushing ${p.currentIndex}/${p.totalCount}: ${p.currentProblemTitle}';
-          });
+    try {
+      final pipeline = ref.read(githubSyncPipelineProvider);
+      final result = await pipeline.pushAllPending(
+        onProgress: (p) {
+          if (mounted && p.totalCount > 0) {
+            setState(() {
+              _pushStatusMessage =
+                  'Pushing ${p.currentIndex}/${p.totalCount}: ${p.currentProblemTitle}';
+            });
+          }
+        },
+      );
+
+      ref.invalidate(gitHubLastPushSummaryProvider);
+
+      if (!mounted) return;
+      setState(() {
+        _isPushing = false;
+        _pushStatusMessage = null;
+      });
+
+      if (result.failed == 0 && result.pushed > 0) {
+        AppSnackbar.showSuccess(
+          context,
+          'Pushed ${result.pushed} solution${result.pushed == 1 ? '' : 's'} to ${result.repoFullName}.',
+        );
+      } else if (result.failed == 0 && result.codeMissingCount > 0) {
+        _showCodeMissingFixSheet(result.codeMissingTitles);
+      } else if (result.failed == 0) {
+        AppSnackbar.showInfo(
+          context,
+          result.skipped > 0
+              ? 'All ${result.skipped} solutions already up to date.'
+              : 'No pending solutions to push.',
+        );
+      } else {
+        final joined = result.errors.join(' ');
+        if (joined.contains('Sign in again')) {
+          await ref
+              .read(gitHubReconnectRequiredProvider.notifier)
+              .setRequired(required: true);
+          ref.invalidate(gitHubUserFutureProvider);
         }
-      },
-    );
-
-    ref.invalidate(gitHubLastPushSummaryProvider);
-
-    if (!mounted) return;
-    setState(() {
-      _isPushing = false;
-      _pushStatusMessage = null;
-    });
-
-    if (result.failed == 0 && result.pushed > 0) {
-      AppSnackbar.showSuccess(
-        context,
-        'Pushed ${result.pushed} solution${result.pushed == 1 ? '' : 's'} to ${result.repoFullName}.',
-      );
-    } else if (result.failed == 0 && result.codeMissingCount > 0) {
-      _showCodeMissingFixSheet(result.codeMissingTitles);
-    } else if (result.failed == 0) {
-      AppSnackbar.showInfo(
-        context,
-        result.skipped > 0
-            ? 'All ${result.skipped} solutions already up to date.'
-            : 'No pending solutions to push.',
-      );
-    } else {
+        if (!mounted) return;
+        AppSnackbar.showError(
+          context,
+          'Pushed ${result.pushed}, ${result.failed} failed${result.errors.isNotEmpty ? ': ${result.errors.first}' : ''}',
+          actionLabel: 'Retry',
+          onAction: _pushAllPending,
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isPushing = false;
+        _pushStatusMessage = null;
+      });
       AppSnackbar.showError(
         context,
-        'Pushed ${result.pushed}, ${result.failed} failed${result.errors.isNotEmpty ? ': ${result.errors.first}' : ''}',
+        GitHubErrorMapper.toFriendlyMessage(e),
+        actionLabel: 'Retry',
+        onAction: _pushAllPending,
       );
     }
   }
@@ -576,66 +881,18 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
           ),
         ),
         actions: [
-          TextButton(
+          AppButton(
+            text: 'OK',
+            variant: AppButtonVariant.text,
+            isFullWidth: false,
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('OK'),
           ),
         ],
       ),
     );
   }
 
-  Future<void> _importFromRepository(RepoSettingsEntry settings) async {
-    if (settings.repoOwner.isEmpty || settings.repoName.isEmpty) {
-      AppSnackbar.showError(
-        context,
-        'Connect a repository above before importing.',
-      );
-      return;
-    }
-
-    setState(() {
-      _isImporting = true;
-      _importStatusMessage = 'Reading repository tree...';
-    });
-
-    final importer = ref.read(githubRepoImporterProvider);
-    final result = await importer.importFromRepository(
-      owner: settings.repoOwner,
-      repo: settings.repoName,
-      onProgress: (msg, cur, tot) {
-        if (mounted) {
-          setState(() {
-            _importStatusMessage = tot > 0 ? '$msg ($cur/$tot)' : msg;
-          });
-        }
-      },
-    );
-
-    if (mounted) {
-      setState(() {
-        _isImporting = false;
-        _importStatusMessage = null;
-      });
-
-      if (result.success) {
-        ref.invalidate(allActivitiesStreamProvider);
-        ref.invalidate(connectedAccountsStreamProvider);
-        AppSnackbar.showSuccess(
-          context,
-          result.message ??
-              'Successfully imported ${result.importedCount} solves!',
-        );
-      } else {
-        AppSnackbar.showError(
-          context,
-          result.message ?? 'Could not import repository right now.',
-        );
-      }
-    }
-  }
-
-  Future<void> _disconnect() async {
+  Future<void> _disconnect({bool startNewSignIn = false}) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -645,36 +902,34 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
           side: BorderSide(color: AppColors.darkBorder),
         ),
         title: Text(
-          'Disconnect GitHub?',
+          startNewSignIn ? 'Switch GitHub account?' : 'Disconnect GitHub?',
           style: AppTypography.headingMedium.copyWith(
             color: AppColors.darkTextPrimary,
           ),
         ),
         content: Text(
-          'This removes your stored GitHub token from secure storage and clears the connected repository target.',
+          startNewSignIn
+              ? 'This signs out of the current GitHub account and lets you connect a different account.'
+              : 'This removes your stored GitHub token from secure storage and clears the connected repository target.',
           style: AppTypography.bodyMedium.copyWith(
             color: AppColors.darkTextSecondary,
           ),
         ),
         actions: [
-          TextButton(
+          AppButton(
+            text: 'Cancel',
+            variant: AppButtonVariant.text,
+            isFullWidth: false,
+            foregroundColor: AppColors.darkTextSecondary,
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(
-              'Cancel',
-              style: AppTypography.labelMedium.copyWith(
-                color: AppColors.darkTextSecondary,
-              ),
-            ),
           ),
-          TextButton(
+          AppButton(
+            text: startNewSignIn ? 'Switch account' : 'Disconnect',
+            variant: AppButtonVariant.text,
+            isFullWidth: false,
+            foregroundColor:
+                startNewSignIn ? AppColors.primary : AppColors.error,
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(
-              'Disconnect',
-              style: AppTypography.labelMedium.copyWith(
-                color: AppColors.error,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
           ),
         ],
       ),
@@ -690,10 +945,27 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
           _repoNeedsPrivateReauth = false;
           _connectionChecks = const [];
           _connectedRepoIsPrivate = null;
+          _loadedRepos = const [];
+          _loadedReposForLogin = '';
+          _editingRepoSelection = false;
         });
-        AppSnackbar.showSuccess(context, 'Disconnected GitHub account.');
+        if (!startNewSignIn) {
+          AppSnackbar.showSuccess(context, 'Disconnected GitHub account.');
+        }
       }
     }
+  }
+
+  Future<void> _skipRepoForNow() async {
+    await ref.read(githubDeviceFlowProvider.notifier).skipRepoSelection();
+    if (!mounted) return;
+    setState(() {
+      _editingRepoSelection = false;
+    });
+    AppSnackbar.showInfo(
+      context,
+      'Skipped GitHub repository setup. You can connect one anytime in Settings.',
+    );
   }
 
   String _formatRelativePush(DateTime pushedAt) {
@@ -710,6 +982,11 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
     final userAsync = ref.watch(gitHubUserFutureProvider);
     final settingsAsync = ref.watch(repoSettingsStreamProvider);
     final lastPushAsync = ref.watch(gitHubLastPushSummaryProvider);
+    final reconnectRequired = ref.watch(gitHubReconnectRequiredProvider);
+    final repoSkipped = ref.watch(gitHubRepoSkippedProvider);
+    final l10n = AppLocalizations.of(context);
+
+    _syncExpiryCountdown(flowState);
 
     return Scaffold(
       backgroundColor: AppColors.darkBackground,
@@ -717,7 +994,7 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
         backgroundColor: AppColors.darkBackground,
         elevation: 0,
         title: Text(
-          'Connect GitHub',
+          reconnectRequired ? (l10n?.reconnectGitHub ?? 'Reconnect GitHub') : 'Connect GitHub',
           style: AppTypography.headingMedium.copyWith(
             color: AppColors.darkTextPrimary,
           ),
@@ -749,26 +1026,34 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
                       ),
                       const SizedBox(height: AppSpacing.md12),
                       AppButton(
-                        text: 'Try Again',
+                        text: l10n?.retryAction ?? 'Retry',
                         onPressed: () =>
                             ref.invalidate(gitHubUserFutureProvider),
                       ),
                       const SizedBox(height: AppSpacing.sm8),
-                      TextButton(
+                      AppButton(
+                        text: l10n?.reconnectGitHub ?? 'Reconnect GitHub',
+                        variant: AppButtonVariant.text,
                         onPressed: _disconnect,
-                        child: const Text('Sign in again'),
                       ),
                     ],
                   ),
                 ),
                 data: (user) {
                   if (user == null) {
-                    return _buildPairingView(flowState);
+                    return _buildPairingView(
+                      flowState,
+                      reconnectRequired: reconnectRequired,
+                      l10n: l10n,
+                    );
                   }
+                  _ensureInitialReposLoaded(user);
                   return _buildConnectedView(
                     user,
                     settingsAsync,
                     lastPushAsync.valueOrNull ?? const GitHubLastPushSummary(),
+                    repoSkipped: repoSkipped,
+                    l10n: l10n,
                   );
                 },
               ),
@@ -779,11 +1064,16 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
     );
   }
 
-  Widget _buildPairingView(GitHubDeviceFlowState flowState) {
+  Widget _buildPairingView(
+    GitHubDeviceFlowState flowState, {
+    required bool reconnectRequired,
+    AppLocalizations? l10n,
+  }) {
     if (flowState.status == DeviceFlowStatus.codeReceived ||
         flowState.status == DeviceFlowStatus.polling) {
       final code = flowState.deviceCodeResponse!.userCode;
       final uri = flowState.deviceCodeResponse!.verificationUri;
+      final countdownLabel = _formatCountdown(_remainingExpiry);
 
       return AppCard(
         child: Column(
@@ -810,7 +1100,19 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
               ),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: AppSpacing.lg24),
+            const SizedBox(height: AppSpacing.sm8),
+            Text(
+              l10n?.codeExpiresIn(countdownLabel) ??
+                  'Expires in $countdownLabel',
+              style: AppTypography.codeSmall.copyWith(
+                fontSize: 12,
+                color: _remainingExpiry.inSeconds <= 60
+                    ? AppColors.warning
+                    : AppColors.darkTextSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md16),
             Container(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.lg24,
@@ -833,14 +1135,14 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
             ),
             const SizedBox(height: AppSpacing.lg24),
             AppButton(
-              text: 'Copy Code',
-              variant: AppButtonVariant.secondary,
+              text: l10n?.copyCode ?? 'Copy Code',
+              variant: AppButtonVariant.outlined,
               icon: Icons.copy_rounded,
               onPressed: () => _copyUserCode(code),
             ),
             const SizedBox(height: AppSpacing.sm8),
             AppButton(
-              text: 'Open github.com/login/device',
+              text: l10n?.openGitHub ?? 'Open GitHub',
               icon: Icons.open_in_browser_rounded,
               onPressed: () => _openUrl(
                 uri,
@@ -874,15 +1176,13 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
               ],
             ),
             const SizedBox(height: AppSpacing.md16),
-            TextButton(
+            AppButton(
+              text: l10n?.cancelAction ?? 'Cancel',
+              variant: AppButtonVariant.text,
+              foregroundColor: AppColors.darkTextSecondary,
+              isFullWidth: false,
               onPressed: () =>
                   ref.read(githubDeviceFlowProvider.notifier).cancel(),
-              child: Text(
-                'Cancel',
-                style: AppTypography.labelMedium.copyWith(
-                  color: AppColors.darkTextSecondary,
-                ),
-              ),
             ),
           ],
         ),
@@ -892,6 +1192,38 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (reconnectRequired) ...[
+          Container(
+            margin: const EdgeInsets.only(bottom: AppSpacing.md12),
+            padding: const EdgeInsets.all(AppSpacing.md12),
+            decoration: BoxDecoration(
+              color: AppColors.warning.withValues(alpha: 0.12),
+              borderRadius: AppRadii.smBorder,
+              border: Border.all(
+                color: AppColors.warning.withValues(alpha: 0.4),
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.refresh_rounded,
+                  color: AppColors.warning,
+                  size: 20,
+                ),
+                const SizedBox(width: AppSpacing.sm8),
+                Expanded(
+                  child: Text(
+                    'Your previous GitHub token was revoked or expired and has been cleared. Tap Reconnect GitHub to authorize again.',
+                    style: AppTypography.bodySmall.copyWith(
+                      fontSize: 12,
+                      color: AppColors.darkTextPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -906,7 +1238,9 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
                   const SizedBox(width: AppSpacing.sm8),
                   Expanded(
                     child: Text(
-                      'Sign in to GitHub',
+                      reconnectRequired
+                          ? (l10n?.reconnectGitHub ?? 'Reconnect GitHub')
+                          : 'Sign in to GitHub',
                       style: AppTypography.headingSmall.copyWith(
                         color: AppColors.darkTextPrimary,
                       ),
@@ -930,27 +1264,32 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
                   borderRadius: AppRadii.smBorder,
                   border: Border.all(color: AppColors.darkBorderSubtle),
                 ),
-                child: SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  title: Text(
-                    'Allow private repositories',
-                    style: AppTypography.labelLarge.copyWith(
-                      color: AppColors.darkTextPrimary,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(
+                        l10n?.allowPrivateRepos ?? 'Allow private repositories',
+                        style: AppTypography.labelLarge.copyWith(
+                          color: AppColors.darkTextPrimary,
+                        ),
+                      ),
+                      subtitle: Text(
+                        l10n?.scopeDifferenceHint ??
+                            'Default requests public_repo (public repos only). Turn on to request repo scope (required for private repositories).',
+                        style: AppTypography.bodySmall.copyWith(
+                          fontSize: 12,
+                          color: AppColors.darkTextSecondary,
+                        ),
+                      ),
+                      value: _allowPrivateRepos,
+                      activeColor: AppColors.primary,
+                      onChanged: (val) =>
+                          setState(() => _allowPrivateRepos = val),
                     ),
-                  ),
-                  subtitle: Text(
-                    _allowPrivateRepos
-                        ? 'Requests repo scope (required to push or create private repos).'
-                        : 'Requests public_repo scope only (public repositories only).',
-                    style: AppTypography.bodySmall.copyWith(
-                      fontSize: 12,
-                      color: AppColors.darkTextSecondary,
-                    ),
-                  ),
-                  value: _allowPrivateRepos,
-                  activeColor: AppColors.primary,
-                  onChanged: (val) => setState(() => _allowPrivateRepos = val),
+                  ],
                 ),
               ),
               if (flowState.errorMessage != null) ...[
@@ -965,21 +1304,49 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
                       color: AppColors.error.withValues(alpha: 0.4),
                     ),
                   ),
-                  child: Text(
-                    flowState.errorMessage!,
-                    style: AppTypography.bodySmall.copyWith(
-                      fontSize: 13,
-                      color: AppColors.error,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        flowState.errorMessage!,
+                        style: AppTypography.bodySmall.copyWith(
+                          fontSize: 13,
+                          color: AppColors.error,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm8),
+                      AppButton(
+                        text: l10n?.retryAction ?? 'Retry',
+                        variant: AppButtonVariant.outlined,
+                        isFullWidth: false,
+                        foregroundColor: AppColors.error,
+                        borderColor: AppColors.error,
+                        onPressed: _startDeviceFlow,
+                      ),
+                    ],
                   ),
                 ),
               ],
               const SizedBox(height: AppSpacing.lg24),
               AppButton(
-                text: 'Sign in with GitHub',
+                text: reconnectRequired
+                    ? (l10n?.reconnectGitHub ?? 'Reconnect GitHub')
+                    : 'Sign in with GitHub',
                 icon: Icons.login_rounded,
                 isLoading: flowState.status == DeviceFlowStatus.requesting,
                 onPressed: _startDeviceFlow,
+              ),
+              const SizedBox(height: AppSpacing.sm8),
+              AppButton(
+                text: l10n?.skipForNowAction ?? 'Skip for now',
+                variant: AppButtonVariant.text,
+                foregroundColor: AppColors.darkTextSecondary,
+                onPressed: () {
+                  unawaited(_skipRepoForNow());
+                  if (Navigator.of(context).canPop()) {
+                    Navigator.of(context).pop();
+                  }
+                },
               ),
             ],
           ),
@@ -991,8 +1358,10 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
   Widget _buildConnectedView(
     GitHubUser user,
     AsyncValue<RepoSettingsEntry> settingsAsync,
-    GitHubLastPushSummary lastPush,
-  ) {
+    GitHubLastPushSummary lastPush, {
+    required bool repoSkipped,
+    AppLocalizations? l10n,
+  }) {
     final activities =
         ref.watch(allActivitiesStreamProvider).valueOrNull ?? const [];
     final codeMissingTitles = activities
@@ -1004,7 +1373,7 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 1. Authenticated user profile + granted scope
+        // 1. Authenticated user profile + granted scope + Disconnect / Switch account
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1037,9 +1406,7 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          user.hasPrivateAccess
-                              ? 'Scope: repo (public + private)'
-                              : 'Scope: public_repo (public only)',
+                          '@${user.login} · ${user.hasPrivateAccess ? 'Scope: repo (public + private)' : 'Scope: public_repo (public only)'}',
                           style: AppTypography.bodySmall.copyWith(
                             fontSize: 12,
                             color: user.hasPrivateAccess
@@ -1049,14 +1416,6 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
                         ),
                       ],
                     ),
-                  ),
-                  IconButton(
-                    icon: const Icon(
-                      Icons.link_off_rounded,
-                      color: AppColors.error,
-                    ),
-                    tooltip: 'Disconnect',
-                    onPressed: _disconnect,
                   ),
                 ],
               ),
@@ -1079,14 +1438,40 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
                   isDense: true,
                 ),
               ),
+              const SizedBox(height: AppSpacing.md12),
+              Row(
+                children: [
+                  Expanded(
+                    child: AppButton(
+                      text: l10n?.switchAccountAction ?? 'Switch account',
+                      variant: AppButtonVariant.outlined,
+                      icon: Icons.switch_account_outlined,
+                      onPressed: () => _disconnect(startNewSignIn: true),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm8),
+                  Expanded(
+                    child: AppButton(
+                      text: l10n?.disconnectAction ?? 'Disconnect',
+                      variant: AppButtonVariant.outlined,
+                      icon: Icons.link_off_rounded,
+                      foregroundColor: AppColors.error,
+                      borderColor: AppColors.error.withValues(alpha: 0.6),
+                      onPressed: () => _disconnect(startNewSignIn: false),
+                    ),
+                  ),
+                ],
+              ),
               if (!user.hasPrivateAccess) ...[
                 const SizedBox(height: AppSpacing.sm8),
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
+                  child: AppButton(
+                    text: 'Re-authorize with private access',
+                    variant: AppButtonVariant.text,
+                    icon: Icons.lock_open_rounded,
+                    isFullWidth: false,
                     onPressed: _reauthorizeWithPrivateAccess,
-                    icon: const Icon(Icons.lock_open_rounded, size: 16),
-                    label: const Text('Re-authorize with private access'),
                   ),
                 ),
               ],
@@ -1096,7 +1481,7 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
 
         const SizedBox(height: AppSpacing.lg20),
 
-        // 2. Connected Repository Card + Diagnostics + Selection
+        // 2. Connected Repository Card + Diagnostics + Repository Options
         settingsAsync.when(
           loading: () => const Center(child: OrbitLoader(size: 30)),
           error: (err, _) => AppCard(
@@ -1115,6 +1500,14 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
 
             final effectiveCreatePrivate =
                 _createPrivateOverride ?? user.hasPrivateAccess;
+            final showRepoOptions =
+                !isConfigured && !repoSkipped || _editingRepoSelection;
+            final repoSearch = _repoSearchController.text.trim().toLowerCase();
+            final visibleRepos = repoSearch.isEmpty
+                ? _loadedRepos
+                : _loadedRepos
+                    .where((r) => r.fullName.toLowerCase().contains(repoSearch))
+                    .toList();
 
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1211,15 +1604,15 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
                                     ),
                                   ),
                                 ),
-                                TextButton(
+                                AppButton(
+                                  text: lastPush.needsPrivateReauth
+                                      ? 'Fix Scope'
+                                      : 'Fix',
+                                  variant: AppButtonVariant.text,
+                                  isFullWidth: false,
                                   onPressed: lastPush.needsPrivateReauth
                                       ? _reauthorizeWithPrivateAccess
                                       : () => _testConnection(settings),
-                                  child: Text(
-                                    lastPush.needsPrivateReauth
-                                        ? 'Fix Scope'
-                                        : 'Fix',
-                                  ),
                                 ),
                               ],
                             ),
@@ -1253,10 +1646,12 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
                                   ),
                                 ),
                               ),
-                              TextButton(
+                              AppButton(
+                                text: 'How to fix',
+                                variant: AppButtonVariant.text,
+                                isFullWidth: false,
                                 onPressed: () =>
                                     _showCodeMissingFixSheet(codeMissingTitles),
-                                child: const Text('How to fix'),
                               ),
                             ],
                           ),
@@ -1308,9 +1703,11 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
                                     ),
                                   ),
                                   if (check.needsPrivateReauth)
-                                    TextButton(
+                                    AppButton(
+                                      text: 'Re-authorize',
+                                      variant: AppButtonVariant.text,
+                                      isFullWidth: false,
                                       onPressed: _reauthorizeWithPrivateAccess,
-                                      child: const Text('Re-authorize'),
                                     ),
                                 ],
                               ),
@@ -1332,47 +1729,33 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
                           spacing: AppSpacing.sm8,
                           runSpacing: AppSpacing.sm8,
                           children: [
-                            OutlinedButton.icon(
-                              onPressed: _isTestingConnection
-                                  ? null
-                                  : () => _testConnection(settings),
-                              icon: _isTestingConnection
-                                  ? const SizedBox(
-                                      width: 14,
-                                      height: 14,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : const Icon(Icons.verified_outlined,
-                                      size: 16),
-                              label: const Text('Test connection'),
+                            AppButton(
+                              text: 'Test connection',
+                              variant: AppButtonVariant.outlined,
+                              isFullWidth: false,
+                              isLoading: _isTestingConnection,
+                              icon: Icons.verified_outlined,
+                              onPressed: () => _testConnection(settings),
                             ),
-                            ElevatedButton.icon(
-                              onPressed: _isPushing ? null : _pushAllPending,
-                              icon: _isPushing
-                                  ? const SizedBox(
-                                      width: 14,
-                                      height: 14,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : const Icon(Icons.cloud_upload_outlined,
-                                      size: 16),
-                              label: Text(
-                                _isPushing ? 'Pushing...' : 'Push all now',
-                              ),
+                            AppButton(
+                              text:
+                                  _isPushing ? 'Pushing...' : 'Push all now',
+                              isFullWidth: false,
+                              isLoading: _isPushing,
+                              icon: Icons.cloud_upload_outlined,
+                              onPressed: _pushAllPending,
                             ),
-                            OutlinedButton.icon(
-                              onPressed: _disconnect,
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: AppColors.error,
-                                side: const BorderSide(color: AppColors.error),
-                              ),
-                              icon:
-                                  const Icon(Icons.link_off_rounded, size: 16),
-                              label: const Text('Disconnect'),
+                            AppButton(
+                              text: _editingRepoSelection
+                                  ? 'Hide repo options'
+                                  : (l10n?.changeRepository ??
+                                      'Change repository'),
+                              variant: AppButtonVariant.outlined,
+                              isFullWidth: false,
+                              icon: Icons.swap_horiz_rounded,
+                              onPressed: () => setState(() {
+                                _editingRepoSelection = !_editingRepoSelection;
+                              }),
                             ),
                           ],
                         ),
@@ -1380,197 +1763,416 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
                     ),
                   ),
                   const SizedBox(height: AppSpacing.lg20),
+                ] else if (repoSkipped && !_editingRepoSelection) ...[
+                  AppCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Repository Setup Skipped',
+                          style: AppTypography.labelLarge.copyWith(
+                            color: AppColors.darkTextPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          l10n?.changeRepoLaterNote ??
+                              'You can change or connect a repository anytime from Settings.',
+                          style: AppTypography.bodySmall.copyWith(
+                            color: AppColors.darkTextSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md12),
+                        AppButton(
+                          text: l10n?.changeRepository ?? 'Change repository',
+                          variant: AppButtonVariant.outlined,
+                          onPressed: () =>
+                              setState(() => _editingRepoSelection = true),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg20),
                 ],
 
-                Text(
-                  'Target Repository',
-                  style: AppTypography.headingSmall.copyWith(
-                    color: AppColors.darkTextPrimary,
-                    fontWeight: FontWeight.w600,
+                if (showRepoOptions || isConfigured) ...[
+                  Text(
+                    'Target Repository',
+                    style: AppTypography.headingSmall.copyWith(
+                      color: AppColors.darkTextPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-                const SizedBox(height: AppSpacing.sm8),
-                AppCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Wrap(
-                        spacing: AppSpacing.sm8,
-                        runSpacing: AppSpacing.sm8,
-                        children: [
-                          ChoiceChip(
-                            label: const Text('Use existing repo'),
-                            selected: _useExistingMode,
-                            onSelected: (_) => setState(() {
-                              _useExistingMode = true;
-                              _repoActionError = null;
-                              _repoAlreadyExistsName = null;
-                              _repoNeedsPrivateReauth = false;
-                            }),
-                          ),
-                          ChoiceChip(
-                            label: const Text('Create new repo'),
-                            selected: !_useExistingMode,
-                            onSelected: (_) => setState(() {
-                              _useExistingMode = false;
-                              _repoActionError = null;
-                              _repoAlreadyExistsName = null;
-                              _repoNeedsPrivateReauth = false;
-                            }),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.md16),
-                      if (_useExistingMode) ...[
-                        TextField(
-                          controller: _existingRepoController,
-                          style: AppTypography.bodyMedium.copyWith(
-                            color: AppColors.darkTextPrimary,
-                          ),
-                          decoration: const InputDecoration(
-                            labelText: 'Repository link or user/repo',
-                            hintText:
-                                'https://github.com/user/repo or user/repo',
-                            isDense: true,
-                          ),
+                  const SizedBox(height: 4),
+                  Text(
+                    l10n?.changeRepoLaterNote ??
+                        'You can change your repository anytime from Settings.',
+                    style: AppTypography.bodySmall.copyWith(
+                      fontSize: 12,
+                      color: AppColors.darkTextSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm8),
+                  AppCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Wrap(
+                          spacing: AppSpacing.sm8,
+                          runSpacing: AppSpacing.sm8,
+                          children: [
+                            ChoiceChip(
+                              label: Text(
+                                l10n?.useExistingRepo ?? 'Use existing repo',
+                              ),
+                              selected: _useExistingMode,
+                              onSelected: (_) => setState(() {
+                                _useExistingMode = true;
+                                _repoActionError = null;
+                                _repoAlreadyExistsName = null;
+                                _repoNeedsPrivateReauth = false;
+                              }),
+                            ),
+                            ChoiceChip(
+                              label: Text(
+                                l10n?.createNewRepo ?? 'Create new repo',
+                              ),
+                              selected: !_useExistingMode,
+                              onSelected: (_) => setState(() {
+                                _useExistingMode = false;
+                                _repoActionError = null;
+                                _repoAlreadyExistsName = null;
+                                _repoNeedsPrivateReauth = false;
+                              }),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: AppSpacing.sm8),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton.icon(
-                            icon: const Icon(Icons.search_rounded, size: 16),
-                            label: const Text('Pick from my repos'),
-                            onPressed: () => _fetchAndSelectRepos(user),
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.sm8),
-                        AppButton(
-                          text: 'Connect Existing Repo',
-                          isLoading: _isVerifyingRepo,
-                          onPressed: _isVerifyingRepo
-                              ? null
-                              : () => _connectExistingRepo(user),
-                        ),
-                      ] else ...[
-                        TextField(
-                          controller: _newRepoNameController,
-                          focusNode: _newRepoFocusNode,
-                          style: AppTypography.bodyMedium.copyWith(
-                            color: AppColors.darkTextPrimary,
-                          ),
-                          decoration: const InputDecoration(
-                            labelText: 'New Repository Name',
-                            hintText: 'code-orbit-solutions',
-                            isDense: true,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.sm8),
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          dense: true,
-                          title: Text(
-                            'Private repository',
-                            style: AppTypography.labelLarge.copyWith(
+                        const SizedBox(height: AppSpacing.md16),
+                        if (_useExistingMode) ...[
+                          TextField(
+                            controller: _existingRepoController,
+                            style: AppTypography.bodyMedium.copyWith(
                               color: AppColors.darkTextPrimary,
                             ),
+                            decoration: const InputDecoration(
+                              labelText: 'Repository link or user/repo',
+                              hintText:
+                                  'https://github.com/user/repo or user/repo',
+                              isDense: true,
+                            ),
                           ),
-                          subtitle: Text(
-                            effectiveCreatePrivate
-                                ? (user.hasPrivateAccess
-                                    ? 'Only you can view your solutions.'
-                                    : 'Requires re-authorizing with private repository access.')
-                                : 'Public repository (matches granted public_repo scope).',
+                          const SizedBox(height: AppSpacing.sm8),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: AppButton(
+                              text: 'Pick from my repos',
+                              variant: AppButtonVariant.text,
+                              icon: Icons.search_rounded,
+                              isFullWidth: false,
+                              onPressed: () => _fetchAndSelectRepos(user),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm8),
+                          AppButton(
+                            text: 'Connect Existing Repo',
+                            isLoading: _isVerifyingRepo,
+                            onPressed: _isVerifyingRepo
+                                ? null
+                                : () => _connectExistingRepo(user),
+                          ),
+                          const SizedBox(height: AppSpacing.md16),
+                          TextField(
+                            controller: _repoSearchController,
+                            onChanged: (_) => setState(() {}),
                             style: AppTypography.bodySmall.copyWith(
-                              fontSize: 12,
-                              color: AppColors.darkTextSecondary,
+                              color: AppColors.darkTextPrimary,
+                            ),
+                            decoration: const InputDecoration(
+                              hintText: 'Filter your repositories...',
+                              prefixIcon: Icon(Icons.search_rounded, size: 18),
+                              isDense: true,
                             ),
                           ),
-                          value: effectiveCreatePrivate,
-                          activeColor: AppColors.primary,
-                          onChanged: (v) =>
-                              setState(() => _createPrivateOverride = v),
-                        ),
-                        const SizedBox(height: AppSpacing.sm8),
-                        AppButton(
-                          text: 'Create & Connect Repo',
-                          isLoading: _isVerifyingRepo,
-                          onPressed: _isVerifyingRepo
-                              ? null
-                              : () => _createNewRepo(user),
-                        ),
-                      ],
-                      if (_repoActionError != null) ...[
-                        const SizedBox(height: AppSpacing.md12),
-                        Container(
-                          padding: const EdgeInsets.all(AppSpacing.md12),
-                          decoration: BoxDecoration(
-                            color: AppColors.error.withValues(alpha: 0.12),
-                            borderRadius: AppRadii.smBorder,
-                            border: Border.all(
-                              color: AppColors.error.withValues(alpha: 0.4),
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _repoActionError!,
-                                style: AppTypography.bodySmall.copyWith(
-                                  fontSize: 13,
-                                  color: AppColors.error,
+                          const SizedBox(height: AppSpacing.sm8),
+                          if (_isLoadingRepos && _loadedRepos.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.all(AppSpacing.md12),
+                              child: Center(child: OrbitLoader(size: 28)),
+                            )
+                          else if (_reposLoadError != null &&
+                              _loadedRepos.isEmpty)
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  _reposLoadError!,
+                                  style: AppTypography.bodySmall.copyWith(
+                                    color: AppColors.error,
+                                  ),
                                 ),
-                              ),
-                              if (_repoNeedsPrivateReauth) ...[
                                 const SizedBox(height: AppSpacing.sm8),
-                                ElevatedButton.icon(
-                                  onPressed: _reauthorizeWithPrivateAccess,
-                                  icon: const Icon(Icons.lock_open_rounded,
-                                      size: 16),
-                                  label: const Text(
-                                      'Re-authorize with private access'),
+                                AppButton(
+                                  text: l10n?.retryAction ?? 'Retry',
+                                  variant: AppButtonVariant.outlined,
+                                  onPressed: () => _fetchReposPage(reset: true),
                                 ),
                               ],
-                              if (_repoAlreadyExistsName != null) ...[
-                                const SizedBox(height: AppSpacing.sm8),
-                                Wrap(
-                                  spacing: AppSpacing.sm8,
-                                  runSpacing: AppSpacing.sm8,
-                                  children: [
-                                    TextButton(
-                                      onPressed: () {
-                                        final full =
-                                            '${user.login}/$_repoAlreadyExistsName';
-                                        setState(() {
-                                          _useExistingMode = true;
-                                          _existingRepoController.text = full;
-                                        });
+                            )
+                          else if (visibleRepos.isNotEmpty) ...[
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxHeight: 240),
+                              child: ListView.separated(
+                                shrinkWrap: true,
+                                itemCount: visibleRepos.length,
+                                separatorBuilder: (_, __) =>
+                                    const Divider(height: 1),
+                                itemBuilder: (context, index) {
+                                  final r = visibleRepos[index];
+                                  final isCurrent = isConfigured &&
+                                      r.fullName.toLowerCase() ==
+                                          '${settings.repoOwner}/${settings.repoName}'
+                                              .toLowerCase();
+                                  return ListTile(
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: Icon(
+                                      r.isPrivate
+                                          ? Icons.lock_outline
+                                          : Icons.public,
+                                      size: 18,
+                                      color: isCurrent
+                                          ? AppColors.primary
+                                          : AppColors.darkTextSecondary,
+                                    ),
+                                    title: Text(
+                                      r.fullName,
+                                      style: AppTypography.bodySmall.copyWith(
+                                        color: AppColors.darkTextPrimary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    subtitle: Text(
+                                      'Branch: ${r.defaultBranch}',
+                                      style: AppTypography.codeSmall.copyWith(
+                                        fontSize: 11,
+                                        color: AppColors.darkTextTertiary,
+                                      ),
+                                    ),
+                                    trailing: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.darkSurfaceHigh,
+                                        borderRadius: AppRadii.fullBorder,
+                                        border: Border.all(
+                                          color: isCurrent
+                                              ? AppColors.primary
+                                              : AppColors.darkBorderSubtle,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        r.isPrivate ? 'Private' : 'Public',
+                                        style:
+                                            AppTypography.labelSmall.copyWith(
+                                          fontSize: 11,
+                                          color: isCurrent
+                                              ? AppColors.primary
+                                              : AppColors.darkTextSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                    onTap: () {
+                                      setState(() {
+                                        _existingRepoController.text =
+                                            r.fullName;
+                                      });
+                                      unawaited(
                                         _connectExistingRepo(
                                           user,
-                                          overrideInput: full,
-                                        );
-                                      },
-                                      child: const Text('Use existing repo'),
-                                    ),
-                                    TextButton(
-                                      onPressed: () {
-                                        setState(() {
-                                          _repoActionError = null;
-                                          _repoAlreadyExistsName = null;
-                                        });
-                                        _newRepoFocusNode.requestFocus();
-                                      },
-                                      child: const Text('Pick another name'),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                          overrideInput: r.fullName,
+                                        ),
+                                      );
+                                    },
+                                  );
+                                },
+                              ),
+                            ),
+                            if (_reposHasMore) ...[
+                              const SizedBox(height: AppSpacing.sm8),
+                              AppButton(
+                                text: l10n?.loadMoreRepos ??
+                                    'Load more repositories',
+                                variant: AppButtonVariant.outlined,
+                                isLoading: _isLoadingRepos,
+                                onPressed: () => _fetchReposPage(reset: false),
+                              ),
                             ],
+                          ],
+                        ] else ...[
+                          TextField(
+                            controller: _newRepoNameController,
+                            focusNode: _newRepoFocusNode,
+                            style: AppTypography.bodyMedium.copyWith(
+                              color: AppColors.darkTextPrimary,
+                            ),
+                            decoration: const InputDecoration(
+                              labelText: 'New Repository Name',
+                              hintText: 'code-orbit-solutions',
+                              isDense: true,
+                            ),
                           ),
-                        ),
+                          const SizedBox(height: AppSpacing.sm8),
+                          TextField(
+                            controller: _newRepoDescController,
+                            style: AppTypography.bodyMedium.copyWith(
+                              color: AppColors.darkTextPrimary,
+                            ),
+                            decoration: InputDecoration(
+                              labelText: l10n?.repoDescriptionLabel ??
+                                  'Description (optional)',
+                              hintText:
+                                  'Coding practice solutions synced by Code Orbit',
+                              isDense: true,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm8),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            dense: true,
+                            title: Text(
+                              'Private repository',
+                              style: AppTypography.labelLarge.copyWith(
+                                color: AppColors.darkTextPrimary,
+                              ),
+                            ),
+                            subtitle: Text(
+                              effectiveCreatePrivate
+                                  ? (user.hasPrivateAccess
+                                      ? 'Only you can view your solutions.'
+                                      : 'Requires re-authorizing with private repository access.')
+                                  : 'Public repository (matches granted public_repo scope).',
+                              style: AppTypography.bodySmall.copyWith(
+                                fontSize: 12,
+                                color: AppColors.darkTextSecondary,
+                              ),
+                            ),
+                            value: effectiveCreatePrivate,
+                            activeColor: AppColors.primary,
+                            onChanged: (v) =>
+                                setState(() => _createPrivateOverride = v),
+                          ),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            dense: true,
+                            title: Text(
+                              l10n?.initWithReadmeLabel ??
+                                  'Initialize with README',
+                              style: AppTypography.labelLarge.copyWith(
+                                color: AppColors.darkTextPrimary,
+                              ),
+                            ),
+                            value: _initNewRepoWithReadme,
+                            activeColor: AppColors.primary,
+                            onChanged: (v) =>
+                                setState(() => _initNewRepoWithReadme = v),
+                          ),
+                          const SizedBox(height: AppSpacing.sm8),
+                          AppButton(
+                            text: 'Create & Connect Repo',
+                            isLoading: _isVerifyingRepo,
+                            onPressed: _isVerifyingRepo
+                                ? null
+                                : () => _createNewRepo(user),
+                          ),
+                        ],
+                        if (!isConfigured) ...[
+                          const SizedBox(height: AppSpacing.sm8),
+                          AppButton(
+                            text: l10n?.skipForNowAction ?? 'Skip for now',
+                            variant: AppButtonVariant.text,
+                            foregroundColor: AppColors.darkTextSecondary,
+                            onPressed: _skipRepoForNow,
+                          ),
+                        ],
+                        if (_repoActionError != null) ...[
+                          const SizedBox(height: AppSpacing.md12),
+                          Container(
+                            padding: const EdgeInsets.all(AppSpacing.md12),
+                            decoration: BoxDecoration(
+                              color: AppColors.error.withValues(alpha: 0.12),
+                              borderRadius: AppRadii.smBorder,
+                              border: Border.all(
+                                color: AppColors.error.withValues(alpha: 0.4),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _repoActionError!,
+                                  style: AppTypography.bodySmall.copyWith(
+                                    fontSize: 13,
+                                    color: AppColors.error,
+                                  ),
+                                ),
+                                if (_repoNeedsPrivateReauth) ...[
+                                  const SizedBox(height: AppSpacing.sm8),
+                                  AppButton(
+                                    text: 'Re-authorize with private access',
+                                    icon: Icons.lock_open_rounded,
+                                    onPressed: _reauthorizeWithPrivateAccess,
+                                  ),
+                                ],
+                                if (_repoAlreadyExistsName != null) ...[
+                                  const SizedBox(height: AppSpacing.sm8),
+                                  Wrap(
+                                    spacing: AppSpacing.sm8,
+                                    runSpacing: AppSpacing.sm8,
+                                    children: [
+                                      AppButton(
+                                        text: 'Use existing repo',
+                                        variant: AppButtonVariant.text,
+                                        isFullWidth: false,
+                                        onPressed: () {
+                                          final full =
+                                              '${user.login}/$_repoAlreadyExistsName';
+                                          setState(() {
+                                            _useExistingMode = true;
+                                            _existingRepoController.text = full;
+                                          });
+                                          _connectExistingRepo(
+                                            user,
+                                            overrideInput: full,
+                                          );
+                                        },
+                                      ),
+                                      AppButton(
+                                        text: 'Pick another name',
+                                        variant: AppButtonVariant.text,
+                                        isFullWidth: false,
+                                        onPressed: () {
+                                          setState(() {
+                                            _repoActionError = null;
+                                            _repoAlreadyExistsName = null;
+                                          });
+                                          _newRepoFocusNode.requestFocus();
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
+                ],
 
                 const SizedBox(height: AppSpacing.xl24),
 
@@ -1671,52 +2273,6 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
                                 ),
                               );
                         },
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: AppSpacing.md16),
-
-                // 4. Read-Only Repository History Import
-                AppCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        'Import from Repository',
-                        style: AppTypography.headingSmall.copyWith(
-                          color: AppColors.darkTextPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xs4),
-                      Text(
-                        'Import existing solutions from your connected GitHub repository.',
-                        style: AppTypography.bodySmall.copyWith(
-                          fontSize: 12,
-                          color: AppColors.darkTextSecondary,
-                        ),
-                      ),
-                      if (_importStatusMessage != null) ...[
-                        const SizedBox(height: AppSpacing.sm8),
-                        Text(
-                          _importStatusMessage!,
-                          style: AppTypography.codeSmall.copyWith(
-                            fontSize: 12,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: AppSpacing.md16),
-                      AppButton(
-                        text: _isImporting
-                            ? 'Importing...'
-                            : 'Import Complete History from Repo',
-                        isLoading: _isImporting,
-                        icon: Icons.download_rounded,
-                        onPressed: _isImporting || _isPushing
-                            ? null
-                            : () => _importFromRepository(settings),
                       ),
                     ],
                   ),

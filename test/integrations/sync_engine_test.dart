@@ -563,6 +563,76 @@ void main() {
       final afterRestore = await db.activityDao.getAllActivities();
       expect(afterRestore.any((a) => a.slug == 'old-problem'), isTrue);
     });
+
+    test(
+        'merges by problem slug, preserves manual notes and original solve date, and recalculates cleanly',
+        () async {
+      final originalDate = DateTime(2026, 5, 10, 14, 0);
+      await db.activityDao.insertActivity(
+        ActivitiesCompanion.insert(
+          id: 'manual-1',
+          title: 'Two Sum',
+          platform: 'LeetCode',
+          topic: 'Array',
+          difficulty: 'Easy',
+          completionDate: DateTime(2026, 5, 10),
+          slug: const Value('two-sum'),
+          source: const Value('manual'),
+          notes: const Value('My manual approach notes'),
+        ),
+      );
+
+      final fakeProvider = FakePlatformProvider(
+        platformId: 'leetcode',
+        submissions: [
+          PlatformSubmission(
+            id: 'lc-501',
+            platform: 'LeetCode',
+            problemTitle: 'Two Sum',
+            problemSlug: 'two-sum',
+            problemNumber: '1',
+            difficulty: 'Easy',
+            solvedAt: originalDate,
+            language: 'python3',
+            solutionCode: 'class Solution: pass',
+            notes: 'Imported submission notes should not clobber manual notes',
+            problemUrl: 'https://leetcode.com/problems/two-sum/',
+          ),
+          PlatformSubmission(
+            id: 'lc-502',
+            platform: 'LeetCode',
+            problemTitle: 'Two Sum',
+            problemSlug: 'two-sum',
+            problemNumber: '1',
+            difficulty: 'Easy',
+            solvedAt: DateTime(2026, 5, 12, 9, 0),
+            language: 'cpp',
+            solutionCode: 'class Solution {};',
+            notes: 'Another language solve',
+            problemUrl: 'https://leetcode.com/problems/two-sum/',
+          ),
+        ],
+      );
+
+      final engine = SyncEngine(
+        db: db,
+        leetCodeClient: fakeProvider,
+        secureStore: fakeSecureStore,
+      );
+
+      await engine.connectAndInitialImport(
+        platform: 'leetcode',
+        username: 'alex',
+      );
+
+      final all = await db.activityDao.getAllActivities();
+      expect(all.length, 1);
+      final entry = all.first;
+      expect(entry.source, 'manual');
+      expect(entry.notes, 'My manual approach notes');
+      expect(entry.completionDate, DateTime(2026, 5, 10));
+      expect(entry.solutionCode, 'class Solution {};');
+    });
   });
 }
 

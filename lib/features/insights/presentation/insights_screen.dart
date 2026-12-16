@@ -12,6 +12,7 @@ import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/date_formatter.dart';
+import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/empty_state.dart';
 import 'package:codeorbit/core/widgets/error_view.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
@@ -21,6 +22,7 @@ import 'package:codeorbit/core/widgets/staggered_entrance.dart';
 import 'package:codeorbit/features/activity/presentation/add_problem_chooser.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
+import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
 
 class TopicWeaknessSummary {
@@ -166,13 +168,23 @@ class InsightsScreen extends ConsumerWidget {
               ),
               Expanded(
                 child: OrbitPullRefreshView(
-                  showIdleHint: true,
-                  refreshingLabel: l10n?.refreshing ?? 'Refreshing...',
                   onRefresh: () async {
-                    ref.invalidate(allActivitiesStreamProvider);
-                    await Future<void>.delayed(
-                      const Duration(milliseconds: 250),
-                    );
+                    final res = await ref
+                        .read(syncCoordinatorProvider)
+                        .refreshAllAndCheckStatus();
+                    if (!context.mounted) return;
+                    if (!res.success) {
+                      AppSnackbar.showError(
+                        context,
+                        res.errorMessage ??
+                            (l10n?.refreshFailedRetry ??
+                                'Sync failed. Please check your connection and retry.'),
+                        actionLabel: l10n?.retryAction ?? 'Retry',
+                        onAction: () => ref
+                            .read(syncCoordinatorProvider)
+                            .refreshAllAndCheckStatus(),
+                      );
+                    }
                   },
                   child: activitiesAsync.when(
                     loading: () => const InsightsFullSkeleton(),
@@ -213,6 +225,7 @@ class InsightsScreen extends ConsumerWidget {
                           InsightsCoachSummary.fromActivities(activities);
 
                       return ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.fromLTRB(
                           AppSpacing.lg20,
                           4,

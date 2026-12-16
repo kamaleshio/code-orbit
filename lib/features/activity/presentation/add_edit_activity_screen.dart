@@ -192,9 +192,12 @@ class _AddEditActivityScreenState extends ConsumerState<AddEditActivityScreen> {
             Navigator.of(context).pop();
           }
         }
-      } catch (e) {
+      } catch (_) {
         if (mounted) {
-          AppSnackbar.showError(context, 'Failed to save problem: $e');
+          AppSnackbar.showError(
+            context,
+            'Could not save this problem right now. Please try again.',
+          );
           setState(() {
             _isLoading = false;
           });
@@ -225,27 +228,19 @@ class _AddEditActivityScreenState extends ConsumerState<AddEditActivityScreen> {
           ),
         ),
         actions: [
-          TextButton(
+          AppButton(
+            text: 'Cancel',
+            variant: AppButtonVariant.text,
+            isFullWidth: false,
+            foregroundColor: AppColors.darkTextSecondary,
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text(
-              'Cancel',
-              style: AppTypography.labelLarge.copyWith(
-                color: AppColors.darkTextSecondary,
-              ),
-            ),
           ),
-          TextButton(
+          AppButton(
+            text: 'Delete',
+            variant: AppButtonVariant.text,
+            isFullWidth: false,
+            foregroundColor: AppColors.error,
             onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.error,
-            ),
-            child: Text(
-              'Delete',
-              style: AppTypography.labelLarge.copyWith(
-                color: AppColors.error,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
           ),
         ],
       ),

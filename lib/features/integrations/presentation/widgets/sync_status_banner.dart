@@ -2,6 +2,7 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
+import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:flutter/material.dart';
 
 /// Single, actionable sync banner without duplicated messages or redundant alerts.
@@ -63,23 +64,13 @@ class SyncStatusBanner extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.sm8),
-          TextButton(
+          AppButton(
+            text: actionLabel,
+            variant: AppButtonVariant.text,
+            isFullWidth: false,
+            foregroundColor: iconColor,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm8),
             onPressed: onAction,
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm8,
-                vertical: AppSpacing.xs4,
-              ),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: Text(
-              actionLabel,
-              style: AppTypography.labelMedium.copyWith(
-                color: iconColor,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
           ),
         ],
       ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
@@ -9,10 +11,13 @@ import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
+import 'package:codeorbit/features/integrations/data/leetcode/leetcode_error_mapper.dart';
 import 'package:codeorbit/features/integrations/presentation/connect_account_sheet.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
+import 'package:codeorbit/features/integrations/presentation/leetcode_login_webview.dart';
 import 'package:codeorbit/features/integrations/presentation/widgets/sync_status_banner.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -29,12 +34,15 @@ class _ConnectedAccountsScreenState
   final Map<String, bool> _syncingMap = {};
 
   Future<void> _syncNow(String platform) async {
+    if (_syncingMap[platform] ?? false) return;
     setState(() => _syncingMap[platform] = true);
     await Haptics.selectionClick();
 
     try {
       final engine = ref.read(syncEngineProvider);
-      final result = await engine.syncAccount(platform: platform);
+      final result = await engine
+          .syncAccount(platform: platform)
+          .timeout(const Duration(seconds: 45));
       if (mounted) {
         if (result.success) {
           AppSnackbar.showSuccess(
@@ -44,15 +52,58 @@ class _ConnectedAccountsScreenState
         } else {
           AppSnackbar.showError(
             context,
-            'Sync failed for $platform: ${result.error}',
+            result.error ?? 'Sync failed for $platform.',
+            actionLabel: 'Retry',
+            onAction: () => _syncNow(platform),
           );
         }
+      }
+    } on TimeoutException {
+      if (mounted) {
+        AppSnackbar.showError(
+          context,
+          'Request timed out after 15 seconds. Please try again.',
+          actionLabel: 'Retry',
+          onAction: () => _syncNow(platform),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        AppSnackbar.showError(
+          context,
+          LeetCodeErrorMapper.toFriendlyMessage(e),
+          actionLabel: 'Retry',
+          onAction: () => _syncNow(platform),
+        );
       }
     } finally {
       if (mounted) {
         setState(() => _syncingMap[platform] = false);
         ref.invalidate(connectedAccountsStreamProvider);
       }
+    }
+  }
+
+  Future<void> _disconnectLeetCodeSession() async {
+    final engine = ref.read(syncEngineProvider);
+    await engine.disconnectLeetCodeSession();
+    ref.invalidate(connectedAccountsStreamProvider);
+    if (mounted) {
+      AppSnackbar.showInfo(
+        context,
+        'Disconnected LeetCode session cookie. Public profile sync remains active.',
+      );
+    }
+  }
+
+  Future<void> _openLeetCodeLoginWebView() async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (context) => const LeetCodeLoginWebView(),
+      ),
+    );
+    if (mounted) {
+      ref.invalidate(connectedAccountsStreamProvider);
     }
   }
 
@@ -117,24 +168,19 @@ class _ConnectedAccountsScreenState
                 ],
               ),
               actions: [
-                TextButton(
+                AppButton(
+                  text: 'Cancel',
+                  variant: AppButtonVariant.text,
+                  isFullWidth: false,
+                  foregroundColor: AppColors.darkTextSecondary,
                   onPressed: () => Navigator.of(ctx).pop(false),
-                  child: Text(
-                    'Cancel',
-                    style: AppTypography.labelMedium.copyWith(
-                      color: AppColors.darkTextSecondary,
-                    ),
-                  ),
                 ),
-                TextButton(
+                AppButton(
+                  text: 'Disconnect',
+                  variant: AppButtonVariant.text,
+                  isFullWidth: false,
+                  foregroundColor: AppColors.error,
                   onPressed: () => Navigator.of(ctx).pop(true),
-                  child: Text(
-                    'Disconnect',
-                    style: AppTypography.labelMedium.copyWith(
-                      color: AppColors.error,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
                 ),
               ],
             );
@@ -316,11 +362,26 @@ class _ConnectedAccountsScreenState
         child: ResponsiveContainer(
           child: accountsAsync.when(
             loading: () => const Center(child: OrbitLoader(size: 48)),
-            error: (err, _) => Center(
-              child: Text(
-                'Error loading accounts: $err',
-                style: AppTypography.bodyMedium.copyWith(
-                  color: AppColors.error,
+            error: (_, __) => Center(
+              child: Padding(
+                padding: AppSpacing.pagePadding,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Could not load connected accounts.',
+                      style: AppTypography.bodyMedium.copyWith(
+                        color: AppColors.error,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md12),
+                    AppButton(
+                      text: 'Retry',
+                      isFullWidth: false,
+                      onPressed: () =>
+                          ref.invalidate(connectedAccountsStreamProvider),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -348,8 +409,8 @@ class _ConnectedAccountsScreenState
                       onAction: () => _syncNow(errorAccount!.platform),
                     ),
 
-                  // 2. GitHub Auto-Push Target Banner (Prompt Item 1)
-                  InkWell(
+                  // 2. GitHub Auto-Push Target Banner
+                  AppTapSurface(
                     onTap: () => context.push('/settings/github-repo'),
                     borderRadius: AppRadii.cardRadius,
                     child: AppCard(
@@ -427,8 +488,43 @@ class _ConnectedAccountsScreenState
                       leetCodeAccount?.username ?? '',
                     ),
                     description: leetCodeAccount?.mode == 'authenticated'
-                        ? 'Full accepted history, source code, percentiles & GitHub push enabled.'
+                        ? (AppLocalizations.of(context)
+                                ?.leetCodeSessionExplanation ??
+                            'Full accepted history, source code, percentiles & GitHub push enabled.')
                         : 'Public totals, difficulty breakdown, calendar & recent accepted solves.',
+                    extraAction: leetCodeAccount != null
+                        ? Wrap(
+                            spacing: AppSpacing.sm8,
+                            runSpacing: AppSpacing.sm8,
+                            children: [
+                              if (leetCodeAccount.lastErrorCode ==
+                                      'SESSION_EXPIRED' ||
+                                  leetCodeAccount.mode != 'authenticated')
+                                AppButton(
+                                  text: leetCodeAccount.lastErrorCode ==
+                                          'SESSION_EXPIRED'
+                                      ? 'Reconnect LeetCode'
+                                      : (AppLocalizations.of(context)
+                                              ?.signInToLeetCode ??
+                                          'Sign in to LeetCode'),
+                                  variant: AppButtonVariant.outlined,
+                                  isFullWidth: false,
+                                  icon: Icons.login_rounded,
+                                  onPressed: _openLeetCodeLoginWebView,
+                                ),
+                              if (leetCodeAccount.mode == 'authenticated')
+                                AppButton(
+                                  text: AppLocalizations.of(context)
+                                          ?.disconnectLeetCodeSession ??
+                                      'Disconnect Session',
+                                  variant: AppButtonVariant.text,
+                                  isFullWidth: false,
+                                  foregroundColor: AppColors.warning,
+                                  onPressed: _disconnectLeetCodeSession,
+                                ),
+                            ],
+                          )
+                        : null,
                   ),
 
                   const SizedBox(height: AppSpacing.md16),
@@ -489,17 +585,13 @@ class _ConnectedAccountsScreenState
                     subtitle: 'Manual log entry & profile link',
                   ),
                   const SizedBox(height: AppSpacing.md12),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.primary,
-                      side: const BorderSide(color: AppColors.primary),
-                      minimumSize: const Size(double.infinity, 48),
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: AppRadii.mdBorder,
-                      ),
-                    ),
-                    icon: const Icon(Icons.edit_note_rounded, size: 20),
-                    label: const Text('Log a practice session manually'),
+                  AppButton(
+                    text: 'Log a practice session manually',
+                    variant: AppButtonVariant.outlined,
+                    icon: Icons.edit_note_rounded,
+                    foregroundColor: AppColors.primary,
+                    borderColor: AppColors.primary,
+                    borderRadius: AppRadii.mdBorder,
                     onPressed: () => context.push('/activity/add'),
                   ),
                 ],
@@ -521,6 +613,7 @@ class _ConnectedAccountsScreenState
     required VoidCallback onSync,
     required VoidCallback onDisconnect,
     required String description,
+    Widget? extraAction,
   }) {
     final isConnected = account != null;
 
@@ -646,6 +739,10 @@ class _ConnectedAccountsScreenState
                 ),
               ],
             ),
+            if (extraAction != null) ...[
+              const SizedBox(height: AppSpacing.sm8),
+              extraAction,
+            ],
           ] else ...[
             Text(
               description,
@@ -669,7 +766,7 @@ class _ConnectedAccountsScreenState
     required Color color,
     required String subtitle,
   }) {
-    return InkWell(
+    return AppTapSurface(
       onTap: () => context.push('/activity/add'),
       borderRadius: AppRadii.cardRadius,
       child: AppCard(

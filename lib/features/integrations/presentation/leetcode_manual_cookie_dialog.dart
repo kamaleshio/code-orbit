@@ -111,11 +111,12 @@ class _LeetCodeManualCookieDialogState
           _errorMessage = result.error ?? 'Initial import failed.';
         });
       }
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _errorMessage = 'Verification failed: $e';
+        _errorMessage =
+            'Could not verify this LeetCode session right now. Please check your cookies and try again.';
       });
     }
   }

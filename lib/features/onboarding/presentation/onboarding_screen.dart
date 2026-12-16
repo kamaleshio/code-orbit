@@ -1,4 +1,8 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
@@ -9,15 +13,19 @@ import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_motion.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
+import 'package:codeorbit/core/utils/async_timeout.dart';
 import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
 import 'package:codeorbit/features/integrations/data/codeforces/codeforces_client.dart';
+import 'package:codeorbit/features/integrations/data/leetcode/leetcode_error_mapper.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_public_client.dart';
 import 'package:codeorbit/features/integrations/domain/platform_provider.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
+import 'package:codeorbit/features/integrations/presentation/leetcode_login_webview.dart';
 import 'package:codeorbit/features/settings/presentation/controllers/settings_controller.dart';
+import 'package:codeorbit/main.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -41,15 +49,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   // Step B controllers
   final _leetCodeController = TextEditingController();
   bool _verifyingLeetCode = false;
+  bool _connectingLeetCode = false;
+  bool _finishingOnboarding = false;
   PlatformUserStats? _leetCodePreview;
   String? _leetCodeError;
   bool _leetCodeConnected = false;
+  String? _verifiedLeetCodeUsername;
+  String? _connectedLeetCodeUsername;
 
   final _codeforcesController = TextEditingController();
   bool _verifyingCodeforces = false;
+  bool _connectingCodeforces = false;
   PlatformUserStats? _codeforcesPreview;
   String? _codeforcesError;
   bool _codeforcesConnected = false;
+  String? _verifiedCodeforcesHandle;
+  String? _connectedCodeforcesHandle;
 
   final _leetCodeClient = LeetCodePublicClient();
   final _codeforcesClient = CodeforcesClient();
@@ -88,27 +103,35 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   Future<void> _finishOnboarding() async {
-    // Save Step A profile details
-    final profileNotifier = ref.read(userProfileProvider.notifier);
-    if (_nameController.text.trim().isNotEmpty) {
-      await profileNotifier.updateDisplayName(_nameController.text.trim());
-    }
-    await profileNotifier.updateWeeklyGoal(_weeklyGoal);
-    await ref.read(weeklyGoalProvider.notifier).setGoal(_weeklyGoal);
-    await profileNotifier.updateOrbitRingStyle(_orbitRingStyle);
-    await profileNotifier.updateReminderTime(
-        _reminderTime.hour, _reminderTime.minute);
+    if (_finishingOnboarding) return;
+    setState(() => _finishingOnboarding = true);
+    try {
+      // Save Step A profile details
+      final profileNotifier = ref.read(userProfileProvider.notifier);
+      if (_nameController.text.trim().isNotEmpty) {
+        await profileNotifier.updateDisplayName(_nameController.text.trim());
+      }
+      await profileNotifier.updateWeeklyGoal(_weeklyGoal);
+      await ref.read(weeklyGoalProvider.notifier).setGoal(_weeklyGoal);
+      await profileNotifier.updateOrbitRingStyle(_orbitRingStyle);
+      await profileNotifier.updateReminderTime(
+          _reminderTime.hour, _reminderTime.minute);
 
-    // Save optional Step C cloud sync
-    final cloudEmail = _cloudEmailController.text.trim();
-    if (cloudEmail.isNotEmpty && cloudEmail.contains('@')) {
-      await ref.read(cloudSyncProvider.notifier).signInOrCreate(cloudEmail);
-    }
+      // Save optional Step C cloud sync
+      final cloudEmail = _cloudEmailController.text.trim();
+      if (cloudEmail.isNotEmpty && cloudEmail.contains('@')) {
+        await ref.read(cloudSyncProvider.notifier).signInOrCreate(cloudEmail);
+      }
 
-    await profileNotifier.completeOnboarding();
+      await profileNotifier.completeOnboarding();
 
-    if (mounted) {
-      context.go('/dashboard');
+      if (mounted) {
+        context.go('/dashboard');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _finishingOnboarding = false);
+      }
     }
   }
 
@@ -159,28 +182,82 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   // --- Step B Actions ---
+  void _onLeetCodeTextChanged(String val) {
+    final trimmed = val.trim();
+    final editedAwayFromVerified = _verifiedLeetCodeUsername != null &&
+        trimmed.toLowerCase() != _verifiedLeetCodeUsername!.toLowerCase();
+    final editedAwayFromConnected = _connectedLeetCodeUsername != null &&
+        trimmed.toLowerCase() != _connectedLeetCodeUsername!.toLowerCase();
+
+    setState(() {
+      if (editedAwayFromVerified || editedAwayFromConnected) {
+        _leetCodePreview = null;
+        _leetCodeConnected = false;
+        _leetCodeImportedCount = null;
+        _verifiedLeetCodeUsername = null;
+        _connectedLeetCodeUsername = null;
+      }
+      _leetCodeError = null;
+    });
+  }
+
+  void _onCodeforcesTextChanged(String val) {
+    final trimmed = val.trim();
+    final editedAwayFromVerified = _verifiedCodeforcesHandle != null &&
+        trimmed.toLowerCase() != _verifiedCodeforcesHandle!.toLowerCase();
+    final editedAwayFromConnected = _connectedCodeforcesHandle != null &&
+        trimmed.toLowerCase() != _connectedCodeforcesHandle!.toLowerCase();
+
+    setState(() {
+      if (editedAwayFromVerified || editedAwayFromConnected) {
+        _codeforcesPreview = null;
+        _codeforcesConnected = false;
+        _verifiedCodeforcesHandle = null;
+        _connectedCodeforcesHandle = null;
+      }
+      _codeforcesError = null;
+    });
+  }
+
   Future<void> _verifyLeetCode() async {
+    if (_verifyingLeetCode || _connectingLeetCode) return;
     final username = _leetCodeController.text.trim();
-    if (username.isEmpty) return;
+    if (username.isEmpty) {
+      setState(() => _leetCodeError = 'Please enter a LeetCode username.');
+      return;
+    }
 
     setState(() {
       _verifyingLeetCode = true;
       _leetCodeError = null;
       _leetCodePreview = null;
+      _leetCodeConnected = false;
+      _connectedLeetCodeUsername = null;
     });
 
     try {
-      final stats = await _leetCodeClient.fetchUserStats(username);
+      final stats = await _leetCodeClient
+          .fetchUserStats(username)
+          .timeout(AsyncTimeout.networkTimeout);
       if (mounted) {
         setState(() {
           _leetCodePreview = stats;
+          _verifiedLeetCodeUsername = username;
+          _verifyingLeetCode = false;
+        });
+      }
+    } on TimeoutException {
+      if (mounted) {
+        setState(() {
+          _leetCodeError =
+              'Request timed out after 15 seconds. Please try again.';
           _verifyingLeetCode = false;
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _leetCodeError = 'User not found or platform unreachable';
+          _leetCodeError = LeetCodeErrorMapper.toFriendlyMessage(e);
           _verifyingLeetCode = false;
         });
       }
@@ -188,52 +265,110 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   Future<void> _connectLeetCode() async {
+    if (_connectingLeetCode || _verifyingLeetCode) return;
     final username = _leetCodeController.text.trim();
     if (username.isEmpty) return;
 
-    final engine = ref.read(syncEngineProvider);
-    final res = await engine.connectAndInitialImport(
-      platform: 'leetcode',
-      username: username,
-      mode: 'public',
-    );
-
-    if (mounted) {
-      if (res.success) {
-        setState(() {
-          _leetCodeConnected = true;
-          _leetCodeImportedCount = res.importedCount;
-        });
-        AppSnackbar.showSuccess(context,
-            'Connected @$username with ${res.importedCount} solves imported.');
-      } else {
-        AppSnackbar.showError(context, res.error ?? 'Connection failed');
-      }
-    }
-  }
-
-  Future<void> _verifyCodeforces() async {
-    final handle = _codeforcesController.text.trim();
-    if (handle.isEmpty) return;
-
     setState(() {
-      _verifyingCodeforces = true;
-      _codeforcesError = null;
-      _codeforcesPreview = null;
+      _connectingLeetCode = true;
+      _leetCodeError = null;
     });
 
     try {
-      final stats = await _codeforcesClient.fetchUserStats(handle);
+      final engine = ref.read(syncEngineProvider);
+      final res = await engine
+          .connectAndInitialImport(
+            platform: 'leetcode',
+            username: username,
+            mode: 'public',
+          )
+          .timeout(const Duration(seconds: 45));
+
+      int resolvedImported = res.importedCount;
+      try {
+        final db = ref.read(databaseProvider);
+        final acct =
+            await db.connectedAccountDao.getAccountByPlatform('leetcode');
+        if (acct != null) {
+          resolvedImported = math.max(res.importedCount, acct.importedCount);
+        }
+      } catch (_) {}
+
+      if (!mounted) return;
+      if (res.success) {
+        setState(() {
+          _connectingLeetCode = false;
+          _leetCodeConnected = true;
+          _connectedLeetCodeUsername = username;
+          _leetCodeImportedCount = resolvedImported;
+        });
+        AppSnackbar.showSuccess(
+          context,
+          'Connected as @$username ($resolvedImported solves imported).',
+        );
+      } else {
+        setState(() {
+          _connectingLeetCode = false;
+          _leetCodeError = res.error ?? 'Connection failed. Please try again.';
+        });
+      }
+    } on TimeoutException {
       if (mounted) {
         setState(() {
-          _codeforcesPreview = stats;
-          _verifyingCodeforces = false;
+          _connectingLeetCode = false;
+          _leetCodeError =
+              'Request timed out after 15 seconds. Please try again.';
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _codeforcesError = 'Handle not found or platform unreachable';
+          _connectingLeetCode = false;
+          _leetCodeError = LeetCodeErrorMapper.toFriendlyMessage(e);
+        });
+      }
+    }
+  }
+
+  Future<void> _verifyCodeforces() async {
+    if (_verifyingCodeforces || _connectingCodeforces) return;
+    final handle = _codeforcesController.text.trim();
+    if (handle.isEmpty) {
+      setState(() => _codeforcesError = 'Please enter a Codeforces handle.');
+      return;
+    }
+
+    setState(() {
+      _verifyingCodeforces = true;
+      _codeforcesError = null;
+      _codeforcesPreview = null;
+      _codeforcesConnected = false;
+      _connectedCodeforcesHandle = null;
+    });
+
+    try {
+      final stats = await _codeforcesClient
+          .fetchUserStats(handle)
+          .timeout(AsyncTimeout.networkTimeout);
+      if (mounted) {
+        setState(() {
+          _codeforcesPreview = stats;
+          _verifiedCodeforcesHandle = handle;
+          _verifyingCodeforces = false;
+        });
+      }
+    } on TimeoutException {
+      if (mounted) {
+        setState(() {
+          _codeforcesError =
+              'Request timed out after 15 seconds. Please try again.';
+          _verifyingCodeforces = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _codeforcesError = 'Handle not found or platform unreachable.';
           _verifyingCodeforces = false;
         });
       }
@@ -241,22 +376,54 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   Future<void> _connectCodeforces() async {
+    if (_connectingCodeforces || _verifyingCodeforces) return;
     final handle = _codeforcesController.text.trim();
     if (handle.isEmpty) return;
 
-    final engine = ref.read(syncEngineProvider);
-    final res = await engine.connectAndInitialImport(
-      platform: 'codeforces',
-      username: handle,
-      mode: 'public',
-    );
+    setState(() {
+      _connectingCodeforces = true;
+      _codeforcesError = null;
+    });
 
-    if (mounted) {
+    try {
+      final engine = ref.read(syncEngineProvider);
+      final res = await engine
+          .connectAndInitialImport(
+            platform: 'codeforces',
+            username: handle,
+            mode: 'public',
+          )
+          .timeout(const Duration(seconds: 45));
+
+      if (!mounted) return;
       if (res.success) {
-        setState(() => _codeforcesConnected = true);
-        AppSnackbar.showSuccess(context, 'Connected @$handle successfully.');
+        setState(() {
+          _connectingCodeforces = false;
+          _codeforcesConnected = true;
+          _connectedCodeforcesHandle = handle;
+        });
+        AppSnackbar.showSuccess(context, 'Connected as @$handle.');
       } else {
-        AppSnackbar.showError(context, res.error ?? 'Connection failed');
+        setState(() {
+          _connectingCodeforces = false;
+          _codeforcesError =
+              res.error ?? 'Connection failed. Please try again.';
+        });
+      }
+    } on TimeoutException {
+      if (mounted) {
+        setState(() {
+          _connectingCodeforces = false;
+          _codeforcesError =
+              'Request timed out after 15 seconds. Please try again.';
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _connectingCodeforces = false;
+          _codeforcesError = 'Could not connect to Codeforces right now.';
+        });
       }
     }
   }
@@ -283,24 +450,20 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       width: 72,
                       height: 48,
                       child: _currentStep > 0
-                          ? TextButton(
+                          ? AppButton(
+                              text: '‹ Back',
+                              variant: AppButtonVariant.text,
+                              isFullWidth: false,
+                              foregroundColor: AppColors.darkTextSecondary,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 6),
+                              textStyle: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontFamilyFallback: ['NotoSansTamil'],
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
                               onPressed: () => _goToStep(_currentStep - 1),
-                              style: TextButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 6),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                              ),
-                              child: const Text(
-                                '‹ Back',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontFamilyFallback: ['NotoSansTamil'],
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.darkTextSecondary,
-                                ),
-                              ),
                             )
                           : null,
                     ),
@@ -348,24 +511,20 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     SizedBox(
                       width: 72,
                       height: 48,
-                      child: TextButton(
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
+                      child: AppButton(
+                        text: 'Skip',
+                        variant: AppButtonVariant.text,
+                        isFullWidth: false,
+                        isLoading: _finishingOnboarding,
+                        foregroundColor: AppColors.darkTextSecondary,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        textStyle: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontFamilyFallback: ['NotoSansTamil'],
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
                         ),
                         onPressed: _finishOnboarding,
-                        child: const Text(
-                          'Skip',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontFamilyFallback: ['NotoSansTamil'],
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.darkTextSecondary,
-                          ),
-                        ),
                       ),
                     ),
                   ],
@@ -777,29 +936,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             const SizedBox(height: 28),
 
             // Continue Button
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton(
-                onPressed: _submitStepA,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: const Color(0xFF191404),
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: const Text(
-                  'Continue to Accounts',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontFamilyFallback: ['NotoSansTamil'],
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+            AppButton(
+              text: 'Continue to Accounts',
+              borderRadius: BorderRadius.circular(14),
+              backgroundColor: AppColors.primary,
+              foregroundColor: const Color(0xFF191404),
+              textStyle: const TextStyle(
+                fontFamily: 'Inter',
+                fontFamilyFallback: ['NotoSansTamil'],
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
               ),
+              onPressed: _submitStepA,
             ),
           ],
         ),
@@ -882,7 +1030,68 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   // ==========================================
   // STEP B: CONNECT ACCOUNTS (Figma 46:2692 & 46:2733)
   // ==========================================
+  Widget _buildStatusBadge({
+    required bool isBusy,
+    required bool isConnected,
+    AppLocalizations? l10n,
+  }) {
+    final String label;
+    final Color bgColor;
+    final Color fgColor;
+
+    if (isBusy) {
+      label = l10n?.statusVerifying ?? 'Verifying';
+      bgColor = const Color(0xFF332A17);
+      fgColor = AppColors.primary;
+    } else if (isConnected) {
+      label = l10n?.statusConnected ?? 'Connected';
+      bgColor = const Color(0xFF20372D);
+      fgColor = const Color(0xFF69E1AE);
+    } else {
+      label = l10n?.statusNotConnected ?? 'Not connected';
+      bgColor = AppColors.darkSurfaceHigh;
+      fgColor = AppColors.darkTextTertiary;
+    }
+
+    return Container(
+      height: 27,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontFamily: 'Inter',
+          fontFamilyFallback: const ['NotoSansTamil'],
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: fgColor,
+        ),
+      ),
+    );
+  }
+
   Widget _buildStepBAccounts() {
+    final l10n = AppLocalizations.of(context);
+    final lcTrimmed = _leetCodeController.text.trim();
+    final lcMatchesVerified = _verifiedLeetCodeUsername != null &&
+        lcTrimmed.toLowerCase() == _verifiedLeetCodeUsername!.toLowerCase();
+    final lcMatchesConnected = _leetCodeConnected &&
+        _connectedLeetCodeUsername != null &&
+        lcTrimmed.toLowerCase() == _connectedLeetCodeUsername!.toLowerCase();
+    final lcBusy = _verifyingLeetCode || _connectingLeetCode;
+
+    final cfTrimmed = _codeforcesController.text.trim();
+    final cfMatchesVerified = _verifiedCodeforcesHandle != null &&
+        cfTrimmed.toLowerCase() == _verifiedCodeforcesHandle!.toLowerCase();
+    final cfMatchesConnected = _codeforcesConnected &&
+        _connectedCodeforcesHandle != null &&
+        cfTrimmed.toLowerCase() == _connectedCodeforcesHandle!.toLowerCase();
+    final cfBusy = _verifyingCodeforces || _connectingCodeforces;
+
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
       child: Column(
@@ -931,37 +1140,26 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       height: 8,
                     ),
                     const SizedBox(width: 9),
-                    const Text(
-                      'LeetCode',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 15,
-                        height: 20 / 15,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFFF5F6F8),
+                    const Expanded(
+                      child: Text(
+                        'LeetCode',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 15,
+                          height: 20 / 15,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFFF5F6F8),
+                        ),
                       ),
                     ),
-                    const Spacer(),
-                    if (_leetCodeConnected)
-                      Container(
-                        height: 27,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF20372D),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Text(
-                          'Connected',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontFamilyFallback: ['NotoSansTamil'],
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF69E1AE),
-                          ),
-                        ),
-                      ),
+                    const SizedBox(width: 8),
+                    _buildStatusBadge(
+                      isBusy: lcBusy,
+                      isConnected: lcMatchesConnected,
+                      l10n: l10n,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -970,7 +1168,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     Expanded(
                       child: TextFormField(
                         controller: _leetCodeController,
-                        onChanged: (_) => setState(() {}),
+                        readOnly: lcBusy,
+                        onChanged: _onLeetCodeTextChanged,
                         style: const TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 13,
@@ -1006,50 +1205,57 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    SizedBox(
-                      width: 84,
-                      height: 46,
-                      child: OutlinedButton(
-                        onPressed:
-                            _verifyingLeetCode ? null : _verifyLeetCode,
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: AppColors.darkSurface,
-                          side: const BorderSide(color: Color(0xFF303640)),
-                          padding: EdgeInsets.zero,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        child: _verifyingLeetCode
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: AppColors.primary,
-                                ),
-                              )
-                            : Text(
-                                _leetCodePreview != null ? 'Verified' : 'Verify',
-                                style: const TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontFamilyFallback: ['NotoSansTamil'],
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.primary,
-                                ),
-                              ),
+                    AppButton(
+                      text: lcMatchesVerified && _leetCodePreview != null
+                          ? (l10n?.verifiedAction ?? 'Verified')
+                          : (l10n?.verifyAction ?? 'Verify'),
+                      variant: AppButtonVariant.outlined,
+                      isFullWidth: false,
+                      minWidth: 96,
+                      isLoading: _verifyingLeetCode,
+                      isSuccess: lcMatchesVerified && _leetCodePreview != null,
+                      backgroundColor: AppColors.darkSurface,
+                      borderColor: const Color(0xFF303640),
+                      foregroundColor: AppColors.primary,
+                      loadingSpinnerColor: AppColors.primary,
+                      borderRadius: BorderRadius.circular(14),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      textStyle: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontFamilyFallback: ['NotoSansTamil'],
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
                       ),
+                      onPressed: lcBusy ? null : _verifyLeetCode,
                     ),
                   ],
                 ),
                 if (_leetCodeError != null) ...[
                   const SizedBox(height: 6),
-                  Text(_leetCodeError!,
-                      style: AppTypography.bodySmall
-                          .copyWith(color: AppColors.error)),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _leetCodeError!,
+                          style: AppTypography.bodySmall
+                              .copyWith(color: AppColors.error),
+                        ),
+                      ),
+                      AppButton(
+                        text: l10n?.retryAction ?? 'Retry',
+                        variant: AppButtonVariant.text,
+                        isFullWidth: false,
+                        foregroundColor: AppColors.primary,
+                        onPressed: lcBusy
+                            ? null
+                            : (lcMatchesVerified && _leetCodePreview != null
+                                ? _connectLeetCode
+                                : _verifyLeetCode),
+                      ),
+                    ],
+                  ),
                 ],
-                if (_leetCodePreview != null) ...[
+                if (_leetCodePreview != null && lcMatchesVerified) ...[
                   const SizedBox(height: 11),
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -1091,7 +1297,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ],
                     ),
                   ),
-                  if (_leetCodeConnected) ...[
+                  if (lcMatchesConnected) ...[
                     const SizedBox(height: 10),
                     Container(
                       width: double.infinity,
@@ -1111,11 +1317,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              _leetCodeImportedCount != null
-                                  ? 'Connected @${_leetCodePreview!.username} · $_leetCodeImportedCount solves imported'
-                                  : '@${_leetCodePreview!.username} synced · ${_leetCodePreview!.totalSolved} total solves imported',
+                              '${l10n?.connectedAsUser(_leetCodePreview!.username) ?? 'Connected as @${_leetCodePreview!.username}'} · ${l10n?.solvesImportedCount(_leetCodeImportedCount ?? 0) ?? '${_leetCodeImportedCount ?? 0} solves imported'}',
                               style: const TextStyle(
                                 fontFamily: 'Inter',
+                                fontFamilyFallback: ['NotoSansTamil'],
                                 fontSize: 11,
                                 fontWeight: FontWeight.w500,
                                 color: Color(0xFF7FE5BA),
@@ -1129,7 +1334,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     const SizedBox(height: 10),
                     AppButton(
                       text: 'Connect @${_leetCodePreview!.username}',
-                      onPressed: _connectLeetCode,
+                      isLoading: _connectingLeetCode,
+                      onPressed: lcBusy ? null : _connectLeetCode,
                     ),
                   ],
                 ],
@@ -1157,36 +1363,26 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       height: 8,
                     ),
                     const SizedBox(width: 9),
-                    const Text(
-                      'Codeforces',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 15,
-                        height: 20 / 15,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFFF5F6F8),
+                    const Expanded(
+                      child: Text(
+                        'Codeforces',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 15,
+                          height: 20 / 15,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFFF5F6F8),
+                        ),
                       ),
                     ),
-                    const Spacer(),
-                    if (_codeforcesConnected)
-                      Container(
-                        height: 27,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF20372D),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Text(
-                          'Connected',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF69E1AE),
-                          ),
-                        ),
-                      ),
+                    const SizedBox(width: 8),
+                    _buildStatusBadge(
+                      isBusy: cfBusy,
+                      isConnected: cfMatchesConnected,
+                      l10n: l10n,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -1195,6 +1391,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     Expanded(
                       child: TextFormField(
                         controller: _codeforcesController,
+                        readOnly: cfBusy,
+                        onChanged: _onCodeforcesTextChanged,
                         style: const TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 13,
@@ -1215,8 +1413,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                               horizontal: 13, vertical: 13),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide:
-                                const BorderSide(color: Color(0xFF303640)),
+                            borderSide: BorderSide(
+                              color: _codeforcesController.text.isNotEmpty
+                                  ? AppColors.primary
+                                  : const Color(0xFF303640),
+                            ),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -1227,49 +1428,58 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    SizedBox(
-                      width: 84,
-                      height: 46,
-                      child: OutlinedButton(
-                        onPressed:
-                            _verifyingCodeforces ? null : _verifyCodeforces,
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: AppColors.darkSurface,
-                          side: const BorderSide(color: Color(0xFF303640)),
-                          padding: EdgeInsets.zero,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        child: _verifyingCodeforces
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: AppColors.primary,
-                                ),
-                              )
-                            : const Text(
-                                'Verify',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.primary,
-                                ),
-                              ),
+                    AppButton(
+                      text: cfMatchesVerified && _codeforcesPreview != null
+                          ? (l10n?.verifiedAction ?? 'Verified')
+                          : (l10n?.verifyAction ?? 'Verify'),
+                      variant: AppButtonVariant.outlined,
+                      isFullWidth: false,
+                      minWidth: 96,
+                      isLoading: _verifyingCodeforces,
+                      isSuccess:
+                          cfMatchesVerified && _codeforcesPreview != null,
+                      backgroundColor: AppColors.darkSurface,
+                      borderColor: const Color(0xFF303640),
+                      foregroundColor: AppColors.primary,
+                      loadingSpinnerColor: AppColors.primary,
+                      borderRadius: BorderRadius.circular(14),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      textStyle: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontFamilyFallback: ['NotoSansTamil'],
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
                       ),
+                      onPressed: cfBusy ? null : _verifyCodeforces,
                     ),
                   ],
                 ),
                 if (_codeforcesError != null) ...[
                   const SizedBox(height: 6),
-                  Text(_codeforcesError!,
-                      style: AppTypography.bodySmall
-                          .copyWith(color: AppColors.error)),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _codeforcesError!,
+                          style: AppTypography.bodySmall
+                              .copyWith(color: AppColors.error),
+                        ),
+                      ),
+                      AppButton(
+                        text: l10n?.retryAction ?? 'Retry',
+                        variant: AppButtonVariant.text,
+                        isFullWidth: false,
+                        foregroundColor: AppColors.primary,
+                        onPressed: cfBusy
+                            ? null
+                            : (cfMatchesVerified && _codeforcesPreview != null
+                                ? _connectCodeforces
+                                : _verifyCodeforces),
+                      ),
+                    ],
+                  ),
                 ],
-                if (_codeforcesPreview != null) ...[
+                if (_codeforcesPreview != null && cfMatchesVerified) ...[
                   const SizedBox(height: 11),
                   Container(
                     padding: const EdgeInsets.all(10),
@@ -1294,10 +1504,45 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  if (!_codeforcesConnected)
+                  if (cfMatchesConnected)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF20342D),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.check_circle_outline_rounded,
+                            size: 16,
+                            color: Color(0xFF7FE5BA),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              l10n?.connectedAsUser(
+                                      _codeforcesPreview!.username) ??
+                                  'Connected as @${_codeforcesPreview!.username}',
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontFamilyFallback: ['NotoSansTamil'],
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                                color: Color(0xFF7FE5BA),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
                     AppButton(
                       text: 'Connect @${_codeforcesPreview!.username}',
-                      onPressed: _connectCodeforces,
+                      isLoading: _connectingCodeforces,
+                      onPressed: cfBusy ? null : _connectCodeforces,
                     ),
                 ],
               ],
@@ -1305,9 +1550,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ),
           const SizedBox(height: 12),
 
-          // GitHub Repository Import card
-          InkWell(
-            onTap: () => context.push('/settings/github-repo'),
+          // Full LeetCode History Sign-In card
+          AppTapSurface(
+            onTap: () {
+              Navigator.of(context).push<bool>(
+                MaterialPageRoute(
+                  builder: (_) => const LeetCodeLoginWebView(),
+                ),
+              );
+            },
             borderRadius: BorderRadius.circular(16),
             child: Container(
               padding: const EdgeInsets.all(14),
@@ -1323,7 +1574,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Import from GitHub Repository',
+                          'Sign in to LeetCode (Full History)',
                           style: TextStyle(
                             fontFamily: 'Inter',
                             fontFamilyFallback: ['NotoSansTamil'],
@@ -1335,7 +1586,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         ),
                         SizedBox(height: 4),
                         Text(
-                          'Sync solutions, markdown notes, and commit dates from your LeetHub repo.',
+                          'Import all accepted solves, source code, notes, and solve dates directly.',
                           style: TextStyle(
                             fontFamily: 'Inter',
                             fontFamilyFallback: ['NotoSansTamil'],
@@ -1363,29 +1614,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           const SizedBox(height: 32),
 
           // Continue Button
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: ElevatedButton(
-              onPressed: () => _goToStep(2),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: const Color(0xFF191404),
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              child: const Text(
-                'Continue to Cloud Sync',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontFamilyFallback: ['NotoSansTamil'],
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+          AppButton(
+            text: 'Continue to Cloud Sync',
+            borderRadius: BorderRadius.circular(14),
+            backgroundColor: AppColors.primary,
+            foregroundColor: const Color(0xFF191404),
+            textStyle: const TextStyle(
+              fontFamily: 'Inter',
+              fontFamilyFallback: ['NotoSansTamil'],
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
             ),
+            onPressed: () => _goToStep(2),
           ),
         ],
       ),
@@ -1541,47 +1781,33 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 const Spacer(),
                 const SizedBox(height: 24),
 
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: ElevatedButton(
-                    onPressed: _finishOnboarding,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: const Color(0xFF191404),
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: const Text(
-                      'Start in Orbit',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontFamilyFallback: ['NotoSansTamil'],
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                AppButton(
+                  text: 'Start in Orbit',
+                  isLoading: _finishingOnboarding,
+                  borderRadius: BorderRadius.circular(14),
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: const Color(0xFF191404),
+                  textStyle: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontFamilyFallback: ['NotoSansTamil'],
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
                   ),
+                  onPressed: _finishOnboarding,
                 ),
                 const SizedBox(height: 6),
-                SizedBox(
-                  width: double.infinity,
-                  height: 44,
-                  child: TextButton(
-                    onPressed: _finishOnboarding,
-                    child: const Text(
-                      'Keep completely local & offline',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontFamilyFallback: ['NotoSansTamil'],
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFFAAB2BF),
-                      ),
-                    ),
+                AppButton(
+                  text: 'Keep completely local & offline',
+                  variant: AppButtonVariant.text,
+                  isLoading: _finishingOnboarding,
+                  foregroundColor: const Color(0xFFAAB2BF),
+                  textStyle: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontFamilyFallback: ['NotoSansTamil'],
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
                   ),
+                  onPressed: _finishOnboarding,
                 ),
               ],
             ),

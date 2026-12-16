@@ -7,6 +7,7 @@ import 'package:codeorbit/features/integrations/data/github/github_auth_client.d
 import 'package:codeorbit/features/integrations/data/github/github_file_formatter.dart';
 import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
+import 'package:dio/dio.dart';
 import 'package:drift/drift.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
@@ -347,7 +348,17 @@ class GitHubSyncPipeline {
       );
     } catch (e, stack) {
       sw.stop();
-      final friendly = GitHubErrorMapper.toFriendlyMessage(e);
+      final isUnauthorized = (e is DioException && e.response?.statusCode == 401) ||
+          (e is GitDataException && e.statusCode == 401) ||
+          (e is GitHubAuthException && e.errorCode == '401');
+      if (isUnauthorized) {
+        try {
+          await _secureStore.deleteGitHubToken();
+        } catch (_) {}
+      }
+      final friendly = isUnauthorized
+          ? 'Sign in again'
+          : GitHubErrorMapper.toFriendlyMessage(e);
       await _setSyncState(activity.id, 'failed', opId);
       final scope = await _secureStore.getGitHubScope() ?? '';
       final is404 = friendly.contains('private repos need private access');
@@ -595,7 +606,18 @@ class GitHubSyncPipeline {
             pushed++;
           }
         } catch (e) {
-          final friendly = GitHubErrorMapper.toFriendlyMessage(e);
+          final isUnauthorized =
+              (e is DioException && e.response?.statusCode == 401) ||
+                  (e is GitDataException && e.statusCode == 401) ||
+                  (e is GitHubAuthException && e.errorCode == '401');
+          if (isUnauthorized) {
+            try {
+              await _secureStore.deleteGitHubToken();
+            } catch (_) {}
+          }
+          final friendly = isUnauthorized
+              ? 'Sign in again'
+              : GitHubErrorMapper.toFriendlyMessage(e);
           if (friendly.contains('private repos need private access')) {
             needsPrivateReauth = true;
           }

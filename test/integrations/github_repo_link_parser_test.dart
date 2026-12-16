@@ -1,8 +1,10 @@
 import 'dart:io';
 
+import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/services/circuit_breaker.dart';
 import 'package:codeorbit/features/integrations/data/github/git_data_client.dart';
 import 'package:codeorbit/features/integrations/data/github/github_auth_client.dart';
+import 'package:codeorbit/features/integrations/data/github/github_file_formatter.dart';
 import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
 import 'package:codeorbit/features/integrations/data/github/path_builder.dart';
 import 'package:dio/dio.dart';
@@ -463,6 +465,141 @@ void main() {
       expect(res.commitSha, 'commit_2');
       expect(patchCount, 2);
       expect(refFetchCount, 2);
+    });
+
+    test('commitFilesAtomically skips creating duplicate commit when treeSha matches baseTreeSha',
+        () async {
+      when(() => mockDio.get<Map<String, dynamic>>(
+            '/repos/kamaleshio/code/git/ref/heads/main',
+            options: any(named: 'options'),
+          )).thenAnswer((_) async => Response<Map<String, dynamic>>(
+            data: {
+              'object': {'sha': 'head_sha'}
+            },
+            statusCode: 200,
+            requestOptions:
+                RequestOptions(path: '/repos/kamaleshio/code/git/ref/heads/main'),
+          ));
+
+      when(() => mockDio.post<Map<String, dynamic>>(
+            '/repos/kamaleshio/code/git/blobs',
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          )).thenAnswer((_) async => Response<Map<String, dynamic>>(
+            data: {'sha': 'blob_same'},
+            statusCode: 201,
+            requestOptions:
+                RequestOptions(path: '/repos/kamaleshio/code/git/blobs'),
+          ));
+
+      when(() => mockDio.get<Map<String, dynamic>>(
+            '/repos/kamaleshio/code/git/commits/head_sha',
+            options: any(named: 'options'),
+          )).thenAnswer((_) async => Response<Map<String, dynamic>>(
+            data: {
+              'tree': {'sha': 'same_tree_sha'}
+            },
+            statusCode: 200,
+            requestOptions:
+                RequestOptions(path: '/repos/kamaleshio/code/git/commits/head_sha'),
+          ));
+
+      when(() => mockDio.post<Map<String, dynamic>>(
+            '/repos/kamaleshio/code/git/trees',
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          )).thenAnswer((_) async => Response<Map<String, dynamic>>(
+            data: {'sha': 'same_tree_sha'},
+            statusCode: 201,
+            requestOptions:
+                RequestOptions(path: '/repos/kamaleshio/code/git/trees'),
+          ));
+
+      final res = await client.commitFilesAtomically(
+        owner: 'kamaleshio',
+        repo: 'code',
+        branch: 'main',
+        commitMessage: 'Add: 1. Two Sum [Easy] (python3)',
+        textFiles: {'solutions/Easy/0001-two-sum/0001-two-sum.py': 'pass'},
+      );
+
+      expect(res.commitSha, 'head_sha');
+      verifyNever(() => mockDio.post<Map<String, dynamic>>(
+            '/repos/kamaleshio/code/git/commits',
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          ));
+      verifyNever(() => mockDio.patch<Map<String, dynamic>>(
+            '/repos/kamaleshio/code/git/refs/heads/main',
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          ));
+    });
+
+    test('GitHubFileFormatter formats problem folder with title, difficulty, link, date, and notes',
+        () {
+      final entry = ActivityEntry(
+        id: 'a1',
+        title: 'Two Sum',
+        platform: 'LeetCode',
+        topic: 'Array',
+        difficulty: 'Easy',
+        problemUrl: 'https://leetcode.com/problems/two-sum/',
+        completionDate: DateTime(2026, 6, 1),
+        notes: 'Use hash map',
+        timeSpentMinutes: 10,
+        createdAt: DateTime(2026, 6, 1),
+        source: 'synced',
+        externalId: '101',
+        problemNumber: '1',
+        slug: 'two-sum',
+        solvedAt: DateTime(2026, 6, 1, 12, 0),
+        firstAcceptedAt: DateTime(2026, 6, 1, 12, 0),
+        language: 'python3',
+        runtimeMs: 32,
+        runtimePercentile: 92.5,
+        memoryBytes: 16 * 1024 * 1024,
+        memoryPercentile: 80.0,
+        tags: '["Array","Hash Table"]',
+        solutionCode: 'class Solution:\n    pass',
+        githubSyncState: 'pending',
+        githubPath: null,
+        githubCommitSha: null,
+        githubCommitUrl: null,
+        lastPushedContentHash: null,
+      );
+
+      final settings = RepoSettingsEntry(
+        id: 'default',
+        repoOwner: 'u',
+        repoName: 'r',
+        defaultBranch: 'main',
+        syncFolder: 'solutions',
+        useDifficultyFolders: true,
+        useLanguageFolders: false,
+        useTimestampFilenames: false,
+        commitMessageTemplate: '',
+        repeatSolvePolicy: 'update_all',
+        syncReadme: true,
+        syncNotesAndSketches: true,
+        updatedAt: DateTime(2026, 6, 1),
+      );
+
+      final formatted = GitHubFileFormatter.formatProblem(
+        activity: entry,
+        settings: settings,
+        scratchpadMemo: 'O(n) time',
+      );
+
+      final readme = formatted.textFiles['solutions/Easy/0001-two-sum/README.md'];
+      expect(readme, isNotNull);
+      expect(readme, contains('# 1. Two Sum'));
+      expect(readme, contains('- Difficulty: Easy'));
+      expect(readme, contains('- Solved on: 2026-06-01'));
+      expect(readme, contains('- Link: https://leetcode.com/problems/two-sum/'));
+      expect(readme, contains('## Notes'));
+      expect(readme, contains('Use hash map'));
+      expect(readme, contains('O(n) time'));
     });
   });
 
