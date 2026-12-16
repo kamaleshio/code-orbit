@@ -99,7 +99,8 @@ void main() {
       );
     });
 
-    test('startup token validation clears revoked 401 token and flags reconnect',
+    test(
+        'startup token validation clears revoked 401 token and flags reconnect',
         () async {
       final mockStore = _MockSecureStore();
       final mockAuthClient = _MockGitHubAuthClient();
@@ -107,7 +108,8 @@ void main() {
       when(mockStore.getGitHubToken).thenAnswer((_) async => 'revoked_token');
       when(mockStore.deleteGitHubToken).thenAnswer((_) async {});
       when(() => mockAuthClient.fetchAuthenticatedUser('revoked_token'))
-          .thenThrow(const GitHubAuthException('Bad credentials', errorCode: '401'));
+          .thenThrow(
+              const GitHubAuthException('Bad credentials', errorCode: '401'));
 
       final container = ProviderContainer(
         overrides: [
@@ -228,8 +230,10 @@ void main() {
     });
   });
 
-  group('Issue 3 & Issue 4: Partial Import Banner & Yellow RefreshIndicator', () {
-    test('LeetCodeImportPreferences hides banner after full import or dismissal until counts change',
+  group('Issue 3 & Issue 4: Partial Import Banner & Yellow RefreshIndicator',
+      () {
+    test(
+        'LeetCodeImportPreferences hides banner after full import or dismissal until counts change',
         () async {
       final notifier = LeetCodeImportPreferencesNotifier();
       expect(

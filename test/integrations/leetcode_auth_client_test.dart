@@ -189,7 +189,8 @@ void main() {
       expect(details.notes, 'Use hash map for O(n) lookup.');
     });
 
-    test('fetchAllAcceptedSubmissions paginates past 20 until hasNext is false with lastKey',
+    test(
+        'fetchAllAcceptedSubmissions paginates past 20 until hasNext is false with lastKey',
         () async {
       final page1 = {
         'data': {
@@ -261,7 +262,8 @@ void main() {
       expect(client.lastFetchWasCompleteHistory, isTrue);
     });
 
-    test('deduplicateByProblemAndLanguage keeps latest Accepted per problem+language and earliest date per slug',
+    test(
+        'deduplicateByProblemAndLanguage keeps latest Accepted per problem+language and earliest date per slug',
         () {
       final t1 = DateTime.utc(2026, 1, 1);
       final t2 = DateTime.utc(2026, 1, 5);
@@ -297,11 +299,13 @@ void main() {
       ]);
 
       expect(result.latestPerProblemAndLang.length, 2);
-      expect(result.latestPerProblemAndLang.map((e) => e.id).toSet(), {'2', '3'});
+      expect(
+          result.latestPerProblemAndLang.map((e) => e.id).toSet(), {'2', '3'});
       expect(result.earliestSolvedAtBySlug['two-sum'], t1);
     });
 
-    test('retries with backoff on 429 during submissionDetails fetch', () async {
+    test('retries with backoff on 429 during submissionDetails fetch',
+        () async {
       final delays = <Duration>[];
       final retryingClient = LeetCodeAuthClient(
         dio: mockDio,

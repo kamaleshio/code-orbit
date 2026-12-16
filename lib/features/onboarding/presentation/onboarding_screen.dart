@@ -972,14 +972,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           constraints: const BoxConstraints(minHeight: 76),
           padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
           decoration: BoxDecoration(
-            color: isSelected
-                ? const Color(0xFF2A2415)
-                : AppColors.darkSurface,
+            color: isSelected ? const Color(0xFF2A2415) : AppColors.darkSurface,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: isSelected
-                  ? AppColors.primary
-                  : const Color(0xFF303640),
+              color: isSelected ? AppColors.primary : const Color(0xFF303640),
             ),
           ),
           child: Column(
@@ -989,9 +985,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 assetPath,
                 width: 16,
                 height: 16,
-                colorFilter: isSelected
-                    ? null
-                    : null,
+                colorFilter: isSelected ? null : null,
               ),
               const SizedBox(height: 6),
               Text(
@@ -1002,9 +996,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   fontSize: 12,
                   height: 16 / 12,
                   fontWeight: FontWeight.w600,
-                  color: isSelected
-                      ? AppColors.primary
-                      : const Color(0xFFF5F6F8),
+                  color:
+                      isSelected ? AppColors.primary : const Color(0xFFF5F6F8),
                 ),
               ),
               const SizedBox(height: 2),
@@ -1258,8 +1251,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 if (_leetCodePreview != null && lcMatchesVerified) ...[
                   const SizedBox(height: 11),
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                        vertical: 6, horizontal: 6),
+                    padding:
+                        const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
                     decoration: BoxDecoration(
                       color: AppColors.darkSurfaceHigh,
                       borderRadius: BorderRadius.circular(10),

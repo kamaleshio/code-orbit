@@ -543,7 +543,8 @@ class SyncCoordinator {
   /// and Insights: syncs LeetCode/Codeforces accounts, validates/refreshes GitHub
   /// token & repo status, reloads local paged/derived providers, and reports any
   /// failure cleanly so callers can display a Snackbar with Retry.
-  Future<({bool success, String? errorMessage})> refreshAllAndCheckStatus() async {
+  Future<({bool success, String? errorMessage})>
+      refreshAllAndCheckStatus() async {
     try {
       final results = await syncAllNow();
 
@@ -584,7 +585,8 @@ class SyncCoordinator {
       _ref.invalidate(stonesSnapshotProvider);
       await _ref.read(pagedActivitiesProvider.notifier).loadFirstPage();
 
-      final failedAccount = results.entries.where((e) => !e.value.success).toList();
+      final failedAccount =
+          results.entries.where((e) => !e.value.success).toList();
       if (failedAccount.isNotEmpty) {
         final firstFail = failedAccount.first.value.error ??
             'Could not refresh ${failedAccount.first.key}.';

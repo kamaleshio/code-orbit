@@ -297,8 +297,8 @@ void main() {
           )).thenAnswer((_) async => Response<Map<String, dynamic>>(
             data: {'sha': 'blob_1'},
             statusCode: 201,
-            requestOptions: RequestOptions(
-                path: '/repos/kamaleshio/empty-repo/git/blobs'),
+            requestOptions:
+                RequestOptions(path: '/repos/kamaleshio/empty-repo/git/blobs'),
           ));
 
       when(() => mockDio.get<Map<String, dynamic>>(
@@ -310,7 +310,8 @@ void main() {
             },
             statusCode: 200,
             requestOptions: RequestOptions(
-                path: '/repos/kamaleshio/empty-repo/git/commits/seed_commit_sha'),
+                path:
+                    '/repos/kamaleshio/empty-repo/git/commits/seed_commit_sha'),
           ));
 
       when(() => mockDio.post<Map<String, dynamic>>(
@@ -320,8 +321,8 @@ void main() {
           )).thenAnswer((_) async => Response<Map<String, dynamic>>(
             data: {'sha': 'new_tree_1'},
             statusCode: 201,
-            requestOptions: RequestOptions(
-                path: '/repos/kamaleshio/empty-repo/git/trees'),
+            requestOptions:
+                RequestOptions(path: '/repos/kamaleshio/empty-repo/git/trees'),
           ));
 
       when(() => mockDio.post<Map<String, dynamic>>(
@@ -449,8 +450,8 @@ void main() {
         return Response<Map<String, dynamic>>(
           data: {'ref': 'refs/heads/main'},
           statusCode: 200,
-          requestOptions:
-              RequestOptions(path: '/repos/kamaleshio/code/git/refs/heads/main'),
+          requestOptions: RequestOptions(
+              path: '/repos/kamaleshio/code/git/refs/heads/main'),
         );
       });
 
@@ -467,7 +468,8 @@ void main() {
       expect(refFetchCount, 2);
     });
 
-    test('commitFilesAtomically skips creating duplicate commit when treeSha matches baseTreeSha',
+    test(
+        'commitFilesAtomically skips creating duplicate commit when treeSha matches baseTreeSha',
         () async {
       when(() => mockDio.get<Map<String, dynamic>>(
             '/repos/kamaleshio/code/git/ref/heads/main',
@@ -477,8 +479,8 @@ void main() {
               'object': {'sha': 'head_sha'}
             },
             statusCode: 200,
-            requestOptions:
-                RequestOptions(path: '/repos/kamaleshio/code/git/ref/heads/main'),
+            requestOptions: RequestOptions(
+                path: '/repos/kamaleshio/code/git/ref/heads/main'),
           ));
 
       when(() => mockDio.post<Map<String, dynamic>>(
@@ -500,8 +502,8 @@ void main() {
               'tree': {'sha': 'same_tree_sha'}
             },
             statusCode: 200,
-            requestOptions:
-                RequestOptions(path: '/repos/kamaleshio/code/git/commits/head_sha'),
+            requestOptions: RequestOptions(
+                path: '/repos/kamaleshio/code/git/commits/head_sha'),
           ));
 
       when(() => mockDio.post<Map<String, dynamic>>(
@@ -536,7 +538,8 @@ void main() {
           ));
     });
 
-    test('GitHubFileFormatter formats problem folder with title, difficulty, link, date, and notes',
+    test(
+        'GitHubFileFormatter formats problem folder with title, difficulty, link, date, and notes',
         () {
       final entry = ActivityEntry(
         id: 'a1',
@@ -591,12 +594,14 @@ void main() {
         scratchpadMemo: 'O(n) time',
       );
 
-      final readme = formatted.textFiles['solutions/Easy/0001-two-sum/README.md'];
+      final readme =
+          formatted.textFiles['solutions/Easy/0001-two-sum/README.md'];
       expect(readme, isNotNull);
       expect(readme, contains('# 1. Two Sum'));
       expect(readme, contains('- Difficulty: Easy'));
       expect(readme, contains('- Solved on: 2026-06-01'));
-      expect(readme, contains('- Link: https://leetcode.com/problems/two-sum/'));
+      expect(
+          readme, contains('- Link: https://leetcode.com/problems/two-sum/'));
       expect(readme, contains('## Notes'));
       expect(readme, contains('Use hash map'));
       expect(readme, contains('O(n) time'));
@@ -633,8 +638,7 @@ void main() {
         );
       });
 
-      final code =
-          await authClient.requestDeviceCode(allowPrivateRepos: false);
+      final code = await authClient.requestDeviceCode(allowPrivateRepos: false);
       expect(code.userCode, 'ABCD-1234');
     });
 

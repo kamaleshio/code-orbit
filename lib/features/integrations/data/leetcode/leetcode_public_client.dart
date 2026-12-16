@@ -71,15 +71,13 @@ class LeetCodePublicClient implements PlatformProvider {
       const maxAttempts = 3;
       for (var attempt = 0; attempt < maxAttempts; attempt++) {
         try {
-          final response = await _dio
-              .post<Map<String, dynamic>>(
-                '/graphql',
-                data: <String, dynamic>{
-                  'query': query,
-                  'variables': variables,
-                },
-              )
-              .timeout(AsyncTimeout.networkTimeout);
+          final response = await _dio.post<Map<String, dynamic>>(
+            '/graphql',
+            data: <String, dynamic>{
+              'query': query,
+              'variables': variables,
+            },
+          ).timeout(AsyncTimeout.networkTimeout);
 
           sw.stop();
           final body = response.data;

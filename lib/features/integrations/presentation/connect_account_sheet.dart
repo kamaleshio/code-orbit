@@ -92,8 +92,7 @@ class _ConnectAccountSheetState extends ConsumerState<ConnectAccountSheet> {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _errorMessage =
-            'Request timed out after 15 seconds. Please try again.';
+        _errorMessage = 'Request timed out after 15 seconds. Please try again.';
       });
     } catch (e) {
       if (!mounted) return;

@@ -327,9 +327,8 @@ class SettingsScreen extends ConsumerWidget {
     try {
       final pipeline = ref.read(githubSyncPipelineProvider);
       AppSnackbar.showInfo(context, 'Pushing pending solutions to GitHub...');
-      final result = await pipeline
-          .pushAllPending()
-          .timeout(const Duration(seconds: 45));
+      final result =
+          await pipeline.pushAllPending().timeout(const Duration(seconds: 45));
       ref.invalidate(gitHubLastPushSummaryProvider);
       if (!context.mounted) return;
       if (result.failed == 0 && result.pushed > 0) {
@@ -1772,7 +1771,8 @@ class _EraseConfirmationDialogState extends State<_EraseConfirmationDialog> {
           variant: AppButtonVariant.text,
           isFullWidth: false,
           foregroundColor: AppColors.error,
-          onPressed: isEraseTyped ? () => Navigator.of(context).pop(true) : null,
+          onPressed:
+              isEraseTyped ? () => Navigator.of(context).pop(true) : null,
         ),
       ],
     );

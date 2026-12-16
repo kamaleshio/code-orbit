@@ -40,9 +40,8 @@ class StoneShareCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final states = StoneCatalog.all
-        .map((def) => snapshot.stones[def.stoneId]!)
-        .toList();
+    final states =
+        StoneCatalog.all.map((def) => snapshot.stones[def.stoneId]!).toList();
     final trimmedName = (displayName ?? '').trim();
     final dateText = achievedAt != null
         ? DateFormat.yMMMd().format(achievedAt!.toLocal())

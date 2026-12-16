@@ -288,8 +288,8 @@ class GitDataClient {
 
       final linkHeader = response.headers.value('link') ?? '';
       final rawList = response.data ?? [];
-      final hasMore = linkHeader.contains('rel="next"') ||
-          rawList.length >= perPage;
+      final hasMore =
+          linkHeader.contains('rel="next"') || rawList.length >= perPage;
       final pushable = rawList
           .map((item) =>
               GitHubRepoSummary.fromJson(item as Map<String, dynamic>))

@@ -408,11 +408,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
                       final grouped = _groupByMonth(pagedState.items);
                       final sectionCount = grouped.keys.length;
-                      final showPlatformTag = ref
-                              .watch(allStatsProvider)
-                              .platformCounts
-                              .length >
-                          1;
+                      final showPlatformTag =
+                          ref.watch(allStatsProvider).platformCounts.length > 1;
 
                       return ListView.builder(
                         controller: _scrollController,

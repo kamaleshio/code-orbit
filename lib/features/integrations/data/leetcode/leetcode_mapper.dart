@@ -396,10 +396,10 @@ class LeetCodeMapper {
           ? Value(sub.notes!.trim())
           : const Value.absent(),
       solutionCode: Value(sub.solutionCode),
-      githubSyncState: (sub.solutionCode != null &&
-              sub.solutionCode!.trim().isNotEmpty)
-          ? const Value('pending')
-          : const Value('code_missing'),
+      githubSyncState:
+          (sub.solutionCode != null && sub.solutionCode!.trim().isNotEmpty)
+              ? const Value('pending')
+              : const Value('code_missing'),
     );
   }
 

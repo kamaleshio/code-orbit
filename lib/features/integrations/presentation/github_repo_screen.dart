@@ -38,7 +38,8 @@ class GitHubRepoScreen extends ConsumerStatefulWidget {
 class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
     with WidgetsBindingObserver {
   static const _prefRepoVisibility = 'gh_connected_repo_is_private';
-  static final RegExp _validRepoNamePattern = RegExp(r'^[A-Za-z0-9._-]{1,100}$');
+  static final RegExp _validRepoNamePattern =
+      RegExp(r'^[A-Za-z0-9._-]{1,100}$');
 
   final _existingRepoController = TextEditingController();
   final _repoSearchController = TextEditingController();
@@ -994,7 +995,9 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
         backgroundColor: AppColors.darkBackground,
         elevation: 0,
         title: Text(
-          reconnectRequired ? (l10n?.reconnectGitHub ?? 'Reconnect GitHub') : 'Connect GitHub',
+          reconnectRequired
+              ? (l10n?.reconnectGitHub ?? 'Reconnect GitHub')
+              : 'Connect GitHub',
           style: AppTypography.headingMedium.copyWith(
             color: AppColors.darkTextPrimary,
           ),
@@ -1738,8 +1741,7 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
                               onPressed: () => _testConnection(settings),
                             ),
                             AppButton(
-                              text:
-                                  _isPushing ? 'Pushing...' : 'Push all now',
+                              text: _isPushing ? 'Pushing...' : 'Push all now',
                               isFullWidth: false,
                               isLoading: _isPushing,
                               icon: Icons.cloud_upload_outlined,

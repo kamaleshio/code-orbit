@@ -121,8 +121,8 @@ class SyncEngine {
       } catch (_) {}
 
       final normalizedPlatform = platform.toLowerCase();
-      final existingAccount =
-          await _db.connectedAccountDao.getAccountByPlatform(normalizedPlatform);
+      final existingAccount = await _db.connectedAccountDao
+          .getAccountByPlatform(normalizedPlatform);
       final usernameChanged = existingAccount != null &&
           existingAccount.username.trim().toLowerCase() !=
               username.trim().toLowerCase();
@@ -302,7 +302,8 @@ class SyncEngine {
                 stage: 'fetching',
                 itemsProcessed: 0,
                 totalItems: 0,
-                message: 'Scanning LeetCode submissions ($count accepted found)...',
+                message:
+                    'Scanning LeetCode submissions ($count accepted found)...',
               ),
             );
           },
@@ -635,8 +636,8 @@ class SyncEngine {
           final missingNotes =
               matched.notes == null || matched.notes!.trim().isEmpty;
           final hasNotes = sub.notes != null && sub.notes!.trim().isNotEmpty;
-          final missingCode =
-              matched.solutionCode == null || matched.solutionCode!.trim().isEmpty;
+          final missingCode = matched.solutionCode == null ||
+              matched.solutionCode!.trim().isEmpty;
           final hasCode =
               sub.solutionCode != null && sub.solutionCode!.trim().isNotEmpty;
           if ((missingNotes && hasNotes) || (missingCode && hasCode)) {
@@ -649,10 +650,11 @@ class SyncEngine {
                 solutionCode: (missingCode && hasCode)
                     ? Value(sub.solutionCode)
                     : const Value.absent(),
-                githubSyncState:
-                    (missingCode && hasCode && matched.githubSyncState != 'synced')
-                        ? const Value('pending')
-                        : const Value.absent(),
+                githubSyncState: (missingCode &&
+                        hasCode &&
+                        matched.githubSyncState != 'synced')
+                    ? const Value('pending')
+                    : const Value.absent(),
               ),
               operationId: opId,
             );
@@ -665,7 +667,8 @@ class SyncEngine {
         final matched = evaluation.matchedEntry!;
         final incomingEarliest = overrideFirstAccepted ?? sub.solvedAt;
         final incomingHasDate = sub.solvedAt.millisecondsSinceEpoch > 86400000;
-        final earliestHasDate = incomingEarliest.millisecondsSinceEpoch > 86400000;
+        final earliestHasDate =
+            incomingEarliest.millisecondsSinceEpoch > 86400000;
         final existingHasDate =
             matched.completionDate.millisecondsSinceEpoch > 86400000 ||
                 (matched.solvedAt != null &&
@@ -680,9 +683,10 @@ class SyncEngine {
         final DateTime? firstAccepted;
         final DateTime? latestAccepted;
         if (earliestHasDate && existingFirst != null) {
-          firstAccepted = incomingEarliestLocal.isBefore(existingFirst.toLocal())
-              ? incomingEarliestLocal
-              : existingFirst.toLocal();
+          firstAccepted =
+              incomingEarliestLocal.isBefore(existingFirst.toLocal())
+                  ? incomingEarliestLocal
+                  : existingFirst.toLocal();
         } else if (earliestHasDate) {
           firstAccepted = incomingEarliestLocal;
         } else {
@@ -728,10 +732,12 @@ class SyncEngine {
                 : (sub.difficulty.isNotEmpty && matched.difficulty == 'Unknown'
                     ? Value(sub.difficulty)
                     : const Value.absent()),
-            firstAcceptedAt:
-                firstAccepted != null ? Value(firstAccepted) : const Value.absent(),
-            solvedAt:
-                latestAccepted != null ? Value(latestAccepted) : const Value.absent(),
+            firstAcceptedAt: firstAccepted != null
+                ? Value(firstAccepted)
+                : const Value.absent(),
+            solvedAt: latestAccepted != null
+                ? Value(latestAccepted)
+                : const Value.absent(),
             completionDate: !isManualSource && firstAccepted != null
                 ? Value(DateTime(
                     firstAccepted.year,
@@ -739,10 +745,12 @@ class SyncEngine {
                     firstAccepted.day,
                   ))
                 : const Value.absent(),
-            language:
-                sub.language != null ? Value(sub.language) : const Value.absent(),
-            runtimeMs:
-                sub.runtimeMs != null ? Value(sub.runtimeMs) : const Value.absent(),
+            language: sub.language != null
+                ? Value(sub.language)
+                : const Value.absent(),
+            runtimeMs: sub.runtimeMs != null
+                ? Value(sub.runtimeMs)
+                : const Value.absent(),
             memoryBytes: sub.memoryBytes != null
                 ? Value(sub.memoryBytes)
                 : const Value.absent(),

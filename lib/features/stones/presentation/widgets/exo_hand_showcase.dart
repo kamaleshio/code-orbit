@@ -93,7 +93,8 @@ class _ExoHandShowcaseState extends ConsumerState<ExoHandShowcase>
     final states = StoneCatalog.all
         .map((def) => widget.snapshot.stones[def.stoneId]!)
         .toList();
-    final isFullActive = _fullStackPreview || widget.snapshot.unlockedCount == 6;
+    final isFullActive =
+        _fullStackPreview || widget.snapshot.unlockedCount == 6;
 
     return Semantics(
       label:
@@ -190,9 +191,8 @@ class _ExoHandShowcaseState extends ConsumerState<ExoHandShowcase>
                           ? 0.25
                           : _ambientController.value * 2 * math.pi;
                       final floatY = reduceMotion ? 0.0 : math.sin(phase) * 3.0;
-                      final pulse = reduceMotion
-                          ? 0.85
-                          : 0.65 + 0.35 * math.sin(phase);
+                      final pulse =
+                          reduceMotion ? 0.85 : 0.65 + 0.35 * math.sin(phase);
 
                       return Stack(
                         alignment: Alignment.center,
@@ -258,9 +258,7 @@ class _ExoHandShowcaseState extends ConsumerState<ExoHandShowcase>
                                   alignment: Alignment.center,
                                   children: [
                                     Transform.rotate(
-                                      angle: reduceMotion
-                                          ? 0.0
-                                          : phase * 0.15,
+                                      angle: reduceMotion ? 0.0 : phase * 0.15,
                                       child: SvgPicture.asset(
                                         FigmaAssets.gauntletRingGroup0,
                                         width: 202 * scale,
@@ -268,9 +266,7 @@ class _ExoHandShowcaseState extends ConsumerState<ExoHandShowcase>
                                       ),
                                     ),
                                     Transform.rotate(
-                                      angle: reduceMotion
-                                          ? 0.0
-                                          : -phase * 0.2,
+                                      angle: reduceMotion ? 0.0 : -phase * 0.2,
                                       child: SvgPicture.asset(
                                         FigmaAssets.gauntletRingGroup1,
                                         width: 152 * scale,
@@ -295,7 +291,8 @@ class _ExoHandShowcaseState extends ConsumerState<ExoHandShowcase>
                                         blurRadius: 16,
                                       ),
                                     BoxShadow(
-                                      color: Colors.black.withValues(alpha: 0.7),
+                                      color:
+                                          Colors.black.withValues(alpha: 0.7),
                                       blurRadius: 10,
                                       offset: const Offset(0, 5),
                                     ),

@@ -357,8 +357,7 @@ class InsightsScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (var i = 0; i < milestones.length; i++) ...[
-                if (i > 0)
-                  const Divider(height: 1, color: Color(0xFF2C3033)),
+                if (i > 0) const Divider(height: 1, color: Color(0xFF2C3033)),
                 Builder(
                   builder: (context) {
                     final tier = milestones[i];
@@ -931,8 +930,7 @@ class InsightsScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 10),
               for (var i = 0; i < summary.weakestTopics.length; i++) ...[
-                if (i > 0)
-                  const Divider(height: 18, color: Color(0xFF2C3033)),
+                if (i > 0) const Divider(height: 18, color: Color(0xFF2C3033)),
                 Row(
                   children: [
                     Expanded(
