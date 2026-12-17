@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class UserProfile {
   const UserProfile({
     this.displayName = '',
-    this.weeklyGoal = 3,
+    this.weeklyGoal = 5,
     this.themeMode = 'dark',
     this.languageCode = 'en',
     this.reduceMotion = false,
@@ -147,7 +147,7 @@ class UserProfileNotifier extends StateNotifier<UserProfile> {
       // are intentionally ignored after Settings Cleanup.
       state = UserProfile(
         displayName: prefs.getString(_kDisplayName) ?? '',
-        weeklyGoal: prefs.getInt(_kWeeklyGoal) ?? 3,
+        weeklyGoal: prefs.getInt(_kWeeklyGoal) ?? 5,
         themeMode: prefs.getString(_kThemeMode) ?? 'dark',
         languageCode: prefs.getString(_kLanguageCode) ?? 'en',
         reduceMotion: prefs.getBool(_kReduceMotion) ?? false,

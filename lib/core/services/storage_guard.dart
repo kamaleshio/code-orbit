@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 /// Custom exception thrown when disk space is critically low or full.
@@ -41,14 +42,38 @@ class StorageGuard {
     }
   }
 
-  /// Estimates available disk headroom in megabytes (at least 100 MB when writable).
-  static Future<int> getAvailableDiskSpaceMb([Directory? dir]) async {
+  /// Queries actual available disk space in megabytes for [dir]'s filesystem
+  /// when supported by the host OS (`df -Pk` on POSIX/Android).
+  /// Returns `null` when disk headroom cannot be determined cleanly instead of
+  /// inventing a placeholder number.
+  static Future<int?> getAvailableDiskSpaceMb([Directory? dir]) async {
     try {
       final target = dir ?? Directory.systemTemp;
-      final healthy = await hasSufficientSpace(target);
-      return healthy ? 100 : 0;
+      if (Platform.isLinux || Platform.isAndroid || Platform.isMacOS) {
+        final res = await Process.run('df', ['-Pk', target.path])
+            .timeout(const Duration(seconds: 2));
+        if (res.exitCode == 0) {
+          final lines = res.stdout
+              .toString()
+              .split('\n')
+              .map((l) => l.trim())
+              .where((l) => l.isNotEmpty)
+              .toList();
+          if (lines.length >= 2) {
+            final cols = lines.last.split(RegExp(r'\s+'));
+            if (cols.length >= 4) {
+              final availKb = int.tryParse(cols[3]);
+              if (availKb != null && availKb >= 0) {
+                return availKb ~/ 1024;
+              }
+            }
+          }
+        }
+      }
+      final writable = await hasSufficientSpace(target);
+      return writable ? null : 0;
     } catch (_) {
-      return 100;
+      return null;
     }
   }
 

@@ -40,7 +40,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   // Step A controllers
   final _nameController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
-  int _weeklyGoal = 3;
+  int _weeklyGoal = 5;
   TimeOfDay _reminderTime = const TimeOfDay(hour: 20, minute: 0);
   bool _notificationGranted = false;
 

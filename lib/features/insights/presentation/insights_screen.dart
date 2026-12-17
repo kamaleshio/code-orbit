@@ -21,6 +21,7 @@ import 'package:codeorbit/core/widgets/shimmer.dart';
 import 'package:codeorbit/core/widgets/staggered_entrance.dart';
 import 'package:codeorbit/features/activity/presentation/add_problem_chooser.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
+import 'package:codeorbit/features/dashboard/domain/streak_calculator.dart';
 import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
@@ -37,6 +38,58 @@ class TopicWeaknessSummary {
   final DateTime lastSolveDate;
 }
 
+class InsightsAnalytics {
+  const InsightsAnalytics._();
+
+  static DateTime _toCalendarDay(
+    DateTime raw, {
+    Duration? timezoneOffsetOverride,
+  }) {
+    final shifted = timezoneOffsetOverride != null
+        ? raw.toUtc().add(timezoneOffsetOverride)
+        : (raw.isUtc ? raw.toLocal() : raw);
+    return DateTime.utc(shifted.year, shifted.month, shifted.day);
+  }
+
+  /// Computes 6 Monday-to-Sunday calendar week buckets (`[W-5 .. Now]`)
+  /// using DST-safe UTC calendar-day boundaries.
+  static List<int> computeWeeklyBuckets(
+    List<ActivityEntry> activities, {
+    DateTime? now,
+    Duration? timezoneOffsetOverride,
+  }) {
+    final ref = _toCalendarDay(
+      now ?? DateTime.now(),
+      timezoneOffsetOverride: timezoneOffsetOverride,
+    );
+    final thisMonday = ref.subtract(Duration(days: ref.weekday - 1));
+    final buckets = List.filled(6, 0);
+
+    for (final act in activities) {
+      final dt = StreakCalculator.effectiveSolveDate(
+        solvedAt: act.solvedAt,
+        completionDate: act.completionDate,
+      );
+      if (dt == null) continue;
+      final solveDay = _toCalendarDay(
+        dt,
+        timezoneOffsetOverride: timezoneOffsetOverride,
+      );
+      final diffDaysFromMonday = solveDay.difference(thisMonday).inDays;
+      if (diffDaysFromMonday >= 0 && diffDaysFromMonday < 7) {
+        buckets[5]++;
+      } else if (diffDaysFromMonday < 0) {
+        final weeksAgo = ((-diffDaysFromMonday) - 1) ~/ 7 + 1;
+        final idx = 5 - weeksAgo;
+        if (idx >= 0 && idx < 5) {
+          buckets[idx]++;
+        }
+      }
+    }
+    return buckets;
+  }
+}
+
 class InsightsCoachSummary {
   const InsightsCoachSummary({
     required this.thisWeekCount,
@@ -48,10 +101,13 @@ class InsightsCoachSummary {
   factory InsightsCoachSummary.fromActivities(
     List<ActivityEntry> activities, {
     DateTime? now,
+    Duration? timezoneOffsetOverride,
   }) {
-    final refNow = (now ?? DateTime.now()).toLocal();
-    final today = DateTime(refNow.year, refNow.month, refNow.day);
-    final thisMonday = today.subtract(Duration(days: refNow.weekday - 1));
+    final today = InsightsAnalytics._toCalendarDay(
+      now ?? DateTime.now(),
+      timezoneOffsetOverride: timezoneOffsetOverride,
+    );
+    final thisMonday = today.subtract(Duration(days: today.weekday - 1));
     final nextMonday = thisMonday.add(const Duration(days: 7));
     final lastMonday = thisMonday.subtract(const Duration(days: 7));
 
@@ -61,20 +117,29 @@ class InsightsCoachSummary {
     final topicLastSolve = <String, DateTime>{};
 
     for (final act in activities) {
-      final local = act.completionDate.toLocal();
-      final day = DateTime(local.year, local.month, local.day);
-      if (!day.isBefore(thisMonday) && day.isBefore(nextMonday)) {
-        thisWeek++;
-      } else if (!day.isBefore(lastMonday) && day.isBefore(thisMonday)) {
-        lastWeek++;
+      final dt = StreakCalculator.effectiveSolveDate(
+        solvedAt: act.solvedAt,
+        completionDate: act.completionDate,
+      );
+      if (dt != null) {
+        final day = InsightsAnalytics._toCalendarDay(
+          dt,
+          timezoneOffsetOverride: timezoneOffsetOverride,
+        );
+        if (!day.isBefore(thisMonday) && day.isBefore(nextMonday)) {
+          thisWeek++;
+        } else if (!day.isBefore(lastMonday) && day.isBefore(thisMonday)) {
+          lastWeek++;
+        }
       }
 
       final topic = act.topic.trim();
       if (topic.isEmpty) continue;
       topicCounts[topic] = (topicCounts[topic] ?? 0) + 1;
       final prevLast = topicLastSolve[topic];
-      if (prevLast == null || local.isAfter(prevLast)) {
-        topicLastSolve[topic] = local;
+      final compareDt = dt ?? act.completionDate.toLocal();
+      if (prevLast == null || compareDt.isAfter(prevLast)) {
+        topicLastSolve[topic] = compareDt;
       }
     }
 
@@ -497,17 +562,8 @@ class InsightsScreen extends ConsumerWidget {
             ? const Color(0xFFF5C381)
             : AppColors.darkTextSecondary;
 
-    final now = DateTime.now();
-    final weekCounts = List.filled(6, 0);
-    for (final act in dynamicActivities) {
-      final diffDays = now.difference(act.completionDate).inDays;
-      if (diffDays >= 0 && diffDays < 42) {
-        final weekIdx = 5 - (diffDays ~/ 7);
-        if (weekIdx >= 0 && weekIdx < 6) {
-          weekCounts[weekIdx]++;
-        }
-      }
-    }
+    final weekCounts =
+        InsightsAnalytics.computeWeeklyBuckets(dynamicActivities);
 
     final maxCount = weekCounts.reduce((a, b) => a > b ? a : b);
     final double cleanMaxY;
@@ -687,6 +743,7 @@ class InsightsScreen extends ConsumerWidget {
             child: BarChart(
               BarChartData(
                 maxY: cleanMaxY,
+                minY: 0,
                 barTouchData: BarTouchData(
                   enabled: true,
                   touchTooltipData: BarTouchTooltipData(
@@ -774,20 +831,16 @@ class InsightsScreen extends ConsumerWidget {
                     x: i,
                     barRods: [
                       BarChartRodData(
-                        toY: isZero ? cleanMaxY * 0.04 : count.toDouble(),
+                        toY: count.toDouble(),
                         color: isZero
-                            ? (i == 5
-                                ? const Color(0xFFF8D754)
-                                : const Color(0xFF59656B))
+                            ? Colors.transparent
                             : (i == 5
                                 ? AppColors.primary
                                 : const Color(0xFF73C9AE)),
-                        width: isZero ? 10 : 16,
-                        borderRadius: isZero
-                            ? BorderRadius.circular(3)
-                            : const BorderRadius.vertical(
-                                top: Radius.circular(6),
-                              ),
+                        width: 16,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(6),
+                        ),
                         backDrawRodData: BackgroundBarChartRodData(
                           show: true,
                           toY: cleanMaxY,

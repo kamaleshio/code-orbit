@@ -17,6 +17,60 @@ class CodeOrbitRepository {
   Stream<List<ActivityEntry>> watchAllActivities() =>
       _db.activityDao.watchAllActivities();
 
+  Stream<List<ActivityEntry>> watchFilteredActivities({
+    String search = '',
+    String? platform,
+    String? topic,
+    String? difficulty,
+    DateTime? startDate,
+    DateTime? endDate,
+  }) =>
+      _db.activityDao.watchFilteredActivities(
+        search: search,
+        platform: platform,
+        topic: topic,
+        difficulty: difficulty,
+        startDate: startDate,
+        endDate: endDate,
+      );
+
+  Future<List<ActivityEntry>> getAllActivities() =>
+      _db.activityDao.getAllActivities();
+
+  Future<ActivityEntry?> getActivityById(String id) =>
+      _db.activityDao.getActivityById(id);
+
+  Future<List<ActivityEntry>> getPagedActivities({
+    required int limit,
+    DateTime? lastDate,
+    String? lastId,
+    String? search,
+    String? platform,
+    String? topic,
+    String? difficulty,
+    DateTime? startDate,
+    DateTime? endDate,
+  }) =>
+      _db.activityDao.getPagedActivities(
+        limit: limit,
+        lastDate: lastDate,
+        lastId: lastId,
+        search: search,
+        platform: platform,
+        topic: topic,
+        difficulty: difficulty,
+        startDate: startDate,
+        endDate: endDate,
+      );
+
+  Future<int> getPendingPushQueueCount() async {
+    final pendingPushRows = await (_db.select(_db.gitHubPushStates)
+          ..where((t) => t.status.equals('pending')))
+        .get();
+    final retryRows = await _db.select(_db.retryQueueEntries).get();
+    return pendingPushRows.length + retryRows.length;
+  }
+
   Stream<List<ProblemEntry>> watchProblems() =>
       _db.foundationDao.watchAllProblems();
 
