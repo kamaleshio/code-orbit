@@ -175,6 +175,28 @@ class CodeOrbitRepository {
       ),
     );
   }
+
+  Future<List<ProblemCatalogEntry>> getProblemCatalog() =>
+      _db.foundationDao.getCatalogItems();
+
+  Future<void> upsertProblemCatalog(
+    List<ProblemCatalogItemsCompanion> items,
+  ) =>
+      _db.foundationDao.upsertCatalogBatch(items);
+
+  Future<List<RecommendationHistoryEntry>> getRecentRecommendations({
+    int limit = 60,
+  }) =>
+      _db.foundationDao.getRecentRecommendations(limit: limit);
+
+  Future<void> recordRecommendation(RecommendationHistoriesCompanion entry) =>
+      _db.foundationDao.recordRecommendation(entry);
+
+  Future<String?> getPreference(String key) =>
+      _db.foundationDao.getPreference(key);
+
+  Future<void> setPreference(String key, String value) =>
+      _db.foundationDao.setPreference(key, value);
 }
 
 final codeOrbitRepositoryProvider = Provider<CodeOrbitRepository>((ref) {

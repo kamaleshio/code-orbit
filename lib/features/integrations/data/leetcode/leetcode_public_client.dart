@@ -11,6 +11,24 @@ import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+class LeetCodeCatalogQuestion {
+  const LeetCodeCatalogQuestion({
+    required this.slug,
+    required this.frontendId,
+    required this.title,
+    required this.difficulty,
+    required this.topics,
+    required this.url,
+  });
+
+  final String slug;
+  final String frontendId;
+  final String title;
+  final String difficulty;
+  final List<String> topics;
+  final String url;
+}
+
 /// Client for LeetCode's public GraphQL endpoint.
 /// Handles user profile statistics, recent accepted problem lists, and problem statement details.
 /// Respects circuit breaking, rate-limit exponential backoff, and structured logging.
@@ -338,6 +356,58 @@ class LeetCodePublicClient implements PlatformProvider {
     } catch (_) {
       return null;
     }
+  }
+
+  /// Fetches a page of real public LeetCode problems from `problemsetQuestionList`
+  /// for local recommendation catalog caching. Never fabricates items.
+  Future<List<LeetCodeCatalogQuestion>> fetchProblemCatalogPage({
+    int skip = 0,
+    int limit = 100,
+    String categorySlug = '',
+    String? operationId,
+  }) async {
+    final data = await _postGraphQL(
+      LeetCodeQueries.searchProblemset,
+      <String, dynamic>{
+        'categorySlug': categorySlug,
+        'skip': skip,
+        'limit': limit,
+        'filters': const <String, dynamic>{},
+      },
+      operationId: operationId,
+    );
+    final listWrapper = data['problemsetQuestionList'] as Map<String, dynamic>?;
+    final rawQuestions =
+        (listWrapper?['questions'] as List<dynamic>? ?? const <dynamic>[])
+            .whereType<Map<String, dynamic>>();
+
+    final parsed = <LeetCodeCatalogQuestion>[];
+    for (final q in rawQuestions) {
+      final slug = (q['titleSlug'] as String? ?? '').trim();
+      final title = (q['title'] as String? ?? '').trim();
+      if (slug.isEmpty || title.isEmpty) continue;
+
+      final frontendId = q['questionFrontendId']?.toString().trim() ?? '';
+      final difficulty = (q['difficulty'] as String? ?? 'Medium').trim();
+      final rawTags = q['topicTags'] as List<dynamic>? ?? const <dynamic>[];
+      final topics = <String>[
+        for (final t in rawTags.whereType<Map<String, dynamic>>())
+          if ((t['name'] as String? ?? '').trim().isNotEmpty)
+            (t['name'] as String).trim(),
+      ];
+
+      parsed.add(
+        LeetCodeCatalogQuestion(
+          slug: slug,
+          frontendId: frontendId,
+          title: title,
+          difficulty: difficulty,
+          topics: topics,
+          url: 'https://leetcode.com/problems/$slug/',
+        ),
+      );
+    }
+    return parsed;
   }
 
   /// Extracts a LeetCode `titleSlug` from a full problem URL or slug-like text.

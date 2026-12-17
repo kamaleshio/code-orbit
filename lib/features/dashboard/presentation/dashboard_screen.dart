@@ -40,6 +40,7 @@ import 'package:codeorbit/features/integrations/presentation/controllers/github_
 import 'package:codeorbit/features/integrations/presentation/leetcode_export_import_dialog.dart';
 import 'package:codeorbit/features/integrations/presentation/leetcode_login_webview.dart';
 import 'package:codeorbit/features/integrations/presentation/missing_code_dialog.dart';
+import 'package:codeorbit/features/recommendations/presentation/widgets/daily_recommendation_card.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
 import 'package:codeorbit/features/rewards/services/rewards_service.dart';
 import 'package:codeorbit/features/settings/presentation/controllers/settings_controller.dart';
@@ -595,6 +596,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                     l10n: l10n,
                                   ),
                                 ),
+                                const SizedBox(height: 12),
+
+                                // 4b. Deterministic Daily Recommendation Card
+                                const DailyRecommendationCard(),
                                 const SizedBox(height: 12),
 
                                 // 5. Quick Stats Cards Row
