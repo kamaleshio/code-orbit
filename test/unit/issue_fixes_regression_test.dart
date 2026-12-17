@@ -290,6 +290,22 @@ void main() {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(() async => db.close());
 
+      final baseDate = DateTime.utc(2026, 12, 10, 12, 0);
+      for (var i = 1; i <= 20; i++) {
+        await db.activityDao.insertActivity(
+          ActivitiesCompanion.insert(
+            id: 'lc-partial-$i',
+            title: 'Problem $i',
+            platform: 'LeetCode',
+            topic: 'Array',
+            difficulty: 'Easy',
+            completionDate: baseDate.subtract(Duration(hours: i)),
+            slug: Value('problem-$i'),
+            source: const Value('synced'),
+          ),
+        );
+      }
+
       await db.connectedAccountDao.upsertAccount(
         ConnectedAccountsCompanion.insert(
           id: 'leetcode',
@@ -323,10 +339,10 @@ void main() {
       );
       expect(refreshIndicator.color, AppColors.primary);
 
-      // Issue 3: Accurate reworded banner with LeetCode Sign-In primary action
+      // Issue 3: Accurate truthful banner with LeetCode Sign-In primary action
       expect(
         find.text(
-          '20 of 46 solves imported. Sign in to LeetCode for full history.',
+          'Public profile says 46 solved. Public API exposed 20. 26 need Tier 2 import.',
         ),
         findsOneWidget,
       );
@@ -340,7 +356,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(
         find.text(
-          '20 of 46 solves imported. Sign in to LeetCode for full history.',
+          'Public profile says 46 solved. Public API exposed 20. 26 need Tier 2 import.',
         ),
         findsNothing,
       );

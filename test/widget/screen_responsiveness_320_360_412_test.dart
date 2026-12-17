@@ -114,6 +114,7 @@ void main() {
 
         expect(find.text('Connected Accounts'), findsOneWidget);
         expect(find.text('LeetCode'), findsOneWidget);
+        await tester.scrollUntilVisible(find.text('Codeforces'), 200);
         expect(find.text('Codeforces'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
@@ -121,6 +122,9 @@ void main() {
         await tester.scrollUntilVisible(find.text('HackerRank'), 200);
         expect(find.text('HackerRank'), findsOneWidget);
         expect(tester.takeException(), isNull);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(Duration.zero);
       });
 
       testWidgets(
@@ -175,6 +179,9 @@ void main() {
         expect(find.text('Connect GitHub'), findsOneWidget);
         expect(find.text('Sign in with GitHub'), findsOneWidget);
         expect(tester.takeException(), isNull);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(Duration.zero);
       });
 
       testWidgets(
@@ -209,6 +216,9 @@ void main() {
         expect(find.text('Scratchpad'), findsOneWidget);
         expect(find.text('Topics'), findsOneWidget);
         expect(tester.takeException(), isNull);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(Duration.zero);
       });
 
       testWidgets(
@@ -243,6 +253,9 @@ void main() {
 
         expect(find.text('Connect LeetCode (Auth Mode)'), findsOneWidget);
         expect(tester.takeException(), isNull);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(Duration.zero);
       });
     }
   });
