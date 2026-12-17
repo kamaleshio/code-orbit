@@ -1,27 +1,31 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
+import 'package:codeorbit/core/theme/app_theme.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
+import 'package:codeorbit/core/theme/motion_policy.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/orbit_logo.dart';
 import 'package:codeorbit/features/stones/domain/stone_models.dart';
-import 'package:codeorbit/features/stones/presentation/widgets/exo_hand_showcase.dart';
+import 'package:codeorbit/features/stones/presentation/widgets/exo_hand_widget.dart';
 import 'package:codeorbit/features/stones/services/stone_reconciliation_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// Pure shareable Exo-Hand card widget containing ONLY public visual state:
-/// filled Exo-Hand sockets, stone/badge title, unlock date, Code Orbit branding,
-/// and optional display name. Never renders private solve history or tokens.
+/// canonical [ExoHandWidget] with equipped sockets, stone/badge title,
+/// unlock date, Code Orbit branding, and optional display name.
+///
+/// Uses fixed logical dimensions `360 x 450` (captures cleanly to `1080 x 1350`
+/// at `pixelRatio: 3.0`) with an opaque dark canvas and zero corner clipping.
 class StoneShareCard extends StatelessWidget {
   const StoneShareCard({
     required this.snapshot,
@@ -29,173 +33,292 @@ class StoneShareCard extends StatelessWidget {
     this.achievedAt,
     this.displayName,
     this.accentColor = AppColors.primary,
+    this.animationPhase = 0.25,
     super.key,
   });
+
+  static const Size logicalCanvasSize = Size(360, 450);
 
   final ReconciledStonesSnapshot snapshot;
   final String achievementTitle;
   final DateTime? achievedAt;
   final String? displayName;
   final Color accentColor;
+  final double animationPhase;
 
   @override
   Widget build(BuildContext context) {
-    final states =
-        StoneCatalog.all.map((def) => snapshot.stones[def.stoneId]!).toList();
+    final equippedIds = <StoneId>{
+      for (final entry in snapshot.stones.entries)
+        if (entry.value.isEquipped) entry.key,
+    };
     final trimmedName = (displayName ?? '').trim();
     final dateText = achievedAt != null
         ? DateFormat.yMMMd().format(achievedAt!.toLocal())
         : null;
 
     return Container(
-      width: 360,
-      padding: const EdgeInsets.all(AppSpacing.lg20),
-      decoration: BoxDecoration(
-        color: const Color(0xFF070A12),
-        borderRadius: AppRadii.cardRadius,
-        border: Border.all(
-          color: accentColor.withValues(alpha: 0.6),
-          width: 1.5,
-        ),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF0B1120),
-            Color(0xFF070A12),
-            Color(0xFF101325),
-          ],
-        ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              const OrbitLogo(size: 28),
-              const SizedBox(width: AppSpacing.sm8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'CODE ORBIT',
-                      style: AppTypography.labelSmall.copyWith(
-                        fontSize: 12,
-                        color: AppColors.primary,
-                        letterSpacing: 1.3,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      'Exo-Hand Telemetry',
-                      style: AppTypography.bodySmall.copyWith(
-                        fontSize: 12,
-                        color: AppColors.darkTextSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (trimmedName.isNotEmpty)
-                Flexible(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.darkSurface,
-                      borderRadius: AppRadii.fullBorder,
-                      border: Border.all(color: AppColors.darkBorderSubtle),
-                    ),
-                    child: Text(
-                      trimmedName,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.labelSmall.copyWith(
-                        fontSize: 12,
-                        color: AppColors.darkTextPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
+      width: logicalCanvasSize.width,
+      height: logicalCanvasSize.height,
+      color: const Color(0xFF070A12),
+      padding: const EdgeInsets.all(10),
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.lg20),
+        decoration: BoxDecoration(
+          color: const Color(0xFF070A12),
+          borderRadius: AppRadii.cardRadius,
+          border: Border.all(
+            color: accentColor.withValues(alpha: 0.6),
+            width: 1.5,
+          ),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFF0B1120),
+              Color(0xFF070A12),
+              Color(0xFF101325),
             ],
           ),
-          const SizedBox(height: AppSpacing.md12),
-          SizedBox(
-            width: 300,
-            height: 230,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final handCenter = Offset(
-                  constraints.maxWidth / 2,
-                  constraints.maxHeight * 0.56,
-                );
-                const hexRadius = 64.0;
-                final socketCenters = List<Offset>.generate(6, (i) {
-                  final angle = -math.pi / 2 + i * (math.pi / 3);
-                  return Offset(
-                    handCenter.dx + hexRadius * math.cos(angle),
-                    handCenter.dy + hexRadius * math.sin(angle),
-                  );
-                });
-                return CustomPaint(
-                  size: Size(constraints.maxWidth, constraints.maxHeight),
-                  painter: ExoHandPainter(
-                    handCenter: handCenter,
-                    hexRadius: hexRadius,
-                    socketCenters: socketCenters,
-                    stoneStates: states,
-                    pulseFactor: 0.75,
-                    starPhase: 0.5,
-                    coreFusionProgress:
-                        snapshot.deployCompletedAt != null ? 0.85 : 0.0,
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                const OrbitLogo(size: 28),
+                const SizedBox(width: AppSpacing.sm8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'CODE ORBIT',
+                        style: AppTypography.labelSmall.copyWith(
+                          fontSize: 12,
+                          color: AppColors.primary,
+                          letterSpacing: 1.3,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        'Exo-Hand Telemetry',
+                        style: AppTypography.bodySmall.copyWith(
+                          fontSize: 12,
+                          color: AppColors.darkTextSecondary,
+                        ),
+                      ),
+                    ],
                   ),
-                );
-              },
+                ),
+                if (trimmedName.isNotEmpty)
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.darkSurface,
+                        borderRadius: AppRadii.fullBorder,
+                        border: Border.all(color: AppColors.darkBorderSubtle),
+                      ),
+                      child: Text(
+                        trimmedName,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.labelSmall.copyWith(
+                          fontSize: 12,
+                          color: AppColors.darkTextPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
-          ),
-          const SizedBox(height: AppSpacing.sm8),
-          Text(
-            achievementTitle,
-            textAlign: TextAlign.center,
-            style: AppTypography.headingMedium.copyWith(
-              color: AppColors.darkTextPrimary,
-              fontWeight: FontWeight.w700,
+            SizedBox(
+              width: 300,
+              height: 230,
+              child: ExoHandWidget(
+                equippedStones: equippedIds,
+                stoneStates: snapshot.stones,
+                motionPolicy: const MotionPolicy(reduced: true),
+                animationPhase: animationPhase,
+                coreFusionProgress:
+                    snapshot.deployCompletedAt != null ? 0.85 : 0.0,
+              ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.xs4),
-          Text(
-            dateText != null
-                ? '${snapshot.unlockedCount} / 6 Stones · $dateText'
-                : '${snapshot.unlockedCount} / 6 Stones slotted',
-            textAlign: TextAlign.center,
-            style: AppTypography.bodySmall.copyWith(
-              fontSize: 12,
-              color: accentColor,
-              fontWeight: FontWeight.w600,
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  achievementTitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: AppTypography.headingMedium.copyWith(
+                    color: AppColors.darkTextPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs4),
+                Text(
+                  dateText != null
+                      ? '${equippedIds.length} / 6 Stones · $dateText'
+                      : '${equippedIds.length} / 6 Stones slotted',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: AppTypography.bodySmall.copyWith(
+                    fontSize: 12,
+                    color: accentColor,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-/// Captures a [RepaintBoundary] keyed widget to PNG bytes for sharing.
+/// Captures a [RepaintBoundary] keyed widget or an offscreen [StoneShareCard]
+/// widget tree to deterministic high-resolution PNG bytes (`1080x1350` at
+/// `pixelRatio: 3.0`) after preloading bundled app fonts.
 class StoneShareExporter {
   const StoneShareExporter._();
 
+  static bool _fontsPreloaded = false;
+
+  static Future<void> preloadBundledFonts() async {
+    if (_fontsPreloaded) return;
+    const fontFamilies = <String, List<String>>{
+      'Inter': [
+        'assets/fonts/Inter-Regular.ttf',
+        'assets/fonts/Inter-Medium.ttf',
+        'assets/fonts/Inter-SemiBold.ttf',
+        'assets/fonts/Inter-Bold.ttf',
+      ],
+      'SpaceGrotesk': ['assets/fonts/SpaceGrotesk.ttf'],
+      'IBMPlexMono': ['assets/fonts/IBMPlexMono-Medium.ttf'],
+      'JetBrainsMono': ['assets/fonts/JetBrainsMono.ttf'],
+      'NotoSansTamil': ['assets/fonts/NotoSansTamil.ttf'],
+    };
+
+    for (final entry in fontFamilies.entries) {
+      final loader = FontLoader(entry.key);
+      var loadedAny = false;
+      for (final assetPath in entry.value) {
+        try {
+          final data = await rootBundle.load(assetPath);
+          loader.addFont(Future<ByteData>.value(data));
+          loadedAny = true;
+        } catch (_) {
+          // Ignore optional font missing in partial test bundles.
+        }
+      }
+      if (loadedAny) {
+        try {
+          await loader.load();
+        } catch (_) {
+          // Ignore duplicate registration across hot restarts.
+        }
+      }
+    }
+    _fontsPreloaded = true;
+    await Future<void>.delayed(Duration.zero);
+  }
+
   static Future<Uint8List?> capturePngBytes(
     GlobalKey boundaryKey, {
-    double pixelRatio = 2.5,
+    double pixelRatio = 3.0,
   }) async {
+    await preloadBundledFonts();
     final renderObj = boundaryKey.currentContext?.findRenderObject();
     if (renderObj is! RenderRepaintBoundary) return null;
     final image = await renderObj.toImage(pixelRatio: pixelRatio);
-    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-    return byteData?.buffer.asUint8List();
+    try {
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      return byteData?.buffer.asUint8List();
+    } finally {
+      image.dispose();
+    }
+  }
+
+  /// Renders [card] offscreen at fixed [StoneShareCard.logicalCanvasSize]
+  /// (`360x450`) and encodes at [pixelRatio] (`3.0` -> `1080x1350`).
+  static Future<Uint8List?> renderOffscreenPng({
+    required StoneShareCard card,
+    double pixelRatio = 3.0,
+  }) async {
+    await preloadBundledFonts();
+
+    const logicalSize = StoneShareCard.logicalCanvasSize;
+    final focusManager = FocusManager();
+    final repaintBoundary = RenderRepaintBoundary();
+    final rootView = RenderView(
+      view: WidgetsBinding.instance.platformDispatcher.views.first,
+      configuration: ViewConfiguration(
+        logicalConstraints: BoxConstraints.tight(logicalSize),
+        physicalConstraints: BoxConstraints.tight(logicalSize * pixelRatio),
+        devicePixelRatio: pixelRatio,
+      ),
+      child: RenderPositionedBox(
+        alignment: Alignment.topLeft,
+        child: repaintBoundary,
+      ),
+    );
+    final pipelineOwner = PipelineOwner()..rootNode = rootView;
+    rootView.prepareInitialFrame();
+
+    final buildOwner = BuildOwner(focusManager: focusManager);
+    final adapter = RenderObjectToWidgetAdapter<RenderBox>(
+      container: repaintBoundary,
+      child: MediaQuery(
+        data: MediaQueryData(
+          size: logicalSize,
+          devicePixelRatio: pixelRatio,
+          disableAnimations: true,
+        ),
+        child: Directionality(
+          textDirection: ui.TextDirection.ltr,
+          child: Theme(
+            data: AppTheme.darkTheme,
+            child: card,
+          ),
+        ),
+      ),
+    );
+    final rootElement = adapter.attachToRenderTree(buildOwner);
+
+    try {
+      buildOwner.buildScope(rootElement);
+      pipelineOwner.flushLayout();
+      pipelineOwner.flushCompositingBits();
+      pipelineOwner.flushPaint();
+      buildOwner.finalizeTree();
+
+      final image = await repaintBoundary.toImage(pixelRatio: pixelRatio);
+      try {
+        final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+        return byteData?.buffer.asUint8List();
+      } finally {
+        image.dispose();
+      }
+    } finally {
+      buildOwner.buildScope(
+        rootElement,
+        () => rootElement.update(
+          RenderObjectToWidgetAdapter<RenderBox>(container: repaintBoundary),
+        ),
+      );
+      buildOwner.finalizeTree();
+      pipelineOwner.rootNode = null;
+      pipelineOwner.dispose();
+      focusManager.dispose();
+    }
   }
 }
 
@@ -258,7 +381,10 @@ class _StoneShareSheetState extends State<StoneShareSheet> {
     });
     try {
       await WidgetsBinding.instance.endOfFrame;
-      final bytes = await StoneShareExporter.capturePngBytes(_boundaryKey);
+      final bytes = await StoneShareExporter.capturePngBytes(
+        _boundaryKey,
+        pixelRatio: 3.0,
+      );
       if (bytes == null || bytes.isEmpty) {
         if (mounted) {
           setState(() {

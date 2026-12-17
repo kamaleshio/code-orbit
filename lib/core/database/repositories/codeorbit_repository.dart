@@ -44,6 +44,18 @@ class CodeOrbitRepository {
   Stream<List<ConnectedAccountEntry>> watchConnectedAccounts() =>
       _db.connectedAccountDao.watchAllAccounts();
 
+  Stream<List<StoneEquippedEntry>> watchEquippedStones() =>
+      _db.foundationDao.watchEquippedStones();
+
+  Future<List<StoneEquippedEntry>> getEquippedStones() =>
+      _db.foundationDao.getEquippedStones();
+
+  Future<void> equipStone(String stoneId) =>
+      _db.foundationDao.equipStone(slotId: stoneId, stoneId: stoneId);
+
+  Future<int> unequipStone(String stoneId) =>
+      _db.foundationDao.unequipSlot(stoneId);
+
   /// Transactionally upserts a problem, its solve record (preserving manual/local
   /// edits and non-empty notes/code), and initializes its GitHub push state.
   Future<void> upsertProblemAndSolve({

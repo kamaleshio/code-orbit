@@ -20,6 +20,7 @@ import 'package:codeorbit/features/stones/presentation/widgets/rarity_badge_embl
 import 'package:codeorbit/features/stones/presentation/widgets/stone_detail_sheet.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_share_card.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_unlock_overlay.dart';
+import 'package:codeorbit/features/stones/presentation/widgets/stone_widget.dart';
 import 'package:codeorbit/features/stones/services/stone_reconciliation_service.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -106,6 +107,13 @@ class _StonesTabState extends ConsumerState<StonesTab> {
           StoneDetailSheet.show(
             context,
             state: stoneState,
+            onToggleEquip: stoneState.evaluation.unlocked
+                ? ({required equip}) =>
+                    ref.read(stonesActionControllerProvider).setStoneEquipped(
+                          stoneState.evaluation.stoneId,
+                          equipped: equip,
+                        )
+                : null,
             onReplayAnimation: () {
               Navigator.of(context).pop();
               StoneUnlockOverlay.show(
@@ -387,17 +395,6 @@ class _StoneGridCard extends StatelessWidget {
   final ReconciledStoneState state;
   final VoidCallback onTap;
 
-  static String _gemAssetFor(StoneId id) {
-    return switch (id) {
-      StoneId.kernelStone => FigmaAssets.gemSpace,
-      StoneId.pointerStone => FigmaAssets.gemMind,
-      StoneId.uptimeStone => FigmaAssets.gemReality,
-      StoneId.compilerStone => FigmaAssets.gemPower,
-      StoneId.daemonStone => FigmaAssets.gemTime,
-      StoneId.runtimeStone => FigmaAssets.gemSoul,
-    };
-  }
-
   @override
   Widget build(BuildContext context) {
     final eval = state.evaluation;
@@ -405,6 +402,11 @@ class _StoneGridCard extends StatelessWidget {
     final stage = state.displayStage;
     final isLocked = stage == StoneStage.locked;
     final accent = isLocked ? const Color(0xFFF5D869) : def.color;
+    final visualState = isLocked
+        ? StoneVisualState.locked
+        : (state.isEquipped
+            ? StoneVisualState.equipped
+            : StoneVisualState.unlocked);
 
     return Semantics(
       button: true,
@@ -430,16 +432,11 @@ class _StoneGridCard extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  SizedBox(
-                    width: 30,
-                    height: 30,
-                    child: Center(
-                      child: SvgPicture.asset(
-                        _gemAssetFor(def.stoneId),
-                        width: 26,
-                        height: 26,
-                      ),
-                    ),
+                  StoneWidget(
+                    definition: def,
+                    stage: stage,
+                    visualState: visualState,
+                    size: 32,
                   ),
                   const SizedBox(width: 6),
                   Expanded(

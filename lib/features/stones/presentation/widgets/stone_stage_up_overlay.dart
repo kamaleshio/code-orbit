@@ -7,7 +7,7 @@ import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/features/stones/domain/stone_models.dart';
-import 'package:codeorbit/features/stones/presentation/widgets/stone_gem_painter.dart';
+import 'package:codeorbit/features/stones/presentation/widgets/stone_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -125,9 +125,10 @@ class _StoneStageUpOverlayState extends ConsumerState<StoneStageUpOverlay>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    StoneGemGraphic(
+                    StoneWidget(
                       definition: def,
                       stage: StoneStage.beta,
+                      visualState: StoneVisualState.unlocked,
                       size: 76,
                       glowIntensity: glow,
                     ),

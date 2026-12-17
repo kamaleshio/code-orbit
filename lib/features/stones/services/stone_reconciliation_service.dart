@@ -1,4 +1,5 @@
 import 'package:codeorbit/core/database/app_database.dart';
+import 'package:codeorbit/core/database/daos/foundation_dao.dart';
 import 'package:codeorbit/core/database/daos/stone_dao.dart';
 import 'package:codeorbit/features/stones/domain/stone_evaluator.dart';
 import 'package:codeorbit/features/stones/domain/stone_models.dart';
@@ -23,12 +24,16 @@ class ReconciledStoneState {
     required this.displayStage,
     required this.unlockAnimationPlayed,
     this.unlockedAt,
+    this.equipped,
   });
 
   final StoneEvaluation evaluation;
   final StoneStage displayStage;
   final bool unlockAnimationPlayed;
   final DateTime? unlockedAt;
+  final bool? equipped;
+
+  bool get isEquipped => evaluation.unlocked && (equipped ?? true);
 }
 
 class ReconciledStonesSnapshot {
@@ -48,19 +53,28 @@ class ReconciledStonesSnapshot {
 
   int get unlockedCount =>
       stones.values.where((s) => s.evaluation.unlocked).length;
+
+  int get equippedCount => stones.values.where((s) => s.isEquipped).length;
+
+  List<StoneDefinition> get equippedDefinitions => [
+        for (final def in StoneCatalog.all)
+          if (stones[def.stoneId]?.isEquipped ?? false) def,
+      ];
 }
 
 /// Reconciles pure evaluator output against [StoneDao] persistence.
 /// Guarantees anti-tamper: editing SQLite cannot mark an unearned Stone unlocked,
 /// and completed unlock animations are never replayed automatically.
 class StoneReconciliationService {
-  StoneReconciliationService(this._dao);
+  StoneReconciliationService(this._dao, [this._foundationDao]);
 
   final StoneDao _dao;
+  final FoundationDao? _foundationDao;
 
   Future<ReconciledStonesSnapshot> reconcile({
     required List<StoneSolveRecord> solves,
     DateTime? now,
+    Set<String>? equippedStoneIdsOverride,
   }) async {
     final clockNow = now ?? DateTime.now();
     final nowMs = clockNow.millisecondsSinceEpoch;
@@ -68,6 +82,14 @@ class StoneReconciliationService {
 
     final storedList = await _dao.getAllStoneStates();
     final storedMap = {for (final s in storedList) s.stoneId: s};
+
+    Set<String>? dbEquippedIds;
+    if (equippedStoneIdsOverride != null) {
+      dbEquippedIds = Set<String>.from(equippedStoneIdsOverride);
+    } else if (_foundationDao != null) {
+      final rows = await _foundationDao.getEquippedStones();
+      dbEquippedIds = {for (final r in rows) r.stoneId};
+    }
 
     final reconciled = <StoneId, ReconciledStoneState>{};
     final animations = <StoneAnimationEvent>[];
@@ -96,6 +118,24 @@ class StoneReconciliationService {
           );
         }
 
+        if (_foundationDao != null) {
+          await _foundationDao.upsertOwnedStone(
+            stoneId: def.id,
+            stage: StoneStage.release.order,
+            unlockedAt: effectiveUnlockedAt,
+          );
+          if (equippedStoneIdsOverride == null) {
+            final autoKey = 'stone_auto_equipped_${def.id}';
+            final alreadyAutoEquipped =
+                await _foundationDao.getPreference(autoKey);
+            if (alreadyAutoEquipped != 'true') {
+              await _foundationDao.setPreference(autoKey, 'true');
+              await _foundationDao.equipStone(slotId: def.id, stoneId: def.id);
+              dbEquippedIds?.add(def.id);
+            }
+          }
+        }
+
         if (!played) {
           animations.add(StoneAnimationEvent.unlock(eval));
         }
@@ -105,6 +145,7 @@ class StoneReconciliationService {
           displayStage: StoneStage.release,
           unlockAnimationPlayed: played,
           unlockedAt: DateTime.fromMillisecondsSinceEpoch(effectiveUnlockedAt),
+          equipped: dbEquippedIds?.contains(def.id),
         );
       } else {
         // Anti-tamper & monotone non-release stage rule:
@@ -135,6 +176,13 @@ class StoneReconciliationService {
           );
         }
 
+        if (_foundationDao != null) {
+          if (dbEquippedIds != null && dbEquippedIds.remove(def.id)) {
+            await _foundationDao.unequipSlot(def.id);
+          }
+          await _foundationDao.deleteOwnedStone(def.id);
+        }
+
         if (stored != null &&
             displayStage == StoneStage.beta &&
             clampedStored.order < StoneStage.beta.order) {
@@ -145,6 +193,7 @@ class StoneReconciliationService {
           evaluation: eval,
           displayStage: displayStage,
           unlockAnimationPlayed: false,
+          equipped: false,
         );
       }
     }

@@ -269,8 +269,31 @@ class FoundationDao extends DatabaseAccessor<AppDatabase>
     return (delete(userPreferences)..where((t) => t.key.equals(key))).go();
   }
 
+  Future<List<StoneOwnedEntry>> getOwnedStones() => select(stonesOwned).get();
+
   Stream<List<StoneOwnedEntry>> watchOwnedStones() =>
       select(stonesOwned).watch();
+
+  Future<void> upsertOwnedStone({
+    required String stoneId,
+    required int stage,
+    int? unlockedAt,
+  }) {
+    return into(stonesOwned).insertOnConflictUpdate(
+      StonesOwnedCompanion(
+        stoneId: Value(stoneId),
+        stage: Value(stage),
+        unlockedAt: Value(unlockedAt),
+      ),
+    );
+  }
+
+  Future<int> deleteOwnedStone(String stoneId) {
+    return (delete(stonesOwned)..where((t) => t.stoneId.equals(stoneId))).go();
+  }
+
+  Future<List<StoneEquippedEntry>> getEquippedStones() =>
+      select(stonesEquipped).get();
 
   Stream<List<StoneEquippedEntry>> watchEquippedStones() =>
       select(stonesEquipped).watch();
