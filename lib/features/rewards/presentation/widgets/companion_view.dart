@@ -65,8 +65,7 @@ class _CompanionViewState extends State<CompanionView>
         final t = reduceMotion ? 0.0 : _controller.value;
         final bobY = switch (widget.animState) {
           CompanionAnimState.idle => math.sin(t * math.pi) * -3.5,
-          CompanionAnimState.celebrate =>
-            math.sin(t * math.pi * 2) * -6.0,
+          CompanionAnimState.celebrate => math.sin(t * math.pi * 2) * -6.0,
           CompanionAnimState.sleep => math.sin(t * math.pi) * 1.5,
         };
         final scale = switch (widget.animState) {
@@ -82,7 +81,8 @@ class _CompanionViewState extends State<CompanionView>
           child: Stack(
             alignment: Alignment.center,
             children: [
-              if (widget.showHabitatRings && widget.companionId == 'companion_bear')
+              if (widget.showHabitatRings &&
+                  widget.companionId == 'companion_bear')
                 Transform.rotate(
                   angle: reduceMotion ? 0.0 : t * 0.12,
                   child: SvgPicture.asset(
@@ -133,9 +133,8 @@ class _CompanionViewState extends State<CompanionView>
                 0.5254,
                 0.4098,
                 FigmaAssets.companionFaceVisor,
-                opacity: widget.animState == CompanionAnimState.sleep
-                    ? 0.55
-                    : 1.0,
+                opacity:
+                    widget.animState == CompanionAnimState.sleep ? 0.55 : 1.0,
               ),
               _rel(s, 0.45, 0.5164, 0.10, 0.0951,
                   FigmaAssets.companionMuzzleStar),

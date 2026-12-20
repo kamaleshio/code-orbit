@@ -11,7 +11,8 @@ Future<void> showAddProblemOptionsSheet(BuildContext context) async {
     context: context,
     backgroundColor: AppColors.darkSurface,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.card20)),
+      borderRadius:
+          BorderRadius.vertical(top: Radius.circular(AppRadii.card20)),
       side: BorderSide(color: AppColors.darkBorder),
     ),
     builder: (ctx) => SafeArea(

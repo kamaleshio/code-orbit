@@ -57,7 +57,8 @@ Future<({double avgMs, double maxMs})> _measure60Frames(
     frameMicros.add(sw.elapsedMicroseconds);
   }
   frameMicros.sort();
-  final avgMs = frameMicros.reduce((a, b) => a + b) / frameMicros.length / 1000.0;
+  final avgMs =
+      frameMicros.reduce((a, b) => a + b) / frameMicros.length / 1000.0;
   final maxMs = frameMicros.last / 1000.0;
   return (avgMs: avgMs, maxMs: maxMs);
 }
@@ -67,7 +68,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('Benchmark Stones & Deploy animations stay under 16.6ms frame budget',
+  testWidgets(
+      'Benchmark Stones & Deploy animations stay under 16.6ms frame budget',
       (tester) async {
     final snap = _unlockedSnapshot();
 

@@ -121,8 +121,8 @@ class SyncEngine {
       } catch (_) {}
 
       final normalizedPlatform = platform.toLowerCase();
-      final existingAccount =
-          await _db.connectedAccountDao.getAccountByPlatform(normalizedPlatform);
+      final existingAccount = await _db.connectedAccountDao
+          .getAccountByPlatform(normalizedPlatform);
       final usernameChanged = existingAccount != null &&
           existingAccount.username.trim().toLowerCase() !=
               username.trim().toLowerCase();
@@ -342,7 +342,8 @@ class SyncEngine {
           case DeduplicationAction.mergeWithManual:
           case DeduplicationAction.updateSynced:
             final matched = evaluation.matchedEntry!;
-            final incomingHasDate = sub.solvedAt.millisecondsSinceEpoch > 86400000;
+            final incomingHasDate =
+                sub.solvedAt.millisecondsSinceEpoch > 86400000;
             final existingHasDate =
                 matched.completionDate.millisecondsSinceEpoch > 86400000 ||
                     (matched.solvedAt != null &&
@@ -355,7 +356,9 @@ class SyncEngine {
 
             final DateTime? firstAccepted;
             final DateTime? latestAccepted;
-            if (incomingHasDate && existingFirst != null && existingLatest != null) {
+            if (incomingHasDate &&
+                existingFirst != null &&
+                existingLatest != null) {
               firstAccepted = incomingLocal.isBefore(existingFirst.toLocal())
                   ? incomingLocal
                   : existingFirst.toLocal();
@@ -376,8 +379,8 @@ class SyncEngine {
                 ? await loadDetail()
                 : null;
 
-            final hasNewCode = sub.solutionCode != null &&
-                sub.solutionCode!.trim().isNotEmpty;
+            final hasNewCode =
+                sub.solutionCode != null && sub.solutionCode!.trim().isNotEmpty;
             await _db.activityDao.updateActivity(
               ActivitiesCompanion(
                 id: Value(matched.id),
@@ -416,12 +419,12 @@ class SyncEngine {
                 memoryBytes: sub.memoryBytes != null
                     ? Value(sub.memoryBytes)
                     : const Value.absent(),
-                solutionCode: hasNewCode
-                    ? Value(sub.solutionCode)
-                    : const Value.absent(),
-                githubSyncState: hasNewCode && matched.githubSyncState != 'synced'
-                    ? const Value('pending')
-                    : const Value.absent(),
+                solutionCode:
+                    hasNewCode ? Value(sub.solutionCode) : const Value.absent(),
+                githubSyncState:
+                    hasNewCode && matched.githubSyncState != 'synced'
+                        ? const Value('pending')
+                        : const Value.absent(),
               ),
               operationId: opId,
             );
@@ -512,8 +515,7 @@ class SyncEngine {
           : null;
 
       final actualPlatformSyncedCount = workingActivities.where((a) {
-        final matchesPlatform =
-            a.platform.toLowerCase() == normalizedPlatform;
+        final matchesPlatform = a.platform.toLowerCase() == normalizedPlatform;
         final isSynced = a.source.toLowerCase() == 'synced' ||
             a.source.toLowerCase() == normalizedPlatform;
         return matchesPlatform && isSynced;

@@ -235,8 +235,7 @@ class _DeployFinaleOverlayState extends ConsumerState<DeployFinaleOverlay>
                                   Text(
                                     'Full Stack',
                                     textAlign: TextAlign.center,
-                                    style:
-                                        AppTypography.headingLarge.copyWith(
+                                    style: AppTypography.headingLarge.copyWith(
                                       color: AppColors.darkTextPrimary,
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -410,8 +409,9 @@ class _DeployCorePainter extends CustomPainter {
 
     // Phase 1 (0..0.48): Exo-Hand with six stones lifting into white-hot core.
     final fusionT = (progress / 0.48).clamp(0.0, 1.0);
-    final handAlpha =
-        progress < 0.72 ? 1.0 : (1.0 - ((progress - 0.72) / 0.16)).clamp(0.0, 1.0);
+    final handAlpha = progress < 0.72
+        ? 1.0
+        : (1.0 - ((progress - 0.72) / 0.16)).clamp(0.0, 1.0);
     if (handAlpha > 0.01) {
       canvas.saveLayer(
         Offset.zero & size,
@@ -484,7 +484,8 @@ class _DeployCorePainter extends CustomPainter {
         final dx = math.sin(gp * 38 + i * 1.9) * 16 * env;
         final w = 90.0 + (i % 3) * 42;
         canvas.drawRect(
-          Rect.fromCenter(center: Offset(center.dx + dx, y), width: w, height: 3),
+          Rect.fromCenter(
+              center: Offset(center.dx + dx, y), width: w, height: 3),
           Paint()
             ..color = (i.isEven ? const Color(0xFF22D3EE) : AppColors.primary)
                 .withValues(alpha: 0.55 * env),

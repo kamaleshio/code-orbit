@@ -176,9 +176,8 @@ class _CollectionScreenState extends ConsumerState<CollectionScreen> {
               // Dissolving Tab Body (200ms easeOut per Figma — opaque background prevents crossfade ghosting)
               Expanded(
                 child: AnimatedSwitcher(
-                  duration: reduceMotion
-                      ? Duration.zero
-                      : AppMotion.subTabDissolve,
+                  duration:
+                      reduceMotion ? Duration.zero : AppMotion.subTabDissolve,
                   switchInCurve: AppMotion.figmaEaseOut,
                   switchOutCurve: AppMotion.figmaEaseOut,
                   transitionBuilder: (child, anim) => FadeTransition(
@@ -705,8 +704,7 @@ class _TitlesTab extends ConsumerWidget {
                     _buildTitleRow(
                       title: earnedTitles[i],
                       isUnlocked: true,
-                      isEquipped:
-                          rewards.equippedTitleId == earnedTitles[i].id,
+                      isEquipped: rewards.equippedTitleId == earnedTitles[i].id,
                       onEquipTap: () async {
                         await AppHaptics.lightImpact();
                         if (rewards.equippedTitleId == earnedTitles[i].id) {
@@ -847,9 +845,8 @@ class _TitlesTab extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: isEquipped
-                      ? AppColors.primary
-                      : const Color(0xFF2B281A),
+                  color:
+                      isEquipped ? AppColors.primary : const Color(0xFF2B281A),
                   borderRadius: BorderRadius.circular(9),
                   border: Border.all(
                     color: isEquipped
@@ -1281,7 +1278,8 @@ class _CompanionsTab extends ConsumerWidget {
                                 Row(
                                   children: [
                                     SvgPicture.asset(
-                                      FigmaAssets.companionUnlockRequirementIcon,
+                                      FigmaAssets
+                                          .companionUnlockRequirementIcon,
                                       width: 13,
                                       height: 13,
                                     ),
@@ -1346,9 +1344,8 @@ class _CompanionSegmentBtn extends StatelessWidget {
             fontSize: 11,
             height: 15 / 11,
             fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-            color: isSelected
-                ? const Color(0xFFE2D9FF)
-                : const Color(0xFFB0ABB9),
+            color:
+                isSelected ? const Color(0xFFE2D9FF) : const Color(0xFFB0ABB9),
           ),
         ),
       ),

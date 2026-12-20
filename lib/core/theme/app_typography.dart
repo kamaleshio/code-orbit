@@ -12,9 +12,7 @@ class AppTypography {
       languageCode == 'ta' ? tamilFamily : bodyFamily;
 
   static List<String> fontFallbackForLanguage(String languageCode) =>
-      languageCode == 'ta'
-          ? const [bodyFamily]
-          : const [tamilFamily];
+      languageCode == 'ta' ? const [bodyFamily] : const [tamilFamily];
 
   static const TextStyle displayLarge = TextStyle(
     fontFamily: headingFamily,

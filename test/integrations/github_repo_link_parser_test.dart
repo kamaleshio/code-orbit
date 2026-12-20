@@ -295,8 +295,8 @@ void main() {
           )).thenAnswer((_) async => Response<Map<String, dynamic>>(
             data: {'sha': 'blob_1'},
             statusCode: 201,
-            requestOptions: RequestOptions(
-                path: '/repos/kamaleshio/empty-repo/git/blobs'),
+            requestOptions:
+                RequestOptions(path: '/repos/kamaleshio/empty-repo/git/blobs'),
           ));
 
       when(() => mockDio.get<Map<String, dynamic>>(
@@ -308,7 +308,8 @@ void main() {
             },
             statusCode: 200,
             requestOptions: RequestOptions(
-                path: '/repos/kamaleshio/empty-repo/git/commits/seed_commit_sha'),
+                path:
+                    '/repos/kamaleshio/empty-repo/git/commits/seed_commit_sha'),
           ));
 
       when(() => mockDio.post<Map<String, dynamic>>(
@@ -318,8 +319,8 @@ void main() {
           )).thenAnswer((_) async => Response<Map<String, dynamic>>(
             data: {'sha': 'new_tree_1'},
             statusCode: 201,
-            requestOptions: RequestOptions(
-                path: '/repos/kamaleshio/empty-repo/git/trees'),
+            requestOptions:
+                RequestOptions(path: '/repos/kamaleshio/empty-repo/git/trees'),
           ));
 
       when(() => mockDio.post<Map<String, dynamic>>(
@@ -447,8 +448,8 @@ void main() {
         return Response<Map<String, dynamic>>(
           data: {'ref': 'refs/heads/main'},
           statusCode: 200,
-          requestOptions:
-              RequestOptions(path: '/repos/kamaleshio/code/git/refs/heads/main'),
+          requestOptions: RequestOptions(
+              path: '/repos/kamaleshio/code/git/refs/heads/main'),
         );
       });
 
@@ -496,8 +497,7 @@ void main() {
         );
       });
 
-      final code =
-          await authClient.requestDeviceCode(allowPrivateRepos: false);
+      final code = await authClient.requestDeviceCode(allowPrivateRepos: false);
       expect(code.userCode, 'ABCD-1234');
     });
 
