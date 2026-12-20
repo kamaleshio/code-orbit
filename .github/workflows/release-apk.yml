@@ -76,7 +76,7 @@ jobs:
           fi
 
           if [[ "$EVENT_NAME" == "push" ]]; then
-            if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            if gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
               echo "::error::GitHub Release '$TAG_NAME' already exists. Create a new tag instead of reusing an existing one."
               exit 1
             fi
@@ -297,7 +297,7 @@ jobs:
           test -s "$SHA_FILE"
           test -s "$SIZE_FILE"
 
-          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+          if gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "::error::Release '$TAG_NAME' already exists. Aborting without overwriting."
             exit 1
           fi
@@ -333,6 +333,7 @@ jobs:
           gh release create "$TAG_NAME" \
             "$APK_FILE" \
             "$SHA_FILE" \
+            --repo "$GITHUB_REPOSITORY" \
             --title "$RELEASE_TITLE" \
             --notes-file "$NOTES_FILE" \
             "${PRERELEASE_FLAG[@]}"
