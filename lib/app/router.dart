@@ -385,8 +385,7 @@ class _NavBarItem extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 13, vertical: 4),
                 decoration: BoxDecoration(
-                  color:
-                      isSelected ? AppColors.navPillBg : Colors.transparent,
+                  color: isSelected ? AppColors.navPillBg : Colors.transparent,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: SvgPicture.asset(
@@ -409,8 +408,7 @@ class _NavBarItem extends StatelessWidget {
                     color: isSelected
                         ? AppColors.primary
                         : AppColors.darkTextTertiary,
-                    fontWeight:
-                        isSelected ? FontWeight.w600 : FontWeight.w400,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
                   ),
                 ),
               ),

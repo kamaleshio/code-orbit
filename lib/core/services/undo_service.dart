@@ -108,7 +108,8 @@ class UndoService {
           is_permanent INTEGER NOT NULL DEFAULT 0
         );
       ''');
-      final info = await _db.customSelect('PRAGMA table_info(tombstones);').get();
+      final info =
+          await _db.customSelect('PRAGMA table_info(tombstones);').get();
       final hasReason = info.any(
         (r) => (r.data['name'] as String?)?.toLowerCase() == 'reason',
       );

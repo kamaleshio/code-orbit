@@ -642,8 +642,8 @@ class ActivityListTile extends StatelessWidget {
                               label: 'Study',
                               tooltip: 'Open Study Workspace',
                               color: AppColors.primary,
-                              onTap: () =>
-                                  context.push('/study-workspace/${activity.id}'),
+                              onTap: () => context
+                                  .push('/study-workspace/${activity.id}'),
                             ),
                             _buildActionPill(
                               icon: Icons.open_in_new_rounded,
