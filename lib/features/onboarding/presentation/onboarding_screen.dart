@@ -286,7 +286,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           ? TextButton(
                               onPressed: () => _goToStep(_currentStep - 1),
                               style: TextButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 6),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 6),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
                                 ),
@@ -824,14 +825,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           constraints: const BoxConstraints(minHeight: 76),
           padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
           decoration: BoxDecoration(
-            color: isSelected
-                ? const Color(0xFF2A2415)
-                : AppColors.darkSurface,
+            color: isSelected ? const Color(0xFF2A2415) : AppColors.darkSurface,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: isSelected
-                  ? AppColors.primary
-                  : const Color(0xFF303640),
+              color: isSelected ? AppColors.primary : const Color(0xFF303640),
             ),
           ),
           child: Column(
@@ -841,9 +838,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 assetPath,
                 width: 16,
                 height: 16,
-                colorFilter: isSelected
-                    ? null
-                    : null,
+                colorFilter: isSelected ? null : null,
               ),
               const SizedBox(height: 6),
               Text(
@@ -854,9 +849,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   fontSize: 12,
                   height: 16 / 12,
                   fontWeight: FontWeight.w600,
-                  color: isSelected
-                      ? AppColors.primary
-                      : const Color(0xFFF5F6F8),
+                  color:
+                      isSelected ? AppColors.primary : const Color(0xFFF5F6F8),
                 ),
               ),
               const SizedBox(height: 2),
@@ -1010,8 +1004,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       width: 84,
                       height: 46,
                       child: OutlinedButton(
-                        onPressed:
-                            _verifyingLeetCode ? null : _verifyLeetCode,
+                        onPressed: _verifyingLeetCode ? null : _verifyLeetCode,
                         style: OutlinedButton.styleFrom(
                           backgroundColor: AppColors.darkSurface,
                           side: const BorderSide(color: Color(0xFF303640)),
@@ -1030,7 +1023,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                 ),
                               )
                             : Text(
-                                _leetCodePreview != null ? 'Verified' : 'Verify',
+                                _leetCodePreview != null
+                                    ? 'Verified'
+                                    : 'Verify',
                                 style: const TextStyle(
                                   fontFamily: 'Inter',
                                   fontFamilyFallback: ['NotoSansTamil'],
@@ -1052,8 +1047,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 if (_leetCodePreview != null) ...[
                   const SizedBox(height: 11),
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                        vertical: 6, horizontal: 6),
+                    padding:
+                        const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
                     decoration: BoxDecoration(
                       color: AppColors.darkSurfaceHigh,
                       borderRadius: BorderRadius.circular(10),

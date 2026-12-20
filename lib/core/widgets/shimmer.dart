@@ -63,15 +63,15 @@ class _ShimmerBoxState extends State<ShimmerBox>
     if (t < 0.679) {
       return 1.0;
     }
-    return 1.0 - Curves.easeOut.transform(((t - 0.679) / 0.321).clamp(0.0, 1.0));
+    return 1.0 -
+        Curves.easeOut.transform(((t - 0.679) / 0.321).clamp(0.0, 1.0));
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final baseColor =
-        isDark ? AppColors.skeletonBase : const Color(0xFFE5E7EB);
+    final baseColor = isDark ? AppColors.skeletonBase : const Color(0xFFE5E7EB);
     final pulseColor =
         isDark ? AppColors.skeletonPulse : const Color(0xFFF3F4F6);
 

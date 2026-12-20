@@ -159,7 +159,8 @@ class _RarityBadgePainter extends CustomPainter {
 
     switch (badgeId) {
       case RarityBadgeId.singleStone:
-        _drawHex(canvas, center, radius * 0.52, -math.pi / 2, color, filled: true);
+        _drawHex(canvas, center, radius * 0.52, -math.pi / 2, color,
+            filled: true);
       case RarityBadgeId.tripleStack:
         for (var i = -1; i <= 1; i++) {
           final dy = i * radius * 0.28;
@@ -223,7 +224,8 @@ class _RarityBadgePainter extends CustomPainter {
     final path = Path();
     for (var i = 0; i < 6; i++) {
       final a = startAngle + i * math.pi / 3;
-      final pt = Offset(center.dx + r * math.cos(a), center.dy + r * math.sin(a));
+      final pt =
+          Offset(center.dx + r * math.cos(a), center.dy + r * math.sin(a));
       if (i == 0) {
         path.moveTo(pt.dx, pt.dy);
       } else {

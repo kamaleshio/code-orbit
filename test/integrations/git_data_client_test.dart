@@ -189,8 +189,8 @@ void main() {
             queryParameters: any(named: 'queryParameters'),
             options: any(named: 'options'),
           )).thenThrow(DioException(
-        requestOptions:
-            RequestOptions(path: '/repos/octocat/empty-repo/contents/README.md'),
+        requestOptions: RequestOptions(
+            path: '/repos/octocat/empty-repo/contents/README.md'),
         response: Response(
           statusCode: 404,
           requestOptions: RequestOptions(

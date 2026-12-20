@@ -75,7 +75,8 @@ void main() {
   });
 
   group('Deploy Finale & Hold Button (Step 7)', () {
-    testWidgets('Deploy button is hidden at 5 Stones and completeDeploy rejects',
+    testWidgets(
+        'Deploy button is hidden at 5 Stones and completeDeploy rejects',
         (tester) async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
@@ -218,7 +219,8 @@ void main() {
 
       await tester.tap(find.text('Continue'));
       await tester.pump();
-      expect(find.text('All six stones deployed. Zero downtime.'), findsNothing);
+      expect(
+          find.text('All six stones deployed. Zero downtime.'), findsNothing);
     });
 
     testWidgets(
@@ -251,8 +253,8 @@ void main() {
         ),
       );
 
-      final gesture =
-          await tester.startGesture(tester.getCenter(find.text('Hold to Deploy')));
+      final gesture = await tester
+          .startGesture(tester.getCenter(find.text('Hold to Deploy')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 900));
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
@@ -266,7 +268,8 @@ void main() {
 
       expect(triggered, isTrue);
       expect(find.text('Tap anywhere to skip'), findsNothing);
-      expect(find.text('All six stones deployed. Zero downtime.'), findsOneWidget);
+      expect(
+          find.text('All six stones deployed. Zero downtime.'), findsOneWidget);
       await tester.tap(find.text('Continue'));
       await tester.pump();
 

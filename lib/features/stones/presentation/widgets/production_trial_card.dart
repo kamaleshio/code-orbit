@@ -17,7 +17,8 @@ class ProductionTrialCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final completed = trial.completed;
-    final accent = completed ? const Color(0xFFA855F7) : const Color(0xFF22D3EE);
+    final accent =
+        completed ? const Color(0xFFA855F7) : const Color(0xFF22D3EE);
 
     return Semantics(
       label:
@@ -37,9 +38,7 @@ class ProductionTrialCard extends StatelessWidget {
             Row(
               children: [
                 Icon(
-                  completed
-                      ? Icons.verified_rounded
-                      : Icons.timeline_rounded,
+                  completed ? Icons.verified_rounded : Icons.timeline_rounded,
                   size: 18,
                   color: accent,
                 ),
@@ -66,7 +65,9 @@ class ProductionTrialCard extends StatelessWidget {
                     border: Border.all(color: accent.withValues(alpha: 0.45)),
                   ),
                   child: Text(
-                    completed ? 'Complete' : '${trial.consecutiveDays} / 7 days',
+                    completed
+                        ? 'Complete'
+                        : '${trial.consecutiveDays} / 7 days',
                     style: AppTypography.labelSmall.copyWith(
                       fontSize: 12,
                       color: AppColors.darkTextPrimary,
