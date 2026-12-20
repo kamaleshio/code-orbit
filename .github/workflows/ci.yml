@@ -44,7 +44,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
+          chmod 1777 dist
           KEY_PASSWORD="$(openssl rand -hex 32)"
+          echo "::add-mask::${KEY_PASSWORD}"
           keytool -genkeypair \
             -keystore "${GITHUB_WORKSPACE}/dist/ci-release.keystore" \
             -storepass "$KEY_PASSWORD" \
