@@ -763,8 +763,12 @@ void main() {
 
     test('F-13 & F-14: CI workflows & Docker Nginx security posture checks',
         () {
-      final ci = File('.github/workflows/ci.yml').readAsStringSync();
-      final release = File('.github/workflows/release.yml').readAsStringSync();
+      final ci = File('.github/workflows/ci.yml')
+          .readAsStringSync()
+          .replaceAll('\r\n', '\n');
+      final release = File('.github/workflows/release.yml')
+          .readAsStringSync()
+          .replaceAll('\r\n', '\n');
       expect(ci, contains('permissions:\n  contents: read'));
       expect(release, contains('permissions:\n  contents: read'));
       expect(release, contains('OVERRIDE_REASON:'));
@@ -774,11 +778,14 @@ void main() {
             contains(r'--reason="${{ github.event.inputs.override_reason }}"')),
       );
 
-      final compose = File('docker-compose.yml').readAsStringSync();
+      final compose = File('docker-compose.yml')
+          .readAsStringSync()
+          .replaceAll('\r\n', '\n');
       expect(compose, contains('127.0.0.1:8080:80'));
       expect(compose, contains('no-new-privileges:true'));
 
-      final nginx = File('docker/nginx.conf').readAsStringSync();
+      final nginx =
+          File('docker/nginx.conf').readAsStringSync().replaceAll('\r\n', '\n');
       expect(nginx, contains('server_tokens off;'));
       expect(nginx, contains('X-Content-Type-Options'));
       expect(nginx, contains('X-Frame-Options'));

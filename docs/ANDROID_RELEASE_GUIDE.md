@@ -22,7 +22,7 @@ When a semantic version tag matching `v*` (for example `v1.0.0`) is pushed to Gi
    - Runs `flutter pub get`, `flutter gen-l10n`, `dart run build_runner build --delete-conflicting-outputs`, `dart format --output=none --set-exit-if-changed .`, `flutter analyze --no-pub`, and `flutter test --no-pub -j 2 --timeout 90s`.
 2. **`build-signed-apk` job (`ubuntu-latest`)**
    - Fails immediately if any of the 4 Android signing secrets are missing (release builds in `android/app/build.gradle` never fall back to `signingConfigs.debug`).
-   - Decodes `ANDROID_KEYSTORE_BASE64` into `${RUNNER_TEMP}/release-keystore.jks` with `chmod 600` and points `ANDROID_KEYSTORE_PATH` at it.
+   - Decodes `ANDROID_KEYSTORE_BASE64` into `${RUNNER_TEMP}/release-keystore.jks` with `chmod 600` and points `CODEORBIT_KEYSTORE_PATH` at it.
    - Runs `flutter build apk --release` (minified and resource-shrunk per `android/app/build.gradle`), producing `build/app/outputs/flutter-apk/app-release.apk`.
    - Deletes the temporary keystore in an `if: always()` cleanup step immediately afterward.
    - Uses Android `apksigner` to verify the APK signature is valid and is **not** signed with `CN=Android Debug`.
@@ -75,7 +75,7 @@ keyAlias=codeorbit
 keyPassword=YOUR_KEY_PASSWORD
 ```
 
-`android/app/build.gradle` checks environment variables (`ANDROID_KEYSTORE_*` or `CODEORBIT_KEYSTORE_*`) first, then `android/key.properties`.
+`android/app/build.gradle` checks environment variables (`CODEORBIT_KEYSTORE_PATH`, `CODEORBIT_KEYSTORE_PASSWORD`, `CODEORBIT_KEY_ALIAS`, `CODEORBIT_KEY_PASSWORD`) first, then `android/key.properties`.
 
 ---
 

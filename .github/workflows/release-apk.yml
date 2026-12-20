@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version tag for manual dry-run build (must match pubspec.yaml, e.g. v1.0.0; never publishes a Release)'
+        description: 'Version tag for manual dry-run build (must match pubspec.yaml, e.g. v1.0.2; never publishes a Release)'
         required: true
-        default: 'v1.0.0'
+        default: 'v1.0.2'
 
 permissions:
   contents: read
@@ -188,10 +188,10 @@ jobs:
 
       - name: Build signed release APK
         env:
-          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release-keystore.jks
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          CODEORBIT_KEYSTORE_PATH: ${{ runner.temp }}/release-keystore.jks
+          CODEORBIT_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          CODEORBIT_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          CODEORBIT_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           flutter build apk --release
@@ -229,7 +229,7 @@ jobs:
           fi
 
           BADGING="$("${BUILD_TOOLS_DIR}/aapt2" dump badging "$APK_PATH")"
-          PACKAGE_LINE="$(echo "$BADGING" | head -n 1)"
+          IFS= read -r PACKAGE_LINE <<< "$BADGING"
           echo "$PACKAGE_LINE"
 
           if ! echo "$PACKAGE_LINE" | grep -q "name='com.codeorbit.app'"; then
