@@ -40,6 +40,27 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      - name: Create ephemeral APK signing key
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          KEY_PASSWORD="$(openssl rand -hex 32)"
+          keytool -genkeypair \
+            -keystore "${GITHUB_WORKSPACE}/dist/ci-release.keystore" \
+            -storepass "$KEY_PASSWORD" \
+            -keypass "$KEY_PASSWORD" \
+            -alias ci-release \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=CodeOrbit CI"
+          {
+            echo "CODEORBIT_KEYSTORE_PATH=/dist/ci-release.keystore"
+            echo "CODEORBIT_KEYSTORE_PASSWORD=${KEY_PASSWORD}"
+            echo "CODEORBIT_KEY_ALIAS=ci-release"
+            echo "CODEORBIT_KEY_PASSWORD=${KEY_PASSWORD}"
+          } >> "$GITHUB_ENV"
+
       - name: Build APK via Docker
         run: |
           set -euo pipefail
@@ -47,6 +68,10 @@ jobs:
           docker compose build apk
           docker compose run --rm apk
           ls -lh dist/app-release.apk dist/app-*-release.apk
+
+      - name: Remove ephemeral APK signing key
+        if: always()
+        run: rm -f dist/ci-release.keystore
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
