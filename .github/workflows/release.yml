@@ -1,9 +1,8 @@
 name: Release & Deployment
 
+# Tag-based Android APK releases are handled by `.github/workflows/release-apk.yml`.
+# Keep this workflow manual (`workflow_dispatch`) only to avoid duplicate tag release races.
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
     inputs:
       version:
