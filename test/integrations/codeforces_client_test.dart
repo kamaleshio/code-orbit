@@ -114,7 +114,8 @@ void main() {
       expect(CodeforcesMapper.mapRatingToDifficulty(null, 'E'), 'Hard');
     });
 
-    test('deduplicates multiple OK submissions by contestId+index keeping first OK time',
+    test(
+        'deduplicates multiple OK submissions by contestId+index keeping first OK time',
         () {
       final dupJson = <String, dynamic>{
         'status': 'OK',

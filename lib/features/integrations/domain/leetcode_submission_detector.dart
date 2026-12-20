@@ -169,7 +169,8 @@ class LeetCodeSolveRecorder {
     final tagsJson = problem.tags.isNotEmpty
         ? '[${problem.tags.map((t) => '"${t.replaceAll('"', '')}"').join(',')}]'
         : null;
-    final notesLine = attemptNumber > 1 ? 'Accepted on attempt #$attemptNumber' : null;
+    final notesLine =
+        attemptNumber > 1 ? 'Accepted on attempt #$attemptNumber' : null;
 
     String activityId;
     if (dedup.matchedEntry != null &&
@@ -200,8 +201,9 @@ class LeetCodeSolveRecorder {
           notes: matched.notes == null && notesLine != null
               ? Value(notesLine)
               : const Value.absent(),
-          githubSyncState:
-              autoPushToGitHub ? const Value('pending_push') : const Value('none'),
+          githubSyncState: autoPushToGitHub
+              ? const Value('pending_push')
+              : const Value('none'),
         ),
       );
     } else {
@@ -229,8 +231,9 @@ class LeetCodeSolveRecorder {
           memoryPercentile: Value(submission.memoryPercentile),
           tags: Value(tagsJson),
           solutionCode: Value(submission.code),
-          githubSyncState:
-              autoPushToGitHub ? const Value('pending_push') : const Value('none'),
+          githubSyncState: autoPushToGitHub
+              ? const Value('pending_push')
+              : const Value('none'),
         ),
       );
     }
@@ -246,10 +249,10 @@ class LeetCodeSolveRecorder {
     }
 
     final settings = await _db.repoSettingsDao.getSettings();
-    final repoFull = (settings.repoOwner.isNotEmpty &&
-            settings.repoName.isNotEmpty)
-        ? '${settings.repoOwner}/${settings.repoName}'
-        : null;
+    final repoFull =
+        (settings.repoOwner.isNotEmpty && settings.repoName.isNotEmpty)
+            ? '${settings.repoOwner}/${settings.repoName}'
+            : null;
 
     try {
       final pushRes = await _githubPipeline.pushActivity(saved);

@@ -95,8 +95,7 @@ void main() {
           operationId: any(named: 'operationId'),
         ),
       ).thenAnswer((inv) async {
-        capturedFiles =
-            inv.namedArguments[#textFiles] as Map<String, String>;
+        capturedFiles = inv.namedArguments[#textFiles] as Map<String, String>;
         capturedMessage = inv.namedArguments[#commitMessage] as String;
         capturedAuthorEmail = inv.namedArguments[#authorEmail] as String?;
         capturedAuthorDate = inv.namedArguments[#authorDate] as DateTime?;
@@ -281,7 +280,8 @@ void main() {
         commitMessages.add(inv.namedArguments[#commitMessage] as String);
         return const GitAtomicCommitResult(
           commitSha: 'batch_sha',
-          commitUrl: 'https://github.com/kamaleshio/code-orbit-solutions/commit/batch_sha',
+          commitUrl:
+              'https://github.com/kamaleshio/code-orbit-solutions/commit/batch_sha',
         );
       });
 

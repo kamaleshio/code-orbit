@@ -78,7 +78,8 @@ class _SplashScreenState extends State<SplashScreen>
     super.dispose();
   }
 
-  double _intervalValue(double start, double end, [Curve curve = Curves.linear]) {
+  double _intervalValue(double start, double end,
+      [Curve curve = Curves.linear]) {
     final t = ((_controller.value - start) / (end - start)).clamp(0.0, 1.0);
     return curve.transform(t);
   }
@@ -122,11 +123,12 @@ class _SplashScreenState extends State<SplashScreen>
             final binaryOpacity = reduceMotion
                 ? 0.18
                 : _intervalValue(0.08, 0.24, Curves.easeOut) *
-                    (t > 0.88 ? 1.0 - _intervalValue(0.88, 1.0, Curves.easeOut) : 1.0);
+                    (t > 0.88
+                        ? 1.0 - _intervalValue(0.88, 1.0, Curves.easeOut)
+                        : 1.0);
 
-            final brandOpacity = reduceMotion
-                ? 1.0
-                : _intervalValue(0.46, 0.72, Curves.easeOut);
+            final brandOpacity =
+                reduceMotion ? 1.0 : _intervalValue(0.46, 0.72, Curves.easeOut);
             final brandScale = reduceMotion
                 ? 1.0
                 : 0.78 + (0.22 * _intervalValue(0.46, 0.74, Curves.easeOut));
@@ -138,13 +140,11 @@ class _SplashScreenState extends State<SplashScreen>
                 ? 1.0
                 : _intervalValue(0.68, 0.82, Curves.easeInOut);
 
-            final progressFraction = reduceMotion
-                ? 1.0
-                : _intervalValue(0.06, 0.84, Curves.easeOut);
+            final progressFraction =
+                reduceMotion ? 1.0 : _intervalValue(0.06, 0.84, Curves.easeOut);
 
             final isReady = t >= 0.34;
-            final cursorVisible =
-                reduceMotion || (t * 16).floor().isEven;
+            final cursorVisible = reduceMotion || (t * 16).floor().isEven;
             final driftOffset = reduceMotion ? 0.0 : -t * 140.0;
 
             return Opacity(
@@ -173,7 +173,8 @@ class _SplashScreenState extends State<SplashScreen>
                       child: Opacity(
                         opacity: binaryOpacity,
                         child: IgnorePointer(
-                          child: _BinarySignalBackdrop(driftOffset: driftOffset),
+                          child:
+                              _BinarySignalBackdrop(driftOffset: driftOffset),
                         ),
                       ),
                     ),
@@ -185,7 +186,8 @@ class _SplashScreenState extends State<SplashScreen>
                       left: 19,
                       right: 19,
                       child: Opacity(
-                        opacity: _intervalValue(0.08, 0.20, Curves.easeOut) * 0.9,
+                        opacity:
+                            _intervalValue(0.08, 0.20, Curves.easeOut) * 0.9,
                         child: _StreamTickerBar(
                           badgeText: 'INPUT / STDIN',
                           streamText:
@@ -200,7 +202,8 @@ class _SplashScreenState extends State<SplashScreen>
                       left: 19,
                       right: 19,
                       child: Opacity(
-                        opacity: _intervalValue(0.14, 0.28, Curves.easeOut) * 0.9,
+                        opacity:
+                            _intervalValue(0.14, 0.28, Curves.easeOut) * 0.9,
                         child: _StreamTickerBar(
                           badgeText: 'OUTPUT / STDOUT',
                           streamText: isReady
@@ -443,11 +446,14 @@ class _TerminalBootWindow extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               child: Row(
                 children: [
-                  SvgPicture.asset(FigmaAssets.introWindowDot0, width: 6, height: 6),
+                  SvgPicture.asset(FigmaAssets.introWindowDot0,
+                      width: 6, height: 6),
                   const SizedBox(width: 4),
-                  SvgPicture.asset(FigmaAssets.introWindowDot1, width: 6, height: 6),
+                  SvgPicture.asset(FigmaAssets.introWindowDot1,
+                      width: 6, height: 6),
                   const SizedBox(width: 4),
-                  SvgPicture.asset(FigmaAssets.introWindowDot1, width: 6, height: 6),
+                  SvgPicture.asset(FigmaAssets.introWindowDot1,
+                      width: 6, height: 6),
                   const SizedBox(width: 8),
                   const Expanded(
                     child: Text(
@@ -481,7 +487,8 @@ class _TerminalBootWindow extends StatelessWidget {
                 children: [
                   // Command input well
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
                     decoration: BoxDecoration(
                       color: const Color(0xFF121419),
                       borderRadius: BorderRadius.circular(8),
@@ -593,7 +600,8 @@ class _TerminalBootWindow extends StatelessWidget {
                       fontFamily: 'IBMPlexMono',
                       fontSize: 9.5,
                       fontWeight: FontWeight.w500,
-                      color: isReady ? AppColors.primary : const Color(0xFF9EA6B4),
+                      color:
+                          isReady ? AppColors.primary : const Color(0xFF9EA6B4),
                     ),
                   ),
                 ],
@@ -624,7 +632,8 @@ class _StreamTickerBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFF14161B).withValues(alpha: 0.7),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0xFF21252D).withValues(alpha: 0.8)),
+        border:
+            Border.all(color: const Color(0xFF21252D).withValues(alpha: 0.8)),
       ),
       clipBehavior: Clip.hardEdge,
       child: Row(
@@ -706,10 +715,9 @@ class _BinarySignalBackdrop extends StatelessWidget {
                 style: TextStyle(
                   fontFamily: 'IBMPlexMono',
                   fontSize: 9,
-                  color: (i % 3 == 1
-                          ? AppColors.primary
-                          : const Color(0xFF97A4B5))
-                      .withValues(alpha: i % 3 == 1 ? 0.22 : 0.14),
+                  color:
+                      (i % 3 == 1 ? AppColors.primary : const Color(0xFF97A4B5))
+                          .withValues(alpha: i % 3 == 1 ? 0.22 : 0.14),
                 ),
               ),
             ),
