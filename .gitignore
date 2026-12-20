@@ -47,6 +47,7 @@ key.properties
 *.p12
 *.pem
 **/android/signing/
+release-keystore*
 
 # iOS/macOS related
 **/ios/**/*.mode1v3

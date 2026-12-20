@@ -1,0 +1,338 @@
+name: Release Android APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version tag for manual dry-run build (must match pubspec.yaml, e.g. v1.0.0; never publishes a Release)'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate-and-test:
+    name: Validate Metadata, Analyze & Test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      tag_name: ${{ steps.meta.outputs.tag_name }}
+      version_name: ${{ steps.meta.outputs.version_name }}
+      version_code: ${{ steps.meta.outputs.version_code }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+      release_title: ${{ steps.meta.outputs.release_title }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Validate tag format, pubspec version & release uniqueness
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          PUBSPEC_VERSION="$(awk '/^version:/ {print $2; exit}' pubspec.yaml | tr -d '\r"'\''')"
+          if [[ ! "$PUBSPEC_VERSION" =~ ^([0-9]+\.[0-9]+\.[0-9]+)\+([1-9][0-9]*)$ ]]; then
+            echo "::error::Invalid pubspec.yaml version format '$PUBSPEC_VERSION'. Expected X.Y.Z+BUILD (BUILD >= 1)."
+            exit 1
+          fi
+          PUBSPEC_NAME="${BASH_REMATCH[1]}"
+          PUBSPEC_CODE="${BASH_REMATCH[2]}"
+
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            if [[ "$REF_TYPE" != "tag" ]]; then
+              echo "::error::Push trigger must be a Git tag."
+              exit 1
+            fi
+            TAG_NAME="$REF_NAME"
+          else
+            TAG_NAME="$INPUT_VERSION"
+          fi
+
+          if [[ ! "$TAG_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Malformed version tag '$TAG_NAME'. Expected vX.Y.Z or vX.Y.Z-prerelease (e.g. v1.0.0)."
+            exit 1
+          fi
+          TAG_BASE="${BASH_REMATCH[1]}"
+          TAG_SUFFIX="${BASH_REMATCH[2]:-}"
+
+          if [[ "$TAG_BASE" != "$PUBSPEC_NAME" ]]; then
+            echo "::error::Version mismatch: tag '$TAG_NAME' targets '$TAG_BASE', but pubspec.yaml version is '$PUBSPEC_VERSION'."
+            exit 1
+          fi
+
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+              echo "::error::GitHub Release '$TAG_NAME' already exists. Create a new tag instead of reusing an existing one."
+              exit 1
+            fi
+          fi
+
+          IS_PRERELEASE="false"
+          if [[ -n "$TAG_SUFFIX" || "$TAG_BASE" == 0.* ]]; then
+            IS_PRERELEASE="true"
+          fi
+
+          if [[ "$IS_PRERELEASE" == "true" ]]; then
+            RELEASE_TITLE="CodeOrbit ${TAG_NAME} Pre-Release"
+          else
+            RELEASE_TITLE="CodeOrbit ${TAG_NAME}"
+          fi
+
+          {
+            echo "tag_name=${TAG_NAME}"
+            echo "version_name=${PUBSPEC_NAME}"
+            echo "version_code=${PUBSPEC_CODE}"
+            echo "is_prerelease=${IS_PRERELEASE}"
+            echo "release_title=${RELEASE_TITLE}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Set up Flutter SDK (3.27.3)
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          flutter-version: '3.27.3'
+          channel: 'stable'
+          cache: true
+
+      - name: Resolve dependencies & generate code
+        run: |
+          set -euo pipefail
+          flutter pub get
+          flutter gen-l10n
+          dart run build_runner build --delete-conflicting-outputs
+
+      - name: Verify formatting, run static analysis & tests
+        run: |
+          set -euo pipefail
+          dart format --output=none --set-exit-if-changed .
+          flutter analyze --no-pub
+          flutter test --no-pub -j 2 --timeout 90s
+
+  build-signed-apk:
+    name: Build & Verify Signed Release APK
+    needs: validate-and-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Verify Android signing secrets are configured
+        env:
+          HAS_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+          HAS_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+          HAS_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS != '' }}
+          HAS_KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD != '' }}
+        run: |
+          set -euo pipefail
+          if [[ "$HAS_KEYSTORE_B64" != "true" || "$HAS_KEYSTORE_PASS" != "true" || "$HAS_KEY_ALIAS" != "true" || "$HAS_KEY_PASS" != "true" ]]; then
+            echo "::error::Missing required Android signing secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD). See docs/ANDROID_RELEASE_GUIDE.md to configure signing before creating a release."
+            exit 1
+          fi
+
+      - name: Set up Java 17
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Set up Flutter SDK (3.27.3)
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          flutter-version: '3.27.3'
+          channel: 'stable'
+          cache: true
+
+      - name: Resolve dependencies & generate code
+        run: |
+          set -euo pipefail
+          flutter pub get
+          flutter gen-l10n
+          dart run build_runner build --delete-conflicting-outputs
+
+      - name: Decode temporary release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          KEYSTORE_FILE="${RUNNER_TEMP}/release-keystore.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_FILE"
+          chmod 600 "$KEYSTORE_FILE"
+          if [[ ! -s "$KEYSTORE_FILE" ]]; then
+            echo "::error::Decoded keystore file is empty. Verify ANDROID_KEYSTORE_BASE64."
+            exit 1
+          fi
+
+      - name: Build signed release APK
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release-keystore.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          flutter build apk --release
+
+      - name: Clean up temporary release keystore
+        if: always()
+        run: |
+          rm -f "${RUNNER_TEMP}/release-keystore.jks"
+
+      - name: Verify APK signature, package ID, version & checksum
+        env:
+          TAG_NAME: ${{ needs.validate-and-test.outputs.tag_name }}
+          EXPECTED_VERSION_NAME: ${{ needs.validate-and-test.outputs.version_name }}
+          EXPECTED_VERSION_CODE: ${{ needs.validate-and-test.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          APK_PATH="build/app/outputs/flutter-apk/app-release.apk"
+          if [[ ! -s "$APK_PATH" ]]; then
+            echo "::error::Release APK missing or empty at '$APK_PATH'."
+            exit 1
+          fi
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          BUILD_TOOLS_DIR="$(find "${SDK_ROOT}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          if [[ -z "$BUILD_TOOLS_DIR" ]]; then
+            echo "::error::Android build-tools directory not found under '$SDK_ROOT'."
+            exit 1
+          fi
+
+          SIGNER_INFO="$("${BUILD_TOOLS_DIR}/apksigner" verify --print-certs "$APK_PATH")"
+          echo "$SIGNER_INFO"
+          if echo "$SIGNER_INFO" | grep -qi "CN=Android Debug"; then
+            echo "::error::Release APK is signed with Android Debug certificate. Aborting."
+            exit 1
+          fi
+
+          BADGING="$("${BUILD_TOOLS_DIR}/aapt2" dump badging "$APK_PATH")"
+          PACKAGE_LINE="$(echo "$BADGING" | head -n 1)"
+          echo "$PACKAGE_LINE"
+
+          if ! echo "$PACKAGE_LINE" | grep -q "name='com.codeorbit.app'"; then
+            echo "::error::Unexpected Android applicationId in release APK."
+            exit 1
+          fi
+          if ! echo "$PACKAGE_LINE" | grep -q "versionName='${EXPECTED_VERSION_NAME}'"; then
+            echo "::error::APK versionName does not match expected '${EXPECTED_VERSION_NAME}'."
+            exit 1
+          fi
+          if ! echo "$PACKAGE_LINE" | grep -q "versionCode='${EXPECTED_VERSION_CODE}'"; then
+            echo "::error::APK versionCode does not match expected '${EXPECTED_VERSION_CODE}'."
+            exit 1
+          fi
+
+          STAGE_DIR="${RUNNER_TEMP}/release-assets"
+          mkdir -p "$STAGE_DIR"
+          ASSET_NAME="CodeOrbit-${TAG_NAME}.apk"
+          cp "$APK_PATH" "${STAGE_DIR}/${ASSET_NAME}"
+          (cd "$STAGE_DIR" && sha256sum "$ASSET_NAME" > "${ASSET_NAME}.sha256")
+          stat -c%s "${STAGE_DIR}/${ASSET_NAME}" > "${STAGE_DIR}/apk-size-bytes.txt"
+          ls -lh "$STAGE_DIR"
+
+      - name: Upload verified release APK artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: codeorbit-${{ needs.validate-and-test.outputs.tag_name }}-apk
+          path: |
+            ${{ runner.temp }}/release-assets/CodeOrbit-*.apk
+            ${{ runner.temp }}/release-assets/CodeOrbit-*.apk.sha256
+            ${{ runner.temp }}/release-assets/apk-size-bytes.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [validate-and-test, build-signed-apk]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified release APK artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: codeorbit-${{ needs.validate-and-test.outputs.tag_name }}-apk
+          path: ${{ runner.temp }}/release-assets
+
+      - name: Create public GitHub Release with APK & SHA-256
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ needs.validate-and-test.outputs.tag_name }}
+          VERSION_NAME: ${{ needs.validate-and-test.outputs.version_name }}
+          VERSION_CODE: ${{ needs.validate-and-test.outputs.version_code }}
+          IS_PRERELEASE: ${{ needs.validate-and-test.outputs.is_prerelease }}
+          RELEASE_TITLE: ${{ needs.validate-and-test.outputs.release_title }}
+        run: |
+          set -euo pipefail
+          STAGE_DIR="${RUNNER_TEMP}/release-assets"
+          APK_FILE="${STAGE_DIR}/CodeOrbit-${TAG_NAME}.apk"
+          SHA_FILE="${APK_FILE}.sha256"
+          SIZE_FILE="${STAGE_DIR}/apk-size-bytes.txt"
+
+          test -s "$APK_FILE"
+          test -s "$SHA_FILE"
+          test -s "$SIZE_FILE"
+
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            echo "::error::Release '$TAG_NAME' already exists. Aborting without overwriting."
+            exit 1
+          fi
+
+          BYTES="$(cat "$SIZE_FILE" | tr -d '[:space:]')"
+          SIZE_MB="$(awk "BEGIN { printf \"%.2f MB\", ${BYTES} / 1048576 }")"
+          CHECKSUM="$(cat "$SHA_FILE")"
+
+          NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
+          {
+            printf '## Download CodeOrbit for Android (%s)\n\n' "$TAG_NAME"
+            printf -- '- **Version:** `%s` (Build `%s`)\n' "$VERSION_NAME" "$VERSION_CODE"
+            printf -- '- **Package ID:** `com.codeorbit.app`\n'
+            printf -- '- **APK File:** `CodeOrbit-%s.apk` (%s / %s bytes)\n\n' "$TAG_NAME" "$SIZE_MB" "$BYTES"
+            printf '### How to Install on Android\n'
+            printf '1. Download **`CodeOrbit-%s.apk`** from the **Assets** section below.\n' "$TAG_NAME"
+            printf '2. Open the downloaded `.apk` file in your Android Downloads or Files app.\n'
+            printf '3. If prompted, tap **Settings** and enable **Install unknown apps** for your browser or Files app, then tap **Install**.\n'
+            printf '4. Future updates signed with the same release key install cleanly over this version without losing local practice history or scratchpad data.\n\n'
+            printf '### SHA-256 Checksum\n'
+            printf '```text\n%s\n```\n\n---\n\n' "$CHECKSUM"
+          } > "$NOTES_FILE"
+
+          gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
+            -f tag_name="$TAG_NAME" \
+            --jq '.body' >> "$NOTES_FILE" 2>/dev/null || true
+
+          PRERELEASE_FLAG=()
+          if [[ "$IS_PRERELEASE" == "true" ]]; then
+            PRERELEASE_FLAG=(--prerelease)
+          fi
+
+          gh release create "$TAG_NAME" \
+            "$APK_FILE" \
+            "$SHA_FILE" \
+            --title "$RELEASE_TITLE" \
+            --notes-file "$NOTES_FILE" \
+            "${PRERELEASE_FLAG[@]}"
