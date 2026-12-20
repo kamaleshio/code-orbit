@@ -215,10 +215,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                         onRefresh: _handleSyncAll,
                         isRefreshing: _isSyncing,
                         idleLabel: l10n?.pullToRefresh ?? 'Pull to refresh',
-                        refreshingLabel:
-                            l10n != null && l10n.localeName == 'ta'
-                                ? l10n.refreshing
-                                : 'Refreshing dashboard…',
+                        refreshingLabel: l10n != null && l10n.localeName == 'ta'
+                            ? l10n.refreshing
+                            : 'Refreshing dashboard…',
                         child: SingleChildScrollView(
                           padding: const EdgeInsets.fromLTRB(
                             AppSpacing.lg20,
@@ -229,478 +228,485 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                            // 1. Two-line Figma Greeting
-                            _buildGreetingHeader(
-                              _localizedGreeting(l10n, userProfile),
-                            ),
-                            const SizedBox(height: 16),
-
-                            // Dismissible "Finish your profile" banner
-                            if (userProfile.displayName.isEmpty &&
-                                !userProfile.profileBannerDismissed) ...[
-                              _buildFinishProfileCard(context),
-                              const SizedBox(height: 16),
-                            ],
-
-                            // Reconciliation / Partial Import Banner
-                            if (showReconcileBanner) ...[
-                              _buildPartialImportCard(
-                                context,
-                                importedCount: leetCodeSyncedCount,
-                                platformTotal: platformLcTotal,
+                              // 1. Two-line Figma Greeting
+                              _buildGreetingHeader(
+                                _localizedGreeting(l10n, userProfile),
                               ),
                               const SizedBox(height: 16),
-                            ],
 
-                            // 2. Full-width Figma "+ Log a solve" CTA Button (no FAB)
-                            SizedBox(
-                              width: double.infinity,
-                              height: 48,
-                              child: FilledButton.icon(
-                                onPressed: () =>
-                                    showAddProblemOptionsSheet(context),
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: AppColors.primary,
-                                  foregroundColor: const Color(0xFF19170E),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                icon: SvgPicture.asset(
-                                  FigmaAssets.addSolve,
-                                  width: 18,
-                                  height: 18,
-                                ),
-                                label: Text(
-                                  AppLocalizations.of(context)?.logASolve ??
-                                      'Log a solve',
-                                  style: const TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontFamilyFallback: ['NotoSansTamil'],
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 19),
-
-                            if (activities.isEmpty) ...[
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 9,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.darkSurface,
-                                        borderRadius: BorderRadius.circular(14),
-                                        border: Border.all(
-                                          color: AppColors.darkBorder,
-                                        ),
-                                      ),
-                                      child: const Text(
-                                        '0 solved',
-                                        textAlign: TextAlign.center,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontFamily: 'Inter',
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.darkTextSecondary,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 9,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.darkSurface,
-                                        borderRadius: BorderRadius.circular(14),
-                                        border: Border.all(
-                                          color: AppColors.darkBorder,
-                                        ),
-                                      ),
-                                      child: const Text(
-                                        '0 streak',
-                                        textAlign: TextAlign.center,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontFamily: 'Inter',
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.darkTextSecondary,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 16),
-                              EmptyState(
-                                title: AppStrings.emptyDashboardTitle,
-                                message: AppStrings.emptyDashboardMessage,
-                                actionLabel: 'Log a Problem',
-                                onAction: () =>
-                                    showAddProblemOptionsSheet(context),
-                              ),
-                              const SizedBox(height: 16),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: _buildActionSurfaceButton(
-                                      onTap: _handleSyncAll,
-                                      icon: _isSyncing
-                                          ? const OrbitPullRefreshOrb(
-                                              size: 17,
-                                              isRefreshing: true,
-                                            )
-                                          : SvgPicture.asset(
-                                              FigmaAssets.syncIcon,
-                                              width: 17,
-                                              height: 17,
-                                            ),
-                                      label: _syncButtonLabel(
-                                        currentFilter,
-                                        l10n,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: _buildActionSurfaceButton(
-                                      onTap: () =>
-                                          _handlePushToGitHub(context),
-                                      icon: _isPushing
-                                          ? const OrbitPullRefreshOrb(
-                                              size: 17,
-                                              isRefreshing: true,
-                                            )
-                                          : SvgPicture.asset(
-                                              FigmaAssets.uploadIcon,
-                                              width: 17,
-                                              height: 17,
-                                            ),
-                                      label: pendingPushCount > 0
-                                          ? 'Push ($pendingPushCount)'
-                                          : (l10n?.pushToGitHub ??
-                                              'Push to GitHub'),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ] else ...[
-                              // 3. "Your progress" Section
-                              Text(
-                                l10n?.yourProgress ?? 'Your progress',
-                                style: const TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontFamilyFallback: ['NotoSansTamil'],
-                                  fontSize: 19,
-                                  height: 24 / 19,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: -0.55,
-                                  color: AppColors.darkTextPrimary,
-                                ),
-                              ),
-                              const SizedBox(height: 14),
-
-                              // Platform Filter Chips Bar
-                              _buildPlatformFilterChips(
-                                currentFilter,
-                                allPlatformCounts: allPlatformCounts,
-                                l10n: l10n,
-                              ),
-                              if (currentFilter != 'all') ...[
-                                const SizedBox(height: 8),
-                                _buildActiveFilterLabel(currentFilter),
+                              // Dismissible "Finish your profile" banner
+                              if (userProfile.displayName.isEmpty &&
+                                  !userProfile.profileBannerDismissed) ...[
+                                _buildFinishProfileCard(context),
+                                const SizedBox(height: 16),
                               ],
-                              const SizedBox(height: 12),
 
-                              // Dual Sync All + Push to GitHub Action Row
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: _buildActionSurfaceButton(
-                                      onTap: _handleSyncAll,
-                                      icon: _isSyncing
-                                          ? const OrbitPullRefreshOrb(
-                                              size: 17,
-                                              isRefreshing: true,
-                                            )
-                                          : SvgPicture.asset(
-                                              FigmaAssets.syncIcon,
-                                              width: 17,
-                                              height: 17,
-                                            ),
-                                      label: _syncButtonLabel(
-                                        currentFilter,
-                                        l10n,
-                                      ),
+                              // Reconciliation / Partial Import Banner
+                              if (showReconcileBanner) ...[
+                                _buildPartialImportCard(
+                                  context,
+                                  importedCount: leetCodeSyncedCount,
+                                  platformTotal: platformLcTotal,
+                                ),
+                                const SizedBox(height: 16),
+                              ],
+
+                              // 2. Full-width Figma "+ Log a solve" CTA Button (no FAB)
+                              SizedBox(
+                                width: double.infinity,
+                                height: 48,
+                                child: FilledButton.icon(
+                                  onPressed: () =>
+                                      showAddProblemOptionsSheet(context),
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: AppColors.primary,
+                                    foregroundColor: const Color(0xFF19170E),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
                                     ),
                                   ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: _buildActionSurfaceButton(
-                                      onTap: () =>
-                                          _handlePushToGitHub(context),
-                                      icon: _isPushing
-                                          ? const OrbitPullRefreshOrb(
-                                              size: 17,
-                                              isRefreshing: true,
-                                            )
-                                          : SvgPicture.asset(
-                                              FigmaAssets.uploadIcon,
-                                              width: 17,
-                                              height: 17,
-                                            ),
-                                      label: pendingPushCount > 0
-                                          ? 'Push ($pendingPushCount)'
-                                          : (l10n?.pushToGitHub ??
-                                              'Push to GitHub'),
+                                  icon: SvgPicture.asset(
+                                    FigmaAssets.addSolve,
+                                    width: 18,
+                                    height: 18,
+                                  ),
+                                  label: Text(
+                                    AppLocalizations.of(context)?.logASolve ??
+                                        'Log a solve',
+                                    style: const TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontFamilyFallback: ['NotoSansTamil'],
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: 16),
-
-                              // 4. Warm Gold Current Streak + Weekly Goal Card
-                              StaggeredEntrance(
-                                index: 0,
-                                child: _buildStreakCard(
-                                  currentStreak: stats.displayStreak,
-                                  solvedToday: stats.solvedToday,
-                                  solvedThisWeek: stats.solvedThisWeek,
-                                  weeklyGoal: weeklyGoal,
-                                  weekDaySolves: stats.weekDaySolves,
-                                  l10n: l10n,
                                 ),
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 19),
 
-                              // 5. Quick Stats Cards Row
-                              StaggeredEntrance(
-                                index: 1,
-                                child: Row(
+                              if (activities.isEmpty) ...[
+                                Row(
                                   children: [
                                     Expanded(
-                                      child: _buildStatCard(
-                                        label:
-                                            l10n?.bestStreak ?? 'Best streak',
-                                        value: stats.bestStreak,
-                                        suffix: l10n != null &&
-                                                l10n.localeName == 'ta'
-                                            ? ' நா'
-                                            : ' d',
-                                        valueColor: AppColors.primary,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 9,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.darkSurface,
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                          border: Border.all(
+                                            color: AppColors.darkBorder,
+                                          ),
+                                        ),
+                                        child: const Text(
+                                          '0 solved',
+                                          textAlign: TextAlign.center,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontFamily: 'Inter',
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.darkTextSecondary,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 10),
                                     Expanded(
-                                      child: _buildStatCard(
-                                        label: l10n?.totalSolved ??
-                                            'Total solved',
-                                        value: stats.displayTotalSolved,
-                                        suffix: '',
-                                        valueColor: AppColors.easy,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 9,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.darkSurface,
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                          border: Border.all(
+                                            color: AppColors.darkBorder,
+                                          ),
+                                        ),
+                                        child: const Text(
+                                          '0 streak',
+                                          textAlign: TextAlign.center,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontFamily: 'Inter',
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.darkTextSecondary,
+                                          ),
+                                        ),
                                       ),
                                     ),
-                                    if (stats.totalMinutes > 0) ...[
+                                  ],
+                                ),
+                                const SizedBox(height: 16),
+                                EmptyState(
+                                  title: AppStrings.emptyDashboardTitle,
+                                  message: AppStrings.emptyDashboardMessage,
+                                  actionLabel: 'Log a Problem',
+                                  onAction: () =>
+                                      showAddProblemOptionsSheet(context),
+                                ),
+                                const SizedBox(height: 16),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _buildActionSurfaceButton(
+                                        onTap: _handleSyncAll,
+                                        icon: _isSyncing
+                                            ? const OrbitPullRefreshOrb(
+                                                size: 17,
+                                                isRefreshing: true,
+                                              )
+                                            : SvgPicture.asset(
+                                                FigmaAssets.syncIcon,
+                                                width: 17,
+                                                height: 17,
+                                              ),
+                                        label: _syncButtonLabel(
+                                          currentFilter,
+                                          l10n,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: _buildActionSurfaceButton(
+                                        onTap: () =>
+                                            _handlePushToGitHub(context),
+                                        icon: _isPushing
+                                            ? const OrbitPullRefreshOrb(
+                                                size: 17,
+                                                isRefreshing: true,
+                                              )
+                                            : SvgPicture.asset(
+                                                FigmaAssets.uploadIcon,
+                                                width: 17,
+                                                height: 17,
+                                              ),
+                                        label: pendingPushCount > 0
+                                            ? 'Push ($pendingPushCount)'
+                                            : (l10n?.pushToGitHub ??
+                                                'Push to GitHub'),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ] else ...[
+                                // 3. "Your progress" Section
+                                Text(
+                                  l10n?.yourProgress ?? 'Your progress',
+                                  style: const TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontFamilyFallback: ['NotoSansTamil'],
+                                    fontSize: 19,
+                                    height: 24 / 19,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.55,
+                                    color: AppColors.darkTextPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+
+                                // Platform Filter Chips Bar
+                                _buildPlatformFilterChips(
+                                  currentFilter,
+                                  allPlatformCounts: allPlatformCounts,
+                                  l10n: l10n,
+                                ),
+                                if (currentFilter != 'all') ...[
+                                  const SizedBox(height: 8),
+                                  _buildActiveFilterLabel(currentFilter),
+                                ],
+                                const SizedBox(height: 12),
+
+                                // Dual Sync All + Push to GitHub Action Row
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _buildActionSurfaceButton(
+                                        onTap: _handleSyncAll,
+                                        icon: _isSyncing
+                                            ? const OrbitPullRefreshOrb(
+                                                size: 17,
+                                                isRefreshing: true,
+                                              )
+                                            : SvgPicture.asset(
+                                                FigmaAssets.syncIcon,
+                                                width: 17,
+                                                height: 17,
+                                              ),
+                                        label: _syncButtonLabel(
+                                          currentFilter,
+                                          l10n,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: _buildActionSurfaceButton(
+                                        onTap: () =>
+                                            _handlePushToGitHub(context),
+                                        icon: _isPushing
+                                            ? const OrbitPullRefreshOrb(
+                                                size: 17,
+                                                isRefreshing: true,
+                                              )
+                                            : SvgPicture.asset(
+                                                FigmaAssets.uploadIcon,
+                                                width: 17,
+                                                height: 17,
+                                              ),
+                                        label: pendingPushCount > 0
+                                            ? 'Push ($pendingPushCount)'
+                                            : (l10n?.pushToGitHub ??
+                                                'Push to GitHub'),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 16),
+
+                                // 4. Warm Gold Current Streak + Weekly Goal Card
+                                StaggeredEntrance(
+                                  index: 0,
+                                  child: _buildStreakCard(
+                                    currentStreak: stats.displayStreak,
+                                    solvedToday: stats.solvedToday,
+                                    solvedThisWeek: stats.solvedThisWeek,
+                                    weeklyGoal: weeklyGoal,
+                                    weekDaySolves: stats.weekDaySolves,
+                                    l10n: l10n,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+
+                                // 5. Quick Stats Cards Row
+                                StaggeredEntrance(
+                                  index: 1,
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: _buildStatCard(
+                                          label:
+                                              l10n?.bestStreak ?? 'Best streak',
+                                          value: stats.bestStreak,
+                                          suffix: l10n != null &&
+                                                  l10n.localeName == 'ta'
+                                              ? ' நா'
+                                              : ' d',
+                                          valueColor: AppColors.primary,
+                                        ),
+                                      ),
                                       const SizedBox(width: 10),
                                       Expanded(
                                         child: _buildStatCard(
-                                          label: 'Time spent',
-                                          value: stats.totalMinutes,
-                                          suffix: 'm',
-                                          valueColor: const Color(0xFF64B5F6),
+                                          label: l10n?.totalSolved ??
+                                              'Total solved',
+                                          value: stats.displayTotalSolved,
+                                          suffix: '',
+                                          valueColor: AppColors.easy,
                                         ),
                                       ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-
-                              // 6. Next Milestone Card
-                              StaggeredEntrance(
-                                index: 2,
-                                child: InkWell(
-                                  onTap: () => context.go('/collection'),
-                                  borderRadius: const BorderRadius.all(
-                                      Radius.circular(14)),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
-                                      vertical: 13,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.darkSurface,
-                                      borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(
-                                        color: AppColors.darkBorder,
-                                      ),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Container(
-                                          width: 34,
-                                          height: 34,
-                                          decoration: BoxDecoration(
-                                            color: AppColors.goldTileBg,
-                                            borderRadius:
-                                                BorderRadius.circular(10),
-                                          ),
-                                          child: Center(
-                                            child: SvgPicture.asset(
-                                              FigmaAssets.milestoneSolarCruiser,
-                                              width: 20,
-                                              height: 20,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
+                                      if (stats.totalMinutes > 0) ...[
+                                        const SizedBox(width: 10),
                                         Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              const Text(
-                                                'Next milestone',
-                                                style: TextStyle(
-                                                  fontFamily: 'Inter',
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: AppColors.primary,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 2),
-                                              Text(
-                                                rewards.nextRewardSummary,
-                                                style: const TextStyle(
-                                                  fontFamily: 'Inter',
-                                                  fontSize: 13,
-                                                  color:
-                                                      AppColors.darkTextPrimary,
-                                                ),
-                                              ),
-                                            ],
+                                          child: _buildStatCard(
+                                            label: 'Time spent',
+                                            value: stats.totalMinutes,
+                                            suffix: 'm',
+                                            valueColor: const Color(0xFF64B5F6),
                                           ),
-                                        ),
-                                        SvgPicture.asset(
-                                          FigmaAssets.chevronLink,
-                                          width: 14,
-                                          height: 14,
                                         ),
                                       ],
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+
+                                // 6. Next Milestone Card
+                                StaggeredEntrance(
+                                  index: 2,
+                                  child: InkWell(
+                                    onTap: () => context.go('/collection'),
+                                    borderRadius: const BorderRadius.all(
+                                        Radius.circular(14)),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 13,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.darkSurface,
+                                        borderRadius: BorderRadius.circular(14),
+                                        border: Border.all(
+                                          color: AppColors.darkBorder,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Container(
+                                            width: 34,
+                                            height: 34,
+                                            decoration: BoxDecoration(
+                                              color: AppColors.goldTileBg,
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
+                                            child: Center(
+                                              child: SvgPicture.asset(
+                                                FigmaAssets
+                                                    .milestoneSolarCruiser,
+                                                width: 20,
+                                                height: 20,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                const Text(
+                                                  'Next milestone',
+                                                  style: TextStyle(
+                                                    fontFamily: 'Inter',
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: AppColors.primary,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  rewards.nextRewardSummary,
+                                                  style: const TextStyle(
+                                                    fontFamily: 'Inter',
+                                                    fontSize: 13,
+                                                    color: AppColors
+                                                        .darkTextPrimary,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          SvgPicture.asset(
+                                            FigmaAssets.chevronLink,
+                                            width: 14,
+                                            height: 14,
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(height: 12),
+                                const SizedBox(height: 12),
 
-                              // 7. Difficulty Breakdown Card
-                              StaggeredEntrance(
-                                index: 3,
-                                child: DifficultyBreakdownCard(
-                                  easyCount: stats.displayEasyCount,
-                                  mediumCount: stats.displayMediumCount,
-                                  hardCount: stats.displayHardCount,
-                                  totalSolved: stats.displayTotalSolved,
+                                // 7. Difficulty Breakdown Card
+                                StaggeredEntrance(
+                                  index: 3,
+                                  child: DifficultyBreakdownCard(
+                                    easyCount: stats.displayEasyCount,
+                                    mediumCount: stats.displayMediumCount,
+                                    hardCount: stats.displayHardCount,
+                                    totalSolved: stats.displayTotalSolved,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 12),
+                                const SizedBox(height: 12),
 
-                              // 8. 12-Week Orbit Heatmap
-                              StaggeredEntrance(
-                                index: 4,
-                                child: Heatmap12Weeks(
-                                  datesWithSolves: stats.datesWithSolves,
+                                // 8. 12-Week Orbit Heatmap
+                                StaggeredEntrance(
+                                  index: 4,
+                                  child: Heatmap12Weeks(
+                                    datesWithSolves: stats.datesWithSolves,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 18),
+                                const SizedBox(height: 18),
 
-                              // 9. Recent Activity Header & Compact Cards
-                              StaggeredEntrance(
-                                index: 5,
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        l10n?.recentActivity ??
-                                            'Recent activity',
-                                        style: const TextStyle(
-                                          fontFamily: 'Inter',
-                                          fontFamilyFallback: ['NotoSansTamil'],
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.w700,
-                                          letterSpacing: -0.4,
-                                          color: AppColors.darkTextPrimary,
+                                // 9. Recent Activity Header & Compact Cards
+                                StaggeredEntrance(
+                                  index: 5,
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          l10n?.recentActivity ??
+                                              'Recent activity',
+                                          style: const TextStyle(
+                                            fontFamily: 'Inter',
+                                            fontFamilyFallback: [
+                                              'NotoSansTamil'
+                                            ],
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: -0.4,
+                                            color: AppColors.darkTextPrimary,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    TextButton(
-                                      onPressed: () => context.go('/history'),
-                                      style: TextButton.styleFrom(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 4,
+                                      TextButton(
+                                        onPressed: () => context.go('/history'),
+                                        style: TextButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 4,
+                                          ),
+                                          minimumSize: Size.zero,
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
                                         ),
-                                        minimumSize: Size.zero,
-                                        tapTargetSize:
-                                            MaterialTapTargetSize.shrinkWrap,
-                                      ),
-                                      child: Text(
-                                        l10n?.viewAll ?? 'View all',
-                                        style: const TextStyle(
-                                          fontFamily: 'Inter',
-                                          fontFamilyFallback: ['NotoSansTamil'],
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.primary,
+                                        child: Text(
+                                          l10n?.viewAll ?? 'View all',
+                                          style: const TextStyle(
+                                            fontFamily: 'Inter',
+                                            fontFamilyFallback: [
+                                              'NotoSansTamil'
+                                            ],
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.primary,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 10),
-                              ...displayedActivities.take(3).map((act) {
-                                final showPlatformTag =
-                                    allPlatformCounts.length > 1;
-                                return ActivityListTile(
-                                  activity: act,
-                                  showPlatformTag: showPlatformTag,
-                                  dashboardCompact: true,
-                                  onTap: () =>
-                                      context.push('/activity/edit/${act.id}'),
-                                  onDelete: () async {
-                                    final undoService =
-                                        ref.read(undoServiceProvider);
-                                    final entity = await undoService
-                                        .softDeleteActivity(act);
-                                    await Haptics.lightImpact();
-                                    if (context.mounted) {
-                                      UndoService.showUndoSnackbar(
-                                        context: context,
-                                        message: 'Deleted "${act.title}".',
-                                        onUndo: () =>
-                                            undoService.restore(entity.id),
-                                      );
-                                    }
-                                  },
-                                );
-                              }),
+                                const SizedBox(height: 10),
+                                ...displayedActivities.take(3).map((act) {
+                                  final showPlatformTag =
+                                      allPlatformCounts.length > 1;
+                                  return ActivityListTile(
+                                    activity: act,
+                                    showPlatformTag: showPlatformTag,
+                                    dashboardCompact: true,
+                                    onTap: () => context
+                                        .push('/activity/edit/${act.id}'),
+                                    onDelete: () async {
+                                      final undoService =
+                                          ref.read(undoServiceProvider);
+                                      final entity = await undoService
+                                          .softDeleteActivity(act);
+                                      await Haptics.lightImpact();
+                                      if (context.mounted) {
+                                        UndoService.showUndoSnackbar(
+                                          context: context,
+                                          message: 'Deleted "${act.title}".',
+                                          onUndo: () =>
+                                              undoService.restore(entity.id),
+                                        );
+                                      }
+                                    },
+                                  );
+                                }),
+                              ],
                             ],
-                          ],
                           ),
                         ),
                       );

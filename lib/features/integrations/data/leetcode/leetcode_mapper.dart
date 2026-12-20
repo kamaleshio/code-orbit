@@ -393,10 +393,10 @@ class LeetCodeMapper {
       memoryPercentile: Value(sub.memoryPercentile),
       tags: Value(tags),
       solutionCode: Value(sub.solutionCode),
-      githubSyncState: (sub.solutionCode != null &&
-              sub.solutionCode!.trim().isNotEmpty)
-          ? const Value('pending')
-          : const Value('code_missing'),
+      githubSyncState:
+          (sub.solutionCode != null && sub.solutionCode!.trim().isNotEmpty)
+              ? const Value('pending')
+              : const Value('code_missing'),
     );
   }
 

@@ -80,7 +80,8 @@ void main() {
       expect(find.text('Showing: LeetCode only'), findsNothing);
     });
 
-    testWidgets('Dashboard renders Log a solve CTA without overlapping bottom items at 320dp',
+    testWidgets(
+        'Dashboard renders Log a solve CTA without overlapping bottom items at 320dp',
         (tester) async {
       tester.view.physicalSize = const Size(320, 640);
       tester.view.devicePixelRatio = 1.0;

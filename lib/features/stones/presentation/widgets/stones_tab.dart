@@ -86,9 +86,8 @@ class _StonesTabState extends ConsumerState<StonesTab> {
                   snapshot.pendingAnimations,
                   onShareStone: (eval) => openShare(
                     title: eval.definition.name,
-                    achievedAt:
-                        snapshot.stones[eval.stoneId]?.unlockedAt ??
-                            DateTime.now(),
+                    achievedAt: snapshot.stones[eval.stoneId]?.unlockedAt ??
+                        DateTime.now(),
                     accentColor: eval.definition.color,
                   ),
                 ),
@@ -172,8 +171,8 @@ class _StonesTabState extends ConsumerState<StonesTab> {
                             context,
                             onShare: () => openShare(
                               title: 'Full Stack',
-                              achievedAt: snapshot.deployCompletedAt ??
-                                  DateTime.now(),
+                              achievedAt:
+                                  snapshot.deployCompletedAt ?? DateTime.now(),
                             ),
                           );
                         },

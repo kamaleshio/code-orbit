@@ -126,7 +126,8 @@ class GitHubSyncPipeline {
       final needsPrivate = prefs.getBool(_prefNeedsPrivateReauth) ?? false;
       return GitHubLastPushSummary(
         pushedCount: count,
-        pushedAt: atMs != null ? DateTime.fromMillisecondsSinceEpoch(atMs) : null,
+        pushedAt:
+            atMs != null ? DateTime.fromMillisecondsSinceEpoch(atMs) : null,
         lastError: err,
         needsPrivateReauth: needsPrivate,
       );
@@ -173,8 +174,7 @@ class GitHubSyncPipeline {
   }
 
   bool _hasValidCode(ActivityEntry activity) =>
-      activity.solutionCode != null &&
-      activity.solutionCode!.trim().isNotEmpty;
+      activity.solutionCode != null && activity.solutionCode!.trim().isNotEmpty;
 
   Future<void> _setSyncState(
     String activityId,
@@ -353,8 +353,7 @@ class GitHubSyncPipeline {
       final is404 = friendly.contains('private repos need private access');
       await _saveLastPushSummary(
         lastError: friendly,
-        needsPrivateReauth:
-            is404 && !GitHubAuthClient.scopeIncludesRepo(scope),
+        needsPrivateReauth: is404 && !GitHubAuthClient.scopeIncludesRepo(scope),
       );
       AppLogger.instance.error(
         'github_push_error',

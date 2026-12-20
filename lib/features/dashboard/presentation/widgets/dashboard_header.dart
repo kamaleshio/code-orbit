@@ -29,8 +29,7 @@ class DashboardHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final brandText = l10n?.appTitle ?? 'Code Orbit';
-    final rewardsSemantic =
-        l10n?.stardustBalanceLabel(stardustBalance) ??
+    final rewardsSemantic = l10n?.stardustBalanceLabel(stardustBalance) ??
         '$stardustBalance Stardust. Open Collection';
 
     return SafeArea(

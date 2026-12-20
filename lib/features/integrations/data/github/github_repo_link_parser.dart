@@ -123,8 +123,7 @@ class GitHubErrorMapper {
   }
 
   static bool isConnectivityDioError(DioException error) {
-    if (error.response != null &&
-        error.type == DioExceptionType.badResponse) {
+    if (error.response != null && error.type == DioExceptionType.badResponse) {
       return false;
     }
     return error.type == DioExceptionType.connectionError ||

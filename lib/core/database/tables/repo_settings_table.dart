@@ -6,7 +6,8 @@ class RepoSettings extends Table {
   TextColumn get repoOwner => text().withDefault(const Constant(''))();
   TextColumn get repoName => text().withDefault(const Constant(''))();
   TextColumn get defaultBranch => text().withDefault(const Constant('main'))();
-  TextColumn get syncFolder => text().withDefault(const Constant('solutions'))();
+  TextColumn get syncFolder =>
+      text().withDefault(const Constant('solutions'))();
   BoolColumn get useDifficultyFolders =>
       boolean().withDefault(const Constant(true))();
   BoolColumn get useLanguageFolders =>

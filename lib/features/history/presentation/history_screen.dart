@@ -362,10 +362,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                             title: 'No solves yet. Add your first problem',
                             message:
                                 'Log a manual solve or sync your LeetCode account to build your history.',
-                            actionLabel: l10n?.logASolve ?? AppStrings.logProblem,
+                            actionLabel:
+                                l10n?.logASolve ?? AppStrings.logProblem,
                             actionIcon: Icons.add_rounded,
-                            onAction: () =>
-                                showAddProblemOptionsSheet(context),
+                            onAction: () => showAddProblemOptionsSheet(context),
                           );
                         }
                         return EmptyState(
@@ -385,11 +385,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
                       final grouped = _groupByMonth(pagedState.items);
                       final sectionCount = grouped.keys.length;
-                      final showPlatformTag = ref
-                              .watch(allStatsProvider)
-                              .platformCounts
-                              .length >
-                          1;
+                      final showPlatformTag =
+                          ref.watch(allStatsProvider).platformCounts.length > 1;
 
                       return ListView.builder(
                         controller: _scrollController,

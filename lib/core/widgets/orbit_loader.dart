@@ -65,8 +65,9 @@ class _OrbitLoaderState extends State<OrbitLoader>
             child: AnimatedBuilder(
               animation: _controller,
               builder: (context, _) {
-                final angle =
-                    reduceMotion ? math.pi * 0.25 : _controller.value * 2 * math.pi;
+                final angle = reduceMotion
+                    ? math.pi * 0.25
+                    : _controller.value * 2 * math.pi;
                 return CustomPaint(
                   painter: _OrbitOrbPainter(
                     angle: angle,
@@ -240,7 +241,8 @@ class _OrbitOrbPainter extends CustomPainter {
             AppColors.primary.withValues(alpha: glowAlpha),
             AppColors.primary.withValues(alpha: 0.0),
           ],
-        ).createShader(Rect.fromCircle(center: center, radius: size.width * 0.65));
+        ).createShader(
+            Rect.fromCircle(center: center, radius: size.width * 0.65));
       canvas.drawCircle(center, size.width * 0.65, glowPaint);
     }
 
@@ -252,7 +254,9 @@ class _OrbitOrbPainter extends CustomPainter {
     canvas.drawCircle(center, radius, ringPaint);
 
     // Golden orbital arc
-    final arcSweep = isRefreshing ? math.pi * 1.15 : (math.pi * 0.65 * _pullProgress.clamp(0.25, 1.0));
+    final arcSweep = isRefreshing
+        ? math.pi * 1.15
+        : (math.pi * 0.65 * _pullProgress.clamp(0.25, 1.0));
     final arcPaint = Paint()
       ..shader = SweepGradient(
         startAngle: 0,
@@ -364,7 +368,8 @@ class _OrbitPullRefreshViewState extends State<OrbitPullRefreshView> {
     } else if (notification is ScrollUpdateNotification &&
         notification.metrics.pixels < 0) {
       setState(() {
-        _pullExtent = (-notification.metrics.pixels).clamp(0.0, _triggerDistance * 1.4);
+        _pullExtent =
+            (-notification.metrics.pixels).clamp(0.0, _triggerDistance * 1.4);
       });
     } else if (notification is ScrollEndNotification && _pullExtent > 0) {
       if (_pullExtent >= _triggerDistance) {
