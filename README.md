@@ -1,7 +1,7 @@
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-FFD95A?style=for-the-badge)](LICENSE)
 
-<h1 align="center">CODE ORBIT</h1>
+<h1 align="center">🪐 CODE ORBIT</h1>
 
 <p align="center">
   <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=30&duration=2500&pause=700&color=FFD95A&center=true&vCenter=true&width=750&height=65&lines=YOUR+CODING+JOURNEY%2C+IN+ORBIT.;ONE+PROBLEM+AT+A+TIME.;BUILD+CONSISTENCY.+TRACK+PROGRESS.;NEVER+LOSE+YOUR+CODING+MOMENTUM." alt="Code Orbit animated title"/>
@@ -15,21 +15,15 @@
   One day at a time. One orbit at a time. 🚀
 </p>
 
-<!-- ANIMATED DIRECT APK DOWNLOAD BUTTON -->
+<!-- ONE ANIMATED DIRECT APK DOWNLOAD BUTTON -->
 <p align="center">
   <a href="https://github.com/kamaleshio/code-orbit/releases/latest/download/CodeOrbit-v1.0.4.apk" title="Download Code Orbit Android APK">
-    <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=27&duration=1800&pause=600&color=FFD95A&background=101827&center=true&vCenter=true&width=430&height=85&lines=✦+INSTALL+CODE+ORBIT+✦;↓+DOWNLOAD+ANDROID+APK;YOUR+CODING+JOURNEY+STARTS+HERE" alt="Animated Install APK button"/>
+    <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=23&duration=1800&pause=700&color=FFD95A&background=101827&center=true&vCenter=true&width=440&height=90&lines=%E2%9C%A6+STOP+SCROLLING...+%E2%9C%A6;%F0%9F%9A%80+GRAB+YOUR+APK!;%F0%9F%AA%90+JOIN+THE+CODING+ORBIT;%E2%AC%87+TAP+TO+DOWNLOAD!" alt="Animated download button: Stop scrolling, grab your APK!"/>
   </a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/kamaleshio/code-orbit/releases/latest/download/CodeOrbit-v1.0.4.apk">
-    <img src="https://img.shields.io/badge/⬇%20DOWNLOAD%20APK-FFD95A?style=for-the-badge&logo=android&logoColor=101827&labelColor=101827" alt="Download APK directly"/>
-  </a>
-</p>
-
-<p align="center">
-  <sub>Android · Direct APK download · Latest published release</sub>
+  <sub>⬆ One click. One APK. Zero detours. Android only.</sub>
 </p>
 
 <p align="center">
@@ -568,17 +562,15 @@ Emergency overrides are supported where configured.
 
 <p align="center">
   <a href="https://github.com/kamaleshio/code-orbit/releases/latest/download/CodeOrbit-v1.0.4.apk">
-    <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=25&duration=1800&pause=600&color=FFD95A&background=101827&center=true&vCenter=true&width=400&height=75&lines=✦+GET+THE+LATEST+APK+✦;↓+INSTALL+CODE+ORBIT" alt="Download Code Orbit"/>
+    <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=23&duration=1800&pause=700&color=FFD95A&background=101827&center=true&vCenter=true&width=440&height=90&lines=%E2%9C%A6+STOP+SCROLLING...+%E2%9C%A6;%F0%9F%9A%80+GRAB+YOUR+APK!;%F0%9F%AA%90+JOIN+THE+CODING+ORBIT;%E2%AC%87+TAP+TO+DOWNLOAD!" alt="Animated direct APK download button"/>
   </a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/kamaleshio/code-orbit/releases/latest/download/CodeOrbit-v1.0.4.apk">
-    <img src="https://img.shields.io/badge/DOWNLOAD%20ANDROID%20APK-FFD95A?style=for-the-badge&logo=android&logoColor=101827&labelColor=101827" alt="Direct APK download"/>
-  </a>
+  <sub>One click. One APK. Zero detours.</sub>
 </p>
 
-Clicking the button downloads the APK directly from the latest GitHub release, provided the release contains the expected asset filename.
+The button downloads the APK directly from the latest GitHub release, provided the release contains the expected asset filename.
 
 Always verify release checksums when provided.
 
@@ -731,7 +723,7 @@ Bundled fonts, icons, and third-party assets remain subject to their respective 
 ---
 
 <p align="center">
-  <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=25&duration=2000&pause=700&color=FFD95A&center=true&vCenter=true&width=550&height=65&lines=KEEP+SOLVING.;KEEP+LEARNING.;STAY+IN+ORBIT.+🪐" alt="Animated Code Orbit footer"/>
+  <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=25&duration=2000&pause=700&color=FFD95A&center=true&vCenter=true&width=550&height=65&lines=KEEP+SOLVING.;KEEP+LEARNING.;STAY+IN+ORBIT.+%F0%9F%AA%90" alt="Animated Code Orbit footer"/>
 </p>
 
 <p align="center">
