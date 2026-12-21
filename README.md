@@ -1,4 +1,4 @@
-# 🪐 Code Orbit
+#  Code Orbit
 
 <p align="center">
   <img src="assets/logo/code-orbit-logo.png" alt="Code Orbit Logo" width="180"/>
@@ -11,7 +11,7 @@
 <p align="center">
   <strong>Turn daily coding into a habit that actually sticks.</strong><br/>
   Track your problems. Build your streak. Visualize your growth.<br/>
-  One day at a time. One orbit at a time. 🚀
+  One day at a time. One orbit at a time. 
 </p>
 
 <p align="center">
