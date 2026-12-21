@@ -17,3 +17,5 @@ key.properties
 .env
 .env.*
 *.log
+
+!.github/workflows/release-apk.yml
