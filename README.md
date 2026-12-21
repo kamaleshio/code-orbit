@@ -1,186 +1,719 @@
-# Code Orbit 🪐
+# 🪐 Code Orbit
 
-A production-grade, offline-first mobile app for tracking daily coding practice across platforms (LeetCode, HackerRank, Codeforces, CodeChef, GeeksforGeeks, and more) with custom streaks, visual heatmaps, milestone confetti, and local reminder notifications.
+<p align="center">
+  <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=700&size=28&duration=3000&pause=900&color=FFD95A&center=true&vCenter=true&width=650&lines=Your+coding+journey%2C+in+orbit.;One+problem+at+a+time.;Build+consistency.+Track+progress.;Never+lose+your+coding+momentum." alt="Code Orbit animated tagline" />
+</p>
 
-The habit is an **orbit**. Every day of practice keeps you in orbit.
+<p align="center">
+  <strong>Turn daily coding into a habit that actually sticks.</strong>
+  <br/>
+  Track your problems. Build your streak. Visualize your growth.
+  <br/>
+  One day at a time. One orbit at a time. 🚀
+</p>
+
+<p align="center">
+  <a href="https://github.com/kamaleshio/code-orbit/releases">
+    <img src="https://img.shields.io/github/v/release/kamaleshio/code-orbit?style=for-the-badge&color=FFD95A&label=LATEST%20RELEASE" alt="Latest Release"/>
+  </a>
+  <a href="https://github.com/kamaleshio/code-orbit/actions">
+    <img src="https://img.shields.io/github/actions/workflow/status/kamaleshio/code-orbit/ci.yml?style=for-the-badge&label=CI" alt="CI Status"/>
+  </a>
+  <a href="https://github.com/kamaleshio/code-orbit">
+    <img src="https://img.shields.io/github/stars/kamaleshio/code-orbit?style=for-the-badge&color=yellow" alt="GitHub Stars"/>
+  </a>
+  <a href="https://github.com/kamaleshio/code-orbit/releases">
+    <img src="https://img.shields.io/github/downloads/kamaleshio/code-orbit/total?style=for-the-badge&color=blue" alt="Downloads"/>
+  </a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Flutter-3.27.3-02569B?style=flat-square&logo=flutter&logoColor=white"/>
+  <img src="https://img.shields.io/badge/Dart-3.6.1-0175C2?style=flat-square&logo=dart&logoColor=white"/>
+  <img src="https://img.shields.io/badge/Database-SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white"/>
+  <img src="https://img.shields.io/badge/Architecture-Offline--First-22C55E?style=flat-square"/>
+  <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white"/>
+</p>
 
 ---
 
-## ⚡ Tech Stack (v2)
+## ✨ The idea
 
-- **Framework**: Flutter 3.27.3 (Dart 3.6.1), Material 3, Dark theme first (with dynamic theme support).
-- **State Management**: `flutter_riverpod` + `riverpod_annotation` + `riverpod_generator` (code-generated providers & `AsyncNotifier`).
-- **Local Storage**: `drift` + `drift_flutter` (SQLite), offline-first with real SQL queries for search, filters, statistics, and in-memory test databases.
-- **Models**: `freezed` + `freezed_annotation` for immutable data structures.
-- **Routing**: `go_router` with type-safe routing, transition animations, and custom 404 handler.
-- **Notifications**: `flutter_local_notifications` + `timezone` + `flutter_timezone` for scheduled daily alarms.
-- **Animations & Micro-interactions**: Custom vector `CustomPainter` logo, `flutter_animate`, `Hero` transitions, `confetti` milestone cannon, and `AppHaptics`.
-- **Charts & Visualizations**: `fl_chart` for trend analysis, custom 12-week GitHub-style commit heatmap, and weekly satellite orbit indicator.
-- **Fonts**: Bundled offline font families (`Space Grotesk`, `Inter`, `JetBrains Mono`) in `assets/fonts/`.
-- **Quality**: `very_good_analysis` (zero warnings), unit tests, widget tests with screen boundary & font-scaling validation (320px, 360px, 412px @ 1.3x font scale).
-- **DevOps**: Multi-stage Docker containerization (CI, APK, Web, Codegen) and Dev Container.
+Consistency beats intensity.
+
+You solve five problems today, disappear for two weeks, and suddenly your coding momentum is gone.
+
+Code Orbit is built to change that.
+
+It's an offline-first coding practice tracker that brings your problem-solving journey into one place. Connect supported coding platforms, organize solutions, track your daily activity, and see your progress evolve through a visual orbit system.
+
+**The philosophy is simple:**
+
+> Every day you practice, you stay in orbit. Every problem you solve brings you closer to your next milestone.
+
+No scattered spreadsheets. No forgotten solutions. Just your coding journey, organized.
+
+## 🚀 What makes Code Orbit different?
+
+| Feature | What it does |
+|---|---|
+| 🪐 Orbit Dashboard | Your coding progress in one visual space. |
+| 📊 Activity Heatmap | Visualize your consistency across the year. |
+| 🔥 Custom Streaks | Track current and best coding streaks. |
+| 🎯 Daily Focus | Get a problem recommendation based on your progress and weak topics. |
+| 🔗 Platform Connections | Bring supported coding-platform activity together. |
+| 💻 GitHub Auto-Push | Automatically publish supported solutions to your repositories. |
+| 📝 Study Workspace | Keep notes, sketches, and coding templates organized. |
+| 🔔 Local Reminders | Schedule coding reminders on your device. |
+| 📈 Insights | Understand your solving patterns and progress. |
+| 📦 Offline-First Storage | Your practice data stays accessible without a constant internet connection. |
 
 ---
 
-## 🚀 Quick Start (Docker)
+## 🪐 Explore the orbit
 
-Code Orbit requires **zero host dependencies** (no local Flutter, Dart, or Android SDK required). Everything runs inside reproducible Docker containers.
+### 01. Your dashboard. Your progress.
 
-### Prerequisites
-- Docker Engine & Docker Compose (or Docker Desktop)
-- `make` (optional, for shortcut commands)
+Everything important, without the noise.
 
-### Running CI (Format Check, Linter, & Test Suite)
+- Current and best streaks.
+- Total solved problems.
+- Weekly coding goals.
+- Daily Focus recommendations.
+- Platform synchronization.
+- Visual progress indicators.
+
+### 02. Your history. Every problem matters.
+
+A searchable, filterable home for your coding journey.
+
+- Search by problem title.
+- Filter by difficulty and platform.
+- Review saved solutions.
+- Access problem details.
+- Track your practice history.
+
+### 03. Your collection. Build your knowledge base.
+
+Keep your coding knowledge organized.
+
+- Problem collections.
+- Topics and categories.
+- Reusable code templates.
+- Personal notes.
+- Scratchpad workspace.
+- Vector sketches with undo and redo.
+
+### 04. Your insights. Understand your growth.
+
+Progress is more than a number.
+
+- Weekly and long-term trends.
+- Difficulty distribution.
+- Topic-level analysis.
+- Activity heatmaps.
+- Streak analytics.
+- Coding consistency indicators.
+
+---
+
+## 🔗 Connected platforms
+
+Code Orbit aims to bring your competitive programming journey into one workspace.
+
+### LeetCode
+
+**Public mode**
+
+- Public profile statistics.
+- Easy, Medium, and Hard counts.
+- Submission activity calendar.
+- Available recent accepted submissions.
+- Public problem information.
+
+**Authenticated mode**
+
+- Opt-in authenticated account connection.
+- Historical accepted submission retrieval where accessible.
+- Solution source-code retrieval where accessible.
+- Runtime and memory information where available.
+- Additional submission metadata.
+
+Authenticated functionality depends on valid LeetCode sessions and the availability of the relevant endpoints.
+
+### Codeforces
+
+- Official REST API integration.
+- User rating information.
+- Accepted submission retrieval.
+- Problem tags and topic information.
+- Rate limiting to respect API requirements.
+
+### Additional platforms
+
+| Platform | Integration approach |
+|---|---|
+| HackerRank | Manual activity logging and profile links |
+| CodeChef | Manual activity logging and profile links |
+| GeeksforGeeks | Manual activity logging and profile links |
+| Other platforms | Manual practice tracking where supported |
+
+**No fake integrations.**
+
+Platforms without a verified automatic integration are explicitly presented as manual tracking options.
+
+---
+
+## ⚡ GitHub Auto-Push
+
+Your solutions deserve a permanent home.
+
+Code Orbit includes a native GitHub integration inspired by the workflow of LeetHub-Neo.
+
+### What happens?
+
+1. Connect your GitHub account using OAuth Device Flow.
+2. Select your target repository.
+3. Configure your preferred folder structure.
+4. Synchronize supported coding solutions.
+5. Keep your practice history organized in GitHub.
+
+### Under the hood
+
+- OAuth Device Flow.
+- GitHub Git Data API.
+- Atomic Git tree and commit operations.
+- Repository configuration.
+- Custom folder layouts.
+- Commit message templates.
+- Topic-based organization.
+- Solution publishing.
+
+### Supported repository layouts
+
+```text
+LeetCode/
+├── Easy/
+│   ├── Two-Sum/
+│   │   ├── solution.py
+│   │   ├── README.md
+│   │   └── memo.txt
+│   └── ...
+├── Medium/
+│   └── ...
+└── Hard/
+    └── ...
+```
+
+Additional options include language-separated folders and timestamped layouts.
+
+### Topic synchronization
+
+```text
+Topics/
+├── Arrays/
+│   ├── README.md
+│   └── problems.json
+├── Dynamic-Programming/
+│   ├── README.md
+│   └── problems.json
+└── Graphs/
+    ├── README.md
+    └── problems.json
+```
+
+Your coding repository becomes more than a collection of files. It becomes a structured learning portfolio.
+
+---
+
+## 🧠 Your personal study workspace
+
+A coding practice tracker should help you learn, not just count problems.
+
+### Problem workspace
+
+- Problem statement and details.
+- Difficulty and topic information.
+- Saved solution access.
+- Personal notes.
+
+### Scratchpad
+
+- Multiple independent sketches.
+- Separate undo/redo histories.
+- SVG export.
+- Local persistence.
+- Supported synchronization with submissions.
+
+### Code templates
+
+Pre-bundled and user-owned templates for:
+
+- Python
+- C++
+- Java
+- JavaScript
+- Go
+
+---
+
+## 🔔 Stay in orbit
+
+Build consistency without relying on motivation alone.
+
+Code Orbit supports local reminder notifications and scheduled daily alarms.
+
+- Daily practice reminders.
+- Custom reminder schedules.
+- Notification scheduling.
+- Time-zone-aware scheduling.
+- Local notification delivery.
+- Reminder configuration.
+
+Notifications are handled on-device. Delivery can be affected by Android notification permissions, battery restrictions, and operating-system scheduling policies.
+
+---
+
+## 🛠️ Built with purpose
+
+Code Orbit uses a modern Flutter architecture focused on maintainability, performance, and offline-first reliability.
+
+| Layer | Technology |
+|---|---|
+| UI Framework | Flutter 3.27.3 |
+| Language | Dart 3.6.1 |
+| Design | Material 3 |
+| State Management | Riverpod |
+| Code Generation | Riverpod Generator |
+| Routing | GoRouter |
+| Database | Drift + SQLite |
+| Immutable Models | Freezed |
+| Networking | Dio |
+| Notifications | flutter_local_notifications |
+| Time-zone Handling | timezone + flutter_timezone |
+| Charts | fl_chart |
+| Animations | flutter_animate |
+| Milestone Effects | confetti |
+| Custom Graphics | CustomPainter + SVG |
+| Typography | Space Grotesk, Inter, JetBrains Mono |
+| Quality | very_good_analysis + automated tests |
+| Containerization | Docker + Docker Compose |
+
+### Architecture principles
+
+- Offline-first data access.
+- Repository-based architecture.
+- Reactive database queries.
+- Generated immutable models.
+- Type-safe navigation.
+- Explicit error handling.
+- Secure credential storage.
+- Automated testing.
+- Reproducible development environments.
+
+---
+
+## 🏗️ Project architecture
+
+```text
+lib/
+├── app.dart
+├── main.dart
+│
+├── core/
+│   ├── database/
+│   │   ├── tables/
+│   │   ├── daos/
+│   │   └── migrations/
+│   │
+│   ├── errors/
+│   ├── router/
+│   ├── services/
+│   ├── theme/
+│   └── widgets/
+│
+└── features/
+    ├── activity/
+    ├── dashboard/
+    ├── history/
+    ├── insights/
+    ├── onboarding/
+    ├── settings/
+    └── splash/
+```
+
+Each feature owns its relevant presentation, state, and business logic while shared infrastructure remains centralized.
+
+---
+
+## ⚡ Get started
+
+Code Orbit uses Docker to provide a reproducible development environment.
+
+You do not need Flutter, Dart, or the Android SDK installed on your host machine when using the Docker workflows.
+
+### Requirements
+
+- Docker Engine or Docker Desktop.
+- Docker Compose.
+- Git.
+- `make` (optional).
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/kamaleshio/code-orbit.git
+
+cd code-orbit
+```
+
+### 2. Run CI
+
 ```bash
 docker compose run --rm ci
-# Or using Makefile
+```
+
+Or:
+
+```bash
 make ci
 ```
 
-### Running Test Suite with Coverage
+Runs formatting checks, static analysis, and the configured test suite.
+
+### 3. Run tests with coverage
+
 ```bash
 docker compose run --rm test
-# Or using Makefile
+```
+
+Or:
+
+```bash
 make test
 ```
 
-### Building Release APK
-The compiled APK will be output to `./dist/app-release.apk`:
+### 4. Generate code
+
+```bash
+docker compose run --rm codegen
+```
+
+Or:
+
+```bash
+make codegen
+```
+
+Regenerates Drift, Freezed, and Riverpod generated files.
+
+### 5. Build the Android APK
+
 ```bash
 docker compose run --rm apk
-# Or using Makefile
+```
+
+Or:
+
+```bash
 make apk
 ```
 
-### Running Web Preview
-Builds and serves the web preview using high-performance Nginx:
+Expected output:
+
+```text
+dist/
+└── app-release.apk
+```
+
+### 6. Run the Web preview
+
 ```bash
 docker compose up -d web
-# Or using Makefile
-make web
 ```
-Navigate to `http://localhost:8080` in your browser. To stop the preview:
+
+Open:
+
+```text
+http://localhost:8080
+```
+
+Stop the preview:
+
 ```bash
 docker compose down
 ```
 
-### Running Code Generation
-Regenerate Drift, Freezed, and Riverpod files:
-```bash
-docker compose run --rm codegen
-# Or using Makefile
-make codegen
-```
+### 7. Roll back the Web preview
 
-### Rollback Deployment
-Roll back the web preview to a specific version tag:
 ```bash
 make rollback TAG=v1.0.0
 ```
 
 ---
 
-## 🛡️ Reliability, Observability & Ops (40-Checklist)
+## 💻 Local development
 
-Code Orbit has been engineered against a comprehensive 40-point performance and reliability checklist. Complete details and evidence are available in [`docs/perf/final_audit.md`](docs/perf/final_audit.md).
+Prefer developing directly in VS Code or Cursor?
 
-- **In-App Diagnostics**: Accessible at `Settings` > `About` > `Diagnostics` (`/settings/diagnostics`). Provides real-time SQLite health (`PRAGMA quick_check;`), crash-free session rates, p95 query latency histograms, storage headroom, and rotated log export.
-- **Incident Runbook**: Comprehensive failure recovery procedures documented in [`docs/RUNBOOK.md`](docs/RUNBOOK.md).
-- **Blameless Post-Mortem**: Template available in [`docs/runbook/post_mortem_template.md`](docs/runbook/post_mortem_template.md).
-- **Friday Deployment Guard**: Enforced via `lib/core/utils/friday_guard.dart`, `tool/check_friday_deploy.dart`, and `.github/workflows/release.yml`. Blocks releases on Friday (Asia/Kolkata timezone default) unless emergency override is provided.
-- **Circuit Breakers & Timeouts**: Critical platform calls (`url_launcher`, notifications, exports) have bounded timeouts and state-machine circuit breakers (`closed`, `open`, `halfOpen`).
-- **Crash Recovery**: Custom `AppRecoveryScreen` wired into `ErrorWidget.builder` and `runZonedGuarded`, eliminating white and red screens.
+Use the Dev Container.
 
----
+Open the repository and select:
 
-## 💻 Local Development (Host / Dev Container)
+**Reopen in Container**
 
-### Dev Container
-Open the workspace in **VS Code** or **Cursor** and select **"Reopen in Container"**. The container automatically configures:
-- Flutter 3.27.3 & Dart 3.6.1
-- OpenJDK 17 & Android SDK Tools
-- SQLite3 native development headers
-- VS Code Dart & Flutter extensions
-- Port forwarding for 8080 (Web Preview)
+The environment automatically configures:
 
-### Local Flutter (If Installed)
+- Flutter 3.27.3.
+- Dart 3.6.1.
+- OpenJDK 17.
+- Android SDK tools.
+- SQLite development headers.
+- Flutter and Dart editor extensions.
+- Web preview port forwarding.
+
+Alternatively, with Flutter installed locally:
+
 ```bash
-# Get dependencies
 flutter pub get
 
-# Run code generation
 dart run build_runner build --delete-conflicting-outputs
 
-# Run tests
 flutter test
 
-# Run app
 flutter run
 ```
 
 ---
 
-## 🌐 Connected Accounts & GitHub Auto-Push (LeetHub-Neo Native)
+## 🛡️ Reliability isn't optional
 
-Code Orbit features native integrations for competitive programming tracking and auto-pushing solutions to GitHub, bringing the full behavior of the **LeetHub-Neo** extension to mobile:
+A coding tracker must be dependable because it stores a user's learning history.
 
-### 1. Platform Support & Honesty
-- **LeetCode Public Mode**: Fetches public statistics, totals by difficulty (Easy/Medium/Hard), submission calendar, and recent accepted solutions without requiring user credentials.
-- **LeetCode Authenticated Mode**: Opt-in mode capturing session credentials (`LEETCODE_SESSION` & `csrftoken`) via an in-app browser or manual token paste. Fetches full accepted history, solution source code, and runtime/memory percentiles. Credentials live exclusively in hardware-backed secure storage.
-- **Codeforces**: Official REST API integration for user ratings, accepted submissions, and topic tags with rate limiting (1 req / 2s).
-- **Tier B Platforms (HackerRank, CodeChef, GeeksforGeeks)**: Honestly labeled as manual log entry and profile links. Zero scraping or fake "connected" claims.
+Code Orbit includes a dedicated reliability and diagnostics architecture.
 
-### 2. Low-Level GitHub Auto-Push Pipeline
-- **OAuth Device Flow**: Secure authentication without storing client secrets in the app.
-- **Atomic Git Data API Commits**: Commits solution files, problem `README.md`, `memo.txt`, vector `sketch.svg`, and published notes in a single atomic Git commit tree without local git CLI binaries.
-- **Customizable Layouts**: Supports standard root difficulty folders (`LeetCode/Easy/`), language-separated folders, or timestamped structures with commit message templates.
-- **Topic Sync**: Auto-generates `Topics/<topic>/README.md`, `problems.json`, and language templates on GitHub.
+### In-app diagnostics
 
-### 3. Study Workspace
-- **Problem Tab**: Problem statement view and details.
-- **Scratchpad & Vector Sketches**: Multi-sketch canvas with independent undo/redo histories and SVG export, saved locally and synced on submission.
-- **Topics & Templates**: Pre-bundled and user-owned code templates across Python, C++, Java, JavaScript, and Go.
+Navigate to:
 
-### 4. Background Sync & Detection
-- Periodic background synchronization via Android `WorkManager` (minimum 15-minute cadence).
-- Automatic resume sync when the app returns to the foreground.
-- Manual "Sync Now" for immediate backfill and retry.
+```text
+Settings → About → Diagnostics
+```
+
+Available diagnostics include:
+
+- SQLite health checks.
+- `PRAGMA quick_check`.
+- Crash-free session tracking.
+- p95 query latency histograms.
+- Storage headroom.
+- Rotated application logs.
+- Diagnostic log export.
+
+### Recovery and resilience
+
+- Custom AppRecoveryScreen.
+- ErrorWidget recovery.
+- runZonedGuarded error handling.
+- Bounded timeouts.
+- Circuit breakers.
+- Safe export handling.
+- Notification failure handling.
+
+### Deployment safeguards
+
+A Friday Deployment Guard protects release workflows from accidental Friday deployments.
+
+Implementation:
+
+```text
+lib/core/utils/friday_guard.dart
+tool/check_friday_deploy.dart
+.github/workflows/release.yml
+```
+
+Default timezone: `Asia/Kolkata`.
+
+Emergency overrides are supported where configured.
+
+### Documentation
+
+- [Performance Audit](docs/perf/final_audit.md)
+- [Incident Runbook](docs/RUNBOOK.md)
+- [Post-Mortem Template](docs/runbook/post_mortem_template.md)
 
 ---
 
-## 📐 Project Structure
+## 📦 Download Code Orbit
 
-```
-lib/
-├── app.dart                    # MaterialApp.router configuration & theme bindings
-├── main.dart                   # Entry point, timezone init, provider scope
-├── core/
-│   ├── database/               # Drift SQLite database definition, tables & DAOs
-│   ├── errors/                 # AppFailure & error handling
-│   ├── router/                 # GoRouter typed routes & error screen
-│   ├── services/               # Notifications, export (CSV), haptics
-│   ├── theme/                  # Colors, typography, spacing, radii, theme data
-│   └── widgets/                # Reusable vector widgets (OrbitLogo, AppButton, etc.)
-└── features/
-    ├── activity/               # Add / Edit / Delete activities & filters
-    ├── dashboard/              # Streak calculator, orbit ring, heatmap, stats
-    ├── history/                # Searchable, filterable activity history
-    ├── insights/               # Visual analytics, weekly trend charts, distribution
-    ├── onboarding/             # 3-step vector onboarding flow with permission request
-    ├── settings/               # Reminder settings, CSV export, data management
-    └── splash/                 # Vector logo draw & bracket entrance animation
-```
+Ready to get started?
+
+**Android releases:**
+
+<a href="https://github.com/kamaleshio/code-orbit/releases">
+  <img src="https://img.shields.io/badge/Download%20for%20Android-FFD95A?style=for-the-badge&logo=android&logoColor=111111" alt="Download Code Orbit"/>
+</a>
+
+Visit the [GitHub Releases](https://github.com/kamaleshio/code-orbit/releases) page to download the latest APK and view release notes.
+
+Always verify release checksums when provided.
 
 ---
 
-## ⚠️ Known Limits & Honest Documentation
+## 🧪 Quality engineering
 
-1. **iOS Builds in Docker**: iOS compilation requires Apple's proprietary toolchain (Xcode, macOS SDK, and code-signing identity) and cannot run inside Linux Docker containers. For iOS builds, clone the repository on macOS and run `flutter build ipa`.
-2. **Android Emulators in Docker**: Hardware-accelerated nested virtualization for Android emulators inside containers is unstable across diverse host OS configurations. For development testing, connect a physical Android device via USB debugging or use a host-side Android emulator (`adb connect`).
-3. **Web Preview Limitations**: Web preview is designed for layout inspection, visual testing, and rapid UI review. Local notifications (`flutter_local_notifications`) and certain native SQLite file locks are simulated or inactive on Web builds.
+Code Orbit follows a testing and reliability-focused development process.
+
+### Static analysis
+
+```bash
+flutter analyze
+```
+
+### Formatting
+
+```bash
+dart format --set-exit-if-changed .
+```
+
+### Unit and widget tests
+
+```bash
+flutter test
+```
+
+### Coverage
+
+```bash
+flutter test --coverage
+```
+
+### Responsive validation
+
+The UI testing strategy includes:
+
+| Screen width | Font scaling |
+|---|---|
+| 320px | 1.3x |
+| 360px | 1.3x |
+| 412px | 1.3x |
+
+The goal is to keep the interface usable across compact Android devices and larger displays.
+
+---
+
+## ⚠️ Known limitations
+
+We believe honest documentation is better than pretending everything works everywhere.
+
+| Environment | Limitation |
+|---|---|
+| iOS in Linux Docker | Requires macOS, Xcode, and Apple's signing toolchain. |
+| Android emulators in Docker | Nested hardware virtualization may be unstable. |
+| Web preview | Native notifications and some SQLite locking behavior are unavailable or simulated. |
+| Public LeetCode API | Does not guarantee access to complete historical submission data. |
+| Authenticated LeetCode | Requires a valid session and accessible authenticated endpoints. |
+| Manual platform integrations | Do not automatically retrieve account history. |
+
+### iOS builds
+
+Build on macOS:
+
+```bash
+flutter build ipa
+```
+
+### Android device testing
+
+Use a physical Android device with USB debugging or a host-side emulator.
+
+### Web preview
+
+Use Web for layout inspection and rapid visual testing, not as a substitute for validating native Android functionality.
+
+---
+
+## 🔐 Privacy and security
+
+Code Orbit handles coding history, connected platform credentials, and personal practice data.
+
+Security principles include:
+
+- Secure storage for supported credentials.
+- No private GitHub client secrets embedded in the app.
+- Redaction of sensitive information in diagnostic logs.
+- Explicit platform authentication.
+- Controlled data synchronization.
+- Local-first data persistence.
+- Safe session cleanup.
+- Explicit account disconnection.
+
+Third-party integrations remain subject to their respective platform policies, API availability, and authentication requirements.
+
+Read the applicable policies and documentation before using the application.
+
+---
+
+## 🗺️ Project direction
+
+Code Orbit is built around one long-term idea:
+
+**Make consistent learning easier to see, understand, and maintain.**
+
+Potential areas of continued development include:
+
+- More platform integrations.
+- Improved historical synchronization.
+- Better topic-level learning analytics.
+- Expanded reminder customization.
+- Improved data export and recovery.
+- Enhanced study workspace capabilities.
+- More accessibility and reduced-motion improvements.
+
+Features are considered complete only when their underlying functionality has been implemented and validated.
+
+---
+
+## 🤝 Contributing
+
+Found a bug? Have an idea? Want to improve the orbit?
+
+Contributions, feedback, and technical discussions are welcome.
+
+1. Fork the repository.
+2. Create a feature branch.
+3. Make your changes.
+4. Run formatting, analysis, and tests.
+5. Submit a pull request with a clear explanation.
+
+For substantial changes, open an issue first so the proposed direction can be discussed.
 
 ---
 
 ## 📜 License & Copyright
 
-Copyright (c) 2026 Code Orbit Contributors. All rights reserved. Dynamic copyright handled automatically in-app via `DateTime.now().year`.
+Copyright © 2026 Code Orbit Contributors.
+
+All rights reserved, as stated in the current project licensing notice.
+
+Bundled fonts, icons, and third-party assets remain subject to their respective licenses.
+
+---
+
+<p align="center">
+  <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=600&size=22&duration=3000&pause=1000&color=FFD95A&center=true&vCenter=true&width=550&lines=Keep+solving.;Keep+learning.;Stay+in+orbit.+%F0%9F%AA%90" alt="Stay in Orbit"/>
+</p>
+
+<p align="center">
+  <strong>Built for the people who keep showing up.</strong>
+  <br/>
+  <sub>One problem. One day. One orbit at a time.</sub>
+</p>
+
+<p align="center">
+  <a href="https://github.com/kamaleshio/code-orbit">GitHub Repository</a>
+  ·
+  <a href="https://github.com/kamaleshio/code-orbit/releases">Releases</a>
+  ·
+  <a href="https://github.com/kamaleshio/code-orbit/issues">Issues</a>
+</p>
