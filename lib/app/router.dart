@@ -6,6 +6,7 @@ import 'package:codeorbit/core/constants/figma_assets.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_motion.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
+import 'package:codeorbit/core/theme/motion_policy.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
@@ -320,7 +321,7 @@ Page<void> _buildTabTransitionPage(
   GoRouterState state,
   Widget child,
 ) {
-  final reduceMotion = MediaQuery.disableAnimationsOf(context);
+  final reduceMotion = MotionPolicy.resolve(context).reduced;
   final bgColor = Theme.of(context).brightness == Brightness.dark
       ? AppColors.darkBackground
       : AppColors.lightBackground;
@@ -364,7 +365,7 @@ class _NavBarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final reduceMotion = MotionPolicy.resolve(context).reduced;
     return Semantics(
       selected: isSelected,
       button: true,

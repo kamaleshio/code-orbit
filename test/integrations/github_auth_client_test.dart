@@ -262,6 +262,61 @@ void main() {
       );
     });
 
+    test('requestDeviceCode throws clear message on device_flow_disabled',
+        () async {
+      when(() => mockDio.post<Map<String, dynamic>>(
+            'https://github.com/login/device/code',
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          )).thenAnswer((_) async => Response<Map<String, dynamic>>(
+            data: {
+              'error': 'device_flow_disabled',
+              'error_description': 'Device flow has been disabled.',
+            },
+            statusCode: 200,
+            requestOptions:
+                RequestOptions(path: 'https://github.com/login/device/code'),
+          ));
+
+      await expectLater(
+        authClient.requestDeviceCode,
+        throwsA(
+          isA<GitHubAuthException>()
+              .having((e) => e.errorCode, 'errorCode', 'device_flow_disabled')
+              .having((e) => e.message, 'message', contains('Device Flow')),
+        ),
+      );
+    });
+
+    test(
+        'pollForAccessToken throws GitHubAuthException on device_flow_disabled',
+        () async {
+      when(() => mockDio.post<Map<String, dynamic>>(
+            'https://github.com/login/oauth/access_token',
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          )).thenAnswer((_) async => Response<Map<String, dynamic>>(
+            data: {'error': 'device_flow_disabled'},
+            statusCode: 200,
+            requestOptions: RequestOptions(
+                path: 'https://github.com/login/oauth/access_token'),
+          ));
+
+      await expectLater(
+        () => authClient.pollForAccessToken(
+          deviceCode: 'dev_code_abc',
+          interval: 1,
+        ),
+        throwsA(
+          isA<GitHubAuthException>().having(
+            (e) => e.errorCode,
+            'errorCode',
+            'device_flow_disabled',
+          ),
+        ),
+      );
+    });
+
     test('fetchAuthenticatedUser reads id, profile, and X-OAuth-Scopes',
         () async {
       when(() => mockDio.get<Map<String, dynamic>>(

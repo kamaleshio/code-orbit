@@ -60,6 +60,9 @@ void main() {
     expect(find.text(AppStrings.appName), findsOneWidget);
     expect(find.text(AppStrings.emptyDashboardTitle), findsOneWidget);
     expect(find.text(AppStrings.logProblem), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(Duration.zero);
   });
 
   group('Overflow verification tests at multiple phone widths and text scales',
@@ -92,6 +95,9 @@ void main() {
         // Expect no RenderFlex overflows
         expect(tester.takeException(), isNull);
         expect(find.text(AppStrings.emptyDashboardTitle), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(Duration.zero);
       });
     }
   });

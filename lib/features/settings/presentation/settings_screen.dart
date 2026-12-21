@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,7 +18,6 @@ import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/action_throttler.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
@@ -26,6 +27,7 @@ import 'package:codeorbit/features/stones/domain/stone_models.dart';
 import 'package:codeorbit/features/stones/presentation/controllers/stones_controller.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/singularity_avatar_frame.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
+import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/session_wipe_service.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
@@ -69,21 +71,21 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ),
         actions: [
-          TextButton(
+          AppButton(
+            text: 'Cancel',
+            variant: AppButtonVariant.text,
+            isFullWidth: false,
+            foregroundColor: AppColors.darkTextSecondary,
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.black,
-            ),
+          AppButton(
+            text: 'Save',
+            isFullWidth: false,
             onPressed: () {
               if (formKey.currentState?.validate() ?? false) {
                 Navigator.of(context).pop(controller.text.trim());
               }
             },
-            child: const Text('Save'),
           ),
         ],
       ),
@@ -91,7 +93,6 @@ class SettingsScreen extends ConsumerWidget {
 
     if (updated != null && context.mounted) {
       await ref.read(userProfileProvider.notifier).updateDisplayName(updated);
-      await Haptics.selectionClick();
       if (context.mounted) {
         AppSnackbar.showSuccess(context, 'Display name updated');
       }
@@ -147,13 +148,10 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ),
         actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.black,
-            ),
+          AppButton(
+            text: 'Done',
+            isFullWidth: false,
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Done'),
           ),
         ],
       ),
@@ -275,7 +273,6 @@ class SettingsScreen extends ConsumerWidget {
     final result = await notifier.syncNow();
     if (!context.mounted) return;
     if (result.success) {
-      await Haptics.lightImpact();
       if (!context.mounted) return;
       AppSnackbar.showSuccess(context,
           'Cloud sync complete (${result.syncedCount} items in sync).');
@@ -286,7 +283,6 @@ class SettingsScreen extends ConsumerWidget {
 
   Future<void> _signOutCloud(BuildContext context, WidgetRef ref) async {
     await ref.read(cloudSyncProvider.notifier).signOut();
-    await Haptics.lightImpact();
     if (!context.mounted) return;
     AppSnackbar.showInfo(
         context, 'Signed out of cloud sync. Local data preserved.');
@@ -303,27 +299,86 @@ class SettingsScreen extends ConsumerWidget {
 
     if (confirmed && context.mounted) {
       await ref.read(cloudSyncProvider.notifier).deleteAccount();
-      await Haptics.heavyImpact();
       if (!context.mounted) return;
       AppSnackbar.showSuccess(context, 'Cloud account deleted.');
     }
   }
 
   Future<void> _pushAllToGitHub(BuildContext context, WidgetRef ref) async {
-    final pipeline = ref.read(githubSyncPipelineProvider);
-    AppSnackbar.showInfo(context, 'Pushing pending solutions to GitHub...');
-    final result = await pipeline.pushAllPending();
+    final repoSettings = ref.read(repoSettingsStreamProvider).valueOrNull;
+    final token = await ref.read(secureStoreProvider).getGitHubToken();
+    final reconnectRequired = ref.read(gitHubReconnectRequiredProvider);
     if (!context.mounted) return;
-    if (result.failed == 0) {
-      AppSnackbar.showSuccess(
-        context,
-        'Pushed ${result.pushed} problem(s) to GitHub (${result.skipped} already synced).',
-      );
-    } else {
-      AppSnackbar.showError(
-        context,
-        'Pushed ${result.pushed}, ${result.failed} failed: ${result.errors.join(", ")}',
-      );
+    if (token == null ||
+        token.isEmpty ||
+        reconnectRequired ||
+        repoSettings == null ||
+        repoSettings.repoOwner.isEmpty ||
+        repoSettings.repoName.isEmpty) {
+      await context.push('/settings/github-repo');
+      return;
+    }
+
+    try {
+      final pipeline = ref.read(githubSyncPipelineProvider);
+      AppSnackbar.showInfo(context, 'Pushing pending solutions to GitHub...');
+      final result =
+          await pipeline.pushAllPending().timeout(const Duration(seconds: 45));
+      ref.invalidate(gitHubLastPushSummaryProvider);
+      if (!context.mounted) return;
+      if (result.failed == 0 && result.pushed > 0) {
+        AppSnackbar.showSuccess(
+          context,
+          'Pushed ${result.pushed} problem(s) to GitHub (${result.skipped} already synced).',
+        );
+      } else if (result.failed == 0) {
+        AppSnackbar.showInfo(
+          context,
+          result.skipped > 0
+              ? 'All ${result.skipped} solution(s) already up to date.'
+              : 'No pending solutions to push.',
+        );
+      } else {
+        final joined = result.errors.join(' ');
+        if (joined.contains('Sign in again')) {
+          await ref
+              .read(gitHubReconnectRequiredProvider.notifier)
+              .setRequired(required: true);
+          ref.invalidate(gitHubUserFutureProvider);
+          if (!context.mounted) return;
+          AppSnackbar.showError(
+            context,
+            'GitHub session expired. Please reconnect GitHub.',
+            actionLabel: 'Reconnect',
+            onAction: () => context.push('/settings/github-repo'),
+          );
+        } else {
+          AppSnackbar.showError(
+            context,
+            'Pushed ${result.pushed}, ${result.failed} failed: ${result.errors.isNotEmpty ? result.errors.first : 'Check your connection and try again.'}',
+            actionLabel: 'Retry',
+            onAction: () => _pushAllToGitHub(context, ref),
+          );
+        }
+      }
+    } on TimeoutException {
+      if (context.mounted) {
+        AppSnackbar.showError(
+          context,
+          'Request timed out after 15 seconds. Please try again.',
+          actionLabel: 'Retry',
+          onAction: () => _pushAllToGitHub(context, ref),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        AppSnackbar.showError(
+          context,
+          GitHubErrorMapper.toFriendlyMessage(e),
+          actionLabel: 'Retry',
+          onAction: () => _pushAllToGitHub(context, ref),
+        );
+      }
     }
   }
 
@@ -418,7 +473,14 @@ class SettingsScreen extends ConsumerWidget {
         } else {
           await ExportService.exportActivitiesToCsv(activities);
         }
-        await Haptics.lightImpact();
+        if (context.mounted) {
+          AppSnackbar.showSuccess(
+            context,
+            choice == 'csv'
+                ? 'Practice history CSV (${activities.length} solves) exported cleanly.'
+                : 'Practice history JSON (${activities.length} solves) exported cleanly.',
+          );
+        }
       } catch (e) {
         if (context.mounted) {
           AppSnackbar.showError(context, 'Export failed: $e');
@@ -438,7 +500,6 @@ class SettingsScreen extends ConsumerWidget {
           await ref.read(settingsRepositoryProvider).clearAllData();
       await ref.read(cloudSyncProvider.notifier).signOut();
       ref.invalidate(userProfileProvider);
-      await Haptics.heavyImpact();
       if (context.mounted) {
         if (wipeResult.isCompleteSuccess) {
           AppSnackbar.showInfo(context, 'All practice data has been reset.');
@@ -473,24 +534,24 @@ class SettingsScreen extends ConsumerWidget {
               .copyWith(color: AppColors.darkTextSecondary),
         ),
         actions: [
-          TextButton(
+          AppButton(
+            text: 'Cancel',
+            variant: AppButtonVariant.text,
+            isFullWidth: false,
+            foregroundColor: AppColors.darkTextSecondary,
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
-              foregroundColor: AppColors.white,
-            ),
+          AppButton(
+            text: 'Disconnect & Scrub',
+            variant: AppButtonVariant.danger,
+            isFullWidth: false,
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Disconnect & Scrub'),
           ),
         ],
       ),
     );
 
     if (confirmed ?? false) {
-      await Haptics.heavyImpact();
       final syncEngine = ref.read(syncEngineProvider);
       await syncEngine.disconnectAccount(
           platform: 'leetcode', deleteImportedData: true);
@@ -620,16 +681,26 @@ class SettingsScreen extends ConsumerWidget {
               // Pull-to-refresh below Settings heading matching Figma 46:2024
               Expanded(
                 child: OrbitPullRefreshView(
-                  showIdleHint: true,
-                  refreshingLabel: l10n?.refreshing ?? 'Refreshing...',
                   onRefresh: () async {
-                    ref.invalidate(connectedAccountsStreamProvider);
-                    ref.invalidate(stonesSnapshotProvider);
-                    await Future<void>.delayed(
-                      const Duration(milliseconds: 250),
-                    );
+                    final res = await ref
+                        .read(syncCoordinatorProvider)
+                        .refreshAllAndCheckStatus();
+                    if (!context.mounted) return;
+                    if (!res.success) {
+                      AppSnackbar.showError(
+                        context,
+                        res.errorMessage ??
+                            (l10n?.refreshFailedRetry ??
+                                'Sync failed. Please check your connection and retry.'),
+                        actionLabel: l10n?.retryAction ?? 'Retry',
+                        onAction: () => ref
+                            .read(syncCoordinatorProvider)
+                            .refreshAllAndCheckStatus(),
+                      );
+                    }
                   },
                   child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(
                       AppSpacing.lg20,
                       6,
@@ -650,9 +721,7 @@ class SettingsScreen extends ConsumerWidget {
                                 color: const Color(0xFF332D1B),
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color: profile.orbitRingStyle == 'cosmic'
-                                      ? Colors.cyanAccent
-                                      : const Color(0xFF534727),
+                                  color: const Color(0xFF534727),
                                   width: 4,
                                 ),
                               ),
@@ -663,9 +732,7 @@ class SettingsScreen extends ConsumerWidget {
                                     fontFamily: 'Inter',
                                     fontSize: 32,
                                     fontWeight: FontWeight.w700,
-                                    color: profile.orbitRingStyle == 'cosmic'
-                                        ? Colors.cyanAccent
-                                        : AppColors.primary,
+                                    color: AppColors.primary,
                                   ),
                                 ),
                               ),
@@ -805,7 +872,6 @@ class SettingsScreen extends ConsumerWidget {
                                                           .notifier)
                                                       .updateWeeklyGoal(
                                                           weeklyGoal - 1);
-                                                  Haptics.selectionClick();
                                                 }
                                               : null,
                                         ),
@@ -845,7 +911,6 @@ class SettingsScreen extends ConsumerWidget {
                                                           .notifier)
                                                       .updateWeeklyGoal(
                                                           weeklyGoal + 1);
-                                                  Haptics.selectionClick();
                                                 }
                                               : null,
                                         ),
@@ -1016,9 +1081,11 @@ class SettingsScreen extends ConsumerWidget {
                                       color: AppColors.primary,
                                     ),
                                   )
-                                : TextButton(
+                                : AppButton(
+                                    text: 'Sync Now',
+                                    variant: AppButtonVariant.text,
+                                    isFullWidth: false,
                                     onPressed: () => _syncCloud(context, ref),
-                                    child: const Text('Sync Now'),
                                   ),
                           ),
                           const Divider(height: 1, color: Color(0xFF2C3033)),
@@ -1052,35 +1119,6 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                       _buildGroupedCard([
                         _buildSettingsRow(
-                          icon: Icons.donut_large_rounded,
-                          iconColor: AppColors.primary,
-                          title: 'Orbit Ring Style',
-                          trailing: DropdownButtonHideUnderline(
-                            child: DropdownButton<String>(
-                              isDense: true,
-                              value: profile.orbitRingStyle,
-                              dropdownColor: const Color(0xFF191C22),
-                              items: const [
-                                DropdownMenuItem(
-                                    value: 'classic', child: Text('Classic')),
-                                DropdownMenuItem(
-                                    value: 'cosmic', child: Text('Cosmic')),
-                                DropdownMenuItem(
-                                    value: 'minimal', child: Text('Minimal')),
-                              ],
-                              onChanged: (val) {
-                                if (val != null) {
-                                  ref
-                                      .read(userProfileProvider.notifier)
-                                      .updateOrbitRingStyle(val);
-                                  Haptics.selectionClick();
-                                }
-                              },
-                            ),
-                          ),
-                        ),
-                        const Divider(height: 1, color: Color(0xFF2C3033)),
-                        _buildSettingsRow(
                           icon: Icons.palette_outlined,
                           iconColor: AppColors.primary,
                           title: 'Theme',
@@ -1102,7 +1140,6 @@ class SettingsScreen extends ConsumerWidget {
                                   ref
                                       .read(userProfileProvider.notifier)
                                       .updateThemeMode(val);
-                                  Haptics.selectionClick();
                                 }
                               },
                             ),
@@ -1150,7 +1187,6 @@ class SettingsScreen extends ConsumerWidget {
                                     ref
                                         .read(userProfileProvider.notifier)
                                         .updateLanguageCode(val);
-                                    Haptics.selectionClick();
                                   }
                                 },
                               ),
@@ -1167,19 +1203,6 @@ class SettingsScreen extends ConsumerWidget {
                             ref
                                 .read(userProfileProvider.notifier)
                                 .updateReduceMotion(value: val);
-                            Haptics.selectionClick();
-                          },
-                        ),
-                        const Divider(height: 1, color: Color(0xFF2C3033)),
-                        _buildSettingsSwitchRow(
-                          svgPath: FigmaAssets.hapticFeedbackIcon,
-                          title: l10n?.hapticFeedbackTitle ?? 'Haptic feedback',
-                          value: profile.hapticsEnabled,
-                          onChanged: (val) {
-                            ref
-                                .read(userProfileProvider.notifier)
-                                .updateHapticsEnabled(value: val);
-                            Haptics.selectionClick();
                           },
                         ),
                       ]),
@@ -1556,11 +1579,8 @@ class _AboutAndDeveloperSectionState extends State<_AboutAndDeveloperSection> {
       }
     });
     if (_developerMenuUnlocked) {
-      Haptics.mediumImpact();
       AppSnackbar.showInfo(context, 'Developer options unlocked.');
-    } else if (_versionTapCount >= 4) {
-      Haptics.selectionClick();
-    }
+    } else if (_versionTapCount >= 4) {}
   }
 
   @override
@@ -1686,27 +1706,20 @@ class _EraseConfirmationDialogState extends State<_EraseConfirmationDialog> {
         ],
       ),
       actions: [
-        TextButton(
+        AppButton(
+          text: 'Cancel',
+          variant: AppButtonVariant.text,
+          isFullWidth: false,
+          foregroundColor: AppColors.darkTextSecondary,
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
         ),
-        TextButton(
+        AppButton(
+          text: 'Erase Data',
+          variant: AppButtonVariant.text,
+          isFullWidth: false,
+          foregroundColor: AppColors.error,
           onPressed:
               isEraseTyped ? () => Navigator.of(context).pop(true) : null,
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.error,
-            disabledForegroundColor:
-                AppColors.darkTextTertiary.withValues(alpha: 0.45),
-          ),
-          child: Text(
-            'Erase Data',
-            style: AppTypography.labelLarge.copyWith(
-              color: isEraseTyped
-                  ? AppColors.error
-                  : AppColors.darkTextTertiary.withValues(alpha: 0.45),
-              fontWeight: FontWeight.w700,
-            ),
-          ),
         ),
       ],
     );

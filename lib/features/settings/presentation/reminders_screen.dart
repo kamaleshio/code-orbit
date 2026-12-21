@@ -7,7 +7,6 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
@@ -100,7 +99,6 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           minute: picked.minute,
         );
       }
-      await Haptics.selectionClick();
       if (!mounted) return;
       AppSnackbar.showSuccess(
         context,
@@ -125,7 +123,6 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     } else {
       await notifService.cancelAll();
     }
-    await Haptics.selectionClick();
   }
 
   Future<void> _sendTestNotification(UserProfile profile) async {
@@ -321,9 +318,11 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                     ),
                     if (!_permissionGranted) ...[
                       const SizedBox(width: AppSpacing.sm8),
-                      TextButton(
+                      AppButton(
+                        text: 'Allow',
+                        variant: AppButtonVariant.text,
+                        isFullWidth: false,
                         onPressed: _requestPermission,
-                        child: const Text('Allow'),
                       ),
                     ],
                   ],

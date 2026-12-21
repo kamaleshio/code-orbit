@@ -1,7 +1,6 @@
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
 import 'package:codeorbit/features/study_workspace/presentation/widgets/problem_statement_view.dart';
 import 'package:codeorbit/features/study_workspace/presentation/widgets/scratchpad_view.dart';
@@ -76,7 +75,6 @@ class _StudyWorkspaceScreenState extends ConsumerState<StudyWorkspaceScreen>
           labelStyle: AppTypography.labelMedium.copyWith(
             fontWeight: FontWeight.bold,
           ),
-          onTap: (_) => Haptics.selectionClick(),
           tabs: const [
             Tab(
                 icon: Icon(Icons.description_outlined, size: 20),

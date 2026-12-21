@@ -6,9 +6,10 @@ import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_motion.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
+import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
+import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_catalog.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
 import 'package:codeorbit/features/rewards/presentation/widgets/companion_view.dart';
@@ -225,13 +226,24 @@ class _ConstellationsTab extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
 
     return OrbitPullRefreshView(
-      showIdleHint: true,
-      idleLabel: l10n?.pullToRefresh ?? 'Pull to refresh',
-      refreshingLabel: l10n?.refreshing ?? 'Refreshing…',
       onRefresh: () async {
-        ref.invalidate(rewardsProvider);
+        final res =
+            await ref.read(syncCoordinatorProvider).refreshAllAndCheckStatus();
+        if (!context.mounted) return;
+        if (!res.success) {
+          AppSnackbar.showError(
+            context,
+            res.errorMessage ??
+                (l10n?.refreshFailedRetry ??
+                    'Sync failed. Please check your connection and retry.'),
+            actionLabel: l10n?.retryAction ?? 'Retry',
+            onAction: () =>
+                ref.read(syncCoordinatorProvider).refreshAllAndCheckStatus(),
+          );
+        }
       },
       child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.lg20,
           10,
@@ -604,13 +616,24 @@ class _TitlesTab extends ConsumerWidget {
     }
 
     return OrbitPullRefreshView(
-      showIdleHint: true,
-      idleLabel: l10n?.pullToRefresh ?? 'Pull to refresh',
-      refreshingLabel: l10n?.refreshing ?? 'Refreshing…',
       onRefresh: () async {
-        ref.invalidate(rewardsProvider);
+        final res =
+            await ref.read(syncCoordinatorProvider).refreshAllAndCheckStatus();
+        if (!context.mounted) return;
+        if (!res.success) {
+          AppSnackbar.showError(
+            context,
+            res.errorMessage ??
+                (l10n?.refreshFailedRetry ??
+                    'Sync failed. Please check your connection and retry.'),
+            actionLabel: l10n?.retryAction ?? 'Retry',
+            onAction: () =>
+                ref.read(syncCoordinatorProvider).refreshAllAndCheckStatus(),
+          );
+        }
       },
       child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.lg20,
           10,
@@ -706,7 +729,6 @@ class _TitlesTab extends ConsumerWidget {
                       isUnlocked: true,
                       isEquipped: rewards.equippedTitleId == earnedTitles[i].id,
                       onEquipTap: () async {
-                        await AppHaptics.lightImpact();
                         if (rewards.equippedTitleId == earnedTitles[i].id) {
                           await notifier.equipTitle(null);
                         } else {
@@ -931,13 +953,24 @@ class _CompanionsTab extends ConsumerWidget {
     }
 
     return OrbitPullRefreshView(
-      showIdleHint: true,
-      idleLabel: l10n?.pullToRefresh ?? 'Pull to refresh',
-      refreshingLabel: l10n?.refreshing ?? 'Refreshing…',
       onRefresh: () async {
-        ref.invalidate(rewardsProvider);
+        final res =
+            await ref.read(syncCoordinatorProvider).refreshAllAndCheckStatus();
+        if (!context.mounted) return;
+        if (!res.success) {
+          AppSnackbar.showError(
+            context,
+            res.errorMessage ??
+                (l10n?.refreshFailedRetry ??
+                    'Sync failed. Please check your connection and retry.'),
+            actionLabel: l10n?.retryAction ?? 'Retry',
+            onAction: () =>
+                ref.read(syncCoordinatorProvider).refreshAllAndCheckStatus(),
+          );
+        }
       },
       child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.lg20,
           10,
@@ -1141,7 +1174,6 @@ class _CompanionsTab extends ConsumerWidget {
                       const Spacer(),
                       InkWell(
                         onTap: () async {
-                          await AppHaptics.lightImpact();
                           if (isEquipped) {
                             await notifier.equipCompanion(null);
                           } else {

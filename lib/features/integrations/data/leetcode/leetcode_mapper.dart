@@ -392,6 +392,9 @@ class LeetCodeMapper {
       memoryBytes: Value(sub.memoryBytes),
       memoryPercentile: Value(sub.memoryPercentile),
       tags: Value(tags),
+      notes: (sub.notes != null && sub.notes!.trim().isNotEmpty)
+          ? Value(sub.notes!.trim())
+          : const Value.absent(),
       solutionCode: Value(sub.solutionCode),
       githubSyncState:
           (sub.solutionCode != null && sub.solutionCode!.trim().isNotEmpty)
@@ -420,17 +423,22 @@ class LeetCodeMapper {
 
   /// Parses paginated submission list from [LeetCodeQueries.getSubmissionList].
   /// Only includes submissions with `statusDisplay == 'Accepted'`.
-  static ({bool hasNext, List<PlatformSubmission> submissions})
+  static ({bool hasNext, String? lastKey, List<PlatformSubmission> submissions})
       parseAuthSubmissions(
     Map<String, dynamic> json, {
     DateTime? since,
   }) {
     final subList = json['submissionList'] as Map<String, dynamic>?;
     if (subList == null) {
-      return (hasNext: false, submissions: <PlatformSubmission>[]);
+      return (
+        hasNext: false,
+        lastKey: null,
+        submissions: <PlatformSubmission>[],
+      );
     }
 
     final hasNext = subList['hasNext'] as bool? ?? false;
+    final lastKey = subList['lastKey'] as String?;
     final rawList = subList['submissions'] as List<dynamic>? ?? <dynamic>[];
     final results = <PlatformSubmission>[];
 
@@ -506,11 +514,11 @@ class LeetCodeMapper {
       }
     }
 
-    return (hasNext: hasNext, submissions: results);
+    return (hasNext: hasNext, lastKey: lastKey, submissions: results);
   }
 
   /// Parses submission details from [LeetCodeQueries.getSubmissionDetails]
-  /// extracting source code, percentiles, runtime, and memory.
+  /// extracting source code, percentiles, runtime, memory, tags, and notes.
   static ({
     String? code,
     String? language,
@@ -519,6 +527,7 @@ class LeetCodeMapper {
     int? memoryBytes,
     double? memoryPercentile,
     List<String> tags,
+    String? notes,
   }) parseSubmissionDetails(Map<String, dynamic> json) {
     final details = json['submissionDetails'] as Map<String, dynamic>?;
     if (details == null) {
@@ -530,6 +539,7 @@ class LeetCodeMapper {
         memoryBytes: null,
         memoryPercentile: null,
         tags: <String>[],
+        notes: null,
       );
     }
 
@@ -565,6 +575,9 @@ class LeetCodeMapper {
       }
     }
 
+    final rawNotes = (details['notes'] as String?)?.trim();
+    final notes = (rawNotes != null && rawNotes.isNotEmpty) ? rawNotes : null;
+
     return (
       code: code,
       language: language,
@@ -573,6 +586,7 @@ class LeetCodeMapper {
       memoryBytes: memoryBytes,
       memoryPercentile: memoryPercentile,
       tags: tags,
+      notes: notes,
     );
   }
 }

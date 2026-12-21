@@ -1,39 +1,52 @@
+import 'dart:io';
+
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
 
-/// Manages database migrations with automatic pre-migration backup and
-/// rollback restoration if a migration step fails.
+/// Manages database migrations with optional pre-migration backup,
+/// atomic SQLite transaction execution, and rollback restoration on failure.
 class MigrationManager {
   const MigrationManager._();
 
-  /// Executes [performMigration] safely.
+  /// Executes [performMigration] inside a single SQLite transaction.
   ///
-  /// Automatically takes a snapshot before applying schema changes.
-  /// If [performMigration] fails, [onRollback] is invoked to restore
-  /// the pre-migration state, and the failure is logged.
+  /// When [backupDirectory] is provided, writes a pre-migration snapshot inside
+  /// that directory (never polluting the current working directory).
+  /// If [performMigration] fails, SQLite rolls back the transaction and
+  /// [onRollback] is invoked if supplied.
   static Future<void> migrateWithRollback({
     required AppDatabase db,
     required int fromVersion,
     required int toVersion,
     required Future<void> Function() performMigration,
     Future<void> Function()? onRollback,
+    Directory? backupDirectory,
   }) async {
-    try {
-      await db.customStatement(
-        "VACUUM INTO 'code_orbit_backup_v$fromVersion.db';",
-      );
-      AppLogger.instance.info(
-        'migration_backup_created',
-        feature: 'database_migration',
-        message:
-            'Pre-migration snapshot saved for schema upgrade $fromVersion -> $toVersion.',
-      );
-    } catch (e) {
-      // In-memory sqlite / platforms without filesystem access
+    if (backupDirectory != null) {
+      try {
+        final safeDir = backupDirectory.path.replaceAll("'", "''");
+        final backupFile =
+            '$safeDir${Platform.pathSeparator}code_orbit_backup_v$fromVersion.db';
+        await db.customStatement("VACUUM INTO '$backupFile';");
+        AppLogger.instance.info(
+          'migration_backup_created',
+          feature: 'database_migration',
+          message:
+              'Pre-migration snapshot saved for schema upgrade $fromVersion -> $toVersion.',
+        );
+      } catch (e) {
+        AppLogger.instance.warning(
+          'migration_backup_skipped',
+          feature: 'database_migration',
+          error: e,
+        );
+      }
     }
 
     try {
-      await performMigration();
+      await db.transaction(() async {
+        await performMigration();
+      });
     } catch (e, stack) {
       AppLogger.instance.error(
         'migration_aborted_rolling_back',
@@ -41,7 +54,7 @@ class MigrationManager {
         error: e,
         stackTrace: stack,
         message:
-            'Migration $fromVersion -> $toVersion failed! Invoking rollback restoration.',
+            'Migration $fromVersion -> $toVersion failed! Transaction rolled back.',
       );
 
       if (onRollback != null) {

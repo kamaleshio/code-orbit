@@ -73,11 +73,21 @@ void callbackDispatcher() {
 }
 
 /// Manages background synchronization via Android WorkManager.
-/// Automatically polls connected platforms and pushes pending solves to GitHub
-/// while respecting network constraints and device battery limits.
+///
+/// Android platform constraints & caveats documented here:
+/// 1. Requires `NetworkType.connected` and `requiresBatteryNotLow: true`.
+/// 2. Android WorkManager enforces a 15-minute minimum periodic interval and may
+///    defer execution during Doze mode or OEM background battery restrictions.
+/// 3. Executes purely headless Dart/SQLite/Dio calls (WebView flows require
+///    foreground UI interaction and are never invoked inside background workers).
 class BackgroundSyncService {
   BackgroundSyncService({Workmanager? workmanager})
       : _workmanager = workmanager ?? Workmanager();
+
+  static const String workManagerConstraintsSummary =
+      'Android WorkManager runs at least every 15 minutes when online and battery '
+      'is not low; Doze/OEM power-saving may defer execution. Tier-2 WebView '
+      'sessions require foreground interaction.';
 
   final Workmanager _workmanager;
   static const _uuid = Uuid();

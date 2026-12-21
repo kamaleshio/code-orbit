@@ -9,7 +9,8 @@ import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/date_formatter.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
+import 'package:codeorbit/core/widgets/app_button.dart';
+import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/empty_state.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
@@ -20,6 +21,7 @@ import 'package:codeorbit/features/activity/presentation/controllers/activity_co
 import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
 import 'package:codeorbit/features/history/presentation/widgets/activity_list_tile.dart';
 import 'package:codeorbit/features/history/presentation/widgets/history_filter_sheet.dart';
+import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -70,7 +72,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   Future<void> _deleteActivity(ActivityEntry activity) async {
     final undoService = ref.read(undoServiceProvider);
     final entity = await undoService.softDeleteActivity(activity);
-    await Haptics.lightImpact();
 
     if (mounted) {
       unawaited(ref.read(pagedActivitiesProvider.notifier).loadFirstPage());
@@ -93,6 +94,23 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       map.putIfAbsent(header, () => []).add(item);
     }
     return map;
+  }
+
+  Future<void> _handleRefresh() async {
+    final res =
+        await ref.read(syncCoordinatorProvider).refreshAllAndCheckStatus();
+    if (!mounted) return;
+    if (!res.success) {
+      final l10n = AppLocalizations.of(context);
+      AppSnackbar.showError(
+        context,
+        res.errorMessage ??
+            (l10n?.refreshFailedRetry ??
+                'Could not complete sync. Please retry.'),
+        actionLabel: res.error?.actionLabel ?? l10n?.retryAction ?? 'Retry',
+        onAction: _handleRefresh,
+      );
+    }
   }
 
   void _openFilterSheet() {
@@ -316,37 +334,27 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                               .read(activityFilterProvider.notifier)
                               .setDateRange(null, filterState.endDate),
                         ),
-                      TextButton(
+                      AppButton(
+                        text: 'Clear all',
+                        variant: AppButtonVariant.text,
+                        isFullWidth: false,
+                        foregroundColor: AppColors.primary,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
                         onPressed: () {
                           _clearSearch();
                           ref
                               .read(activityFilterProvider.notifier)
                               .resetFilters();
                         },
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        child: Text(
-                          'Clear all',
-                          style: AppTypography.codeSmall.copyWith(
-                            color: AppColors.primary,
-                          ),
-                        ),
                       ),
                     ],
                   ),
                 ),
 
-              // Main Paginated List inside Pull to refresh view (Figma 46:457)
+              // Main Paginated List inside yellow RefreshIndicator
               Expanded(
                 child: OrbitPullRefreshView(
-                  showIdleHint: true,
-                  idleLabel: l10n?.pullToRefresh ?? 'Pull to refresh',
-                  refreshingLabel: l10n?.refreshing ?? 'Refreshing…',
-                  onRefresh: () => ref
-                      .read(pagedActivitiesProvider.notifier)
-                      .loadFirstPage(),
+                  onRefresh: _handleRefresh,
                   child: Builder(
                     builder: (context) {
                       if (pagedState.isLoading && pagedState.items.isEmpty) {
@@ -357,29 +365,42 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         final hasFilterOrSearch =
                             _searchController.text.trim().isNotEmpty ||
                                 filterState.hasActiveFilters;
-                        if (!hasFilterOrSearch) {
-                          return EmptyState(
-                            title: 'No solves yet. Add your first problem',
-                            message:
-                                'Log a manual solve or sync your LeetCode account to build your history.',
-                            actionLabel:
-                                l10n?.logASolve ?? AppStrings.logProblem,
-                            actionIcon: Icons.add_rounded,
-                            onAction: () => showAddProblemOptionsSheet(context),
-                          );
-                        }
-                        return EmptyState(
-                          title: 'No matching problems',
-                          message:
-                              'Try clearing your search query or filters to see your problems.',
-                          actionLabel: 'Clear Filters',
-                          actionIcon: Icons.refresh_rounded,
-                          onAction: () {
-                            _clearSearch();
-                            ref
-                                .read(activityFilterProvider.notifier)
-                                .resetFilters();
-                          },
+                        return LayoutBuilder(
+                          builder: (context, constraints) =>
+                              SingleChildScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minHeight: constraints.maxHeight,
+                              ),
+                              child: !hasFilterOrSearch
+                                  ? EmptyState(
+                                      title:
+                                          'No solves yet. Add your first problem',
+                                      message:
+                                          'Log a manual solve or sync your LeetCode account to build your history.',
+                                      actionLabel: l10n?.logASolve ??
+                                          AppStrings.logProblem,
+                                      actionIcon: Icons.add_rounded,
+                                      onAction: () =>
+                                          showAddProblemOptionsSheet(context),
+                                    )
+                                  : EmptyState(
+                                      title: 'No matching problems',
+                                      message:
+                                          'Try clearing your search query or filters to see your problems.',
+                                      actionLabel: 'Clear Filters',
+                                      actionIcon: Icons.refresh_rounded,
+                                      onAction: () {
+                                        _clearSearch();
+                                        ref
+                                            .read(
+                                                activityFilterProvider.notifier)
+                                            .resetFilters();
+                                      },
+                                    ),
+                            ),
+                          ),
                         );
                       }
 
@@ -390,6 +411,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
                       return ListView.builder(
                         controller: _scrollController,
+                        physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.fromLTRB(
                           AppSpacing.lg20,
                           10,

@@ -8,7 +8,6 @@ import 'package:uuid/uuid.dart';
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/services/storage_guard.dart';
 import 'package:codeorbit/core/services/undo_service.dart';
-import 'package:codeorbit/core/utils/date_formatter.dart';
 
 class ExportService {
   const ExportService._();
@@ -17,8 +16,7 @@ class ExportService {
 
   static final RegExp _csvFormulaTrigger = RegExp(r'^[\s]*[=+\-@\t\r]');
 
-  /// Neutralizes spreadsheet formula injection (CWE-1236) and applies RFC-4180
-  /// quoting when required.
+  /// Standards-compliant RFC-4180 quoting with spreadsheet formula injection guard (CWE-1236).
   static String _escapeCsv(String? value) {
     if (value == null || value.isEmpty) return '';
     var sanitized = value;
@@ -34,11 +32,83 @@ class ExportService {
     return sanitized;
   }
 
-  /// Generates the raw CSV string in a separate isolate.
+  /// Generates an RFC-4180 CSV string with UTF-8 BOM and required columns:
+  /// `problem_id,title,platform,difficulty,topics,solved_at,has_solution,language,notes,url`.
+  static String generateHistoryCsvFromRows(List<Map<String, String>> rows) {
+    final buffer = StringBuffer('\uFEFF')
+      ..write(
+        'problem_id,title,platform,difficulty,topics,solved_at,has_solution,language,notes,url\r\n',
+      );
+
+    for (final row in rows) {
+      final line = [
+        _escapeCsv(row['problem_id']),
+        _escapeCsv(row['title']),
+        _escapeCsv(row['platform']),
+        _escapeCsv(row['difficulty']),
+        _escapeCsv(row['topics']),
+        _escapeCsv(row['solved_at']),
+        _escapeCsv(row['has_solution']),
+        _escapeCsv(row['language']),
+        _escapeCsv(row['notes']),
+        _escapeCsv(row['url']),
+      ].join(',');
+      buffer.write('$line\r\n');
+    }
+    return buffer.toString();
+  }
+
+  /// Convenience builder directly from [ActivityEntry] DB rows.
+  static String buildCsvFromActivities(List<ActivityEntry> activities) {
+    final rows = activities.map((a) {
+      final pid = (a.externalId != null && a.externalId!.trim().isNotEmpty)
+          ? a.externalId!.trim()
+          : ((a.slug != null && a.slug!.trim().isNotEmpty)
+              ? a.slug!.trim()
+              : a.id);
+      var topics = a.topic;
+      if (a.tags != null && a.tags!.trim().isNotEmpty) {
+        try {
+          final decoded = jsonDecode(a.tags!);
+          if (decoded is List) {
+            final joined = decoded
+                .map((e) => e.toString().trim())
+                .where((e) => e.isNotEmpty)
+                .join('; ');
+            if (joined.isNotEmpty) topics = joined;
+          }
+        } catch (_) {
+          topics = a.tags!.trim();
+        }
+      }
+      final solvedAtIso =
+          (a.solvedAt ?? a.completionDate).toUtc().toIso8601String();
+      final hasSolution =
+          (a.solutionCode != null && a.solutionCode!.trim().isNotEmpty)
+              ? 'true'
+              : 'false';
+      return <String, String>{
+        'problem_id': pid,
+        'title': a.title,
+        'platform': a.platform,
+        'difficulty': a.difficulty,
+        'topics': topics,
+        'solved_at': solvedAtIso,
+        'has_solution': hasSolution,
+        'language': a.language ?? '',
+        'notes': a.notes ?? '',
+        'url': a.problemUrl ?? '',
+      };
+    }).toList();
+    return generateHistoryCsvFromRows(rows);
+  }
+
+  /// Generates legacy-shape CSV string (retained for existing test compatibility;
+  /// uses BOM + CRLF + formula escaping).
   static String generateCsvString(List<Map<String, dynamic>> rows) {
-    final buffer = StringBuffer()
-      ..writeln(
-        'ID,Title,Platform,Topic,Difficulty,Completion Date,Problem URL,Time Spent (min),Notes',
+    final buffer = StringBuffer('\uFEFF')
+      ..write(
+        'ID,Title,Platform,Topic,Difficulty,Completion Date,Problem URL,Time Spent (min),Notes\r\n',
       );
 
     for (final row in rows) {
@@ -53,7 +123,7 @@ class ExportService {
         _escapeCsv(row['timeSpent'] as String?),
         _escapeCsv(row['notes'] as String?),
       ].join(',');
-      buffer.writeln(line);
+      buffer.write('$line\r\n');
     }
     return buffer.toString();
   }
@@ -214,26 +284,15 @@ class ExportService {
   static Future<void> exportActivitiesToCsv(
     List<ActivityEntry> activities,
   ) async {
-    final rawData = activities
-        .map(
-          (a) => {
-            'id': a.id,
-            'title': a.title,
-            'platform': a.platform,
-            'topic': a.topic,
-            'difficulty': a.difficulty,
-            'completionDate': DateFormatter.formatIso(a.completionDate),
-            'problemUrl': a.problemUrl,
-            'timeSpent': a.timeSpentMinutes?.toString() ?? '',
-            'notes': a.notes,
-          },
-        )
-        .toList();
+    final csvContent = await compute(buildCsvFromActivities, activities);
 
-    final csvContent = await compute(generateCsvString, rawData);
+    final now = DateTime.now();
+    final month = now.month.toString().padLeft(2, '0');
+    final day = now.day.toString().padLeft(2, '0');
+    final filename = 'codeorbit-history-${now.year}-$month-$day.csv';
 
     if (kIsWeb) {
-      await Share.share(csvContent, subject: 'code_orbit_export.csv');
+      await Share.share(csvContent, subject: filename);
       return;
     }
 
@@ -244,24 +303,20 @@ class ExportService {
         throw const StorageFullException();
       }
 
-      final now = DateTime.now();
-      final month = now.month.toString().padLeft(2, '0');
-      final day = now.day.toString().padLeft(2, '0');
-      final filename = 'code_orbit_export_${now.year}$month$day.csv';
       final file = File('${dir.path}/$filename');
 
       await StorageGuard.guardWrite(
-        () => file.writeAsString(csvContent, flush: true),
+        () => file.writeAsBytes(utf8.encode(csvContent), flush: true),
       );
 
       await Share.shareXFiles(
         [XFile(file.path, mimeType: 'text/csv')],
-        subject: 'Code Orbit Practice Export (CSV)',
+        subject: 'Code Orbit Practice History ($filename)',
       );
     } on StorageFullException {
       rethrow;
     } catch (_) {
-      await Share.share(csvContent, subject: 'Code Orbit Practice Export');
+      await Share.share(csvContent, subject: filename);
     }
   }
 }

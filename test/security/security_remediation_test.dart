@@ -777,6 +777,17 @@ void main() {
         isNot(
             contains(r'--reason="${{ github.event.inputs.override_reason }}"')),
       );
+      expect(release, contains("tags:\n      - 'v*'"));
+      expect(release, contains("flutter-version: '3.27.3'"));
+      expect(release, contains('apksigner'));
+      expect(release, contains('aapt2'));
+      expect(release, contains(r'rm -f "${RUNNER_TEMP}/release-keystore.jks"'));
+      expect(
+        release,
+        contains(
+          "if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')",
+        ),
+      );
 
       final compose = File('docker-compose.yml')
           .readAsStringSync()

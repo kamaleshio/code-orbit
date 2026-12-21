@@ -8,7 +8,6 @@ import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
@@ -56,7 +55,6 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
   }
 
   Future<void> _exportDiagnostics() async {
-    await Haptics.lightImpact();
     final health = _healthResult;
     final logService = ref.read(logRotationServiceProvider);
     final logs = await logService.getCombinedLogs();
@@ -71,7 +69,9 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
       ..writeln('SQLite PRAGMA quick_check: ${health?.dbIntegrity}')
       ..writeln('Drift Schema Version: ${health?.schemaVersion}')
       ..writeln('Notification Status: ${health?.notificationStatus}')
-      ..writeln('Disk Headroom: ${health?.availableDiskSpaceMb} MB')
+      ..writeln(
+        'Disk Headroom: ${health?.availableDiskSpaceMb != null ? '${health!.availableDiskSpaceMb} MB' : 'Unknown'}',
+      )
       ..writeln('Session Total: ${health?.sessionStats.totalSessions}')
       ..writeln('Crash-Free Rate: ${health?.sessionStats.crashFreeRate}%')
       ..writeln('Error Spike Active: ${health?.hasErrorSpike}')
@@ -135,7 +135,19 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                     ],
                     HealthOverviewCard(health: _healthResult),
                     const SizedBox(height: AppSpacing.md16),
-                    const IntegrationsDiagnosticsCard(),
+                    IntegrationsDiagnosticsCard(
+                      leetCodeStatus:
+                          _healthResult?.integrations?.leetCodeStatus ??
+                              'Disconnected',
+                      codeforcesStatus:
+                          _healthResult?.integrations?.codeforcesStatus ??
+                              'Disconnected',
+                      gitHubStatus: _healthResult?.integrations?.gitHubStatus ??
+                          'Unconfigured',
+                      pendingPushQueueLength:
+                          _healthResult?.integrations?.pendingPushQueueLength ??
+                              0,
+                    ),
                     const SizedBox(height: AppSpacing.md16),
                     LatencySummaryCard(summaries: summaries),
                     const SizedBox(height: AppSpacing.md16),

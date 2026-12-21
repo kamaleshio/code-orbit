@@ -2,15 +2,12 @@ import 'dart:async';
 
 import 'package:codeorbit/core/services/circuit_breaker.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
+import 'package:codeorbit/core/utils/async_timeout.dart';
 import 'package:codeorbit/features/integrations/data/github/github_http_logger.dart';
 import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
-
-/// App-level GitHub OAuth Client ID for Device Flow.
-/// Provide via `--dart-define=GITHUB_CLIENT_ID=...` or set the placeholder value here.
-const String kGithubClientId =
-    String.fromEnvironment('GITHUB_CLIENT_ID', defaultValue: '');
 
 const String kGithubApiVersion = '2022-11-28';
 
@@ -159,8 +156,9 @@ class GitHubAuthClient {
   })  : _dio = (dio ??
             Dio(
               BaseOptions(
-                connectTimeout: const Duration(seconds: 15),
-                receiveTimeout: const Duration(seconds: 20),
+                connectTimeout: AsyncTimeout.networkTimeout,
+                receiveTimeout: AsyncTimeout.networkTimeout,
+                sendTimeout: AsyncTimeout.networkTimeout,
                 headers: const <String, String>{
                   'Accept': 'application/json',
                   'User-Agent': 'CodeOrbit/1.0',
@@ -174,8 +172,18 @@ class GitHubAuthClient {
               failureThreshold: 3,
               resetTimeout: const Duration(seconds: 30),
             ),
-        _configuredClientId = clientId ?? kGithubClientId,
+        _configuredClientId = (clientId ?? configuredEnvClientId).trim(),
         _delayFn = delayFn;
+
+  static String get configuredEnvClientId => const String.fromEnvironment(
+        'GITHUB_CLIENT_ID',
+        defaultValue: 'Ov23liDGQLtAlhbHMhAb',
+      ).trim();
+
+  static bool get isEnvironmentConfigured => configuredEnvClientId.isNotEmpty;
+
+  static String get developerRunCommand =>
+      'flutter run --dart-define=GITHUB_CLIENT_ID=<your_client_id>';
 
   final Dio _dio;
   final CircuitBreaker _breaker;
@@ -211,8 +219,10 @@ class GitHubAuthClient {
         publicOnly != null ? !publicOnly : allowPrivateRepos;
     final effectiveClientId = (clientId ?? _configuredClientId).trim();
     if (effectiveClientId.isEmpty) {
-      throw const GitHubAuthException(
-        'GitHub sign-in is not configured in this build yet (kGithubClientId is empty).',
+      throw GitHubAuthException(
+        kDebugMode
+            ? 'GitHub sign-in is not configured. Run with:\n$developerRunCommand'
+            : 'GitHub sign-in is not configured in this build.',
         errorCode: 'MISSING_CLIENT_ID',
       );
     }
@@ -228,17 +238,19 @@ class GitHubAuthClient {
 
     return _breaker.execute(() async {
       try {
-        final response = await _dio.post<Map<String, dynamic>>(
-          'https://github.com/login/device/code',
-          data: {
-            'client_id': effectiveClientId,
-            'scope': scope,
-          },
-          options: Options(
-            contentType: Headers.formUrlEncodedContentType,
-            headers: const {'Accept': 'application/json'},
-          ),
-        );
+        final response = await _dio
+            .post<Map<String, dynamic>>(
+              'https://github.com/login/device/code',
+              data: {
+                'client_id': effectiveClientId,
+                'scope': scope,
+              },
+              options: Options(
+                contentType: Headers.formUrlEncodedContentType,
+                headers: const {'Accept': 'application/json'},
+              ),
+            )
+            .timeout(AsyncTimeout.networkTimeout);
 
         final data = response.data;
         if (data == null) {
@@ -250,12 +262,23 @@ class GitHubAuthClient {
 
         if (data.containsKey('error')) {
           final error = data['error'] as String? ?? 'unknown';
+          if (error == 'device_flow_disabled') {
+            throw const GitHubAuthException(
+              'Device Flow is disabled for this GitHub OAuth app. Enable Device Flow in your GitHub OAuth App settings.',
+              errorCode: 'device_flow_disabled',
+            );
+          }
           final desc =
               data['error_description'] as String? ?? 'Authorization error';
           throw GitHubAuthException(desc, errorCode: error);
         }
 
         return DeviceCodeResponse.fromJson(data);
+      } on TimeoutException {
+        throw const GitHubAuthException(
+          'Request timed out after 15 seconds. Please try again.',
+          errorCode: 'TIMEOUT',
+        );
       } on DioException catch (e) {
         final status = e.response?.statusCode;
         final isConnectivity = GitHubErrorMapper.isConnectivityDioError(e);
@@ -323,19 +346,21 @@ class GitHubAuthClient {
       }
 
       try {
-        final response = await _dio.post<Map<String, dynamic>>(
-          'https://github.com/login/oauth/access_token',
-          data: {
-            'client_id': effectiveClientId,
-            'device_code': deviceCode,
-            'grant_type': 'urn:ietf:params:oauth:grant-type:device_code',
-          },
-          cancelToken: cancelToken,
-          options: Options(
-            contentType: Headers.formUrlEncodedContentType,
-            headers: const {'Accept': 'application/json'},
-          ),
-        );
+        final response = await _dio
+            .post<Map<String, dynamic>>(
+              'https://github.com/login/oauth/access_token',
+              data: {
+                'client_id': effectiveClientId,
+                'device_code': deviceCode,
+                'grant_type': 'urn:ietf:params:oauth:grant-type:device_code',
+              },
+              cancelToken: cancelToken,
+              options: Options(
+                contentType: Headers.formUrlEncodedContentType,
+                headers: const {'Accept': 'application/json'},
+              ),
+            )
+            .timeout(AsyncTimeout.networkTimeout);
 
         // Immediately reject any response that resolved after flow cancellation.
         if ((isCancelled?.call() ?? false) ||
@@ -378,8 +403,12 @@ class GitHubAuthClient {
             onStatus?.call('Waiting for you to confirm access on GitHub...');
             continue;
           case 'slow_down':
-            // RFC 8628: add 5 seconds on slow_down.
-            currentInterval += 5;
+            // RFC 8628: use returned interval if larger or add 5 seconds on slow_down.
+            final serverInterval = (data['interval'] as num?)?.toInt();
+            currentInterval =
+                (serverInterval != null && serverInterval > currentInterval)
+                    ? serverInterval
+                    : currentInterval + 5;
             onStatus
                 ?.call('Slowing down check interval (${currentInterval}s)...');
             continue;
@@ -387,11 +416,19 @@ class GitHubAuthClient {
             throw const GitHubAuthExpiredException();
           case 'access_denied':
             throw const GitHubAuthDeniedException();
+          case 'device_flow_disabled':
+            throw const GitHubAuthException(
+              'Device Flow is disabled for this GitHub OAuth app. Enable Device Flow in your GitHub OAuth App settings.',
+              errorCode: 'device_flow_disabled',
+            );
           default:
             final desc =
                 data['error_description'] as String? ?? 'Authorization error';
             throw GitHubAuthException(desc, errorCode: error);
         }
+      } on TimeoutException {
+        onStatus?.call('Connection timed out. Retrying...');
+        continue;
       } on DioException catch (e) {
         if (e.type == DioExceptionType.cancel ||
             (isCancelled?.call() ?? false) ||
@@ -453,17 +490,19 @@ class GitHubAuthClient {
 
     return _breaker.execute(() async {
       try {
-        final response = await _dio.get<Map<String, dynamic>>(
-          'https://api.github.com/user',
-          options: Options(
-            headers: {
-              'Authorization': 'Bearer $accessToken',
-              'Accept': 'application/vnd.github+json',
-              'X-GitHub-Api-Version': kGithubApiVersion,
-              'User-Agent': 'CodeOrbit/1.0',
-            },
-          ),
-        );
+        final response = await _dio
+            .get<Map<String, dynamic>>(
+              'https://api.github.com/user',
+              options: Options(
+                headers: {
+                  'Authorization': 'Bearer $accessToken',
+                  'Accept': 'application/vnd.github+json',
+                  'X-GitHub-Api-Version': kGithubApiVersion,
+                  'User-Agent': 'CodeOrbit/1.0',
+                },
+              ),
+            )
+            .timeout(AsyncTimeout.networkTimeout);
 
         final data = response.data;
         if (data == null) {
@@ -484,6 +523,11 @@ class GitHubAuthClient {
               'GitHub user fetched: ${user.login} (scopes=${scopes.join(',')})',
         );
         return user;
+      } on TimeoutException {
+        throw const GitHubAuthException(
+          'Request timed out after 15 seconds. Please try again.',
+          errorCode: 'TIMEOUT',
+        );
       } on DioException catch (e) {
         final status = e.response?.statusCode;
         final isConnectivity = GitHubErrorMapper.isConnectivityDioError(e);

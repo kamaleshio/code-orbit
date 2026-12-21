@@ -144,8 +144,8 @@ query globalData {
 
   /// Authenticated: Paginated submission history list.
   static const String getSubmissionList = r'''
-query submissionList($offset: Int!, $limit: Int!, $slug: String) {
-  submissionList(offset: $offset, limit: $limit, questionSlug: $slug) {
+query submissionList($offset: Int!, $limit: Int!, $lastKey: String, $slug: String) {
+  submissionList(offset: $offset, limit: $limit, lastKey: $lastKey, questionSlug: $slug) {
     lastKey
     hasNext
     submissions {

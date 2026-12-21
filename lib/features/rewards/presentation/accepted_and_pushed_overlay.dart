@@ -6,7 +6,6 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/utils/url_validator.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:flutter/material.dart';
@@ -93,9 +92,6 @@ class _AcceptedAndPushedOverlayState
       });
 
     unawaited(_controller!.forward());
-    if (ref.read(userProfileProvider).hapticsEnabled) {
-      unawaited(AppHaptics.lightImpact());
-    }
   }
 
   @override

@@ -34,9 +34,9 @@ class ExoHandPainter extends CustomPainter {
     final unit = hexRadius; // proportional scale unit (~52px)
     final handPath = _buildOpenHandSilhouette(handCenter, unit);
 
-    // Subtle outer cyan glow around the hand silhouette
+    // Subtle outer cyan glow around the hand silhouette driven ONLY by equipped unlocked stones
     final slottedColors = stoneStates
-        .where((s) => s.evaluation.unlocked)
+        .where((s) => s.isEquipped)
         .map((s) => s.evaluation.definition.color)
         .toList();
     final auraColor = slottedColors.isEmpty
@@ -122,26 +122,24 @@ class ExoHandPainter extends CustomPainter {
       }
 
       final state = stoneStates[i];
-      final stage = state.displayStage;
+      final isEquipped = state.isEquipped;
+      final stage = isEquipped ? state.displayStage : StoneStage.locked;
       final stoneColor = state.evaluation.definition.color;
-      final traceColor = stage == StoneStage.release
+      final traceColor = isEquipped && stage == StoneStage.release
           ? stoneColor
-          : (stage == StoneStage.locked
-              ? _cyanCircuit.withValues(alpha: 0.18)
-              : Color.lerp(_cyanCircuit, stoneColor, 0.55)!
-                  .withValues(alpha: stage == StoneStage.beta ? 0.65 : 0.35));
+          : _cyanCircuit.withValues(alpha: 0.18);
 
       canvas.drawLine(
         handCenter,
         pt,
         Paint()
           ..color = traceColor
-          ..strokeWidth = stage == StoneStage.release ? 2.4 : 1.3
+          ..strokeWidth = isEquipped && stage == StoneStage.release ? 2.4 : 1.2
           ..strokeCap = StrokeCap.round,
       );
 
-      // Colored bleed halo on the dorsal plate when Release is slotted
-      if (stage == StoneStage.release) {
+      // Colored bleed halo on the dorsal plate only when equipped & Release
+      if (isEquipped && stage == StoneStage.release) {
         canvas.drawCircle(
           pt,
           unit * 0.38,

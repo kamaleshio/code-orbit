@@ -3,12 +3,31 @@ import 'dart:convert';
 
 import 'package:codeorbit/core/services/circuit_breaker.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
+import 'package:codeorbit/core/utils/async_timeout.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_mapper.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_queries.dart';
 import 'package:codeorbit/features/integrations/domain/platform_provider.dart';
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+
+class LeetCodeCatalogQuestion {
+  const LeetCodeCatalogQuestion({
+    required this.slug,
+    required this.frontendId,
+    required this.title,
+    required this.difficulty,
+    required this.topics,
+    required this.url,
+  });
+
+  final String slug;
+  final String frontendId;
+  final String title;
+  final String difficulty;
+  final List<String> topics;
+  final String url;
+}
 
 /// Client for LeetCode's public GraphQL endpoint.
 /// Handles user profile statistics, recent accepted problem lists, and problem statement details.
@@ -23,8 +42,9 @@ class LeetCodePublicClient implements PlatformProvider {
             Dio(
               BaseOptions(
                 baseUrl: baseUrl,
-                connectTimeout: const Duration(seconds: 10),
-                receiveTimeout: const Duration(seconds: 15),
+                connectTimeout: AsyncTimeout.networkTimeout,
+                receiveTimeout: AsyncTimeout.networkTimeout,
+                sendTimeout: AsyncTimeout.networkTimeout,
                 headers: <String, String>{
                   'Content-Type': 'application/json',
                   'User-Agent':
@@ -45,6 +65,11 @@ class LeetCodePublicClient implements PlatformProvider {
   final CircuitBreaker _breaker;
   final Future<void> Function(Duration) _delayFn;
   static const _uuid = Uuid();
+
+  /// Actual count returned in the most recent `recentAcSubmissionList` call,
+  /// recorded so the UI can detect and report LeetCode's ~20-item public cap.
+  int? lastRecentListReturnedCount;
+  bool lastPublicCapDetected = false;
 
   @override
   String get platformId => 'leetcode';
@@ -75,7 +100,7 @@ class LeetCodePublicClient implements PlatformProvider {
               'query': query,
               'variables': variables,
             },
-          );
+          ).timeout(AsyncTimeout.networkTimeout);
 
           sw.stop();
           final body = response.data;
@@ -175,6 +200,17 @@ class LeetCodePublicClient implements PlatformProvider {
       LeetCodeQueries.getRecentAcSubmissions,
       <String, dynamic>{'username': username, 'limit': limit},
       operationId: operationId,
+    );
+    final rawList =
+        data['recentAcSubmissionList'] as List<dynamic>? ?? const [];
+    lastRecentListReturnedCount = rawList.length;
+    lastPublicCapDetected = limit > rawList.length && rawList.length <= 20;
+    AppLogger.instance.info(
+      'leetcode_public_recent_list',
+      operationId: operationId,
+      feature: 'leetcode_client',
+      message:
+          'requested=$limit rawReturned=${rawList.length} capDetected=$lastPublicCapDetected',
     );
     return LeetCodeMapper.parseRecentAcList(data, since: since);
   }
@@ -320,6 +356,58 @@ class LeetCodePublicClient implements PlatformProvider {
     } catch (_) {
       return null;
     }
+  }
+
+  /// Fetches a page of real public LeetCode problems from `problemsetQuestionList`
+  /// for local recommendation catalog caching. Never fabricates items.
+  Future<List<LeetCodeCatalogQuestion>> fetchProblemCatalogPage({
+    int skip = 0,
+    int limit = 100,
+    String categorySlug = '',
+    String? operationId,
+  }) async {
+    final data = await _postGraphQL(
+      LeetCodeQueries.searchProblemset,
+      <String, dynamic>{
+        'categorySlug': categorySlug,
+        'skip': skip,
+        'limit': limit,
+        'filters': const <String, dynamic>{},
+      },
+      operationId: operationId,
+    );
+    final listWrapper = data['problemsetQuestionList'] as Map<String, dynamic>?;
+    final rawQuestions =
+        (listWrapper?['questions'] as List<dynamic>? ?? const <dynamic>[])
+            .whereType<Map<String, dynamic>>();
+
+    final parsed = <LeetCodeCatalogQuestion>[];
+    for (final q in rawQuestions) {
+      final slug = (q['titleSlug'] as String? ?? '').trim();
+      final title = (q['title'] as String? ?? '').trim();
+      if (slug.isEmpty || title.isEmpty) continue;
+
+      final frontendId = q['questionFrontendId']?.toString().trim() ?? '';
+      final difficulty = (q['difficulty'] as String? ?? 'Medium').trim();
+      final rawTags = q['topicTags'] as List<dynamic>? ?? const <dynamic>[];
+      final topics = <String>[
+        for (final t in rawTags.whereType<Map<String, dynamic>>())
+          if ((t['name'] as String? ?? '').trim().isNotEmpty)
+            (t['name'] as String).trim(),
+      ];
+
+      parsed.add(
+        LeetCodeCatalogQuestion(
+          slug: slug,
+          frontendId: frontendId,
+          title: title,
+          difficulty: difficulty,
+          topics: topics,
+          url: 'https://leetcode.com/problems/$slug/',
+        ),
+      );
+    }
+    return parsed;
   }
 
   /// Extracts a LeetCode `titleSlug` from a full problem URL or slug-like text.

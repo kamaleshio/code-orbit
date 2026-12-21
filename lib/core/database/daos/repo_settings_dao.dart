@@ -38,7 +38,8 @@ class RepoSettingsDao extends DatabaseAccessor<AppDatabase>
 
   Stream<RepoSettingsEntry> watchSettings() {
     return (select(repoSettings)..where((t) => t.id.equals('default')))
-        .watchSingle();
+        .watchSingleOrNull()
+        .asyncMap((entry) async => entry ?? await getSettings());
   }
 
   Future<void> updateSettings(RepoSettingsCompanion companion) {

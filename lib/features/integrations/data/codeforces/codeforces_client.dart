@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:codeorbit/core/services/circuit_breaker.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
+import 'package:codeorbit/core/utils/async_timeout.dart';
 import 'package:codeorbit/features/integrations/data/codeforces/codeforces_mapper.dart';
 import 'package:codeorbit/features/integrations/domain/platform_provider.dart';
 import 'package:dio/dio.dart';
@@ -19,8 +20,9 @@ class CodeforcesClient implements PlatformProvider {
             Dio(
               BaseOptions(
                 baseUrl: baseUrl,
-                connectTimeout: const Duration(seconds: 10),
-                receiveTimeout: const Duration(seconds: 15),
+                connectTimeout: AsyncTimeout.networkTimeout,
+                receiveTimeout: AsyncTimeout.networkTimeout,
+                sendTimeout: AsyncTimeout.networkTimeout,
                 headers: <String, String>{
                   'User-Agent': 'CodeOrbitApp/1.0 (Coding Habit Tracker)',
                   'Accept': 'application/json',
@@ -75,10 +77,12 @@ class CodeforcesClient implements PlatformProvider {
       );
 
       try {
-        final response = await _dio.get<Map<String, dynamic>>(
-          endpoint,
-          queryParameters: queryParameters,
-        );
+        final response = await _dio
+            .get<Map<String, dynamic>>(
+              endpoint,
+              queryParameters: queryParameters,
+            )
+            .timeout(AsyncTimeout.networkTimeout);
 
         sw.stop();
         final body = response.data;

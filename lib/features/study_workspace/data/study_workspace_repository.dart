@@ -3,7 +3,6 @@ import 'package:codeorbit/features/integrations/data/github/path_builder.dart';
 import 'package:codeorbit/features/study_workspace/domain/default_templates.dart';
 import 'package:codeorbit/features/study_workspace/domain/sketch_model.dart';
 import 'package:drift/drift.dart';
-import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 class StudyWorkspaceRepository {
@@ -179,8 +178,6 @@ class StudyWorkspaceRepository {
   // 4. Code Templates
   // ---------------------------------------------------------
   Future<void> seedDefaultTemplatesIfEmpty() async {
-    if (!kDebugMode) return;
-
     final count = await _db
         .customSelect(
           'SELECT COUNT(*) AS c FROM user_templates WHERE is_default = 1',

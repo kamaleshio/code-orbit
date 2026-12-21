@@ -138,6 +138,9 @@ void main() {
 
       expect(find.textContaining(StoneCatalog.uptime.lore), findsOneWidget);
       expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
     });
   });
 }

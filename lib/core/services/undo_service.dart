@@ -8,7 +8,7 @@ import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
+import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/features/activity/data/repositories/activity_repository.dart';
 import 'package:codeorbit/main.dart';
 
@@ -412,7 +412,6 @@ class UndoService {
           label: 'UNDO',
           textColor: AppColors.primary,
           onPressed: () async {
-            await Haptics.selectionClick();
             await onUndo();
           },
         ),
@@ -539,39 +538,23 @@ class _StagedConfirmationDialogState extends State<_StagedConfirmationDialog> {
           Row(
             children: [
               Expanded(
-                child: TextButton(
+                child: AppButton(
+                  text: 'Cancel',
+                  variant: AppButtonVariant.text,
+                  foregroundColor: AppColors.darkTextSecondary,
                   onPressed: () => Navigator.of(context).pop(false),
-                  child: Text(
-                    'Cancel',
-                    style: AppTypography.labelLarge.copyWith(
-                      color: AppColors.darkTextSecondary,
-                    ),
-                  ),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: canConfirm
-                        ? AppColors.error
-                        : AppColors.darkSurfaceHigh,
-                    foregroundColor:
-                        canConfirm ? Colors.white : AppColors.darkTextTertiary,
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: AppRadii.cardRadius,
-                    ),
-                  ),
+                child: AppButton(
+                  text: canConfirm
+                      ? widget.confirmButtonText
+                      : '${widget.confirmButtonText} (${_secondsRemaining}s)',
+                  variant: AppButtonVariant.danger,
+                  borderRadius: AppRadii.cardRadius,
                   onPressed:
                       canConfirm ? () => Navigator.of(context).pop(true) : null,
-                  child: Text(
-                    canConfirm
-                        ? widget.confirmButtonText
-                        : '${widget.confirmButtonText} (${_secondsRemaining}s)',
-                    style: AppTypography.labelMedium.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
                 ),
               ),
             ],

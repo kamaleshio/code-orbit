@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 
 class AppSnackbar {
   const AppSnackbar._();
@@ -13,7 +12,6 @@ class AppSnackbar {
     String? actionLabel,
     VoidCallback? onAction,
   }) {
-    AppHaptics.lightImpact();
     _show(
       context,
       message: message,
@@ -30,7 +28,6 @@ class AppSnackbar {
     String? actionLabel,
     VoidCallback? onAction,
   }) {
-    AppHaptics.heavyImpact();
     _show(
       context,
       message: message,
@@ -47,7 +44,6 @@ class AppSnackbar {
     String? actionLabel,
     VoidCallback? onAction,
   }) {
-    AppHaptics.selectionClick();
     _show(
       context,
       message: message,
@@ -64,7 +60,6 @@ class AppSnackbar {
     required String actionLabel,
     required VoidCallback onAction,
   }) {
-    AppHaptics.selectionClick();
     _show(
       context,
       message: message,

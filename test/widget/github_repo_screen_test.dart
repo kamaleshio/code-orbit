@@ -115,7 +115,8 @@ void main() {
       expect(find.text('Enter Code on GitHub'), findsOneWidget);
       expect(find.text('WDJB-MJHT'), findsOneWidget);
       expect(find.text('Copy Code'), findsOneWidget);
-      expect(find.text('Open github.com/login/device'), findsOneWidget);
+      expect(find.text('Open GitHub'), findsOneWidget);
+      expect(find.textContaining('Expires in '), findsOneWidget);
     });
 
     testWidgets(
@@ -224,6 +225,12 @@ class _FakeDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState>
 
   @override
   Future<void> disconnect() async {}
+
+  @override
+  Future<void> switchAccount() async {}
+
+  @override
+  Future<void> skipRepoSelection() async {}
 
   @override
   void pollNowOnResume() {}

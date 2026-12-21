@@ -76,25 +76,19 @@ class _AppRecoveryScreenState extends State<AppRecoveryScreen> {
                     onPressed: _handleRestart,
                   ),
                   const SizedBox(height: AppSpacing.md16),
-                  TextButton.icon(
+                  AppButton(
+                    text: _showDetails ? 'Hide Details' : 'View Diagnostics',
+                    variant: AppButtonVariant.text,
+                    isFullWidth: false,
+                    icon: _showDetails
+                        ? Icons.expand_less_rounded
+                        : Icons.bug_report_outlined,
+                    foregroundColor: AppColors.darkTextSecondary,
                     onPressed: () {
                       setState(() {
                         _showDetails = !_showDetails;
                       });
                     },
-                    icon: Icon(
-                      _showDetails
-                          ? Icons.expand_less_rounded
-                          : Icons.bug_report_outlined,
-                      color: AppColors.darkTextSecondary,
-                      size: 18,
-                    ),
-                    label: Text(
-                      _showDetails ? 'Hide Details' : 'View Diagnostics',
-                      style: AppTypography.labelMedium.copyWith(
-                        color: AppColors.darkTextSecondary,
-                      ),
-                    ),
                   ),
                   if (_showDetails) ...[
                     const SizedBox(height: AppSpacing.sm8),

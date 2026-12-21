@@ -4,6 +4,49 @@
 class GitHubPathBuilder {
   const GitHubPathBuilder();
 
+  static const Map<String, String> _commonCombiningNfcMap = <String, String>{
+    'A\u0300': '\u00C0',
+    'A\u0301': '\u00C1',
+    'A\u0302': '\u00C2',
+    'A\u0303': '\u00C3',
+    'A\u0308': '\u00C4',
+    'C\u0327': '\u00C7',
+    'E\u0300': '\u00C8',
+    'E\u0301': '\u00C9',
+    'E\u0302': '\u00CA',
+    'E\u0308': '\u00CB',
+    'I\u0301': '\u00CD',
+    'N\u0303': '\u00D1',
+    'O\u0301': '\u00D3',
+    'U\u0301': '\u00DA',
+    'U\u0308': '\u00DC',
+    'a\u0300': '\u00E0',
+    'a\u0301': '\u00E1',
+    'a\u0302': '\u00E2',
+    'a\u0303': '\u00E3',
+    'a\u0308': '\u00E4',
+    'c\u0327': '\u00E7',
+    'e\u0300': '\u00E8',
+    'e\u0301': '\u00E9',
+    'e\u0302': '\u00EA',
+    'e\u0308': '\u00EB',
+    'i\u0301': '\u00ED',
+    'n\u0303': '\u00F1',
+    'o\u0301': '\u00F3',
+    'u\u0301': '\u00FA',
+    'u\u0308': '\u00FC',
+  };
+
+  /// Normalizes common NFD combining diacritics into composed NFC form
+  /// and strips zero-width joiners so repository paths are deterministic.
+  static String normalizeUnicodeNfc(String input) {
+    var out = input.replaceAll(RegExp(r'[\u200B-\u200D\uFEFF]'), '');
+    for (final entry in _commonCombiningNfcMap.entries) {
+      out = out.replaceAll(entry.key, entry.value);
+    }
+    return out;
+  }
+
   static const Set<String> _windowsReservedNames = <String>{
     'CON',
     'PRN',
@@ -163,7 +206,7 @@ class GitHubPathBuilder {
     String fallback = 'unknown',
   }) {
     if (rawSegment == null || rawSegment.trim().isEmpty) return fallback;
-    var seg = rawSegment
+    var seg = normalizeUnicodeNfc(rawSegment)
         .trim()
         .replaceAll(_controlOrBidiChars, '')
         .replaceAll(_encodedTraversal, '-')
@@ -400,11 +443,12 @@ class GitHubPathBuilder {
     String rawPath, {
     String? requiredPrefix,
   }) {
-    final error = validateRepoPath(rawPath, requiredPrefix: requiredPrefix);
+    final nfcPath = normalizeUnicodeNfc(rawPath);
+    final error = validateRepoPath(nfcPath, requiredPrefix: requiredPrefix);
     if (error != null) {
       throw ArgumentError.value(rawPath, 'path', error);
     }
-    return rawPath.trim().split('/').join('/');
+    return nfcPath.trim().split('/').join('/');
   }
 
   /// Computes the relative problem directory path within the repository.

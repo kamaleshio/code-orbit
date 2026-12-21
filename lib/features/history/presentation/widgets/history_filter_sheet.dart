@@ -132,14 +132,12 @@ class _HistoryFilterSheetState extends ConsumerState<HistoryFilterSheet> {
                   color: AppColors.darkTextPrimary,
                 ),
               ),
-              TextButton(
+              AppButton(
+                text: 'Reset',
+                variant: AppButtonVariant.text,
+                isFullWidth: false,
+                foregroundColor: AppColors.primary,
                 onPressed: _reset,
-                child: Text(
-                  'Reset',
-                  style: AppTypography.labelMedium.copyWith(
-                    color: AppColors.primary,
-                  ),
-                ),
               ),
             ],
           ),

@@ -12,6 +12,7 @@ import 'package:codeorbit/main.dart';
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 final secureStoreProvider = Provider<SecureStore>((ref) {
   return SecureStore();
@@ -75,15 +76,82 @@ final pendingGitHubPushCountProvider = Provider<int>((ref) {
       .length;
 });
 
-/// Tracks whether GitHub is connected with an authenticated user profile + scopes.
-final gitHubUserFutureProvider = FutureProvider<GitHubUser?>((ref) async {
-  final store = ref.watch(secureStoreProvider);
+/// Tracks whether a previously stored GitHub session was revoked or expired
+/// (401 from `/user`), requiring the user to tap "Reconnect GitHub".
+class GitHubReconnectRequiredNotifier extends StateNotifier<bool> {
+  GitHubReconnectRequiredNotifier() : super(false) {
+    unawaited(_load());
+  }
+
+  static const _prefKey = 'gh_reconnect_required';
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (mounted) {
+        state = prefs.getBool(_prefKey) ?? false;
+      }
+    } catch (_) {}
+  }
+
+  Future<void> setRequired({required bool required}) async {
+    state = required;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_prefKey, required);
+    } catch (_) {}
+  }
+}
+
+final gitHubReconnectRequiredProvider =
+    StateNotifierProvider<GitHubReconnectRequiredNotifier, bool>((ref) {
+  return GitHubReconnectRequiredNotifier();
+});
+
+/// Tracks whether the user explicitly chose "Skip for now" after connecting GitHub.
+class GitHubRepoSkippedNotifier extends StateNotifier<bool> {
+  GitHubRepoSkippedNotifier() : super(false) {
+    unawaited(_load());
+  }
+
+  static const _prefKey = 'gh_repo_skipped';
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (mounted) {
+        state = prefs.getBool(_prefKey) ?? false;
+      }
+    } catch (_) {}
+  }
+
+  Future<void> setSkipped({required bool skipped}) async {
+    state = skipped;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_prefKey, skipped);
+    } catch (_) {}
+  }
+}
+
+final gitHubRepoSkippedProvider =
+    StateNotifierProvider<GitHubRepoSkippedNotifier, bool>((ref) {
+  return GitHubRepoSkippedNotifier();
+});
+
+/// Validates a stored GitHub token on startup (`GET /user`). If invalid or
+/// revoked (HTTP 401), deletes it from secure storage and flags reconnect.
+Future<GitHubUser?> validateStoredGitHubToken(Ref ref) async {
+  final store = ref.read(secureStoreProvider);
   final token = await store.getGitHubToken();
   if (token == null || token.isEmpty) return null;
 
   try {
-    final client = ref.watch(githubAuthClientProvider);
+    final client = ref.read(githubAuthClientProvider);
     final user = await client.fetchAuthenticatedUser(token);
+    await ref
+        .read(gitHubReconnectRequiredProvider.notifier)
+        .setRequired(required: false);
     if (user.grantedScopes.isNotEmpty) {
       await store.saveGitHubScope(user.grantedScopes.join(' '));
       return user;
@@ -102,10 +170,19 @@ final gitHubUserFutureProvider = FutureProvider<GitHubUser?>((ref) async {
     return user;
   } catch (e) {
     if (e is GitHubAuthException && e.errorCode == '401') {
+      await store.deleteGitHubToken();
+      await ref
+          .read(gitHubReconnectRequiredProvider.notifier)
+          .setRequired(required: true);
       return null;
     }
     rethrow;
   }
+}
+
+/// Tracks whether GitHub is connected with an authenticated user profile + scopes.
+final gitHubUserFutureProvider = FutureProvider<GitHubUser?>((ref) async {
+  return validateStoredGitHubToken(ref);
 });
 
 enum DeviceFlowStatus {
@@ -121,18 +198,21 @@ class GitHubDeviceFlowState {
   const GitHubDeviceFlowState({
     this.status = DeviceFlowStatus.idle,
     this.deviceCodeResponse,
+    this.expiresAt,
     this.errorMessage,
     this.pollingStatus,
   });
 
   final DeviceFlowStatus status;
   final DeviceCodeResponse? deviceCodeResponse;
+  final DateTime? expiresAt;
   final String? errorMessage;
   final String? pollingStatus;
 
   GitHubDeviceFlowState copyWith({
     DeviceFlowStatus? status,
     DeviceCodeResponse? deviceCodeResponse,
+    DateTime? expiresAt,
     String? errorMessage,
     String? pollingStatus,
     bool clearError = false,
@@ -140,6 +220,7 @@ class GitHubDeviceFlowState {
     return GitHubDeviceFlowState(
       status: status ?? this.status,
       deviceCodeResponse: deviceCodeResponse ?? this.deviceCodeResponse,
+      expiresAt: expiresAt ?? this.expiresAt,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       pollingStatus: pollingStatus ?? this.pollingStatus,
     );
@@ -186,6 +267,7 @@ class GitHubDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState> {
       state = state.copyWith(
         status: DeviceFlowStatus.codeReceived,
         deviceCodeResponse: response,
+        expiresAt: DateTime.now().add(Duration(seconds: response.expiresIn)),
         pollingStatus: 'Waiting for authorization on GitHub...',
         clearError: true,
       );
@@ -264,6 +346,12 @@ class GitHubDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState> {
       }
 
       if (!_isFlowStale(flowGen)) {
+        await ref
+            .read(gitHubReconnectRequiredProvider.notifier)
+            .setRequired(required: false);
+        await ref
+            .read(gitHubRepoSkippedProvider.notifier)
+            .setSkipped(skipped: false);
         state = state.copyWith(
           status: DeviceFlowStatus.success,
           clearError: true,
@@ -301,6 +389,12 @@ class GitHubDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState> {
 
     final store = ref.read(secureStoreProvider);
     await store.deleteGitHubToken();
+    await ref
+        .read(gitHubReconnectRequiredProvider.notifier)
+        .setRequired(required: false);
+    await ref
+        .read(gitHubRepoSkippedProvider.notifier)
+        .setSkipped(skipped: false);
 
     final db = ref.read(databaseProvider);
     await db.repoSettingsDao.updateSettings(
@@ -313,6 +407,20 @@ class GitHubDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState> {
     ref.invalidate(gitHubUserFutureProvider);
     ref.invalidate(repoSettingsStreamProvider);
     ref.invalidate(gitHubLastPushSummaryProvider);
+  }
+
+  /// Signs out of the current GitHub account and resets state so the user can
+  /// immediately pair with a different GitHub account.
+  Future<void> switchAccount() async {
+    await disconnect();
+  }
+
+  /// Marks post-sign-in repository configuration as deferred so Code Orbit keeps
+  /// working smoothly offline/locally without a GitHub repository.
+  Future<void> skipRepoSelection() async {
+    await ref
+        .read(gitHubRepoSkippedProvider.notifier)
+        .setSkipped(skipped: true);
   }
 }
 

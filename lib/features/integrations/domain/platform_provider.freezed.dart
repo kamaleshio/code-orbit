@@ -392,6 +392,7 @@ mixin _$PlatformSubmission {
   double? get memoryPercentile => throw _privateConstructorUsedError;
   List<String> get tags => throw _privateConstructorUsedError;
   String? get solutionCode => throw _privateConstructorUsedError;
+  String? get notes => throw _privateConstructorUsedError;
   String? get problemUrl => throw _privateConstructorUsedError;
 
   /// Create a copy of PlatformSubmission
@@ -422,6 +423,7 @@ abstract class $PlatformSubmissionCopyWith<$Res> {
       double? memoryPercentile,
       List<String> tags,
       String? solutionCode,
+      String? notes,
       String? problemUrl});
 }
 
@@ -454,6 +456,7 @@ class _$PlatformSubmissionCopyWithImpl<$Res, $Val extends PlatformSubmission>
     Object? memoryPercentile = freezed,
     Object? tags = null,
     Object? solutionCode = freezed,
+    Object? notes = freezed,
     Object? problemUrl = freezed,
   }) {
     return _then(_value.copyWith(
@@ -513,6 +516,10 @@ class _$PlatformSubmissionCopyWithImpl<$Res, $Val extends PlatformSubmission>
           ? _value.solutionCode
           : solutionCode // ignore: cast_nullable_to_non_nullable
               as String?,
+      notes: freezed == notes
+          ? _value.notes
+          : notes // ignore: cast_nullable_to_non_nullable
+              as String?,
       problemUrl: freezed == problemUrl
           ? _value.problemUrl
           : problemUrl // ignore: cast_nullable_to_non_nullable
@@ -544,6 +551,7 @@ abstract class _$$PlatformSubmissionImplCopyWith<$Res>
       double? memoryPercentile,
       List<String> tags,
       String? solutionCode,
+      String? notes,
       String? problemUrl});
 }
 
@@ -574,6 +582,7 @@ class __$$PlatformSubmissionImplCopyWithImpl<$Res>
     Object? memoryPercentile = freezed,
     Object? tags = null,
     Object? solutionCode = freezed,
+    Object? notes = freezed,
     Object? problemUrl = freezed,
   }) {
     return _then(_$PlatformSubmissionImpl(
@@ -633,6 +642,10 @@ class __$$PlatformSubmissionImplCopyWithImpl<$Res>
           ? _value.solutionCode
           : solutionCode // ignore: cast_nullable_to_non_nullable
               as String?,
+      notes: freezed == notes
+          ? _value.notes
+          : notes // ignore: cast_nullable_to_non_nullable
+              as String?,
       problemUrl: freezed == problemUrl
           ? _value.problemUrl
           : problemUrl // ignore: cast_nullable_to_non_nullable
@@ -659,6 +672,7 @@ class _$PlatformSubmissionImpl implements _PlatformSubmission {
       this.memoryPercentile,
       final List<String> tags = const <String>[],
       this.solutionCode,
+      this.notes,
       this.problemUrl})
       : _tags = tags;
 
@@ -698,11 +712,13 @@ class _$PlatformSubmissionImpl implements _PlatformSubmission {
   @override
   final String? solutionCode;
   @override
+  final String? notes;
+  @override
   final String? problemUrl;
 
   @override
   String toString() {
-    return 'PlatformSubmission(id: $id, platform: $platform, problemTitle: $problemTitle, problemSlug: $problemSlug, difficulty: $difficulty, solvedAt: $solvedAt, problemNumber: $problemNumber, language: $language, runtimeMs: $runtimeMs, runtimePercentile: $runtimePercentile, memoryBytes: $memoryBytes, memoryPercentile: $memoryPercentile, tags: $tags, solutionCode: $solutionCode, problemUrl: $problemUrl)';
+    return 'PlatformSubmission(id: $id, platform: $platform, problemTitle: $problemTitle, problemSlug: $problemSlug, difficulty: $difficulty, solvedAt: $solvedAt, problemNumber: $problemNumber, language: $language, runtimeMs: $runtimeMs, runtimePercentile: $runtimePercentile, memoryBytes: $memoryBytes, memoryPercentile: $memoryPercentile, tags: $tags, solutionCode: $solutionCode, notes: $notes, problemUrl: $problemUrl)';
   }
 
   @override
@@ -736,6 +752,7 @@ class _$PlatformSubmissionImpl implements _PlatformSubmission {
             const DeepCollectionEquality().equals(other._tags, _tags) &&
             (identical(other.solutionCode, solutionCode) ||
                 other.solutionCode == solutionCode) &&
+            (identical(other.notes, notes) || other.notes == notes) &&
             (identical(other.problemUrl, problemUrl) ||
                 other.problemUrl == problemUrl));
   }
@@ -757,6 +774,7 @@ class _$PlatformSubmissionImpl implements _PlatformSubmission {
       memoryPercentile,
       const DeepCollectionEquality().hash(_tags),
       solutionCode,
+      notes,
       problemUrl);
 
   /// Create a copy of PlatformSubmission
@@ -785,6 +803,7 @@ abstract class _PlatformSubmission implements PlatformSubmission {
       final double? memoryPercentile,
       final List<String> tags,
       final String? solutionCode,
+      final String? notes,
       final String? problemUrl}) = _$PlatformSubmissionImpl;
 
   @override
@@ -815,6 +834,8 @@ abstract class _PlatformSubmission implements PlatformSubmission {
   List<String> get tags;
   @override
   String? get solutionCode;
+  @override
+  String? get notes;
   @override
   String? get problemUrl;
 

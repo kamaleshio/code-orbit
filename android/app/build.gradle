@@ -12,12 +12,12 @@ if (localPropertiesFile.exists()) {
     }
 }
 
-def flutterVersionCode = localProperties.getProperty('flutter.versionCode')
+def flutterVersionCode = project.findProperty('flutter.versionCode') ?: localProperties.getProperty('flutter.versionCode')
 if (flutterVersionCode == null) {
     flutterVersionCode = '1'
 }
 
-def flutterVersionName = localProperties.getProperty('flutter.versionName')
+def flutterVersionName = project.findProperty('flutter.versionName') ?: localProperties.getProperty('flutter.versionName')
 if (flutterVersionName == null) {
     flutterVersionName = '1.0'
 }
@@ -30,10 +30,10 @@ if (keystorePropertiesFile.exists()) {
     }
 }
 
-def releaseStoreFilePath = System.getenv('CODEORBIT_KEYSTORE_PATH') ?: keystoreProperties.getProperty('storeFile')
-def releaseStorePassword = System.getenv('CODEORBIT_KEYSTORE_PASSWORD') ?: keystoreProperties.getProperty('storePassword')
-def releaseKeyAlias = System.getenv('CODEORBIT_KEY_ALIAS') ?: keystoreProperties.getProperty('keyAlias')
-def releaseKeyPassword = System.getenv('CODEORBIT_KEY_PASSWORD') ?: keystoreProperties.getProperty('keyPassword')
+def releaseStoreFilePath = System.getenv('ANDROID_KEYSTORE_PATH') ?: System.getenv('CODEORBIT_KEYSTORE_PATH') ?: keystoreProperties.getProperty('storeFile')
+def releaseStorePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD') ?: System.getenv('CODEORBIT_KEYSTORE_PASSWORD') ?: keystoreProperties.getProperty('storePassword')
+def releaseKeyAlias = System.getenv('ANDROID_KEY_ALIAS') ?: System.getenv('CODEORBIT_KEY_ALIAS') ?: keystoreProperties.getProperty('keyAlias')
+def releaseKeyPassword = System.getenv('ANDROID_KEY_PASSWORD') ?: System.getenv('CODEORBIT_KEY_PASSWORD') ?: keystoreProperties.getProperty('keyPassword')
 
 def resolvedReleaseStoreFile = null
 if (releaseStoreFilePath != null && !releaseStoreFilePath.trim().isEmpty()) {
@@ -114,7 +114,7 @@ gradle.taskGraph.whenReady { taskGraph ->
     }
     if (isReleaseTask && !hasReleaseSigningConfig) {
         throw new GradleException(
-            'Missing release signing configuration. Set CODEORBIT_KEYSTORE_PATH, CODEORBIT_KEYSTORE_PASSWORD, CODEORBIT_KEY_ALIAS, and CODEORBIT_KEY_PASSWORD environment variables or create android/key.properties pointing to an existing keystore.'
+            'Missing release signing configuration. Set ANDROID_KEYSTORE_PATH / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD (or CODEORBIT_KEYSTORE_* env vars), or create android/key.properties pointing to an existing keystore.'
         )
     }
 }

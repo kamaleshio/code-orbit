@@ -5,7 +5,7 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
+import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/features/integrations/data/github/path_builder.dart';
@@ -78,7 +78,6 @@ class _ScratchpadViewState extends ConsumerState<ScratchpadView> {
 
   Future<void> _addNewSketch(int currentCount) async {
     final repo = ref.read(studyWorkspaceRepositoryProvider);
-    await Haptics.selectionClick();
     await repo.createSketch(
       problemSlug: _slug,
       name: currentCount == 0 ? 'sketch.svg' : 'sketch-${currentCount + 1}.svg',
@@ -112,13 +111,18 @@ class _ScratchpadViewState extends ConsumerState<ScratchpadView> {
           ),
         ),
         actions: [
-          TextButton(
+          AppButton(
+            text: 'Cancel',
+            variant: AppButtonVariant.text,
+            isFullWidth: false,
+            foregroundColor: AppColors.darkTextSecondary,
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
           ),
-          TextButton(
+          AppButton(
+            text: 'Save',
+            variant: AppButtonVariant.text,
+            isFullWidth: false,
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Save'),
           ),
         ],
       ),
@@ -157,18 +161,19 @@ class _ScratchpadViewState extends ConsumerState<ScratchpadView> {
           ),
         ),
         actions: [
-          TextButton(
+          AppButton(
+            text: 'Cancel',
+            variant: AppButtonVariant.text,
+            isFullWidth: false,
+            foregroundColor: AppColors.darkTextSecondary,
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
           ),
-          TextButton(
+          AppButton(
+            text: 'Delete',
+            variant: AppButtonVariant.text,
+            isFullWidth: false,
+            foregroundColor: AppColors.error,
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(
-              'Delete',
-              style: AppTypography.labelMedium.copyWith(
-                color: AppColors.error,
-              ),
-            ),
           ),
         ],
       ),
@@ -284,10 +289,12 @@ class _ScratchpadViewState extends ConsumerState<ScratchpadView> {
               data: (sketches) {
                 if (sketches.isEmpty) {
                   return Center(
-                    child: OutlinedButton.icon(
+                    child: AppButton(
+                      text: 'Add Sketch Canvas',
+                      variant: AppButtonVariant.outlined,
+                      isFullWidth: false,
+                      icon: Icons.add,
                       onPressed: () => _addNewSketch(0),
-                      icon: const Icon(Icons.add),
-                      label: const Text('Add Sketch Canvas'),
                     ),
                   );
                 }
@@ -366,7 +373,6 @@ class _ScratchpadViewState extends ConsumerState<ScratchpadView> {
                                         selected: isSelected,
                                         onSelected: (val) {
                                           if (val) {
-                                            Haptics.selectionClick();
                                             setState(() =>
                                                 _selectedSketchIndex = idx);
                                           }

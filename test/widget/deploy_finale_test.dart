@@ -139,7 +139,6 @@ void main() {
               child: DeployHoldButton(
                 alreadyDeployed: false,
                 reduceMotion: false,
-                hapticsEnabled: false,
                 onDeployTriggered: () async {
                   triggered = true;
                 },
@@ -184,7 +183,6 @@ void main() {
                   child: DeployHoldButton(
                     alreadyDeployed: false,
                     reduceMotion: false,
-                    hapticsEnabled: false,
                     onDeployTriggered: () async {
                       triggeredCount++;
                       await DeployFinaleOverlay.show(context);
@@ -241,7 +239,6 @@ void main() {
                 builder: (context) => DeployHoldButton(
                   alreadyDeployed: false,
                   reduceMotion: true,
-                  hapticsEnabled: false,
                   onDeployTriggered: () async {
                     triggered = true;
                     await DeployFinaleOverlay.show(context);

@@ -5,7 +5,7 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
+import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/features/study_workspace/presentation/controllers/study_workspace_controller.dart';
@@ -116,13 +116,18 @@ class _TopicsViewState extends ConsumerState<TopicsView> {
           ),
         ),
         actions: [
-          TextButton(
+          AppButton(
+            text: 'Cancel',
+            variant: AppButtonVariant.text,
+            isFullWidth: false,
+            foregroundColor: AppColors.darkTextSecondary,
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
           ),
-          TextButton(
+          AppButton(
+            text: 'Save Template',
+            variant: AppButtonVariant.text,
+            isFullWidth: false,
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Save Template'),
           ),
         ],
       ),
@@ -182,7 +187,6 @@ class _TopicsViewState extends ConsumerState<TopicsView> {
                   ),
                   onSelected: (val) {
                     if (val) {
-                      Haptics.selectionClick();
                       ref.read(activeTopicStateProvider.notifier).state = t;
                     }
                   },

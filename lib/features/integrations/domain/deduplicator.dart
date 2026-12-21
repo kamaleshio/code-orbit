@@ -39,6 +39,7 @@ class ActivityDeduplicator {
     required String externalId,
     required String? slug,
     required DateTime solvedAt,
+    String? language,
   }) {
     final targetPlatform = platform.trim().toLowerCase();
     final targetSlug = slug != null && slug.trim().isNotEmpty

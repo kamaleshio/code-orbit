@@ -1,4 +1,7 @@
+import 'package:codeorbit/core/database/app_database.dart';
+import 'package:codeorbit/core/database/daos/foundation_dao.dart';
 import 'package:codeorbit/core/database/daos/stone_dao.dart';
+import 'package:codeorbit/core/database/repositories/codeorbit_repository.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/stones/domain/stone_evaluator.dart';
 import 'package:codeorbit/features/stones/domain/stone_models.dart';
@@ -11,16 +14,32 @@ final stoneDaoProvider = Provider<StoneDao>((ref) {
   return ref.watch(databaseProvider).stoneDao;
 });
 
+final foundationDaoProvider = Provider<FoundationDao>((ref) {
+  return ref.watch(databaseProvider).foundationDao;
+});
+
+final equippedStonesStreamProvider =
+    StreamProvider<List<StoneEquippedEntry>>((ref) {
+  return ref.watch(codeOrbitRepositoryProvider).watchEquippedStones();
+});
+
 final stoneReconciliationServiceProvider =
     Provider<StoneReconciliationService>((ref) {
-  return StoneReconciliationService(ref.watch(stoneDaoProvider));
+  return StoneReconciliationService(
+    ref.watch(stoneDaoProvider),
+    ref.watch(foundationDaoProvider),
+  );
 });
 
 /// Live reconciled Stones, Exo-Hand, Production Trial, and Rarity Badges state.
-/// Always derives progress directly from activity solve history.
+/// Derives unlock progress strictly from activity solve history and reflects
+/// equipped slots reactively from the database.
 final stonesSnapshotProvider =
     FutureProvider<ReconciledStonesSnapshot>((ref) async {
   final activities = await ref.watch(allActivitiesStreamProvider.future);
+  // Subscribe to DB equipped-slots stream so Collection/Share react immediately
+  // whenever equipped stones change in SQLite.
+  await ref.watch(equippedStonesStreamProvider.future);
   final reconciler = ref.watch(stoneReconciliationServiceProvider);
   final solves = mapActivitiesToStoneSolves(activities);
   return reconciler.reconcile(solves: solves);
@@ -33,6 +52,20 @@ class StonesActionController {
 
   Future<void> markUnlockAnimationPlayed(StoneId stoneId) async {
     await _ref.read(stoneDaoProvider).markUnlockAnimationPlayed(stoneId.id);
+    _ref.invalidate(stonesSnapshotProvider);
+  }
+
+  Future<void> setStoneEquipped(StoneId stoneId,
+      {required bool equipped}) async {
+    final repo = _ref.read(codeOrbitRepositoryProvider);
+    final foundationDao = _ref.read(foundationDaoProvider);
+    await foundationDao.setPreference(
+        'stone_auto_equipped_${stoneId.id}', 'true');
+    if (equipped) {
+      await repo.equipStone(stoneId.id);
+    } else {
+      await repo.unequipStone(stoneId.id);
+    }
     _ref.invalidate(stonesSnapshotProvider);
   }
 

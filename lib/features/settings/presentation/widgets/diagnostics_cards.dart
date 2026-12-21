@@ -67,7 +67,9 @@ class HealthOverviewCard extends StatelessWidget {
           ),
           diagnosticsRow(
             'Disk Headroom',
-            '${health?.availableDiskSpaceMb ?? 0} MB',
+            health?.availableDiskSpaceMb != null
+                ? '${health!.availableDiskSpaceMb} MB'
+                : 'Unknown',
           ),
           diagnosticsRow(
             'Total Sessions',

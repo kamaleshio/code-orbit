@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:confetti/confetti.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,10 +13,11 @@ import 'package:codeorbit/core/services/undo_service.dart';
 import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_motion.dart';
+import 'package:codeorbit/core/theme/motion_policy.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
+import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/empty_state.dart';
 import 'package:codeorbit/core/widgets/error_view.dart';
@@ -30,13 +33,20 @@ import 'package:codeorbit/features/dashboard/presentation/widgets/dashboard_head
 import 'package:codeorbit/features/dashboard/presentation/widgets/difficulty_breakdown_card.dart';
 import 'package:codeorbit/features/dashboard/presentation/widgets/heatmap_12_weeks.dart';
 import 'package:codeorbit/features/history/presentation/widgets/activity_list_tile.dart';
+import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
+import 'package:codeorbit/features/integrations/data/leetcode/leetcode_sync_summary.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
+import 'package:codeorbit/features/integrations/presentation/leetcode_export_import_dialog.dart';
+import 'package:codeorbit/features/integrations/presentation/leetcode_login_webview.dart';
+import 'package:codeorbit/features/integrations/presentation/missing_code_dialog.dart';
+import 'package:codeorbit/features/recommendations/presentation/widgets/daily_recommendation_card.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
 import 'package:codeorbit/features/rewards/services/rewards_service.dart';
 import 'package:codeorbit/features/settings/presentation/controllers/settings_controller.dart';
 import 'package:codeorbit/features/stones/domain/stone_models.dart';
 import 'package:codeorbit/features/stones/presentation/controllers/stones_controller.dart';
+import 'package:codeorbit/main.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -82,7 +92,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     if (_milestoneTriggered) return;
     if (solvedToday && StreakFleetTier.milestoneDays.contains(currentStreak)) {
       _milestoneTriggered = true;
-      _confettiController.play();
+      if (MotionPolicy.of(context, ref).allowParticles) {
+        _confettiController.play();
+      }
     }
   }
 
@@ -90,7 +102,20 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     if (_isSyncing) return;
     setState(() => _isSyncing = true);
     try {
-      await ref.read(syncCoordinatorProvider).syncAllNow();
+      final res =
+          await ref.read(syncCoordinatorProvider).refreshAllAndCheckStatus();
+      if (!mounted) return;
+      if (!res.success) {
+        final l10n = AppLocalizations.of(context);
+        AppSnackbar.showError(
+          context,
+          res.errorMessage ??
+              (l10n?.refreshFailedRetry ??
+                  'Could not complete sync. Please retry.'),
+          actionLabel: res.error?.actionLabel ?? l10n?.retryAction ?? 'Retry',
+          onAction: _handleSyncAll,
+        );
+      }
     } finally {
       if (mounted) {
         setState(() => _isSyncing = false);
@@ -100,10 +125,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
 
   Future<void> _handlePushToGitHub(BuildContext context) async {
     if (_isPushing) return;
-    final repoSettings = ref.read(repoSettingsStreamProvider).valueOrNull;
-    final ghUser = ref.read(gitHubUserFutureProvider).valueOrNull;
-    if (ghUser == null ||
-        repoSettings == null ||
+    final repoSettings =
+        await ref.read(databaseProvider).repoSettingsDao.getSettings();
+    final store = ref.read(secureStoreProvider);
+    final token = await store.getGitHubToken();
+    final reconnectRequired = ref.read(gitHubReconnectRequiredProvider);
+    if (!context.mounted) return;
+    if (token == null ||
+        token.isEmpty ||
+        reconnectRequired ||
+        repoSettings.repoOwner.isEmpty ||
         repoSettings.repoName.isEmpty) {
       await context.push('/settings/github-repo');
       return;
@@ -113,17 +144,61 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     try {
       final pipeline = ref.read(githubSyncPipelineProvider);
       AppSnackbar.showInfo(context, 'Pushing pending solutions to GitHub...');
-      final result = await pipeline.pushAllPending();
+      final result =
+          await pipeline.pushAllPending().timeout(const Duration(seconds: 45));
+      ref.invalidate(gitHubLastPushSummaryProvider);
       if (!context.mounted) return;
-      if (result.failed == 0) {
+      if (result.failed == 0 && result.pushed > 0) {
         AppSnackbar.showSuccess(
           context,
           'Pushed ${result.pushed} problem(s) to GitHub (${result.skipped} already synced).',
         );
+      } else if (result.failed == 0) {
+        AppSnackbar.showInfo(
+          context,
+          result.skipped > 0
+              ? 'All ${result.skipped} solution(s) already up to date.'
+              : 'No pending solutions to push.',
+        );
       } else {
+        final joined = result.errors.join(' ');
+        if (joined.contains('Sign in again')) {
+          await ref
+              .read(gitHubReconnectRequiredProvider.notifier)
+              .setRequired(required: true);
+          ref.invalidate(gitHubUserFutureProvider);
+          if (!context.mounted) return;
+          AppSnackbar.showError(
+            context,
+            'GitHub session expired. Please reconnect GitHub.',
+            actionLabel: 'Reconnect',
+            onAction: () => context.push('/settings/github-repo'),
+          );
+        } else {
+          AppSnackbar.showError(
+            context,
+            'Pushed ${result.pushed}, ${result.failed} failed: ${result.errors.isNotEmpty ? result.errors.first : 'Check your connection and try again.'}',
+            actionLabel: 'Retry',
+            onAction: () => _handlePushToGitHub(context),
+          );
+        }
+      }
+    } on TimeoutException {
+      if (context.mounted) {
         AppSnackbar.showError(
           context,
-          'Pushed ${result.pushed}, ${result.failed} failed: ${result.errors.join(", ")}',
+          'Request timed out after 15 seconds. Please try again.',
+          actionLabel: 'Retry',
+          onAction: () => _handlePushToGitHub(context),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        AppSnackbar.showError(
+          context,
+          GitHubErrorMapper.toFriendlyMessage(e),
+          actionLabel: 'Retry',
+          onAction: () => _handlePushToGitHub(context),
         );
       }
     } finally {
@@ -167,15 +242,20 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                 Expanded(
                   child: activitiesAsync.when(
                     loading: () => const DashboardFullSkeleton(),
-                    error: (err, _) => ErrorView(
+                    error: (_, __) => ErrorView(
                       title: 'Could not load your activity data',
-                      message: err.toString(),
+                      message:
+                          'Unable to read your local solves right now. Please try again.',
                       onRetry: () =>
                           ref.invalidate(allActivitiesStreamProvider),
                     ),
                     data: (activities) {
                       final weeklyGoal = ref.watch(weeklyGoalProvider);
                       final currentFilter = ref.watch(platformFilterProvider);
+                      final importPrefs =
+                          ref.watch(leetCodeImportPreferencesProvider);
+                      final bgImport = ref.watch(backgroundImportProvider);
+                      final lastSyncedAt = ref.watch(lastSyncedAtProvider);
                       final accounts = ref
                               .watch(connectedAccountsStreamProvider)
                               .valueOrNull ??
@@ -187,16 +267,28 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                           break;
                         }
                       }
-                      final leetCodeSyncedCount = activities.where((a) {
-                        final plat = a.platform.toLowerCase();
-                        final src = a.source.toLowerCase();
-                        return plat == 'leetcode' &&
-                            (src == 'synced' || src == 'leetcode');
-                      }).length;
-                      final platformLcTotal =
-                          leetCodeAccount?.platformTotalSolved;
-                      final showReconcileBanner = platformLcTotal != null &&
-                          platformLcTotal > leetCodeSyncedCount;
+                      final summary = LeetCodeSyncSummary.fromDatabaseRows(
+                        activities: activities,
+                        account: leetCodeAccount,
+                        publicCapDetected: ref
+                            .watch(leetCodePublicClientProvider)
+                            .lastPublicCapDetected,
+                      );
+                      final leetCodeSyncedCount = summary.importedUniqueCount;
+                      final platformLcTotal = summary.detectedTotal;
+                      final hasAnyFullImport = importPrefs
+                          .hasFullImport(leetCodeAccount?.username ?? '');
+                      final isSessionExpired =
+                          leetCodeAccount?.lastErrorCode == 'SESSION_EXPIRED';
+                      final showReconcileBanner = leetCodeAccount != null &&
+                          !isSessionExpired &&
+                          platformLcTotal != null &&
+                          !hasAnyFullImport &&
+                          importPrefs.shouldShowPartialBanner(
+                            username: leetCodeAccount.username,
+                            importedCount: leetCodeSyncedCount,
+                            totalSolved: platformLcTotal,
+                          );
                       final displayedActivities = currentFilter == 'all'
                           ? activities
                           : activities.where((a) {
@@ -214,14 +306,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                       return OrbitPullRefreshView(
                         onRefresh: _handleSyncAll,
                         isRefreshing: _isSyncing,
-                        idleLabel: l10n?.pullToRefresh ?? 'Pull to refresh',
-                        refreshingLabel: l10n != null && l10n.localeName == 'ta'
-                            ? l10n.refreshing
-                            : 'Refreshing dashboard…',
                         child: SingleChildScrollView(
+                          physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.fromLTRB(
                             AppSpacing.lg20,
-                            4,
+                            8,
                             AppSpacing.lg20,
                             36,
                           ),
@@ -232,7 +321,37 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                               _buildGreetingHeader(
                                 _localizedGreeting(l10n, userProfile),
                               ),
+                              if (lastSyncedAt != null) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  l10n?.lastSyncedAgo(
+                                        _formatRelativeSync(lastSyncedAt),
+                                      ) ??
+                                      'Last synced ${_formatRelativeSync(lastSyncedAt)}',
+                                  style: AppTypography.codeSmall.copyWith(
+                                    fontSize: 11,
+                                    color: AppColors.darkTextTertiary,
+                                  ),
+                                ),
+                              ],
                               const SizedBox(height: 16),
+
+                              // Background Full-History Import Progress
+                              if (bgImport.isRunning ||
+                                  bgImport.error != null) ...[
+                                _buildBackgroundImportCard(
+                                  context,
+                                  bgImport,
+                                  leetCodeUsername: leetCodeAccount?.username,
+                                  l10n: l10n,
+                                ),
+                                const SizedBox(height: 16),
+                              ],
+
+                              if (isSessionExpired) ...[
+                                _buildExpiredSessionCard(context, l10n: l10n),
+                                const SizedBox(height: 16),
+                              ],
 
                               // Dismissible "Finish your profile" banner
                               if (userProfile.displayName.isEmpty &&
@@ -245,42 +364,33 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                               if (showReconcileBanner) ...[
                                 _buildPartialImportCard(
                                   context,
-                                  importedCount: leetCodeSyncedCount,
-                                  platformTotal: platformLcTotal,
+                                  username: leetCodeAccount.username,
+                                  summary: summary,
+                                  l10n: l10n,
                                 ),
                                 const SizedBox(height: 16),
                               ],
 
                               // 2. Full-width Figma "+ Log a solve" CTA Button (no FAB)
-                              SizedBox(
-                                width: double.infinity,
-                                height: 48,
-                                child: FilledButton.icon(
-                                  onPressed: () =>
-                                      showAddProblemOptionsSheet(context),
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: AppColors.primary,
-                                    foregroundColor: const Color(0xFF19170E),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                  icon: SvgPicture.asset(
-                                    FigmaAssets.addSolve,
-                                    width: 18,
-                                    height: 18,
-                                  ),
-                                  label: Text(
-                                    AppLocalizations.of(context)?.logASolve ??
-                                        'Log a solve',
-                                    style: const TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontFamilyFallback: ['NotoSansTamil'],
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
+                              AppButton(
+                                text: AppLocalizations.of(context)?.logASolve ??
+                                    'Log a solve',
+                                customIcon: SvgPicture.asset(
+                                  FigmaAssets.addSolve,
+                                  width: 18,
+                                  height: 18,
                                 ),
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: const Color(0xFF19170E),
+                                borderRadius: BorderRadius.circular(12),
+                                textStyle: const TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontFamilyFallback: ['NotoSansTamil'],
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                onPressed: () =>
+                                    showAddProblemOptionsSheet(context),
                               ),
                               const SizedBox(height: 19),
 
@@ -488,6 +598,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                 ),
                                 const SizedBox(height: 12),
 
+                                // 4b. Deterministic Daily Recommendation Card
+                                const DailyRecommendationCard(),
+                                const SizedBox(height: 12),
+
                                 // 5. Quick Stats Cards Row
                                 StaggeredEntrance(
                                   index: 1,
@@ -534,7 +648,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                 // 6. Next Milestone Card
                                 StaggeredEntrance(
                                   index: 2,
-                                  child: InkWell(
+                                  child: AppTapSurface(
                                     onTap: () => context.go('/collection'),
                                     borderRadius: const BorderRadius.all(
                                         Radius.circular(14)),
@@ -651,29 +765,20 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                           ),
                                         ),
                                       ),
-                                      TextButton(
+                                      AppButton(
+                                        text: l10n?.viewAll ?? 'View all',
+                                        variant: AppButtonVariant.text,
+                                        isFullWidth: false,
+                                        foregroundColor: AppColors.primary,
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8),
+                                        textStyle: const TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontFamilyFallback: ['NotoSansTamil'],
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                         onPressed: () => context.go('/history'),
-                                        style: TextButton.styleFrom(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 4,
-                                          ),
-                                          minimumSize: Size.zero,
-                                          tapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
-                                        ),
-                                        child: Text(
-                                          l10n?.viewAll ?? 'View all',
-                                          style: const TextStyle(
-                                            fontFamily: 'Inter',
-                                            fontFamilyFallback: [
-                                              'NotoSansTamil'
-                                            ],
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.primary,
-                                          ),
-                                        ),
                                       ),
                                     ],
                                   ),
@@ -693,7 +798,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                           ref.read(undoServiceProvider);
                                       final entity = await undoService
                                           .softDeleteActivity(act);
-                                      await Haptics.lightImpact();
                                       if (context.mounted) {
                                         UndoService.showUndoSnackbar(
                                           context: context,
@@ -810,16 +914,25 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     );
   }
 
+  String _formatRelativeSync(DateTime dt) {
+    final diff = DateTime.now().difference(dt);
+    if (diff.inMinutes < 1) return 'just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
+    if (diff.inHours < 24) return '${diff.inHours} hr ago';
+    return '${diff.inDays} d ago';
+  }
+
   Widget _buildActionSurfaceButton({
     required VoidCallback onTap,
     required Widget icon,
     required String label,
   }) {
-    return InkWell(
+    return AppTapSurface(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
+      minHeight: 48,
       child: Container(
-        height: 44,
+        height: 48,
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
           color: AppColors.darkSurface,
@@ -1068,18 +1181,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm8),
-                OutlinedButton(
-                  onPressed: () => context.push('/onboarding'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.primary,
-                    side: const BorderSide(color: AppColors.primary),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md12,
-                      vertical: AppSpacing.xs4,
-                    ),
-                    visualDensity: VisualDensity.compact,
+                AppButton(
+                  text: 'Complete setup',
+                  variant: AppButtonVariant.outlined,
+                  isFullWidth: false,
+                  foregroundColor: AppColors.primary,
+                  borderColor: AppColors.primary,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md12,
                   ),
-                  child: const Text('Complete setup'),
+                  onPressed: () => context.push('/onboarding'),
                 ),
               ],
             ),
@@ -1255,11 +1366,180 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     );
   }
 
+  Widget _buildBackgroundImportCard(
+    BuildContext context,
+    BackgroundImportState bgImport, {
+    String? leetCodeUsername,
+    AppLocalizations? l10n,
+  }) {
+    final isError = !bgImport.isRunning && bgImport.error != null;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md16),
+      decoration: BoxDecoration(
+        color: AppColors.darkSurface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: (isError ? AppColors.error : AppColors.primary)
+              .withValues(alpha: 0.35),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (bgImport.isRunning)
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.primary,
+                  ),
+                )
+              else
+                const Icon(
+                  Icons.error_outline_rounded,
+                  color: AppColors.error,
+                  size: 18,
+                ),
+              const SizedBox(width: AppSpacing.sm8),
+              Expanded(
+                child: Text(
+                  isError
+                      ? (bgImport.error!)
+                      : (bgImport.message ??
+                          (l10n?.importingInBackground ??
+                              'Importing history in background...')),
+                  style: AppTypography.bodySmall.copyWith(
+                    color:
+                        isError ? AppColors.error : AppColors.darkTextPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (isError)
+                IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  color: AppColors.darkTextSecondary,
+                  onPressed: () =>
+                      ref.read(backgroundImportProvider.notifier).clearStatus(),
+                ),
+            ],
+          ),
+          if (bgImport.isRunning) ...[
+            const SizedBox(height: AppSpacing.sm8),
+            ClipRRect(
+              borderRadius: AppRadii.fullBorder,
+              child: LinearProgressIndicator(
+                value: bgImport.progressFraction,
+                backgroundColor: AppColors.darkSurfaceHigh,
+                valueColor:
+                    const AlwaysStoppedAnimation<Color>(AppColors.primary),
+                minHeight: 4,
+              ),
+            ),
+          ] else if (isError) ...[
+            const SizedBox(height: AppSpacing.sm8),
+            AppButton(
+              text: l10n?.retryAction ?? 'Retry',
+              variant: AppButtonVariant.outlined,
+              isFullWidth: false,
+              foregroundColor: AppColors.primary,
+              borderColor: AppColors.primary,
+              onPressed: () {
+                final errLower = (bgImport.error ?? '').toLowerCase();
+                if (leetCodeUsername == null ||
+                    leetCodeUsername.isEmpty ||
+                    errLower.contains('expired')) {
+                  _handleSignInLeetCodeForFullImport(context);
+                } else {
+                  ref
+                      .read(backgroundImportProvider.notifier)
+                      .startAuthenticatedLeetCodeImport(
+                        username: leetCodeUsername,
+                      );
+                }
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildExpiredSessionCard(
+    BuildContext context, {
+    AppLocalizations? l10n,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md16),
+      decoration: BoxDecoration(
+        color: AppColors.darkSurface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.warning_amber_rounded,
+                color: AppColors.warning,
+                size: 20,
+              ),
+              const SizedBox(width: AppSpacing.sm8),
+              Expanded(
+                child: Text(
+                  l10n?.leetCodeSessionExpired ??
+                      'LeetCode session expired. Sign in to LeetCode again.',
+                  style: AppTypography.labelLarge.copyWith(
+                    color: AppColors.darkTextPrimary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Your previously imported solves and notes remain saved on this device.',
+            style: AppTypography.bodySmall.copyWith(
+              color: AppColors.darkTextSecondary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md12),
+          AppButton(
+            text: l10n?.signInToLeetCode ?? 'Sign in to LeetCode',
+            icon: Icons.login_rounded,
+            onPressed: () => _handleSignInLeetCodeForFullImport(context),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _handleSignInLeetCodeForFullImport(BuildContext context) async {
+    final imported = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (context) => const LeetCodeLoginWebView(),
+      ),
+    );
+    if ((imported ?? false) && mounted) {
+      ref.invalidate(allActivitiesStreamProvider);
+      ref.invalidate(connectedAccountsStreamProvider);
+    }
+  }
+
   Widget _buildPartialImportCard(
     BuildContext context, {
-    required int importedCount,
-    required int platformTotal,
+    required String username,
+    required LeetCodeSyncSummary summary,
+    AppLocalizations? l10n,
   }) {
+    final importedCount = summary.importedUniqueCount;
+    final platformTotal = summary.detectedTotal ?? importedCount;
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md16),
       decoration: BoxDecoration(
@@ -1280,7 +1560,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
               const SizedBox(width: AppSpacing.sm8),
               Expanded(
                 child: Text(
-                  'Imported $importedCount of $platformTotal. Sign in to LeetCode to import the rest.',
+                  summary.buildTruthfulStatusMessage(),
                   style: AppTypography.labelLarge.copyWith(
                     color: AppColors.darkTextPrimary,
                     fontWeight: FontWeight.bold,
@@ -1291,35 +1571,69 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
           ),
           const SizedBox(height: 6),
           Text(
-            'Public LeetCode queries cap recent submissions at 20. Sign in to LeetCode to import your full solve history and solution code.',
+            'Detected: $platformTotal • Imported: $importedCount • With code: ${summary.withSourceCodeCount} • Need code: ${summary.needManualCodeCount}',
+            style: AppTypography.codeSmall.copyWith(
+              color: AppColors.darkTextTertiary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            l10n?.partialImportSubtitle ??
+                'Public LeetCode queries expose at most 20 recent solves without code. Use Tier 2 import or add manual code to complete your history.',
             style: AppTypography.bodySmall.copyWith(
               color: AppColors.darkTextSecondary,
             ),
           ),
           const SizedBox(height: AppSpacing.md12),
-          Row(
+          AppButton(
+            text: l10n?.signInToLeetCode ?? 'Sign in to LeetCode',
+            icon: Icons.login_rounded,
+            onPressed: () => _handleSignInLeetCodeForFullImport(context),
+          ),
+          const SizedBox(height: AppSpacing.xs4),
+          Wrap(
+            spacing: AppSpacing.sm8,
+            runSpacing: AppSpacing.xs4,
             children: [
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.primary,
-                  side: const BorderSide(color: AppColors.primary),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: AppRadii.mdBorder,
-                  ),
-                ),
-                icon: const Icon(Icons.login_rounded, size: 16),
-                label: const Text('Sign in to LeetCode'),
-                onPressed: () => context.push('/settings/accounts'),
+              AppButton(
+                text: 'Import JSON/CSV',
+                variant: AppButtonVariant.text,
+                isFullWidth: false,
+                foregroundColor: AppColors.primary,
+                onPressed: () async {
+                  await showDialog<bool>(
+                    context: context,
+                    builder: (_) => const LeetCodeExportImportDialog(),
+                  );
+                },
               ),
-              const SizedBox(width: AppSpacing.sm8),
-              TextButton(
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.darkTextTertiary,
+              if (summary.needManualCodeCount > 0)
+                AppButton(
+                  text: 'Missing code (${summary.needManualCodeCount})',
+                  variant: AppButtonVariant.text,
+                  isFullWidth: false,
+                  foregroundColor: AppColors.warning,
+                  onPressed: () async {
+                    await showDialog<void>(
+                      context: context,
+                      builder: (_) => const MissingCodeDialog(),
+                    );
+                  },
                 ),
-                onPressed: () => context.push('/accounts'),
-                child: const Text('Accounts'),
+              AppButton(
+                text: l10n?.keepPublicDataOnly ?? 'Keep public data only',
+                variant: AppButtonVariant.text,
+                isFullWidth: false,
+                foregroundColor: AppColors.darkTextTertiary,
+                onPressed: () {
+                  ref
+                      .read(leetCodeImportPreferencesProvider.notifier)
+                      .dismissBannerForSnapshot(
+                        username: username,
+                        importedCount: importedCount,
+                        totalSolved: platformTotal,
+                      );
+                },
               ),
             ],
           ),

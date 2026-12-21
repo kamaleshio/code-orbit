@@ -120,6 +120,7 @@ class GitHubFileFormatter {
     required String difficulty,
     String? problemNumber,
     String? statementHtml,
+    String? notes,
     List<String> tags = const [],
     String? problemUrl,
     String? language,
@@ -163,6 +164,13 @@ class GitHubFileFormatter {
       buffer.writeln(problemUrl);
     }
 
+    final cleanNotes = notes?.trim();
+    if (cleanNotes != null && cleanNotes.isNotEmpty) {
+      buffer
+        ..writeln('\n## Notes')
+        ..writeln(cleanNotes);
+    }
+
     return buffer.toString();
   }
 
@@ -178,7 +186,9 @@ class GitHubFileFormatter {
     final folder = GitHubPathBuilder.buildProblemDirectory(
       syncFolder: settings.syncFolder,
       useDifficultyFolders: settings.useDifficultyFolders,
+      useLanguageFolders: settings.useLanguageFolders,
       difficulty: activity.difficulty,
+      language: activity.language,
       rawNumber: activity.problemNumber,
       rawSlug: activity.slug ?? activity.title,
     );
@@ -193,9 +203,15 @@ class GitHubFileFormatter {
         GitHubPathBuilder.sanitizeSlug(activity.slug ?? activity.title);
     final useNumberedFilename =
         settings.syncFolder.trim().toLowerCase() == 'solutions';
+    final timestampSuffix = (settings.useTimestampFilenames &&
+            (activity.solvedAt ?? activity.completionDate)
+                    .millisecondsSinceEpoch >
+                0)
+        ? '-${(activity.solvedAt ?? activity.completionDate).millisecondsSinceEpoch ~/ 1000}'
+        : '';
     final solutionFilename = useNumberedFilename
-        ? '${GitHubPathBuilder.padProblemNumber(activity.problemNumber)}-$sanitizedSlug$ext'
-        : '$sanitizedSlug$ext';
+        ? '${GitHubPathBuilder.padProblemNumber(activity.problemNumber)}-$sanitizedSlug$timestampSuffix$ext'
+        : '$sanitizedSlug$timestampSuffix$ext';
     final solutionPath = '$folderPath$solutionFilename';
 
     final header = buildSolutionHeader(
@@ -237,12 +253,25 @@ class GitHubFileFormatter {
           tags = rawTags.split(',').map((t) => t.trim()).toList();
         }
       }
+      final noteParts = <String>[
+        if (activity.notes != null && activity.notes!.trim().isNotEmpty)
+          activity.notes!.trim(),
+        if (scratchpadMemo != null &&
+            scratchpadMemo.trim().isNotEmpty &&
+            scratchpadMemo.trim() != activity.notes?.trim())
+          scratchpadMemo.trim(),
+        if (solutionNotes != null &&
+            solutionNotes.trim().isNotEmpty &&
+            solutionNotes.trim() != activity.notes?.trim() &&
+            solutionNotes.trim() != scratchpadMemo?.trim())
+          solutionNotes.trim(),
+      ];
       final readmeContent = buildProblemReadme(
         problemTitle: activity.title,
         platform: activity.platform,
         difficulty: activity.difficulty,
         problemNumber: activity.problemNumber,
-        statementHtml: activity.notes,
+        notes: noteParts.join('\n\n'),
         tags: tags.isEmpty ? [activity.topic] : tags,
         problemUrl: activity.problemUrl,
         language: activity.language,
@@ -447,8 +476,7 @@ class GitHubFileFormatter {
       buffer.writeln('| $num | $title | $diff | $lang | $date | $link |');
     }
 
-    buffer.writeln(
-        '\n---\n*Updated automatically by [Code Orbit](https://github.com/legojeon/LeetHub-Neo)*');
+    buffer.writeln('\n---\n*Updated automatically by Code Orbit*');
     return buffer.toString();
   }
 }

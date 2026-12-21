@@ -6,7 +6,6 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/features/stones/domain/stone_models.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_unlock_painters.dart';
@@ -52,7 +51,6 @@ class _StoneUnlockOverlayState extends ConsumerState<StoneUnlockOverlay>
   AnimationController? _controller;
   bool _reduceMotion = false;
   bool _initialized = false;
-  int _lastHapticStep = -1;
 
   @override
   void didChangeDependencies() {
@@ -69,31 +67,13 @@ class _StoneUnlockOverlayState extends ConsumerState<StoneUnlockOverlay>
       duration: _reduceMotion
           ? const Duration(milliseconds: 300)
           : const Duration(milliseconds: 3200),
-    )
-      ..addListener(() {
-        if (!_reduceMotion && profile.hapticsEnabled && _controller != null) {
-          final v = _controller!.value;
-          final step = v >= 0.72 ? 2 : (v >= 0.35 ? 1 : 0);
-          if (step > _lastHapticStep) {
-            _lastHapticStep = step;
-            if (step == 2) {
-              unawaited(AppHaptics.mediumImpact());
-            } else {
-              unawaited(AppHaptics.lightImpact());
-            }
-          }
-        }
-      })
-      ..addStatusListener((status) {
+    )..addStatusListener((status) {
         if (status == AnimationStatus.completed && mounted) {
           setState(() {});
         }
       });
 
     unawaited(_controller!.forward());
-    if (_reduceMotion && profile.hapticsEnabled) {
-      unawaited(AppHaptics.lightImpact());
-    }
   }
 
   @override

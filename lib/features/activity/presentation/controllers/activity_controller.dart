@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:codeorbit/core/database/app_database.dart';
-import 'package:codeorbit/main.dart';
+import 'package:codeorbit/core/database/repositories/codeorbit_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 export 'package:codeorbit/features/activity/data/repositories/activity_repository.dart';
@@ -130,10 +130,10 @@ final activityFilterProvider =
 
 final filteredActivitiesStreamProvider =
     StreamProvider.autoDispose<List<ActivityEntry>>((ref) {
-  final db = ref.watch(databaseProvider);
+  final repo = ref.watch(codeOrbitRepositoryProvider);
   final filter = ref.watch(activityFilterProvider);
 
-  return db.activityDao.watchFilteredActivities(
+  return repo.watchFilteredActivities(
     search: filter.search,
     platform: filter.platform,
     topic: filter.topic,
@@ -144,14 +144,12 @@ final filteredActivitiesStreamProvider =
 });
 
 final allActivitiesStreamProvider = StreamProvider<List<ActivityEntry>>((ref) {
-  final db = ref.watch(databaseProvider);
-  return db.activityDao.watchAllActivities();
+  return ref.watch(codeOrbitRepositoryProvider).watchAllActivities();
 });
 
 final activityByIdProvider =
     FutureProvider.family<ActivityEntry?, String>((ref, id) {
-  final db = ref.watch(databaseProvider);
-  return db.activityDao.getActivityById(id);
+  return ref.watch(codeOrbitRepositoryProvider).getActivityById(id);
 });
 
 /// Keyset-paginated activity list state.
@@ -180,18 +178,18 @@ class PagedActivitiesState {
 }
 
 class PagedActivitiesNotifier extends StateNotifier<PagedActivitiesState> {
-  PagedActivitiesNotifier(this._db, this._filter)
+  PagedActivitiesNotifier(this._repo, this._filter)
       : super(const PagedActivitiesState()) {
     loadFirstPage();
   }
 
-  final AppDatabase _db;
+  final CodeOrbitRepository _repo;
   final ActivityFilterState _filter;
   static const int pageSize = 30;
 
   Future<void> loadFirstPage() async {
     state = state.copyWith(isLoading: true);
-    final results = await _db.activityDao.getPagedActivities(
+    final results = await _repo.getPagedActivities(
       limit: pageSize,
       search: _filter.search,
       platform: _filter.platform,
@@ -212,7 +210,7 @@ class PagedActivitiesNotifier extends StateNotifier<PagedActivitiesState> {
 
     state = state.copyWith(isLoading: true);
     final last = state.items.last;
-    final results = await _db.activityDao.getPagedActivities(
+    final results = await _repo.getPagedActivities(
       limit: pageSize,
       lastDate: last.completionDate,
       lastId: last.id,
@@ -234,7 +232,7 @@ class PagedActivitiesNotifier extends StateNotifier<PagedActivitiesState> {
 
 final pagedActivitiesProvider = StateNotifierProvider.autoDispose<
     PagedActivitiesNotifier, PagedActivitiesState>((ref) {
-  final db = ref.watch(databaseProvider);
+  final repo = ref.watch(codeOrbitRepositoryProvider);
   final filter = ref.watch(activityFilterProvider);
-  return PagedActivitiesNotifier(db, filter);
+  return PagedActivitiesNotifier(repo, filter);
 });

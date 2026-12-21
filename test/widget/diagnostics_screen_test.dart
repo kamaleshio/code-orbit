@@ -29,6 +29,7 @@ void main() {
         db: db,
         sessionTracker: sessionTracker,
         errorTracker: errorSpikeTracker,
+        diskSpaceProvider: () async => 512,
       );
     });
 
@@ -49,16 +50,20 @@ void main() {
         ),
       );
 
-      await tester.runAsync(() async {
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-      });
-      await tester.pump();
+      for (var i = 0;
+          i < 20 && find.text('System Status').evaluate().isEmpty;
+          i++) {
+        await tester.runAsync(() async {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        });
+        await tester.pump();
+      }
 
       expect(find.text('Diagnostics & Health'), findsOneWidget);
       expect(find.text('System Status'), findsOneWidget);
       expect(find.text('HEALTHY'), findsOneWidget);
       expect(find.text('ok'), findsOneWidget);
-      expect(find.text('v7'), findsOneWidget);
+      expect(find.text('v8'), findsOneWidget);
       expect(find.text('Latency Profiler (p50 / p95)'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('Export Diagnostics & Logs'),
@@ -88,10 +93,14 @@ void main() {
         ),
       );
 
-      await tester.runAsync(() async {
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-      });
-      await tester.pump();
+      for (var i = 0;
+          i < 20 && find.text('System Status').evaluate().isEmpty;
+          i++) {
+        await tester.runAsync(() async {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        });
+        await tester.pump();
+      }
 
       expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
       expect(find.textContaining('Elevated error rate'), findsOneWidget);

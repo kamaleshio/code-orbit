@@ -8,8 +8,8 @@ void main() {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
 
-      // Verify schema version is 7 (includes additive stone/badge/exo tables)
-      expect(db.schemaVersion, 7);
+      // Verify schema version is 8 (includes normalized v8 tables & backfill)
+      expect(db.schemaVersion, 8);
 
       // Verify foreign keys PRAGMA is enabled
       final fkResult =

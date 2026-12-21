@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:codeorbit/core/utils/async_timeout.dart';
 import 'package:dio/dio.dart';
 
 /// Friendly exception raised when LeetCode synchronization fails or encounters
@@ -20,6 +22,10 @@ class LeetCodeErrorMapper {
   const LeetCodeErrorMapper._();
 
   static String toFriendlyMessage(Object error) {
+    if (error is TimeoutException || error is OperationTimeoutException) {
+      return 'Request timed out after 15 seconds. Please try again.';
+    }
+
     if (error is LeetCodeSyncException) {
       return error.message;
     }
@@ -35,10 +41,12 @@ class LeetCodeErrorMapper {
       if (status != null && status >= 500) {
         return 'LeetCode is temporarily unavailable. Try again shortly.';
       }
-      if (error.type == DioExceptionType.connectionError ||
-          error.type == DioExceptionType.connectionTimeout ||
+      if (error.type == DioExceptionType.connectionTimeout ||
           error.type == DioExceptionType.receiveTimeout ||
-          error.type == DioExceptionType.sendTimeout ||
+          error.type == DioExceptionType.sendTimeout) {
+        return 'Request timed out after 15 seconds. Please try again.';
+      }
+      if (error.type == DioExceptionType.connectionError ||
           error.error is SocketException) {
         return 'Cannot reach LeetCode. Check your internet connection.';
       }

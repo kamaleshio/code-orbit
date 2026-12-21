@@ -6,7 +6,6 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/features/stones/domain/stone_models.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/exo_hand_showcase.dart';
@@ -50,7 +49,6 @@ class _DeployFinaleOverlayState extends ConsumerState<DeployFinaleOverlay>
   AnimationController? _controller;
   bool _reduceMotion = false;
   bool _initialized = false;
-  int _lastHapticStep = -1;
 
   static final List<ReconciledStoneState> _allReleasedStates = StoneCatalog.all
       .map(
@@ -85,31 +83,13 @@ class _DeployFinaleOverlayState extends ConsumerState<DeployFinaleOverlay>
       duration: _reduceMotion
           ? const Duration(milliseconds: 300)
           : const Duration(milliseconds: 3500),
-    )
-      ..addListener(() {
-        if (!_reduceMotion && profile.hapticsEnabled && _controller != null) {
-          final v = _controller!.value;
-          final step = v >= 0.85 ? 2 : (v >= 0.45 ? 1 : 0);
-          if (step > _lastHapticStep) {
-            _lastHapticStep = step;
-            if (step == 1) {
-              unawaited(AppHaptics.heavyImpact());
-            } else {
-              unawaited(AppHaptics.mediumImpact());
-            }
-          }
-        }
-      })
-      ..addStatusListener((status) {
+    )..addStatusListener((status) {
         if (status == AnimationStatus.completed && mounted) {
           setState(() {});
         }
       });
 
     unawaited(_controller!.forward());
-    if (_reduceMotion && profile.hapticsEnabled) {
-      unawaited(AppHaptics.mediumImpact());
-    }
   }
 
   @override

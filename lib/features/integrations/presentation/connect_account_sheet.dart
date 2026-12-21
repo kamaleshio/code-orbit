@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
+import 'package:codeorbit/features/integrations/data/leetcode/leetcode_error_mapper.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/leetcode_login_webview.dart';
 import 'package:codeorbit/features/integrations/presentation/leetcode_manual_cookie_dialog.dart';
@@ -41,6 +44,7 @@ class _ConnectAccountSheetState extends ConsumerState<ConnectAccountSheet> {
   }
 
   Future<void> _handleConnect() async {
+    if (_isLoading) return;
     final username = _controller.text.trim();
     if (username.isEmpty) {
       setState(() => _errorMessage = 'Please enter your username');
@@ -54,31 +58,47 @@ class _ConnectAccountSheetState extends ConsumerState<ConnectAccountSheet> {
       _completedResult = null;
     });
 
-    final engine = ref.read(syncEngineProvider);
-    final result = await engine.connectAndInitialImport(
-      platform: widget.platform,
-      username: username,
-      mode: _selectedMode,
-      onProgress: (p) {
-        if (mounted) setState(() => _progress = p);
-      },
-    );
+    try {
+      final engine = ref.read(syncEngineProvider);
+      final result = await engine
+          .connectAndInitialImport(
+            platform: widget.platform,
+            username: username,
+            mode: _selectedMode,
+            onProgress: (p) {
+              if (mounted) setState(() => _progress = p);
+            },
+          )
+          .timeout(const Duration(seconds: 45));
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    if (result.success) {
+      if (result.success) {
+        setState(() {
+          _isLoading = false;
+          _completedResult = (
+            count: result.importedCount,
+            ms: result.durationMs,
+          );
+        });
+        ref.invalidate(connectedAccountsStreamProvider);
+      } else {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = result.error ?? 'Failed to connect account';
+        });
+      }
+    } on TimeoutException {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _completedResult = (
-          count: result.importedCount,
-          ms: result.durationMs,
-        );
+        _errorMessage = 'Request timed out after 15 seconds. Please try again.';
       });
-      ref.invalidate(connectedAccountsStreamProvider);
-    } else {
+    } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _errorMessage = result.error ?? 'Failed to connect account';
+        _errorMessage = LeetCodeErrorMapper.toFriendlyMessage(e);
       });
     }
   }
@@ -326,20 +346,10 @@ class _ConnectAccountSheetState extends ConsumerState<ConnectAccountSheet> {
                 onPressed: _openLeetCodeWebView,
               ),
               const SizedBox(height: AppSpacing.sm8),
-              OutlinedButton(
+              AppButton(
+                text: 'Enter Session Cookie Manually',
+                variant: AppButtonVariant.outlined,
                 onPressed: _openLeetCodeManualDialog,
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: AppColors.darkBorder),
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm8),
-                  shape:
-                      RoundedRectangleBorder(borderRadius: AppRadii.mdBorder),
-                ),
-                child: Text(
-                  'Enter Session Cookie Manually',
-                  style: AppTypography.labelMedium.copyWith(
-                    color: AppColors.darkTextPrimary,
-                  ),
-                ),
               ),
             ] else ...[
               TextField(
@@ -384,7 +394,8 @@ class _ConnectAccountSheetState extends ConsumerState<ConnectAccountSheet> {
               ],
               const SizedBox(height: AppSpacing.lg24),
               AppButton(
-                text: 'Connect & Import',
+                text: _errorMessage != null ? 'Retry' : 'Connect & Import',
+                isLoading: _isLoading,
                 onPressed: _handleConnect,
               ),
             ],

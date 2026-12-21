@@ -99,10 +99,6 @@ void main() {
       notifier.setWeeklyGoal(20);
       expect(container.read(userProfileProvider).weeklyGoal, 14);
 
-      // Ring style
-      notifier.setRingStyle('aurora');
-      expect(container.read(userProfileProvider).ringStyle, 'aurora');
-
       // Theme mode
       notifier.setThemeMode('light');
       expect(container.read(userProfileProvider).themeMode, 'light');
@@ -206,9 +202,9 @@ void main() {
 
       // Appearance elements
       expect(find.text('Theme'), findsOneWidget);
-      expect(find.text('Orbit Ring Style'), findsOneWidget);
+      expect(find.text('Orbit Ring Style'), findsNothing);
       expect(find.text('Reduce motion'), findsOneWidget);
-      expect(find.text('Haptic feedback'), findsOneWidget);
+      expect(find.text('Haptic feedback'), findsNothing);
 
       // Data elements (App Health & Diagnostics hidden behind 7-tap developer menu)
       expect(find.text('Export Practice History'), findsOneWidget);
@@ -234,7 +230,7 @@ void main() {
 
   group('WP1: OnboardingScreen Multi-Step Flow Tests', () {
     testWidgets(
-        'Step A presents validated name, goal stepper, reminder picker, and ring style',
+        'Step A presents validated name, goal stepper, and reminder picker',
         (tester) async {
       tester.view.physicalSize = const Size(412, 900);
       tester.view.devicePixelRatio = 1.0;
@@ -258,7 +254,7 @@ void main() {
       expect(find.text('Your name or handle'), findsOneWidget);
       expect(find.text('Weekly practice target'), findsOneWidget);
       expect(find.text('Daily focus hour'), findsOneWidget);
-      expect(find.text('Orbit ring style'), findsOneWidget);
+      expect(find.text('Orbit ring style'), findsNothing);
       expect(find.text('Continue to Accounts'), findsOneWidget);
     });
   });

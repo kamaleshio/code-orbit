@@ -5,26 +5,29 @@ import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/features/stones/domain/stone_models.dart';
-import 'package:codeorbit/features/stones/presentation/widgets/stone_gem_painter.dart';
+import 'package:codeorbit/features/stones/presentation/widgets/stone_widget.dart';
 import 'package:codeorbit/features/stones/services/stone_reconciliation_service.dart';
 import 'package:flutter/material.dart';
 
-/// Shows a Stone's art, lore, stage, progress bar, Beta-gated conditions, and
-/// "Replay animation" button once unlocked.
-class StoneDetailSheet extends StatelessWidget {
+/// Shows a Stone's art, lore, stage, progress bar, Beta-gated conditions,
+/// Exo-Hand equip toggle, and "Replay animation" button once unlocked.
+class StoneDetailSheet extends StatefulWidget {
   const StoneDetailSheet({
     required this.state,
     this.onReplayAnimation,
+    this.onToggleEquip,
     super.key,
   });
 
   final ReconciledStoneState state;
   final VoidCallback? onReplayAnimation;
+  final Future<void> Function({required bool equip})? onToggleEquip;
 
   static Future<void> show(
     BuildContext context, {
     required ReconciledStoneState state,
     VoidCallback? onReplayAnimation,
+    Future<void> Function({required bool equip})? onToggleEquip,
   }) async {
     await showModalBottomSheet<void>(
       context: context,
@@ -33,18 +36,36 @@ class StoneDetailSheet extends StatelessWidget {
       builder: (ctx) => StoneDetailSheet(
         state: state,
         onReplayAnimation: onReplayAnimation,
+        onToggleEquip: onToggleEquip,
       ),
     );
   }
 
   @override
+  State<StoneDetailSheet> createState() => _StoneDetailSheetState();
+}
+
+class _StoneDetailSheetState extends State<StoneDetailSheet> {
+  late bool _equipped;
+  bool _toggling = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _equipped = widget.state.isEquipped;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final eval = state.evaluation;
+    final eval = widget.state.evaluation;
     final def = eval.definition;
-    final stage = state.displayStage;
+    final stage = widget.state.displayStage;
     final conditionsRevealed = stage.order >= StoneStage.beta.order;
     final accent =
         stage == StoneStage.locked ? AppColors.darkTextSecondary : def.color;
+    final visualState = stage == StoneStage.locked
+        ? StoneVisualState.locked
+        : (_equipped ? StoneVisualState.equipped : StoneVisualState.unlocked);
 
     return Container(
       decoration: const BoxDecoration(
@@ -78,9 +99,10 @@ class StoneDetailSheet extends StatelessWidget {
               const SizedBox(height: AppSpacing.lg24),
               Row(
                 children: [
-                  StoneGemGraphic(
+                  StoneWidget(
                     definition: def,
                     stage: stage,
+                    visualState: visualState,
                     size: 72,
                   ),
                   const SizedBox(width: AppSpacing.md16),
@@ -232,12 +254,41 @@ class StoneDetailSheet extends StatelessWidget {
                 ),
               ),
               if (eval.unlocked) ...[
-                const SizedBox(height: AppSpacing.md16),
+                if (widget.onToggleEquip != null) ...[
+                  const SizedBox(height: AppSpacing.md16),
+                  AppButton(
+                    text: _equipped
+                        ? 'Unequip from Exo-Hand'
+                        : 'Equip to Exo-Hand',
+                    variant: AppButtonVariant.secondary,
+                    icon: _equipped
+                        ? Icons.remove_circle_outline_rounded
+                        : Icons.add_circle_outline_rounded,
+                    isLoading: _toggling,
+                    onPressed: _toggling
+                        ? null
+                        : () async {
+                            final next = !_equipped;
+                            setState(() => _toggling = true);
+                            try {
+                              await widget.onToggleEquip!(equip: next);
+                              if (mounted) {
+                                setState(() => _equipped = next);
+                              }
+                            } finally {
+                              if (mounted) {
+                                setState(() => _toggling = false);
+                              }
+                            }
+                          },
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.sm8),
                 AppButton(
                   text: 'Replay animation',
                   variant: AppButtonVariant.secondary,
                   icon: Icons.play_circle_outline_rounded,
-                  onPressed: onReplayAnimation ??
+                  onPressed: widget.onReplayAnimation ??
                       () {
                         Navigator.of(context).pop();
                       },

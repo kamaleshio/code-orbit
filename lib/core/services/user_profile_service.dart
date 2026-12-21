@@ -5,12 +5,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 class UserProfile {
   const UserProfile({
     this.displayName = '',
-    this.weeklyGoal = 3,
-    this.orbitRingStyle = 'classic',
+    this.weeklyGoal = 5,
     this.themeMode = 'dark',
     this.languageCode = 'en',
     this.reduceMotion = false,
-    this.hapticsEnabled = true,
     this.soundEnabled = false,
     this.reminderHour = 20,
     this.reminderMinute = 0,
@@ -24,11 +22,9 @@ class UserProfile {
 
   final String displayName;
   final int weeklyGoal;
-  final String orbitRingStyle; // 'classic', 'cosmic', 'minimal'
   final String themeMode; // 'system', 'dark', 'light'
   final String languageCode; // 'en', 'ta'
   final bool reduceMotion;
-  final bool hapticsEnabled;
   final bool soundEnabled;
   final int reminderHour;
   final int reminderMinute;
@@ -67,7 +63,6 @@ class UserProfile {
     return trimmed.substring(0, 1).toUpperCase();
   }
 
-  String get ringStyle => orbitRingStyle;
   bool get onboardingCompleted => hasSeenOnboarding;
 
   /// Validates display name: required, 1 to 30 characters, trimmed.
@@ -87,11 +82,9 @@ class UserProfile {
   UserProfile copyWith({
     String? displayName,
     int? weeklyGoal,
-    String? orbitRingStyle,
     String? themeMode,
     String? languageCode,
     bool? reduceMotion,
-    bool? hapticsEnabled,
     bool? soundEnabled,
     int? reminderHour,
     int? reminderMinute,
@@ -105,11 +98,9 @@ class UserProfile {
     return UserProfile(
       displayName: displayName ?? this.displayName,
       weeklyGoal: weeklyGoal ?? this.weeklyGoal,
-      orbitRingStyle: orbitRingStyle ?? this.orbitRingStyle,
       themeMode: themeMode ?? this.themeMode,
       languageCode: languageCode ?? this.languageCode,
       reduceMotion: reduceMotion ?? this.reduceMotion,
-      hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
       soundEnabled: soundEnabled ?? this.soundEnabled,
       reminderHour: reminderHour ?? this.reminderHour,
       reminderMinute: reminderMinute ?? this.reminderMinute,
@@ -134,11 +125,9 @@ class UserProfileNotifier extends StateNotifier<UserProfile> {
 
   static const _kDisplayName = 'profile_display_name';
   static const _kWeeklyGoal = 'weekly_goal';
-  static const _kOrbitRingStyle = 'profile_orbit_ring_style';
   static const _kThemeMode = 'settings_theme_mode';
   static const _kLanguageCode = 'settings_language_code';
   static const _kReduceMotion = 'settings_reduce_motion';
-  static const _kHapticsEnabled = 'settings_haptics_enabled';
   static const _kSoundEnabled = 'settings_sound_enabled';
   static const _kReminderHour = 'reminder_hour';
   static const _kReminderMinute = 'reminder_minute';
@@ -154,14 +143,14 @@ class UserProfileNotifier extends StateNotifier<UserProfile> {
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      // Legacy keys `profile_orbit_ring_style` and `settings_haptics_enabled`
+      // are intentionally ignored after Settings Cleanup.
       state = UserProfile(
         displayName: prefs.getString(_kDisplayName) ?? '',
-        weeklyGoal: prefs.getInt(_kWeeklyGoal) ?? 3,
-        orbitRingStyle: prefs.getString(_kOrbitRingStyle) ?? 'classic',
+        weeklyGoal: prefs.getInt(_kWeeklyGoal) ?? 5,
         themeMode: prefs.getString(_kThemeMode) ?? 'dark',
         languageCode: prefs.getString(_kLanguageCode) ?? 'en',
         reduceMotion: prefs.getBool(_kReduceMotion) ?? false,
-        hapticsEnabled: prefs.getBool(_kHapticsEnabled) ?? true,
         soundEnabled: prefs.getBool(_kSoundEnabled) ?? false,
         reminderHour: prefs.getInt(_kReminderHour) ?? 20,
         reminderMinute: prefs.getInt(_kReminderMinute) ?? 0,
@@ -200,16 +189,6 @@ class UserProfileNotifier extends StateNotifier<UserProfile> {
 
   Future<void> setWeeklyGoal(int goal) => updateWeeklyGoal(goal);
 
-  Future<void> updateOrbitRingStyle(String style) async {
-    state = state.copyWith(orbitRingStyle: style);
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_kOrbitRingStyle, style);
-    } catch (_) {}
-  }
-
-  Future<void> setRingStyle(String style) => updateOrbitRingStyle(style);
-
   Future<void> updateThemeMode(String mode) async {
     state = state.copyWith(themeMode: mode);
     try {
@@ -238,14 +217,6 @@ class UserProfileNotifier extends StateNotifier<UserProfile> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_kReduceMotion, value);
-    } catch (_) {}
-  }
-
-  Future<void> updateHapticsEnabled({required bool value}) async {
-    state = state.copyWith(hapticsEnabled: value);
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_kHapticsEnabled, value);
     } catch (_) {}
   }
 

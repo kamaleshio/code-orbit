@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:codeorbit/core/database/app_database.dart';
+import 'package:codeorbit/core/network/api_client.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
 import 'package:codeorbit/features/integrations/data/github/git_data_client.dart';
 import 'package:codeorbit/features/integrations/data/github/github_auth_client.dart';
 import 'package:codeorbit/features/integrations/data/github/github_file_formatter.dart';
 import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
+import 'package:dio/dio.dart';
 import 'package:drift/drift.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
@@ -41,7 +43,28 @@ class GitHubLastPushSummary {
   final bool needsPrivateReauth;
 }
 
-/// Summary returned from a single `pushAllPending` batch run.
+/// Per-file outcome emitted by [GitHubSyncPipeline].
+class GitHubPushFileReport {
+  const GitHubPushFileReport({
+    required this.activityId,
+    required this.title,
+    required this.status,
+    this.commitSha,
+    this.errorClass,
+    this.error,
+  });
+
+  final String activityId;
+  final String title;
+
+  /// `pushed`, `updated`, `unchanged`, `skipped_no_code`, or `failed`.
+  final String status;
+  final String? commitSha;
+  final String? errorClass;
+  final String? error;
+}
+
+/// Summary returned from a single `pushAllPending` or `pushOnlyFailed` run.
 class GitHubBatchPushResult {
   const GitHubBatchPushResult({
     required this.pushed,
@@ -50,16 +73,22 @@ class GitHubBatchPushResult {
     required this.codeMissingCount,
     required this.codeMissingTitles,
     required this.errors,
+    this.updated = 0,
+    this.remaining = 0,
+    this.fileReports = const [],
     this.needsPrivateReauth = false,
     this.repoFullName = '',
   });
 
   final int pushed;
+  final int updated;
   final int skipped;
   final int failed;
+  final int remaining;
   final int codeMissingCount;
   final List<String> codeMissingTitles;
   final List<String> errors;
+  final List<GitHubPushFileReport> fileReports;
   final bool needsPrivateReauth;
   final String repoFullName;
 }
@@ -179,14 +208,36 @@ class GitHubSyncPipeline {
   Future<void> _setSyncState(
     String activityId,
     String state,
-    String operationId,
-  ) async {
+    String operationId, {
+    String? lastError,
+    String? commitSha,
+    String? contentHash,
+  }) async {
     await _db.activityDao.updateActivity(
       ActivitiesCompanion(
         id: Value(activityId),
         githubSyncState: Value(state),
       ),
       operationId: operationId,
+    );
+    final normalizedPushState = switch (state) {
+      'synced' => 'pushed',
+      'code_missing' => 'skipped_no_code',
+      'failed' => 'failed',
+      _ => 'pending',
+    };
+    await _db.foundationDao.upsertGitHubPushState(
+      GitHubPushStatesCompanion(
+        solveRecordId: Value(activityId),
+        status: Value(normalizedPushState),
+        lastPushedSha:
+            commitSha != null ? Value(commitSha) : const Value.absent(),
+        lastPushedContentHash:
+            contentHash != null ? Value(contentHash) : const Value.absent(),
+        lastPushedAt:
+            state == 'synced' ? Value(DateTime.now()) : const Value.absent(),
+        lastError: Value(lastError),
+      ),
     );
   }
 
@@ -324,6 +375,16 @@ class GitHubSyncPipeline {
         ),
         operationId: opId,
       );
+      await _db.foundationDao.upsertGitHubPushState(
+        GitHubPushStatesCompanion(
+          solveRecordId: Value(activity.id),
+          lastPushedSha: Value(commitRes.commitSha),
+          lastPushedContentHash: Value(prepared.contentHash),
+          lastPushedAt: Value(DateTime.now()),
+          status: const Value('pushed'),
+          lastError: const Value(null),
+        ),
+      );
 
       await _saveLastPushSummary(pushedCount: 1);
 
@@ -347,8 +408,26 @@ class GitHubSyncPipeline {
       );
     } catch (e, stack) {
       sw.stop();
-      final friendly = GitHubErrorMapper.toFriendlyMessage(e);
-      await _setSyncState(activity.id, 'failed', opId);
+      final isUnauthorized =
+          (e is DioException && e.response?.statusCode == 401) ||
+              (e is GitDataException && e.statusCode == 401) ||
+              (e is GitHubAuthException && e.errorCode == '401');
+      if (isUnauthorized) {
+        try {
+          await _secureStore.deleteGitHubToken();
+        } catch (_) {}
+      }
+      final friendly = isUnauthorized
+          ? 'Sign in again'
+          : GitHubErrorMapper.toFriendlyMessage(e);
+      await _setSyncState(activity.id, 'failed', opId, lastError: friendly);
+      unawaited(
+        PersistentRetryQueue(_db).enqueue(
+          taskType: 'github_push',
+          payload: {'activityId': activity.id},
+          errorClass: ApiClient.classifyError(e).errorClassName,
+        ),
+      );
       final scope = await _secureStore.getGitHubScope() ?? '';
       final is404 = friendly.contains('private repos need private access');
       await _saveLastPushSummary(
@@ -408,9 +487,25 @@ class GitHubSyncPipeline {
     );
   }
 
+  /// Retries ONLY items whose most recent push status is `'failed'`, leaving
+  /// already-pushed and skipped items untouched.
+  Future<GitHubBatchPushResult> pushOnlyFailed({
+    void Function(GitHubPushProgress progress)? onProgress,
+    String? operationId,
+  }) {
+    return _enqueue(
+      () => _pushAllInternal(
+        onProgress: onProgress,
+        operationId: operationId,
+        onlyFailed: true,
+      ),
+    );
+  }
+
   Future<GitHubBatchPushResult> _pushAllInternal({
     void Function(GitHubPushProgress progress)? onProgress,
     String? operationId,
+    bool onlyFailed = false,
   }) async {
     final opId = operationId ?? _uuid.v4();
     final settings = await _db.repoSettingsDao.getSettings();
@@ -419,12 +514,19 @@ class GitHubSyncPipeline {
             ? '${settings.repoOwner}/${settings.repoName}'
             : '';
 
-    final pending = await _db.activityDao.getPendingSyncActivities();
+    final allPending = await _db.activityDao.getPendingSyncActivities();
+    final pending = onlyFailed
+        ? allPending
+            .where((a) => a.githubSyncState.toLowerCase() == 'failed')
+            .toList()
+        : allPending;
     var pushed = 0;
+    var updated = 0;
     var skipped = 0;
     var failed = 0;
     final errors = <String>[];
     final codeMissingTitles = <String>[];
+    final reports = <GitHubPushFileReport>[];
 
     // Check repository & token up front
     if (repoFullName.isEmpty) {
@@ -461,12 +563,27 @@ class GitHubSyncPipeline {
       if (!_hasValidCode(act)) {
         await _setSyncState(act.id, 'code_missing', opId);
         codeMissingTitles.add(act.title);
+        reports.add(
+          GitHubPushFileReport(
+            activityId: act.id,
+            title: act.title,
+            status: 'skipped_no_code',
+          ),
+        );
         continue;
       }
       final formatted = await _prepareFormatted(act, settings);
       if (act.lastPushedContentHash == formatted.contentHash &&
           act.githubSyncState == 'synced') {
         skipped++;
+        reports.add(
+          GitHubPushFileReport(
+            activityId: act.id,
+            title: act.title,
+            status: 'unchanged',
+            commitSha: act.githubCommitSha,
+          ),
+        );
         continue;
       }
       actionable.add((entry: act, files: formatted));
@@ -483,11 +600,14 @@ class GitHubSyncPipeline {
       );
       return GitHubBatchPushResult(
         pushed: 0,
+        updated: 0,
         skipped: skipped,
         failed: 0,
+        remaining: 0,
         codeMissingCount: codeMissingTitles.length,
         codeMissingTitles: codeMissingTitles,
         errors: const [],
+        fileReports: reports,
         repoFullName: repoFullName,
       );
     }
@@ -506,16 +626,50 @@ class GitHubSyncPipeline {
           ),
         );
         final res = await _pushSingleInternal(item.entry, operationId: opId);
+        final wasUpdate = item.entry.githubCommitSha != null &&
+            item.entry.githubCommitSha!.isNotEmpty;
         if (res.success) {
           if (res.skipped) {
             skipped++;
+            reports.add(
+              GitHubPushFileReport(
+                activityId: item.entry.id,
+                title: item.entry.title,
+                status: 'unchanged',
+                commitSha: res.commitSha,
+              ),
+            );
           } else {
             pushed++;
+            if (wasUpdate) updated++;
+            reports.add(
+              GitHubPushFileReport(
+                activityId: item.entry.id,
+                title: item.entry.title,
+                status: wasUpdate ? 'updated' : 'pushed',
+                commitSha: res.commitSha,
+              ),
+            );
           }
         } else if (res.codeMissing) {
           codeMissingTitles.add(item.entry.title);
+          reports.add(
+            GitHubPushFileReport(
+              activityId: item.entry.id,
+              title: item.entry.title,
+              status: 'skipped_no_code',
+            ),
+          );
         } else {
           failed++;
+          reports.add(
+            GitHubPushFileReport(
+              activityId: item.entry.id,
+              title: item.entry.title,
+              status: 'failed',
+              error: res.error,
+            ),
+          );
           if (res.error != null) {
             errors.add('${item.entry.title}: ${res.error}');
             if (res.error!.contains('private repos need private access')) {
@@ -580,6 +734,8 @@ class GitHubSyncPipeline {
           );
 
           for (final item in batch) {
+            final wasUpdate = item.entry.githubCommitSha != null &&
+                item.entry.githubCommitSha!.isNotEmpty;
             await _db.activityDao.updateActivity(
               ActivitiesCompanion(
                 id: Value(item.entry.id),
@@ -591,15 +747,56 @@ class GitHubSyncPipeline {
               ),
               operationId: opId,
             );
+            await _db.foundationDao.upsertGitHubPushState(
+              GitHubPushStatesCompanion(
+                solveRecordId: Value(item.entry.id),
+                lastPushedSha: Value(commitRes.commitSha),
+                lastPushedContentHash: Value(item.files.contentHash),
+                lastPushedAt: Value(DateTime.now()),
+                status: const Value('pushed'),
+                lastError: const Value(null),
+              ),
+            );
             pushed++;
+            if (wasUpdate) updated++;
+            reports.add(
+              GitHubPushFileReport(
+                activityId: item.entry.id,
+                title: item.entry.title,
+                status: wasUpdate ? 'updated' : 'pushed',
+                commitSha: commitRes.commitSha,
+              ),
+            );
           }
         } catch (e) {
-          final friendly = GitHubErrorMapper.toFriendlyMessage(e);
+          final isUnauthorized =
+              (e is DioException && e.response?.statusCode == 401) ||
+                  (e is GitDataException && e.statusCode == 401) ||
+                  (e is GitHubAuthException && e.errorCode == '401');
+          if (isUnauthorized) {
+            try {
+              await _secureStore.deleteGitHubToken();
+            } catch (_) {}
+          }
+          final friendly = isUnauthorized
+              ? 'Sign in again'
+              : GitHubErrorMapper.toFriendlyMessage(e);
+          final errClass = ApiClient.classifyError(e).errorClassName;
           if (friendly.contains('private repos need private access')) {
             needsPrivateReauth = true;
           }
           for (final item in batch) {
-            await _setSyncState(item.entry.id, 'failed', opId);
+            await _setSyncState(item.entry.id, 'failed', opId,
+                lastError: friendly);
+            reports.add(
+              GitHubPushFileReport(
+                activityId: item.entry.id,
+                title: item.entry.title,
+                status: 'failed',
+                errorClass: errClass,
+                error: friendly,
+              ),
+            );
             failed++;
           }
           errors.add(friendly);
@@ -634,13 +831,18 @@ class GitHubSyncPipeline {
           'Pushed: $pushed, Skipped: $skipped, CodeMissing: ${codeMissingTitles.length}, Failed: $failed',
     );
 
+    final remainingCount =
+        (await _db.activityDao.getPendingSyncActivities()).length;
     return GitHubBatchPushResult(
       pushed: pushed,
+      updated: updated,
       skipped: skipped,
       failed: failed,
+      remaining: remainingCount,
       codeMissingCount: codeMissingTitles.length,
       codeMissingTitles: codeMissingTitles,
       errors: errors,
+      fileReports: reports,
       needsPrivateReauth: finalNeedsPrivate,
       repoFullName: repoFullName,
     );

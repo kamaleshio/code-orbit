@@ -5,7 +5,7 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
-import 'package:codeorbit/core/utils/haptics.dart';
+import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/empty_state.dart';
@@ -30,7 +30,6 @@ class RecentlyDeletedScreen extends ConsumerWidget {
     if (context.mounted) {
       if (success) {
         ref.invalidate(recentlyDeletedStreamProvider);
-        await Haptics.lightImpact();
         if (!context.mounted) return;
         AppSnackbar.showSuccess(context, 'Restored "${item.title}" to orbit.');
       } else {
@@ -63,17 +62,18 @@ class RecentlyDeletedScreen extends ConsumerWidget {
               .copyWith(color: AppColors.darkTextSecondary),
         ),
         actions: [
-          TextButton(
+          AppButton(
+            text: 'Cancel',
+            variant: AppButtonVariant.text,
+            isFullWidth: false,
+            foregroundColor: AppColors.darkTextSecondary,
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
-              foregroundColor: AppColors.white,
-            ),
+          AppButton(
+            text: 'Delete Forever',
+            variant: AppButtonVariant.danger,
+            isFullWidth: false,
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Delete Forever'),
           ),
         ],
       ),
@@ -82,7 +82,6 @@ class RecentlyDeletedScreen extends ConsumerWidget {
     if (confirmed ?? false) {
       final undoService = ref.read(undoServiceProvider);
       await undoService.deleteForever(item.id);
-      await Haptics.lightImpact();
       if (!context.mounted) return;
       ref.invalidate(recentlyDeletedStreamProvider);
       AppSnackbar.showInfo(context, 'Permanently deleted "${item.title}".');
@@ -109,17 +108,18 @@ class RecentlyDeletedScreen extends ConsumerWidget {
               .copyWith(color: AppColors.darkTextSecondary),
         ),
         actions: [
-          TextButton(
+          AppButton(
+            text: 'Cancel',
+            variant: AppButtonVariant.text,
+            isFullWidth: false,
+            foregroundColor: AppColors.darkTextSecondary,
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
-              foregroundColor: AppColors.white,
-            ),
+          AppButton(
+            text: 'Empty All',
+            variant: AppButtonVariant.danger,
+            isFullWidth: false,
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Empty All'),
           ),
         ],
       ),
@@ -128,7 +128,6 @@ class RecentlyDeletedScreen extends ConsumerWidget {
     if (confirmed ?? false) {
       final undoService = ref.read(undoServiceProvider);
       await undoService.emptyTrash();
-      await Haptics.heavyImpact();
       if (!context.mounted) return;
       ref.invalidate(recentlyDeletedStreamProvider);
       AppSnackbar.showSuccess(context, 'Trash emptied.');
@@ -147,15 +146,12 @@ class RecentlyDeletedScreen extends ConsumerWidget {
           deletedItemsAsync.maybeWhen(
             data: (items) {
               if (items.isEmpty) return const SizedBox.shrink();
-              return TextButton(
+              return AppButton(
+                text: 'Empty',
+                variant: AppButtonVariant.text,
+                isFullWidth: false,
+                foregroundColor: AppColors.error,
                 onPressed: () => _emptyTrash(context, ref),
-                child: Text(
-                  'Empty',
-                  style: AppTypography.labelMedium.copyWith(
-                    color: AppColors.error,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
               );
             },
             orElse: () => const SizedBox.shrink(),
@@ -253,40 +249,19 @@ class RecentlyDeletedScreen extends ConsumerWidget {
                               spacing: AppSpacing.sm8,
                               runSpacing: AppSpacing.xs4,
                               children: [
-                                TextButton.icon(
-                                  icon: const Icon(
-                                    Icons.delete_forever_rounded,
-                                    size: 16,
-                                    color: AppColors.darkTextSecondary,
-                                  ),
-                                  label: const Text('Delete Forever'),
-                                  style: TextButton.styleFrom(
-                                    foregroundColor:
-                                        AppColors.darkTextSecondary,
-                                    minimumSize: const Size(0, 38),
-                                    visualDensity: VisualDensity.compact,
-                                  ),
+                                AppButton(
+                                  text: 'Delete Forever',
+                                  variant: AppButtonVariant.text,
+                                  isFullWidth: false,
+                                  icon: Icons.delete_forever_rounded,
+                                  foregroundColor: AppColors.darkTextSecondary,
                                   onPressed: () =>
                                       _deleteForever(context, ref, item),
                                 ),
-                                ElevatedButton.icon(
-                                  icon: const Icon(
-                                    Icons.restore_rounded,
-                                    size: 16,
-                                    color: AppColors.black,
-                                  ),
-                                  label: const Text('Restore'),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.primary,
-                                    foregroundColor: AppColors.black,
-                                    minimumSize: const Size(0, 38),
-                                    tapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: AppSpacing.md12,
-                                      vertical: AppSpacing.xs4,
-                                    ),
-                                  ),
+                                AppButton(
+                                  text: 'Restore',
+                                  isFullWidth: false,
+                                  icon: Icons.restore_rounded,
                                   onPressed: () =>
                                       _restoreItem(context, ref, item),
                                 ),
