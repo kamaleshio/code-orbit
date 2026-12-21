@@ -1,3 +1,4 @@
+
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-yellow.svg?style=for-the-badge)](LICENSE)
 
 # 🪐 Code Orbit
@@ -12,6 +13,22 @@
   Track your problems. Build your streak. Visualize your growth.
   <br/>
   One day at a time. One orbit at a time. 🚀
+</p>
+
+<!-- PRIMARY DOWNLOAD BUTTON -->
+<p align="center">
+  <a href="https://github.com/kamaleshio/code-orbit/releases" title="Download the latest Code Orbit Android APK">
+    <img
+      src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=27&duration=2200&pause=700&color=FFD95A&background=101827&center=true&vCenter=true&width=390&height=75&lines=%E2%9C%A6+INSTALL+APK+%E2%9C%A6;%E2%86%93+GET+CODE+ORBIT"
+      alt="Animated Install APK button"
+    />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/kamaleshio/code-orbit/releases">
+    <img src="https://img.shields.io/badge/ANDROID%20DOWNLOAD-FFD95A?style=for-the-badge&logo=android&logoColor=101827&labelColor=101827" alt="Download for Android"/>
+  </a>
 </p>
 
 <p align="center">
@@ -550,11 +567,15 @@ Emergency overrides are supported where configured.
 
 Ready to get started?
 
+The animated **INSTALL APK** button at the top opens the latest Android releases.
+
 **Android releases:**
 
-<a href="https://github.com/kamaleshio/code-orbit/releases">
-  <img src="https://img.shields.io/badge/Download%20for%20Android-FFD95A?style=for-the-badge&logo=android&logoColor=111111" alt="Download Code Orbit"/>
-</a>
+<p align="center">
+  <a href="https://github.com/kamaleshio/code-orbit/releases">
+    <img src="https://img.shields.io/badge/Download%20for%20Android-FFD95A?style=for-the-badge&logo=android&logoColor=111111" alt="Download Code Orbit"/>
+  </a>
+</p>
 
 Visit the [GitHub Releases](https://github.com/kamaleshio/code-orbit/releases) page to download the latest APK and view release notes.
 
@@ -696,7 +717,13 @@ For substantial changes, open an issue first so the proposed direction can be di
 
 Copyright © 2026 Code Orbit Contributors.
 
-All rights reserved, as stated in the current project licensing notice.
+Code Orbit is licensed under the **Apache License, Version 2.0**.
+
+You may use, modify, distribute, and create derivative works in accordance with the license terms.
+
+See [LICENSE](LICENSE) for the complete license text.
+
+**SPDX-License-Identifier:** `Apache-2.0`
 
 Bundled fonts, icons, and third-party assets remain subject to their respective licenses.
 
