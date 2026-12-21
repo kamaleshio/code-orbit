@@ -1,10 +1,10 @@
 
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-yellow.svg?style=for-the-badge)](LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-FFD95A?style=for-the-badge)](LICENSE)
 
-# 🪐 Code Orbit
+<h1 align="center">CODE ORBIT</h1>
 
 <p align="center">
-  <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=700&size=28&duration=3000&pause=900&color=FFD95A&center=true&vCenter=true&width=650&lines=Your+coding+journey%2C+in+orbit.;One+problem+at+a+time.;Build+consistency.+Track+progress.;Never+lose+your+coding+momentum." alt="Code Orbit animated tagline" />
+  <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=30&duration=2500&pause=700&color=FFD95A&center=true&vCenter=true&width=750&height=65&lines=YOUR+CODING+JOURNEY%2C+IN+ORBIT.;ONE+PROBLEM+AT+A+TIME.;BUILD+CONSISTENCY.+TRACK+PROGRESS.;NEVER+LOSE+YOUR+CODING+MOMENTUM." alt="Code Orbit animated title"/>
 </p>
 
 <p align="center">
@@ -15,20 +15,21 @@
   One day at a time. One orbit at a time. 🚀
 </p>
 
-<!-- PRIMARY DOWNLOAD BUTTON -->
+<!-- ANIMATED DIRECT APK DOWNLOAD BUTTON -->
 <p align="center">
-  <a href="https://github.com/kamaleshio/code-orbit/releases" title="Download the latest Code Orbit Android APK">
-    <img
-      src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=27&duration=2200&pause=700&color=FFD95A&background=101827&center=true&vCenter=true&width=390&height=75&lines=%E2%9C%A6+INSTALL+APK+%E2%9C%A6;%E2%86%93+GET+CODE+ORBIT"
-      alt="Animated Install APK button"
-    />
+  <a href="https://github.com/kamaleshio/code-orbit/releases/latest/download/CodeOrbit-v1.0.4.apk" title="Download Code Orbit Android APK">
+    <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=27&duration=1800&pause=600&color=FFD95A&background=101827&center=true&vCenter=true&width=430&height=85&lines=✦+INSTALL+CODE+ORBIT+✦;↓+DOWNLOAD+ANDROID+APK;YOUR+CODING+JOURNEY+STARTS+HERE" alt="Animated Install APK button"/>
   </a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/kamaleshio/code-orbit/releases">
-    <img src="https://img.shields.io/badge/ANDROID%20DOWNLOAD-FFD95A?style=for-the-badge&logo=android&logoColor=101827&labelColor=101827" alt="Download for Android"/>
+  <a href="https://github.com/kamaleshio/code-orbit/releases/latest/download/CodeOrbit-v1.0.4.apk">
+    <img src="https://img.shields.io/badge/⬇%20DOWNLOAD%20APK-FFD95A?style=for-the-badge&logo=android&logoColor=101827&labelColor=101827" alt="Download APK directly"/>
   </a>
+</p>
+
+<p align="center">
+  <sub>Android · Direct APK download · Latest published release</sub>
 </p>
 
 <p align="center">
@@ -565,19 +566,19 @@ Emergency overrides are supported where configured.
 
 ## 📦 Download Code Orbit
 
-Ready to get started?
-
-The animated **INSTALL APK** button at the top opens the latest Android releases.
-
-**Android releases:**
-
 <p align="center">
-  <a href="https://github.com/kamaleshio/code-orbit/releases">
-    <img src="https://img.shields.io/badge/Download%20for%20Android-FFD95A?style=for-the-badge&logo=android&logoColor=111111" alt="Download Code Orbit"/>
+  <a href="https://github.com/kamaleshio/code-orbit/releases/latest/download/CodeOrbit-v1.0.4.apk">
+    <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=25&duration=1800&pause=600&color=FFD95A&background=101827&center=true&vCenter=true&width=400&height=75&lines=✦+GET+THE+LATEST+APK+✦;↓+INSTALL+CODE+ORBIT" alt="Download Code Orbit"/>
   </a>
 </p>
 
-Visit the [GitHub Releases](https://github.com/kamaleshio/code-orbit/releases) page to download the latest APK and view release notes.
+<p align="center">
+  <a href="https://github.com/kamaleshio/code-orbit/releases/latest/download/CodeOrbit-v1.0.4.apk">
+    <img src="https://img.shields.io/badge/DOWNLOAD%20ANDROID%20APK-FFD95A?style=for-the-badge&logo=android&logoColor=101827&labelColor=101827" alt="Direct APK download"/>
+  </a>
+</p>
+
+Clicking the button downloads the APK directly from the latest GitHub release, provided the release contains the expected asset filename.
 
 Always verify release checksums when provided.
 
@@ -730,7 +731,7 @@ Bundled fonts, icons, and third-party assets remain subject to their respective 
 ---
 
 <p align="center">
-  <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=600&size=22&duration=3000&pause=1000&color=FFD95A&center=true&vCenter=true&width=550&lines=Keep+solving.;Keep+learning.;Stay+in+orbit.+%F0%9F%AA%90" alt="Stay in Orbit"/>
+  <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=25&duration=2000&pause=700&color=FFD95A&center=true&vCenter=true&width=550&height=65&lines=KEEP+SOLVING.;KEEP+LEARNING.;STAY+IN+ORBIT.+🪐" alt="Animated Code Orbit footer"/>
 </p>
 
 <p align="center">
