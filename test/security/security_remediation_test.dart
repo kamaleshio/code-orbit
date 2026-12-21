@@ -769,21 +769,31 @@ void main() {
       final release = File('.github/workflows/release.yml')
           .readAsStringSync()
           .replaceAll('\r\n', '\n');
+      final releaseApk = File('.github/workflows/release-apk.yml')
+          .readAsStringSync()
+          .replaceAll('\r\n', '\n');
+
       expect(ci, contains('permissions:\n  contents: read'));
+
       expect(release, contains('permissions:\n  contents: read'));
+      expect(release, contains('workflow_dispatch:'));
       expect(release, contains('OVERRIDE_REASON:'));
       expect(
         release,
         isNot(
             contains(r'--reason="${{ github.event.inputs.override_reason }}"')),
       );
-      expect(release, contains("tags:\n      - 'v*'"));
-      expect(release, contains("flutter-version: '3.27.3'"));
-      expect(release, contains('apksigner'));
-      expect(release, contains('aapt2'));
-      expect(release, contains(r'rm -f "${RUNNER_TEMP}/release-keystore.jks"'));
+      expect(release, isNot(contains("tags:\n      - 'v*'")));
+
+      expect(releaseApk, contains('permissions:\n  contents: read'));
+      expect(releaseApk, contains("tags:\n      - 'v*'"));
+      expect(releaseApk, contains("flutter-version: '3.27.3'"));
+      expect(releaseApk, contains('apksigner'));
+      expect(releaseApk, contains('aapt2'));
       expect(
-        release,
+          releaseApk, contains(r'rm -f "${RUNNER_TEMP}/release-keystore.jks"'));
+      expect(
+        releaseApk,
         contains(
           "if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')",
         ),
