@@ -1,3 +1,5 @@
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-yellow.svg?style=for-the-badge)](LICENSE)
+
 # 🪐 Code Orbit
 
 <p align="center">
