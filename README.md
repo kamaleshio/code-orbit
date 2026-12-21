@@ -1,10 +1,16 @@
 
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-FFD95A?style=for-the-badge)](LICENSE)
+<p align="center">
+  <img
+    src="assets/logo/code-orbit-logo.png"
+    alt="Code Orbit Logo"
+    width="105"
+  />
+</p>
 
-<h1 align="center">🪐 CODE ORBIT</h1>
+<h1 align="center">CODE ORBIT</h1>
 
 <p align="center">
-  <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=30&duration=2500&pause=700&color=FFD95A&center=true&vCenter=true&width=750&height=65&lines=YOUR+CODING+JOURNEY%2C+IN+ORBIT.;ONE+PROBLEM+AT+A+TIME.;BUILD+CONSISTENCY.+TRACK+PROGRESS.;NEVER+LOSE+YOUR+CODING+MOMENTUM." alt="Code Orbit animated title"/>
+  <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=27&duration=2200&pause=700&color=FFD95A&center=true&vCenter=true&width=750&height=65&lines=YOUR+CODING+JOURNEY%2C+IN+ORBIT.;ONE+PROBLEM+AT+A+TIME.;BUILD+CONSISTENCY.+TRACK+PROGRESS.;NEVER+LOSE+YOUR+CODING+MOMENTUM." alt="Code Orbit animated tagline"/>
 </p>
 
 <p align="center">
@@ -12,18 +18,17 @@
   <br/>
   Track your problems. Build your streak. Visualize your growth.
   <br/>
-  One day at a time. One orbit at a time. 🚀
+  One day at a time. One orbit at a time.
 </p>
 
-<!-- ONE ANIMATED DIRECT APK DOWNLOAD BUTTON -->
+<!-- SINGLE ANIMATED DIRECT APK DOWNLOAD BUTTON -->
 <p align="center">
-  <a href="https://github.com/kamaleshio/code-orbit/releases/latest/download/CodeOrbit-v1.0.4.apk" title="Download Code Orbit Android APK">
-    <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=23&duration=1800&pause=700&color=FFD95A&background=101827&center=true&vCenter=true&width=440&height=90&lines=%E2%9C%A6+STOP+SCROLLING...+%E2%9C%A6;%F0%9F%9A%80+GRAB+YOUR+APK!;%F0%9F%AA%90+JOIN+THE+CODING+ORBIT;%E2%AC%87+TAP+TO+DOWNLOAD!" alt="Animated download button: Stop scrolling, grab your APK!"/>
+  <a href="https://github.com/kamaleshio/code-orbit/releases/latest/download/CodeOrbit-v1.0.4.apk" title="Download Code Orbit APK">
+    <img
+      src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=24&duration=1800&pause=700&color=FFD95A&background=101827&center=true&vCenter=true&width=430&height=85&lines=DOWNLOAD+THE+APK;DOWNLOAD+CODE+ORBIT"
+      alt="Download the APK - Download Code Orbit"
+    />
   </a>
-</p>
-
-<p align="center">
-  <sub>⬆ One click. One APK. Zero detours. Android only.</sub>
 </p>
 
 <p align="center">
@@ -71,16 +76,16 @@ No scattered spreadsheets. No forgotten solutions. Just your coding journey, org
 
 | Feature | What it does |
 |---|---|
-| 🪐 Orbit Dashboard | Your coding progress in one visual space. |
-| 📊 Activity Heatmap | Visualize your consistency across the year. |
-| 🔥 Custom Streaks | Track current and best coding streaks. |
-| 🎯 Daily Focus | Get a problem recommendation based on your progress and weak topics. |
-| 🔗 Platform Connections | Bring supported coding-platform activity together. |
-| 💻 GitHub Auto-Push | Automatically publish supported solutions to your repositories. |
-| 📝 Study Workspace | Keep notes, sketches, and coding templates organized. |
-| 🔔 Local Reminders | Schedule coding reminders on your device. |
-| 📈 Insights | Understand your solving patterns and progress. |
-| 📦 Offline-First Storage | Your practice data stays accessible without a constant internet connection. |
+| Orbit Dashboard | Your coding progress in one visual space. |
+| Activity Heatmap | Visualize your consistency across the year. |
+| Custom Streaks | Track current and best coding streaks. |
+| Daily Focus | Get problem recommendations based on progress and weak topics. |
+| Platform Connections | Bring supported coding-platform activity together. |
+| GitHub Auto-Push | Publish supported solutions to your repositories. |
+| Study Workspace | Keep notes, sketches, and coding templates organized. |
+| Local Reminders | Schedule coding reminders on your device. |
+| Insights | Understand your solving patterns and progress. |
+| Offline-First Storage | Access your practice data without a constant internet connection. |
 
 ---
 
@@ -153,7 +158,7 @@ Code Orbit aims to bring your competitive programming journey into one workspace
 - Runtime and memory information where available.
 - Additional submission metadata.
 
-Authenticated functionality depends on valid LeetCode sessions and the availability of the relevant endpoints.
+Authenticated functionality depends on valid LeetCode sessions and the availability of relevant endpoints.
 
 ### Codeforces
 
@@ -203,7 +208,7 @@ Code Orbit includes a native GitHub integration inspired by the workflow of Leet
 - Topic-based organization.
 - Solution publishing.
 
-### Supported repository layouts
+### Supported repository layout
 
 ```text
 LeetCode/
@@ -558,24 +563,6 @@ Emergency overrides are supported where configured.
 
 ---
 
-## 📦 Download Code Orbit
-
-<p align="center">
-  <a href="https://github.com/kamaleshio/code-orbit/releases/latest/download/CodeOrbit-v1.0.4.apk">
-    <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=23&duration=1800&pause=700&color=FFD95A&background=101827&center=true&vCenter=true&width=440&height=90&lines=%E2%9C%A6+STOP+SCROLLING...+%E2%9C%A6;%F0%9F%9A%80+GRAB+YOUR+APK!;%F0%9F%AA%90+JOIN+THE+CODING+ORBIT;%E2%AC%87+TAP+TO+DOWNLOAD!" alt="Animated direct APK download button"/>
-  </a>
-</p>
-
-<p align="center">
-  <sub>One click. One APK. Zero detours.</sub>
-</p>
-
-The button downloads the APK directly from the latest GitHub release, provided the release contains the expected asset filename.
-
-Always verify release checksums when provided.
-
----
-
 ## 🧪 Quality engineering
 
 Code Orbit follows a testing and reliability-focused development process.
@@ -723,7 +710,7 @@ Bundled fonts, icons, and third-party assets remain subject to their respective 
 ---
 
 <p align="center">
-  <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=25&duration=2000&pause=700&color=FFD95A&center=true&vCenter=true&width=550&height=65&lines=KEEP+SOLVING.;KEEP+LEARNING.;STAY+IN+ORBIT.+%F0%9F%AA%90" alt="Animated Code Orbit footer"/>
+  <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=25&duration=2000&pause=700&color=FFD95A&center=true&vCenter=true&width=550&height=65&lines=KEEP+SOLVING.;KEEP+LEARNING.;STAY+IN+ORBIT." alt="Animated Code Orbit footer"/>
 </p>
 
 <p align="center">
