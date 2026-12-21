@@ -3,14 +3,17 @@
   <img
     src="assets/logo/code-orbit-logo.png"
     alt="Code Orbit Logo"
-    width="105"
+    width="85"
   />
 </p>
 
 <h1 align="center">CODE ORBIT</h1>
 
 <p align="center">
-  <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=27&duration=2200&pause=700&color=FFD95A&center=true&vCenter=true&width=750&height=65&lines=YOUR+CODING+JOURNEY%2C+IN+ORBIT.;ONE+PROBLEM+AT+A+TIME.;BUILD+CONSISTENCY.+TRACK+PROGRESS.;NEVER+LOSE+YOUR+CODING+MOMENTUM." alt="Code Orbit animated tagline"/>
+  <img
+    src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=26&duration=2200&pause=700&color=FFD95A&center=true&vCenter=true&width=750&height=55&lines=YOUR+CODING+JOURNEY%2C+IN+ORBIT.;ONE+PROBLEM+AT+A+TIME.;BUILD+CONSISTENCY.+TRACK+PROGRESS.;NEVER+LOSE+YOUR+CODING+MOMENTUM."
+    alt="Code Orbit animated tagline"
+  />
 </p>
 
 <p align="center">
@@ -23,58 +26,71 @@
 
 <!-- SINGLE ANIMATED DIRECT APK DOWNLOAD BUTTON -->
 <p align="center">
-  <a href="https://github.com/kamaleshio/code-orbit/releases/latest/download/CodeOrbit-v1.0.4.apk" title="Download Code Orbit APK">
+  <a
+    href="https://github.com/kamaleshio/code-orbit/releases/latest/download/CodeOrbit-v1.0.4.apk"
+    title="Click to download Code Orbit"
+  >
     <img
-      src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=24&duration=1800&pause=700&color=FFD95A&background=101827&center=true&vCenter=true&width=430&height=85&lines=DOWNLOAD+THE+APK;DOWNLOAD+CODE+ORBIT"
-      alt="Download the APK - Download Code Orbit"
+      src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=24&duration=1800&pause=700&color=FFD95A&background=101827&center=true&vCenter=true&width=440&height=85&lines=CLICK+TO+DOWNLOAD;DOWNLOAD+CODE+ORBIT"
+      alt="Click to download Code Orbit"
     />
   </a>
 </p>
 
 <p align="center">
   <a href="https://github.com/kamaleshio/code-orbit/releases">
-    <img src="https://img.shields.io/github/v/release/kamaleshio/code-orbit?style=for-the-badge&color=FFD95A&label=LATEST%20RELEASE" alt="Latest Release"/>
+    <img
+      src="https://img.shields.io/github/v/release/kamaleshio/code-orbit?style=for-the-badge&color=FFD95A&label=LATEST%20RELEASE"
+      alt="Latest Release"
+    />
   </a>
   <a href="https://github.com/kamaleshio/code-orbit/actions">
-    <img src="https://img.shields.io/github/actions/workflow/status/kamaleshio/code-orbit/ci.yml?style=for-the-badge&label=CI" alt="CI Status"/>
+    <img
+      src="https://img.shields.io/github/actions/workflow/status/kamaleshio/code-orbit/ci.yml?style=for-the-badge&label=CI"
+      alt="CI Status"
+    />
   </a>
   <a href="https://github.com/kamaleshio/code-orbit">
-    <img src="https://img.shields.io/github/stars/kamaleshio/code-orbit?style=for-the-badge&color=yellow" alt="GitHub Stars"/>
+    <img
+      src="https://img.shields.io/github/stars/kamaleshio/code-orbit?style=for-the-badge&color=yellow"
+      alt="GitHub Stars"
+    />
   </a>
   <a href="https://github.com/kamaleshio/code-orbit/releases">
-    <img src="https://img.shields.io/github/downloads/kamaleshio/code-orbit/total?style=for-the-badge&color=blue" alt="Downloads"/>
+    <img
+      src="https://img.shields.io/github/downloads/kamaleshio/code-orbit/total?style=for-the-badge&color=blue"
+      alt="Downloads"
+    />
   </a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Flutter-3.27.3-02569B?style=flat-square&logo=flutter&logoColor=white"/>
-  <img src="https://img.shields.io/badge/Dart-3.6.1-0175C2?style=flat-square&logo=dart&logoColor=white"/>
-  <img src="https://img.shields.io/badge/Database-SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white"/>
-  <img src="https://img.shields.io/badge/Architecture-Offline--First-22C55E?style=flat-square"/>
-  <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white"/>
+  <img src="https://img.shields.io/badge/Flutter-3.27.3-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter"/>
+  <img src="https://img.shields.io/badge/Dart-3.6.1-0175C2?style=flat-square&logo=dart&logoColor=white" alt="Dart"/>
+  <img src="https://img.shields.io/badge/Database-SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite"/>
+  <img src="https://img.shields.io/badge/Architecture-Offline--First-22C55E?style=flat-square" alt="Offline First"/>
+  <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android"/>
 </p>
 
 ---
 
-## ✨ The idea
+## ✨ The Idea
 
 Consistency beats intensity.
 
 You solve five problems today, disappear for two weeks, and suddenly your coding momentum is gone.
 
-Code Orbit is built to change that.
+**Code Orbit is built to change that.**
 
 It's an offline-first coding practice tracker that brings your problem-solving journey into one place. Connect supported coding platforms, organize solutions, track your daily activity, and see your progress evolve through a visual orbit system.
-
-**The philosophy is simple:**
 
 > Every day you practice, you stay in orbit. Every problem you solve brings you closer to your next milestone.
 
 No scattered spreadsheets. No forgotten solutions. Just your coding journey, organized.
 
-## 🚀 What makes Code Orbit different?
+## 🚀 What Makes Code Orbit Different?
 
-| Feature | What it does |
+| Feature | Description |
 |---|---|
 | Orbit Dashboard | Your coding progress in one visual space. |
 | Activity Heatmap | Visualize your consistency across the year. |
@@ -89,9 +105,9 @@ No scattered spreadsheets. No forgotten solutions. Just your coding journey, org
 
 ---
 
-## 🪐 Explore the orbit
+## Explore the Orbit
 
-### 01. Your dashboard. Your progress.
+### 01. Your Dashboard. Your Progress.
 
 Everything important, without the noise.
 
@@ -102,7 +118,7 @@ Everything important, without the noise.
 - Platform synchronization.
 - Visual progress indicators.
 
-### 02. Your history. Every problem matters.
+### 02. Your History. Every Problem Matters.
 
 A searchable, filterable home for your coding journey.
 
@@ -112,7 +128,7 @@ A searchable, filterable home for your coding journey.
 - Access problem details.
 - Track your practice history.
 
-### 03. Your collection. Build your knowledge base.
+### 03. Your Collection. Build Your Knowledge Base.
 
 Keep your coding knowledge organized.
 
@@ -123,7 +139,7 @@ Keep your coding knowledge organized.
 - Scratchpad workspace.
 - Vector sketches with undo and redo.
 
-### 04. Your insights. Understand your growth.
+### 04. Your Insights. Understand Your Growth.
 
 Progress is more than a number.
 
@@ -136,7 +152,7 @@ Progress is more than a number.
 
 ---
 
-## 🔗 Connected platforms
+## 🔗 Connected Platforms
 
 Code Orbit aims to bring your competitive programming journey into one workspace.
 
@@ -168,9 +184,9 @@ Authenticated functionality depends on valid LeetCode sessions and the availabil
 - Problem tags and topic information.
 - Rate limiting to respect API requirements.
 
-### Additional platforms
+### Additional Platforms
 
-| Platform | Integration approach |
+| Platform | Integration Approach |
 |---|---|
 | HackerRank | Manual activity logging and profile links |
 | CodeChef | Manual activity logging and profile links |
@@ -189,7 +205,7 @@ Your solutions deserve a permanent home.
 
 Code Orbit includes a native GitHub integration inspired by the workflow of LeetHub-Neo.
 
-### What happens?
+### What Happens?
 
 1. Connect your GitHub account using OAuth Device Flow.
 2. Select your target repository.
@@ -197,7 +213,7 @@ Code Orbit includes a native GitHub integration inspired by the workflow of Leet
 4. Synchronize supported coding solutions.
 5. Keep your practice history organized in GitHub.
 
-### Under the hood
+### Under the Hood
 
 - OAuth Device Flow.
 - GitHub Git Data API.
@@ -208,7 +224,7 @@ Code Orbit includes a native GitHub integration inspired by the workflow of Leet
 - Topic-based organization.
 - Solution publishing.
 
-### Supported repository layout
+### Supported Repository Layout
 
 ```text
 LeetCode/
@@ -226,7 +242,7 @@ LeetCode/
 
 Additional options include language-separated folders and timestamped layouts.
 
-### Topic synchronization
+### Topic Synchronization
 
 ```text
 Topics/
@@ -245,11 +261,11 @@ Your coding repository becomes more than a collection of files. It becomes a str
 
 ---
 
-## 🧠 Your personal study workspace
+## 🧠 Your Personal Study Workspace
 
 A coding practice tracker should help you learn, not just count problems.
 
-### Problem workspace
+### Problem Workspace
 
 - Problem statement and details.
 - Difficulty and topic information.
@@ -264,7 +280,7 @@ A coding practice tracker should help you learn, not just count problems.
 - Local persistence.
 - Supported synchronization with submissions.
 
-### Code templates
+### Code Templates
 
 Pre-bundled and user-owned templates for:
 
@@ -276,7 +292,7 @@ Pre-bundled and user-owned templates for:
 
 ---
 
-## 🔔 Stay in orbit
+## 🔔 Stay in Orbit
 
 Build consistency without relying on motivation alone.
 
@@ -293,7 +309,7 @@ Notifications are handled on-device. Delivery can be affected by Android notific
 
 ---
 
-## 🛠️ Built with purpose
+## 🛠️ Built with Purpose
 
 Code Orbit uses a modern Flutter architecture focused on maintainability, performance, and offline-first reliability.
 
@@ -318,7 +334,7 @@ Code Orbit uses a modern Flutter architecture focused on maintainability, perfor
 | Quality | very_good_analysis + automated tests |
 | Containerization | Docker + Docker Compose |
 
-### Architecture principles
+### Architecture Principles
 
 - Offline-first data access.
 - Repository-based architecture.
@@ -332,7 +348,7 @@ Code Orbit uses a modern Flutter architecture focused on maintainability, perfor
 
 ---
 
-## 🏗️ Project architecture
+## 🏗️ Project Architecture
 
 ```text
 lib/
@@ -365,7 +381,7 @@ Each feature owns its relevant presentation, state, and business logic while sha
 
 ---
 
-## ⚡ Get started
+## ⚡ Get Started
 
 Code Orbit uses Docker to provide a reproducible development environment.
 
@@ -378,7 +394,7 @@ You do not need Flutter, Dart, or the Android SDK installed on your host machine
 - Git.
 - `make` (optional).
 
-### 1. Clone the repository
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/kamaleshio/code-orbit.git
@@ -400,7 +416,7 @@ make ci
 
 Runs formatting checks, static analysis, and the configured test suite.
 
-### 3. Run tests with coverage
+### 3. Run Tests with Coverage
 
 ```bash
 docker compose run --rm test
@@ -412,7 +428,7 @@ Or:
 make test
 ```
 
-### 4. Generate code
+### 4. Generate Code
 
 ```bash
 docker compose run --rm codegen
@@ -445,7 +461,7 @@ dist/
 └── app-release.apk
 ```
 
-### 6. Run the Web preview
+### 6. Run the Web Preview
 
 ```bash
 docker compose up -d web
@@ -463,7 +479,7 @@ Stop the preview:
 docker compose down
 ```
 
-### 7. Roll back the Web preview
+### 7. Roll Back the Web Preview
 
 ```bash
 make rollback TAG=v1.0.0
@@ -471,7 +487,7 @@ make rollback TAG=v1.0.0
 
 ---
 
-## 💻 Local development
+## 💻 Local Development
 
 Prefer developing directly in VS Code or Cursor?
 
@@ -505,13 +521,13 @@ flutter run
 
 ---
 
-## 🛡️ Reliability isn't optional
+## 🛡️ Reliability Isn't Optional
 
 A coding tracker must be dependable because it stores a user's learning history.
 
 Code Orbit includes a dedicated reliability and diagnostics architecture.
 
-### In-app diagnostics
+### In-App Diagnostics
 
 Navigate to:
 
@@ -529,7 +545,7 @@ Available diagnostics include:
 - Rotated application logs.
 - Diagnostic log export.
 
-### Recovery and resilience
+### Recovery and Resilience
 
 - Custom AppRecoveryScreen.
 - ErrorWidget recovery.
@@ -539,7 +555,7 @@ Available diagnostics include:
 - Safe export handling.
 - Notification failure handling.
 
-### Deployment safeguards
+### Deployment Safeguards
 
 A Friday Deployment Guard protects release workflows from accidental Friday deployments.
 
@@ -563,11 +579,11 @@ Emergency overrides are supported where configured.
 
 ---
 
-## 🧪 Quality engineering
+## 🧪 Quality Engineering
 
 Code Orbit follows a testing and reliability-focused development process.
 
-### Static analysis
+### Static Analysis
 
 ```bash
 flutter analyze
@@ -579,7 +595,7 @@ flutter analyze
 dart format --set-exit-if-changed .
 ```
 
-### Unit and widget tests
+### Unit and Widget Tests
 
 ```bash
 flutter test
@@ -591,11 +607,11 @@ flutter test
 flutter test --coverage
 ```
 
-### Responsive validation
+### Responsive Validation
 
 The UI testing strategy includes:
 
-| Screen width | Font scaling |
+| Screen Width | Font Scaling |
 |---|---|
 | 320px | 1.3x |
 | 360px | 1.3x |
@@ -605,7 +621,7 @@ The goal is to keep the interface usable across compact Android devices and larg
 
 ---
 
-## ⚠️ Known limitations
+## ⚠️ Known Limitations
 
 We believe honest documentation is better than pretending everything works everywhere.
 
@@ -618,7 +634,7 @@ We believe honest documentation is better than pretending everything works every
 | Authenticated LeetCode | Requires a valid session and accessible authenticated endpoints. |
 | Manual platform integrations | Do not automatically retrieve account history. |
 
-### iOS builds
+### iOS Builds
 
 Build on macOS:
 
@@ -626,17 +642,17 @@ Build on macOS:
 flutter build ipa
 ```
 
-### Android device testing
+### Android Device Testing
 
 Use a physical Android device with USB debugging or a host-side emulator.
 
-### Web preview
+### Web Preview
 
 Use Web for layout inspection and rapid visual testing, not as a substitute for validating native Android functionality.
 
 ---
 
-## 🔐 Privacy and security
+## 🔐 Privacy and Security
 
 Code Orbit handles coding history, connected platform credentials, and personal practice data.
 
@@ -657,7 +673,7 @@ Read the applicable policies and documentation before using the application.
 
 ---
 
-## 🗺️ Project direction
+## 🗺️ Project Direction
 
 Code Orbit is built around one long-term idea:
 
@@ -710,7 +726,10 @@ Bundled fonts, icons, and third-party assets remain subject to their respective 
 ---
 
 <p align="center">
-  <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=25&duration=2000&pause=700&color=FFD95A&center=true&vCenter=true&width=550&height=65&lines=KEEP+SOLVING.;KEEP+LEARNING.;STAY+IN+ORBIT." alt="Animated Code Orbit footer"/>
+  <img
+    src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=25&duration=2000&pause=700&color=FFD95A&center=true&vCenter=true&width=550&height=65&lines=KEEP+SOLVING.;KEEP+LEARNING.;STAY+IN+ORBIT."
+    alt="Animated Code Orbit footer"
+  />
 </p>
 
 <p align="center">
