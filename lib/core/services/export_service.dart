@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/services/storage_guard.dart';
 import 'package:codeorbit/core/services/undo_service.dart';
+import 'package:codeorbit/core/utils/canonical_problem_identity.dart';
 
 class ExportService {
   const ExportService._();
@@ -217,12 +218,19 @@ class ExportService {
 
       for (final item in rawList) {
         if (item is! Map<String, dynamic>) continue;
-        final title = item['title'] as String? ?? 'Untitled';
-        final platform = item['platform'] as String? ?? 'LeetCode';
+        final rawTitle = (item['title'] as String? ?? 'Untitled').trim();
+        final title = rawTitle.isEmpty
+            ? 'Untitled'
+            : (rawTitle.length > 200 ? rawTitle.substring(0, 200) : rawTitle);
+        final platform = CanonicalProblemIdentity.displayPlatformName(
+          item['platform'] as String?,
+        );
         final topic = item['topic'] as String? ?? 'General';
         final difficulty = item['difficulty'] as String? ?? 'Easy';
         final extId = item['externalId'] as String?;
         final slug = item['slug'] as String?;
+        final problemUrl = item['problemUrl'] as String?;
+        final problemNumber = item['problemNumber'] as String?;
         final dateStr = item['completionDate'] as String?;
 
         // 1. Tombstone check
@@ -232,17 +240,20 @@ class ExportService {
           continue;
         }
 
-        // 2. Duplicate check by platform + slug/externalId or title
-        final existing = await (db.select(db.activities)
-              ..where((t) {
-                if (slug != null && slug.isNotEmpty) {
-                  return t.platform.equals(platform) & t.slug.equals(slug);
-                }
-                return t.title.equals(title) & t.platform.equals(platform);
-              }))
-            .get();
+        // 2. Canonical duplicate check
+        final canonicalKey = CanonicalProblemIdentity.computeKey(
+          platform: platform,
+          slug: slug,
+          problemNumber: problemNumber,
+          url: problemUrl,
+          title: title,
+          externalId: extId,
+          fallbackId: item['id'] as String?,
+        );
+        final existingByKey =
+            await db.activityDao.getActivityByCanonicalKey(canonicalKey);
 
-        if (existing.isNotEmpty) {
+        if (existingByKey != null) {
           skipped++;
           continue;
         }
@@ -259,20 +270,26 @@ class ExportService {
           topic: topic,
           difficulty: difficulty,
           completionDate: completionDate,
-          problemUrl: Value(item['problemUrl'] as String?),
+          problemUrl: Value(problemUrl),
           notes: Value(item['notes'] as String?),
           timeSpentMinutes: Value(item['timeSpentMinutes'] as int?),
           source: Value((item['source'] as String?) ?? 'backup_import'),
           externalId: Value(extId),
+          problemNumber: Value(problemNumber),
           slug: Value(slug),
+          canonicalKey: Value(canonicalKey),
           language: Value(item['language'] as String?),
           runtimeMs: Value(item['runtimeMs'] as int?),
           tags: Value(item['tags'] as String?),
           solutionCode: Value(item['solutionCode'] as String?),
         );
 
-        await db.activityDao.insertActivity(companion);
-        imported++;
+        final rowResult = await db.activityDao.insertActivity(companion);
+        if (rowResult == 0) {
+          skipped++;
+        } else {
+          imported++;
+        }
       }
     } catch (e) {
       errors.add('Failed to parse backup JSON: $e');
@@ -317,6 +334,164 @@ class ExportService {
       rethrow;
     } catch (_) {
       await Share.share(csvContent, subject: filename);
+    }
+  }
+
+  /// Builds a complete personal-data portability JSON bundle (profile settings,
+  /// connected account usernames without secrets, practice history, consents,
+  /// reminders, and redacted security audit records).
+  static String generateCompleteUserDataJsonString({
+    required String displayName,
+    required int weeklyGoal,
+    required String languageCode,
+    required List<ActivityEntry> activities,
+    required List<ConnectedAccountEntry> accounts,
+    required List<ConsentRecordEntry> consents,
+    required List<ReminderEntry> reminders,
+    required List<SecurityAuditLogEntry> auditLogs,
+  }) {
+    const encoder = JsonEncoder.withIndent('  ');
+    return encoder.convert({
+      'exportFormatVersion': '2.0',
+      'exportedAtUtc': DateTime.now().toUtc().toIso8601String(),
+      'storageModel': 'local_only_sqlite_and_keystore',
+      'profile': {
+        'displayName': displayName,
+        'weeklyGoal': weeklyGoal,
+        'languageCode': languageCode,
+      },
+      'connectedAccounts': accounts
+          .map(
+            (a) => {
+              'platform': a.platform,
+              'username': a.username,
+              'mode': a.mode,
+              'status': a.status,
+              'lastSyncAt': a.lastSyncAt?.toUtc().toIso8601String(),
+              'platformTotalSolved': a.platformTotalSolved,
+              'importedCount': a.importedCount,
+            },
+          )
+          .toList(),
+      'activities': activities
+          .map(
+            (a) => {
+              'id': a.id,
+              'canonicalKey': a.canonicalKey,
+              'title': a.title,
+              'platform': a.platform,
+              'topic': a.topic,
+              'difficulty': a.difficulty,
+              'completionDate': a.completionDate.toUtc().toIso8601String(),
+              'problemUrl': a.problemUrl,
+              'notes': a.notes,
+              'timeSpentMinutes': a.timeSpentMinutes,
+              'source': a.source,
+              'slug': a.slug,
+              'language': a.language,
+              'solutionCode': a.solutionCode,
+            },
+          )
+          .toList(),
+      'consentRecords': consents
+          .map(
+            (c) => {
+              'id': c.id,
+              'installationId': c.installationId,
+              'documentType': c.documentType,
+              'documentVersion': c.documentVersion,
+              'termsVersion': c.termsVersion,
+              'privacyVersion': c.privacyVersion,
+              'policyRevisionId': c.policyRevisionId,
+              'consentStatus': c.consentStatus,
+              'acceptanceMethod': c.acceptanceMethod,
+              'isMandatory': c.isMandatory,
+              'storageScope': c.storageScope,
+              'acceptedAtUtc': c.acceptedAtUtc.toUtc().toIso8601String(),
+            },
+          )
+          .toList(),
+      'reminders': reminders
+          .map(
+            (r) => {
+              'id': r.id,
+              'title': r.title,
+              'reminderType': r.reminderType,
+              'isEnabled': r.isEnabled,
+              'hour': r.hour,
+              'minute': r.minute,
+              'weekdaysJson': r.weekdaysJson,
+              'frequency': r.frequency,
+              'timezoneName': r.timezoneName,
+              'quietHoursEnabled': r.quietHoursEnabled,
+            },
+          )
+          .toList(),
+      'securityAuditLogs': auditLogs
+          .map(
+            (s) => {
+              'id': s.id,
+              'eventType': s.eventType,
+              'feature': s.feature,
+              'actorScope': s.actorScope,
+              'status': s.status,
+              'metadataJson': s.metadataJson,
+              'occurredAtUtc': s.occurredAtUtc.toUtc().toIso8601String(),
+            },
+          )
+          .toList(),
+    });
+  }
+
+  static Future<void> exportCompleteUserDataJson({
+    required String displayName,
+    required int weeklyGoal,
+    required String languageCode,
+    required List<ActivityEntry> activities,
+    required List<ConnectedAccountEntry> accounts,
+    required List<ConsentRecordEntry> consents,
+    required List<ReminderEntry> reminders,
+    required List<SecurityAuditLogEntry> auditLogs,
+  }) async {
+    final jsonContent = generateCompleteUserDataJsonString(
+      displayName: displayName,
+      weeklyGoal: weeklyGoal,
+      languageCode: languageCode,
+      activities: activities,
+      accounts: accounts,
+      consents: consents,
+      reminders: reminders,
+      auditLogs: auditLogs,
+    );
+
+    if (kIsWeb) {
+      await Share.share(jsonContent, subject: 'code_orbit_personal_data.json');
+      return;
+    }
+
+    try {
+      final dir = await getTemporaryDirectory();
+      final hasSpace = await StorageGuard.hasSufficientSpace(dir);
+      if (!hasSpace) {
+        throw const StorageFullException();
+      }
+      final now = DateTime.now();
+      final month = now.month.toString().padLeft(2, '0');
+      final day = now.day.toString().padLeft(2, '0');
+      final filename = 'code_orbit_personal_data_${now.year}$month$day.json';
+      final file = File('${dir.path}/$filename');
+
+      await StorageGuard.guardWrite(
+        () => file.writeAsString(jsonContent, flush: true),
+      );
+      await Share.shareXFiles(
+        [XFile(file.path, mimeType: 'application/json')],
+        subject: 'CodeOrbit Complete Personal Data Export ($filename)',
+      );
+    } on StorageFullException {
+      rethrow;
+    } catch (_) {
+      await Share.share(jsonContent, subject: 'CodeOrbit Personal Data Export');
     }
   }
 }

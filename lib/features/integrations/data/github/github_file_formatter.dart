@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:codeorbit/core/database/app_database.dart';
+import 'package:codeorbit/core/utils/canonical_problem_identity.dart';
 import 'package:codeorbit/features/integrations/data/github/path_builder.dart';
 
 /// Bundle of formatted repository files ready for atomic Git commit.
@@ -415,18 +416,40 @@ class GitHubFileFormatter {
     String? repoOwner,
     String? repoName,
   }) {
+    final dedupedByKey = <String, ActivityEntry>{};
+    for (final act in solvedActivities) {
+      final key = CanonicalProblemIdentity.computeKeyForEntry(act);
+      final existing = dedupedByKey[key];
+      if (existing == null) {
+        dedupedByKey[key] = act;
+      } else {
+        final existingHasCode = existing.solutionCode != null &&
+            existing.solutionCode!.trim().isNotEmpty;
+        final nextHasCode =
+            act.solutionCode != null && act.solutionCode!.trim().isNotEmpty;
+        final existingDate = existing.solvedAt ?? existing.completionDate;
+        final nextDate = act.solvedAt ?? act.completionDate;
+        if ((!existingHasCode && nextHasCode) ||
+            (existingHasCode == nextHasCode &&
+                nextDate.isAfter(existingDate))) {
+          dedupedByKey[key] = act;
+        }
+      }
+    }
+    final uniqueSolved = dedupedByKey.values.toList();
+
     final buffer = StringBuffer()
       ..writeln('# Code Orbit Practice Repository\n')
       ..writeln(
           '> Auto-synchronized portfolio of competitive programming & LeetCode solutions.\n')
       ..writeln('### Summary Statistics\n');
 
-    final total = solvedActivities.length;
+    final total = uniqueSolved.length;
     var easy = 0;
     var medium = 0;
     var hard = 0;
 
-    for (final a in solvedActivities) {
+    for (final a in uniqueSolved) {
       final d = a.difficulty.toLowerCase();
       if (d.contains('easy')) {
         easy++;
@@ -446,7 +469,7 @@ class GitHubFileFormatter {
       ..writeln('| # | Title | Difficulty | Language | Date | Link |')
       ..writeln('|---|-------|------------|----------|------|------|');
 
-    final sorted = List<ActivityEntry>.from(solvedActivities)
+    final sorted = List<ActivityEntry>.from(uniqueSolved)
       ..sort((a, b) {
         final na = int.tryParse(
           (a.problemNumber ?? '').replaceAll(RegExp('[^0-9]'), ''),

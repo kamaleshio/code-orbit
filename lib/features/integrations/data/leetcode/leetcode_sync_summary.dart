@@ -1,5 +1,5 @@
 import 'package:codeorbit/core/database/app_database.dart';
-import 'package:codeorbit/features/integrations/domain/deduplicator.dart';
+import 'package:codeorbit/core/utils/canonical_problem_identity.dart';
 
 /// Truthful, DB-derived summary of LeetCode synchronization state.
 /// Distinguishes profile-detected solves from locally stored problems,
@@ -14,6 +14,7 @@ class LeetCodeSyncSummary {
     required this.missingCodeActivities,
     required this.isAuthenticatedMode,
     required this.publicCapDetected,
+    this.practiceEventCount = 0,
   });
 
   factory LeetCodeSyncSummary.fromDatabaseRows({
@@ -21,6 +22,7 @@ class LeetCodeSyncSummary {
     ConnectedAccountEntry? account,
     SyncStateEntry? syncState,
     bool publicCapDetected = false,
+    int practiceEventCount = 0,
   }) {
     final leetCodeRows = activities
         .where((a) => a.platform.trim().toLowerCase() == 'leetcode')
@@ -31,11 +33,7 @@ class LeetCodeSyncSummary {
     final missingCode = <ActivityEntry>[];
 
     for (final row in leetCodeRows) {
-      final rawSlug = row.slug?.trim();
-      final slug = (rawSlug != null && rawSlug.isNotEmpty)
-          ? ActivityDeduplicator.normalizeSlug(rawSlug)
-          : ActivityDeduplicator.normalizeSlug(row.title);
-      final stableKey = slug.isNotEmpty ? slug : row.id;
+      final stableKey = CanonicalProblemIdentity.computeKeyForEntry(row);
       seenProblemKeys.add(stableKey);
 
       final hasCode =
@@ -64,6 +62,7 @@ class LeetCodeSyncSummary {
       missingCodeActivities: missingCode,
       isAuthenticatedMode: account?.mode == 'authenticated',
       publicCapDetected: publicCapDetected,
+      practiceEventCount: practiceEventCount,
     );
   }
 
@@ -75,6 +74,7 @@ class LeetCodeSyncSummary {
   final List<ActivityEntry> missingCodeActivities;
   final bool isAuthenticatedMode;
   final bool publicCapDetected;
+  final int practiceEventCount;
 
   int get remainingUnfetchedCount {
     final detected = detectedTotal;

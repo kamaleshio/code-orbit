@@ -325,16 +325,32 @@ class GitDataClient {
     return allRepos;
   }
 
+  static String _assertSafeSegment(String value, String label) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty ||
+        trimmed == '.' ||
+        trimmed == '..' ||
+        trimmed.contains('/') ||
+        trimmed.contains(r'\') ||
+        trimmed.contains('..') ||
+        trimmed.contains('?')) {
+      throw GitDataException('Invalid GitHub $label segment rejected.');
+    }
+    return trimmed;
+  }
+
   /// Fetches repository metadata including default branch, empty state, and push permission.
   Future<GitHubRepoSummary> getRepository(
     String owner,
     String repo, {
     String? operationId,
   }) async {
+    final safeOwner = _assertSafeSegment(owner, 'owner');
+    final safeRepo = _assertSafeSegment(repo, 'repo');
     return _runWithRetry(() async {
       final opts = await _authOptions();
       final response = await _dio.get<Map<String, dynamic>>(
-        '/repos/$owner/$repo',
+        '/repos/$safeOwner/$safeRepo',
         options: opts,
       );
       return GitHubRepoSummary.fromJson(response.data!);
@@ -479,10 +495,13 @@ class GitDataClient {
     String? rateLimitTotal;
     String? rateResetText;
     try {
-      final response = await _dio.get<Map<String, dynamic>>(
-        '/user',
-        options: await _authOptions(),
-      );
+      final response = await _runWithRetry(() async {
+        final opts = await _authOptions();
+        return _dio.get<Map<String, dynamic>>(
+          '/user',
+          options: opts,
+        );
+      });
       final scopes = GitHubAuthClient.parseScopeHeader(
         response.headers.value('x-oauth-scopes'),
       );
@@ -650,23 +669,31 @@ class GitDataClient {
     required String branch,
     required String path,
   }) async {
+    final safeOwner = _assertSafeSegment(owner, 'owner');
+    final safeRepo = _assertSafeSegment(repo, 'repo');
+    final safeBranch = branch.trim();
+    if (safeBranch.isEmpty || safeBranch.contains('..')) {
+      throw const GitDataException('Invalid GitHub branch name.');
+    }
     try {
-      final opts = await _authOptions();
-      final encodedPath = _encodeRepoPath(path);
-      final response = await _dio.get<Map<String, dynamic>>(
-        '/repos/$owner/$repo/contents/$encodedPath',
-        queryParameters: {'ref': branch},
-        options: opts,
-      );
-      final data = response.data;
-      if (data == null) return null;
-      final sha = data['sha'] as String?;
-      if (sha == null) return null;
-      final rawContent = data['content'] as String? ?? '';
-      final sanitized = rawContent.replaceAll('\n', '').replaceAll('\r', '');
-      final decoded =
-          sanitized.isEmpty ? '' : utf8.decode(base64.decode(sanitized));
-      return (sha: sha, content: decoded);
+      return await _runWithRetry(() async {
+        final opts = await _authOptions();
+        final encodedPath = _encodeRepoPath(path);
+        final response = await _dio.get<Map<String, dynamic>>(
+          '/repos/$safeOwner/$safeRepo/contents/$encodedPath',
+          queryParameters: {'ref': safeBranch},
+          options: opts,
+        );
+        final data = response.data;
+        if (data == null) return null;
+        final sha = data['sha'] as String?;
+        if (sha == null) return null;
+        final rawContent = data['content'] as String? ?? '';
+        final sanitized = rawContent.replaceAll('\n', '').replaceAll('\r', '');
+        final decoded =
+            sanitized.isEmpty ? '' : utf8.decode(base64.decode(sanitized));
+        return (sha: sha, content: decoded);
+      });
     } on DioException catch (e) {
       if (e.response?.statusCode == 404 || e.response?.statusCode == 409) {
         return null;
@@ -812,14 +839,21 @@ class GitDataClient {
     String ref, {
     String? operationId,
   }) async {
+    final safeOwner = _assertSafeSegment(owner, 'owner');
+    final safeRepo = _assertSafeSegment(repo, 'repo');
+    if (ref.trim().isEmpty || ref.contains('..')) {
+      throw const GitDataException('Invalid GitHub ref rejected.');
+    }
     try {
-      final opts = await _authOptions();
-      final response = await _dio.get<Map<String, dynamic>>(
-        '/repos/$owner/$repo/git/ref/$ref',
-        options: opts,
-      );
-      final obj = response.data!['object'] as Map<String, dynamic>;
-      return obj['sha'] as String;
+      return await _runWithRetry(() async {
+        final opts = await _authOptions();
+        final response = await _dio.get<Map<String, dynamic>>(
+          '/repos/$safeOwner/$safeRepo/git/ref/$ref',
+          options: opts,
+        );
+        final obj = response.data!['object'] as Map<String, dynamic>;
+        return obj['sha'] as String;
+      });
     } on DioException catch (e) {
       if (e.response?.statusCode == 404 || e.response?.statusCode == 409) {
         return null;
@@ -1203,23 +1237,28 @@ class GitDataClient {
     String path, {
     String? operationId,
   }) async {
+    final safeOwner = _assertSafeSegment(owner, 'owner');
+    final safeRepo = _assertSafeSegment(repo, 'repo');
     try {
-      final opts = await _authOptions();
-      final response = await _dio.get<List<dynamic>>(
-        '/repos/$owner/$repo/commits',
-        queryParameters: {'path': path, 'per_page': 1},
-        options: opts,
-      );
-      final list = response.data;
-      if (list != null && list.isNotEmpty) {
-        final commitObj = list.first as Map<String, dynamic>;
-        final commit = commitObj['commit'] as Map<String, dynamic>?;
-        final author = commit?['author'] as Map<String, dynamic>?;
-        final dateStr = author?['date'] as String?;
-        if (dateStr != null) {
-          return DateTime.tryParse(dateStr);
+      return await _runWithRetry(() async {
+        final opts = await _authOptions();
+        final response = await _dio.get<List<dynamic>>(
+          '/repos/$safeOwner/$safeRepo/commits',
+          queryParameters: {'path': path, 'per_page': 1},
+          options: opts,
+        );
+        final list = response.data;
+        if (list != null && list.isNotEmpty) {
+          final commitObj = list.first as Map<String, dynamic>;
+          final commit = commitObj['commit'] as Map<String, dynamic>?;
+          final author = commit?['author'] as Map<String, dynamic>?;
+          final dateStr = author?['date'] as String?;
+          if (dateStr != null) {
+            return DateTime.tryParse(dateStr);
+          }
         }
-      }
+        return null;
+      });
     } catch (_) {}
     return null;
   }

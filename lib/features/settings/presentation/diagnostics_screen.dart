@@ -98,9 +98,12 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
         report.toString(),
         subject: 'Code Orbit Diagnostic Export',
       );
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
-        AppSnackbar.showError(context, 'Export failed: $e');
+        AppSnackbar.showError(
+          context,
+          'Could not export diagnostics right now. Please try again.',
+        );
       }
     }
   }

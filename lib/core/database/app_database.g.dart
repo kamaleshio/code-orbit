@@ -83,6 +83,12 @@ class $ActivitiesTable extends Activities
   late final GeneratedColumn<String> externalId = GeneratedColumn<String>(
       'external_id', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _canonicalKeyMeta =
+      const VerificationMeta('canonicalKey');
+  @override
+  late final GeneratedColumn<String> canonicalKey = GeneratedColumn<String>(
+      'canonical_key', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _problemNumberMeta =
       const VerificationMeta('problemNumber');
   @override
@@ -193,6 +199,7 @@ class $ActivitiesTable extends Activities
         createdAt,
         source,
         externalId,
+        canonicalKey,
         problemNumber,
         slug,
         solvedAt,
@@ -288,6 +295,12 @@ class $ActivitiesTable extends Activities
           _externalIdMeta,
           externalId.isAcceptableOrUnknown(
               data['external_id']!, _externalIdMeta));
+    }
+    if (data.containsKey('canonical_key')) {
+      context.handle(
+          _canonicalKeyMeta,
+          canonicalKey.isAcceptableOrUnknown(
+              data['canonical_key']!, _canonicalKeyMeta));
     }
     if (data.containsKey('problem_number')) {
       context.handle(
@@ -408,6 +421,8 @@ class $ActivitiesTable extends Activities
           .read(DriftSqlType.string, data['${effectivePrefix}source'])!,
       externalId: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}external_id']),
+      canonicalKey: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}canonical_key']),
       problemNumber: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}problem_number']),
       slug: attachedDatabase.typeMapping
@@ -463,6 +478,7 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
   final DateTime createdAt;
   final String source;
   final String? externalId;
+  final String? canonicalKey;
   final String? problemNumber;
   final String? slug;
   final DateTime? solvedAt;
@@ -492,6 +508,7 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
       required this.createdAt,
       required this.source,
       this.externalId,
+      this.canonicalKey,
       this.problemNumber,
       this.slug,
       this.solvedAt,
@@ -530,6 +547,9 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
     map['source'] = Variable<String>(source);
     if (!nullToAbsent || externalId != null) {
       map['external_id'] = Variable<String>(externalId);
+    }
+    if (!nullToAbsent || canonicalKey != null) {
+      map['canonical_key'] = Variable<String>(canonicalKey);
     }
     if (!nullToAbsent || problemNumber != null) {
       map['problem_number'] = Variable<String>(problemNumber);
@@ -601,6 +621,9 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
       externalId: externalId == null && nullToAbsent
           ? const Value.absent()
           : Value(externalId),
+      canonicalKey: canonicalKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(canonicalKey),
       problemNumber: problemNumber == null && nullToAbsent
           ? const Value.absent()
           : Value(problemNumber),
@@ -662,6 +685,7 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       source: serializer.fromJson<String>(json['source']),
       externalId: serializer.fromJson<String?>(json['externalId']),
+      canonicalKey: serializer.fromJson<String?>(json['canonicalKey']),
       problemNumber: serializer.fromJson<String?>(json['problemNumber']),
       slug: serializer.fromJson<String?>(json['slug']),
       solvedAt: serializer.fromJson<DateTime?>(json['solvedAt']),
@@ -698,6 +722,7 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'source': serializer.toJson<String>(source),
       'externalId': serializer.toJson<String?>(externalId),
+      'canonicalKey': serializer.toJson<String?>(canonicalKey),
       'problemNumber': serializer.toJson<String?>(problemNumber),
       'slug': serializer.toJson<String?>(slug),
       'solvedAt': serializer.toJson<DateTime?>(solvedAt),
@@ -731,6 +756,7 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
           DateTime? createdAt,
           String? source,
           Value<String?> externalId = const Value.absent(),
+          Value<String?> canonicalKey = const Value.absent(),
           Value<String?> problemNumber = const Value.absent(),
           Value<String?> slug = const Value.absent(),
           Value<DateTime?> solvedAt = const Value.absent(),
@@ -762,6 +788,8 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
         createdAt: createdAt ?? this.createdAt,
         source: source ?? this.source,
         externalId: externalId.present ? externalId.value : this.externalId,
+        canonicalKey:
+            canonicalKey.present ? canonicalKey.value : this.canonicalKey,
         problemNumber:
             problemNumber.present ? problemNumber.value : this.problemNumber,
         slug: slug.present ? slug.value : this.slug,
@@ -814,6 +842,9 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
       source: data.source.present ? data.source.value : this.source,
       externalId:
           data.externalId.present ? data.externalId.value : this.externalId,
+      canonicalKey: data.canonicalKey.present
+          ? data.canonicalKey.value
+          : this.canonicalKey,
       problemNumber: data.problemNumber.present
           ? data.problemNumber.value
           : this.problemNumber,
@@ -868,6 +899,7 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
           ..write('createdAt: $createdAt, ')
           ..write('source: $source, ')
           ..write('externalId: $externalId, ')
+          ..write('canonicalKey: $canonicalKey, ')
           ..write('problemNumber: $problemNumber, ')
           ..write('slug: $slug, ')
           ..write('solvedAt: $solvedAt, ')
@@ -902,6 +934,7 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
         createdAt,
         source,
         externalId,
+        canonicalKey,
         problemNumber,
         slug,
         solvedAt,
@@ -935,6 +968,7 @@ class ActivityEntry extends DataClass implements Insertable<ActivityEntry> {
           other.createdAt == this.createdAt &&
           other.source == this.source &&
           other.externalId == this.externalId &&
+          other.canonicalKey == this.canonicalKey &&
           other.problemNumber == this.problemNumber &&
           other.slug == this.slug &&
           other.solvedAt == this.solvedAt &&
@@ -966,6 +1000,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
   final Value<DateTime> createdAt;
   final Value<String> source;
   final Value<String?> externalId;
+  final Value<String?> canonicalKey;
   final Value<String?> problemNumber;
   final Value<String?> slug;
   final Value<DateTime?> solvedAt;
@@ -996,6 +1031,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
     this.createdAt = const Value.absent(),
     this.source = const Value.absent(),
     this.externalId = const Value.absent(),
+    this.canonicalKey = const Value.absent(),
     this.problemNumber = const Value.absent(),
     this.slug = const Value.absent(),
     this.solvedAt = const Value.absent(),
@@ -1027,6 +1063,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
     this.createdAt = const Value.absent(),
     this.source = const Value.absent(),
     this.externalId = const Value.absent(),
+    this.canonicalKey = const Value.absent(),
     this.problemNumber = const Value.absent(),
     this.slug = const Value.absent(),
     this.solvedAt = const Value.absent(),
@@ -1063,6 +1100,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
     Expression<DateTime>? createdAt,
     Expression<String>? source,
     Expression<String>? externalId,
+    Expression<String>? canonicalKey,
     Expression<String>? problemNumber,
     Expression<String>? slug,
     Expression<DateTime>? solvedAt,
@@ -1094,6 +1132,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
       if (createdAt != null) 'created_at': createdAt,
       if (source != null) 'source': source,
       if (externalId != null) 'external_id': externalId,
+      if (canonicalKey != null) 'canonical_key': canonicalKey,
       if (problemNumber != null) 'problem_number': problemNumber,
       if (slug != null) 'slug': slug,
       if (solvedAt != null) 'solved_at': solvedAt,
@@ -1128,6 +1167,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
       Value<DateTime>? createdAt,
       Value<String>? source,
       Value<String?>? externalId,
+      Value<String?>? canonicalKey,
       Value<String?>? problemNumber,
       Value<String?>? slug,
       Value<DateTime?>? solvedAt,
@@ -1158,6 +1198,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
       createdAt: createdAt ?? this.createdAt,
       source: source ?? this.source,
       externalId: externalId ?? this.externalId,
+      canonicalKey: canonicalKey ?? this.canonicalKey,
       problemNumber: problemNumber ?? this.problemNumber,
       slug: slug ?? this.slug,
       solvedAt: solvedAt ?? this.solvedAt,
@@ -1217,6 +1258,9 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
     }
     if (externalId.present) {
       map['external_id'] = Variable<String>(externalId.value);
+    }
+    if (canonicalKey.present) {
+      map['canonical_key'] = Variable<String>(canonicalKey.value);
     }
     if (problemNumber.present) {
       map['problem_number'] = Variable<String>(problemNumber.value);
@@ -1288,6 +1332,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityEntry> {
           ..write('createdAt: $createdAt, ')
           ..write('source: $source, ')
           ..write('externalId: $externalId, ')
+          ..write('canonicalKey: $canonicalKey, ')
           ..write('problemNumber: $problemNumber, ')
           ..write('slug: $slug, ')
           ..write('solvedAt: $solvedAt, ')
@@ -9880,6 +9925,3121 @@ class TombstonesCompanion extends UpdateCompanion<TombstoneEntry> {
   }
 }
 
+class $PracticeEventsTable extends PracticeEvents
+    with TableInfo<$PracticeEventsTable, PracticeEventEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PracticeEventsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _canonicalKeyMeta =
+      const VerificationMeta('canonicalKey');
+  @override
+  late final GeneratedColumn<String> canonicalKey = GeneratedColumn<String>(
+      'canonical_key', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _platformMeta =
+      const VerificationMeta('platform');
+  @override
+  late final GeneratedColumn<String> platform = GeneratedColumn<String>(
+      'platform', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _externalSubmissionIdMeta =
+      const VerificationMeta('externalSubmissionId');
+  @override
+  late final GeneratedColumn<String> externalSubmissionId =
+      GeneratedColumn<String>('external_submission_id', aliasedName, true,
+          type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _occurredAtMeta =
+      const VerificationMeta('occurredAt');
+  @override
+  late final GeneratedColumn<DateTime> occurredAt = GeneratedColumn<DateTime>(
+      'occurred_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _languageMeta =
+      const VerificationMeta('language');
+  @override
+  late final GeneratedColumn<String> language = GeneratedColumn<String>(
+      'language', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('unknown'));
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+      'status', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('accepted'));
+  static const VerificationMeta _runtimeMsMeta =
+      const VerificationMeta('runtimeMs');
+  @override
+  late final GeneratedColumn<int> runtimeMs = GeneratedColumn<int>(
+      'runtime_ms', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _memoryBytesMeta =
+      const VerificationMeta('memoryBytes');
+  @override
+  late final GeneratedColumn<int> memoryBytes = GeneratedColumn<int>(
+      'memory_bytes', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+      'source', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('manual'));
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        canonicalKey,
+        platform,
+        externalSubmissionId,
+        occurredAt,
+        language,
+        status,
+        runtimeMs,
+        memoryBytes,
+        source,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'practice_events';
+  @override
+  VerificationContext validateIntegrity(Insertable<PracticeEventEntry> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('canonical_key')) {
+      context.handle(
+          _canonicalKeyMeta,
+          canonicalKey.isAcceptableOrUnknown(
+              data['canonical_key']!, _canonicalKeyMeta));
+    } else if (isInserting) {
+      context.missing(_canonicalKeyMeta);
+    }
+    if (data.containsKey('platform')) {
+      context.handle(_platformMeta,
+          platform.isAcceptableOrUnknown(data['platform']!, _platformMeta));
+    } else if (isInserting) {
+      context.missing(_platformMeta);
+    }
+    if (data.containsKey('external_submission_id')) {
+      context.handle(
+          _externalSubmissionIdMeta,
+          externalSubmissionId.isAcceptableOrUnknown(
+              data['external_submission_id']!, _externalSubmissionIdMeta));
+    }
+    if (data.containsKey('occurred_at')) {
+      context.handle(
+          _occurredAtMeta,
+          occurredAt.isAcceptableOrUnknown(
+              data['occurred_at']!, _occurredAtMeta));
+    } else if (isInserting) {
+      context.missing(_occurredAtMeta);
+    }
+    if (data.containsKey('language')) {
+      context.handle(_languageMeta,
+          language.isAcceptableOrUnknown(data['language']!, _languageMeta));
+    }
+    if (data.containsKey('status')) {
+      context.handle(_statusMeta,
+          status.isAcceptableOrUnknown(data['status']!, _statusMeta));
+    }
+    if (data.containsKey('runtime_ms')) {
+      context.handle(_runtimeMsMeta,
+          runtimeMs.isAcceptableOrUnknown(data['runtime_ms']!, _runtimeMsMeta));
+    }
+    if (data.containsKey('memory_bytes')) {
+      context.handle(
+          _memoryBytesMeta,
+          memoryBytes.isAcceptableOrUnknown(
+              data['memory_bytes']!, _memoryBytesMeta));
+    }
+    if (data.containsKey('source')) {
+      context.handle(_sourceMeta,
+          source.isAcceptableOrUnknown(data['source']!, _sourceMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PracticeEventEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PracticeEventEntry(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      canonicalKey: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}canonical_key'])!,
+      platform: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}platform'])!,
+      externalSubmissionId: attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}external_submission_id']),
+      occurredAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}occurred_at'])!,
+      language: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}language'])!,
+      status: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}status'])!,
+      runtimeMs: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}runtime_ms']),
+      memoryBytes: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}memory_bytes']),
+      source: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}source'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+    );
+  }
+
+  @override
+  $PracticeEventsTable createAlias(String alias) {
+    return $PracticeEventsTable(attachedDatabase, alias);
+  }
+}
+
+class PracticeEventEntry extends DataClass
+    implements Insertable<PracticeEventEntry> {
+  final String id;
+  final String canonicalKey;
+  final String platform;
+  final String? externalSubmissionId;
+  final DateTime occurredAt;
+  final String language;
+  final String status;
+  final int? runtimeMs;
+  final int? memoryBytes;
+  final String source;
+  final DateTime createdAt;
+  const PracticeEventEntry(
+      {required this.id,
+      required this.canonicalKey,
+      required this.platform,
+      this.externalSubmissionId,
+      required this.occurredAt,
+      required this.language,
+      required this.status,
+      this.runtimeMs,
+      this.memoryBytes,
+      required this.source,
+      required this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['canonical_key'] = Variable<String>(canonicalKey);
+    map['platform'] = Variable<String>(platform);
+    if (!nullToAbsent || externalSubmissionId != null) {
+      map['external_submission_id'] = Variable<String>(externalSubmissionId);
+    }
+    map['occurred_at'] = Variable<DateTime>(occurredAt);
+    map['language'] = Variable<String>(language);
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || runtimeMs != null) {
+      map['runtime_ms'] = Variable<int>(runtimeMs);
+    }
+    if (!nullToAbsent || memoryBytes != null) {
+      map['memory_bytes'] = Variable<int>(memoryBytes);
+    }
+    map['source'] = Variable<String>(source);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  PracticeEventsCompanion toCompanion(bool nullToAbsent) {
+    return PracticeEventsCompanion(
+      id: Value(id),
+      canonicalKey: Value(canonicalKey),
+      platform: Value(platform),
+      externalSubmissionId: externalSubmissionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(externalSubmissionId),
+      occurredAt: Value(occurredAt),
+      language: Value(language),
+      status: Value(status),
+      runtimeMs: runtimeMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(runtimeMs),
+      memoryBytes: memoryBytes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(memoryBytes),
+      source: Value(source),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory PracticeEventEntry.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PracticeEventEntry(
+      id: serializer.fromJson<String>(json['id']),
+      canonicalKey: serializer.fromJson<String>(json['canonicalKey']),
+      platform: serializer.fromJson<String>(json['platform']),
+      externalSubmissionId:
+          serializer.fromJson<String?>(json['externalSubmissionId']),
+      occurredAt: serializer.fromJson<DateTime>(json['occurredAt']),
+      language: serializer.fromJson<String>(json['language']),
+      status: serializer.fromJson<String>(json['status']),
+      runtimeMs: serializer.fromJson<int?>(json['runtimeMs']),
+      memoryBytes: serializer.fromJson<int?>(json['memoryBytes']),
+      source: serializer.fromJson<String>(json['source']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'canonicalKey': serializer.toJson<String>(canonicalKey),
+      'platform': serializer.toJson<String>(platform),
+      'externalSubmissionId': serializer.toJson<String?>(externalSubmissionId),
+      'occurredAt': serializer.toJson<DateTime>(occurredAt),
+      'language': serializer.toJson<String>(language),
+      'status': serializer.toJson<String>(status),
+      'runtimeMs': serializer.toJson<int?>(runtimeMs),
+      'memoryBytes': serializer.toJson<int?>(memoryBytes),
+      'source': serializer.toJson<String>(source),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  PracticeEventEntry copyWith(
+          {String? id,
+          String? canonicalKey,
+          String? platform,
+          Value<String?> externalSubmissionId = const Value.absent(),
+          DateTime? occurredAt,
+          String? language,
+          String? status,
+          Value<int?> runtimeMs = const Value.absent(),
+          Value<int?> memoryBytes = const Value.absent(),
+          String? source,
+          DateTime? createdAt}) =>
+      PracticeEventEntry(
+        id: id ?? this.id,
+        canonicalKey: canonicalKey ?? this.canonicalKey,
+        platform: platform ?? this.platform,
+        externalSubmissionId: externalSubmissionId.present
+            ? externalSubmissionId.value
+            : this.externalSubmissionId,
+        occurredAt: occurredAt ?? this.occurredAt,
+        language: language ?? this.language,
+        status: status ?? this.status,
+        runtimeMs: runtimeMs.present ? runtimeMs.value : this.runtimeMs,
+        memoryBytes: memoryBytes.present ? memoryBytes.value : this.memoryBytes,
+        source: source ?? this.source,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  PracticeEventEntry copyWithCompanion(PracticeEventsCompanion data) {
+    return PracticeEventEntry(
+      id: data.id.present ? data.id.value : this.id,
+      canonicalKey: data.canonicalKey.present
+          ? data.canonicalKey.value
+          : this.canonicalKey,
+      platform: data.platform.present ? data.platform.value : this.platform,
+      externalSubmissionId: data.externalSubmissionId.present
+          ? data.externalSubmissionId.value
+          : this.externalSubmissionId,
+      occurredAt:
+          data.occurredAt.present ? data.occurredAt.value : this.occurredAt,
+      language: data.language.present ? data.language.value : this.language,
+      status: data.status.present ? data.status.value : this.status,
+      runtimeMs: data.runtimeMs.present ? data.runtimeMs.value : this.runtimeMs,
+      memoryBytes:
+          data.memoryBytes.present ? data.memoryBytes.value : this.memoryBytes,
+      source: data.source.present ? data.source.value : this.source,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PracticeEventEntry(')
+          ..write('id: $id, ')
+          ..write('canonicalKey: $canonicalKey, ')
+          ..write('platform: $platform, ')
+          ..write('externalSubmissionId: $externalSubmissionId, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('language: $language, ')
+          ..write('status: $status, ')
+          ..write('runtimeMs: $runtimeMs, ')
+          ..write('memoryBytes: $memoryBytes, ')
+          ..write('source: $source, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id,
+      canonicalKey,
+      platform,
+      externalSubmissionId,
+      occurredAt,
+      language,
+      status,
+      runtimeMs,
+      memoryBytes,
+      source,
+      createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PracticeEventEntry &&
+          other.id == this.id &&
+          other.canonicalKey == this.canonicalKey &&
+          other.platform == this.platform &&
+          other.externalSubmissionId == this.externalSubmissionId &&
+          other.occurredAt == this.occurredAt &&
+          other.language == this.language &&
+          other.status == this.status &&
+          other.runtimeMs == this.runtimeMs &&
+          other.memoryBytes == this.memoryBytes &&
+          other.source == this.source &&
+          other.createdAt == this.createdAt);
+}
+
+class PracticeEventsCompanion extends UpdateCompanion<PracticeEventEntry> {
+  final Value<String> id;
+  final Value<String> canonicalKey;
+  final Value<String> platform;
+  final Value<String?> externalSubmissionId;
+  final Value<DateTime> occurredAt;
+  final Value<String> language;
+  final Value<String> status;
+  final Value<int?> runtimeMs;
+  final Value<int?> memoryBytes;
+  final Value<String> source;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const PracticeEventsCompanion({
+    this.id = const Value.absent(),
+    this.canonicalKey = const Value.absent(),
+    this.platform = const Value.absent(),
+    this.externalSubmissionId = const Value.absent(),
+    this.occurredAt = const Value.absent(),
+    this.language = const Value.absent(),
+    this.status = const Value.absent(),
+    this.runtimeMs = const Value.absent(),
+    this.memoryBytes = const Value.absent(),
+    this.source = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PracticeEventsCompanion.insert({
+    required String id,
+    required String canonicalKey,
+    required String platform,
+    this.externalSubmissionId = const Value.absent(),
+    required DateTime occurredAt,
+    this.language = const Value.absent(),
+    this.status = const Value.absent(),
+    this.runtimeMs = const Value.absent(),
+    this.memoryBytes = const Value.absent(),
+    this.source = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        canonicalKey = Value(canonicalKey),
+        platform = Value(platform),
+        occurredAt = Value(occurredAt);
+  static Insertable<PracticeEventEntry> custom({
+    Expression<String>? id,
+    Expression<String>? canonicalKey,
+    Expression<String>? platform,
+    Expression<String>? externalSubmissionId,
+    Expression<DateTime>? occurredAt,
+    Expression<String>? language,
+    Expression<String>? status,
+    Expression<int>? runtimeMs,
+    Expression<int>? memoryBytes,
+    Expression<String>? source,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (canonicalKey != null) 'canonical_key': canonicalKey,
+      if (platform != null) 'platform': platform,
+      if (externalSubmissionId != null)
+        'external_submission_id': externalSubmissionId,
+      if (occurredAt != null) 'occurred_at': occurredAt,
+      if (language != null) 'language': language,
+      if (status != null) 'status': status,
+      if (runtimeMs != null) 'runtime_ms': runtimeMs,
+      if (memoryBytes != null) 'memory_bytes': memoryBytes,
+      if (source != null) 'source': source,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PracticeEventsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? canonicalKey,
+      Value<String>? platform,
+      Value<String?>? externalSubmissionId,
+      Value<DateTime>? occurredAt,
+      Value<String>? language,
+      Value<String>? status,
+      Value<int?>? runtimeMs,
+      Value<int?>? memoryBytes,
+      Value<String>? source,
+      Value<DateTime>? createdAt,
+      Value<int>? rowid}) {
+    return PracticeEventsCompanion(
+      id: id ?? this.id,
+      canonicalKey: canonicalKey ?? this.canonicalKey,
+      platform: platform ?? this.platform,
+      externalSubmissionId: externalSubmissionId ?? this.externalSubmissionId,
+      occurredAt: occurredAt ?? this.occurredAt,
+      language: language ?? this.language,
+      status: status ?? this.status,
+      runtimeMs: runtimeMs ?? this.runtimeMs,
+      memoryBytes: memoryBytes ?? this.memoryBytes,
+      source: source ?? this.source,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (canonicalKey.present) {
+      map['canonical_key'] = Variable<String>(canonicalKey.value);
+    }
+    if (platform.present) {
+      map['platform'] = Variable<String>(platform.value);
+    }
+    if (externalSubmissionId.present) {
+      map['external_submission_id'] =
+          Variable<String>(externalSubmissionId.value);
+    }
+    if (occurredAt.present) {
+      map['occurred_at'] = Variable<DateTime>(occurredAt.value);
+    }
+    if (language.present) {
+      map['language'] = Variable<String>(language.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (runtimeMs.present) {
+      map['runtime_ms'] = Variable<int>(runtimeMs.value);
+    }
+    if (memoryBytes.present) {
+      map['memory_bytes'] = Variable<int>(memoryBytes.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PracticeEventsCompanion(')
+          ..write('id: $id, ')
+          ..write('canonicalKey: $canonicalKey, ')
+          ..write('platform: $platform, ')
+          ..write('externalSubmissionId: $externalSubmissionId, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('language: $language, ')
+          ..write('status: $status, ')
+          ..write('runtimeMs: $runtimeMs, ')
+          ..write('memoryBytes: $memoryBytes, ')
+          ..write('source: $source, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PolicyVersionsTable extends PolicyVersions
+    with TableInfo<$PolicyVersionsTable, PolicyVersionEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PolicyVersionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _documentTypeMeta =
+      const VerificationMeta('documentType');
+  @override
+  late final GeneratedColumn<String> documentType = GeneratedColumn<String>(
+      'document_type', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _versionMeta =
+      const VerificationMeta('version');
+  @override
+  late final GeneratedColumn<String> version = GeneratedColumn<String>(
+      'version', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _policyRevisionIdMeta =
+      const VerificationMeta('policyRevisionId');
+  @override
+  late final GeneratedColumn<String> policyRevisionId = GeneratedColumn<String>(
+      'policy_revision_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+      'title', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _effectiveDateMeta =
+      const VerificationMeta('effectiveDate');
+  @override
+  late final GeneratedColumn<String> effectiveDate = GeneratedColumn<String>(
+      'effective_date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _summaryMeta =
+      const VerificationMeta('summary');
+  @override
+  late final GeneratedColumn<String> summary = GeneratedColumn<String>(
+      'summary', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _contentMarkdownMeta =
+      const VerificationMeta('contentMarkdown');
+  @override
+  late final GeneratedColumn<String> contentMarkdown = GeneratedColumn<String>(
+      'content_markdown', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _requiresReacceptanceMeta =
+      const VerificationMeta('requiresReacceptance');
+  @override
+  late final GeneratedColumn<bool> requiresReacceptance = GeneratedColumn<bool>(
+      'requires_reacceptance', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("requires_reacceptance" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        documentType,
+        version,
+        policyRevisionId,
+        title,
+        effectiveDate,
+        summary,
+        contentMarkdown,
+        requiresReacceptance,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'policy_versions';
+  @override
+  VerificationContext validateIntegrity(Insertable<PolicyVersionEntry> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('document_type')) {
+      context.handle(
+          _documentTypeMeta,
+          documentType.isAcceptableOrUnknown(
+              data['document_type']!, _documentTypeMeta));
+    } else if (isInserting) {
+      context.missing(_documentTypeMeta);
+    }
+    if (data.containsKey('version')) {
+      context.handle(_versionMeta,
+          version.isAcceptableOrUnknown(data['version']!, _versionMeta));
+    } else if (isInserting) {
+      context.missing(_versionMeta);
+    }
+    if (data.containsKey('policy_revision_id')) {
+      context.handle(
+          _policyRevisionIdMeta,
+          policyRevisionId.isAcceptableOrUnknown(
+              data['policy_revision_id']!, _policyRevisionIdMeta));
+    } else if (isInserting) {
+      context.missing(_policyRevisionIdMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+          _titleMeta, title.isAcceptableOrUnknown(data['title']!, _titleMeta));
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('effective_date')) {
+      context.handle(
+          _effectiveDateMeta,
+          effectiveDate.isAcceptableOrUnknown(
+              data['effective_date']!, _effectiveDateMeta));
+    } else if (isInserting) {
+      context.missing(_effectiveDateMeta);
+    }
+    if (data.containsKey('summary')) {
+      context.handle(_summaryMeta,
+          summary.isAcceptableOrUnknown(data['summary']!, _summaryMeta));
+    } else if (isInserting) {
+      context.missing(_summaryMeta);
+    }
+    if (data.containsKey('content_markdown')) {
+      context.handle(
+          _contentMarkdownMeta,
+          contentMarkdown.isAcceptableOrUnknown(
+              data['content_markdown']!, _contentMarkdownMeta));
+    } else if (isInserting) {
+      context.missing(_contentMarkdownMeta);
+    }
+    if (data.containsKey('requires_reacceptance')) {
+      context.handle(
+          _requiresReacceptanceMeta,
+          requiresReacceptance.isAcceptableOrUnknown(
+              data['requires_reacceptance']!, _requiresReacceptanceMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PolicyVersionEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PolicyVersionEntry(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      documentType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}document_type'])!,
+      version: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}version'])!,
+      policyRevisionId: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}policy_revision_id'])!,
+      title: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}title'])!,
+      effectiveDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}effective_date'])!,
+      summary: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}summary'])!,
+      contentMarkdown: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}content_markdown'])!,
+      requiresReacceptance: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}requires_reacceptance'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+    );
+  }
+
+  @override
+  $PolicyVersionsTable createAlias(String alias) {
+    return $PolicyVersionsTable(attachedDatabase, alias);
+  }
+}
+
+class PolicyVersionEntry extends DataClass
+    implements Insertable<PolicyVersionEntry> {
+  final String id;
+  final String documentType;
+  final String version;
+  final String policyRevisionId;
+  final String title;
+  final String effectiveDate;
+  final String summary;
+  final String contentMarkdown;
+  final bool requiresReacceptance;
+  final DateTime createdAt;
+  const PolicyVersionEntry(
+      {required this.id,
+      required this.documentType,
+      required this.version,
+      required this.policyRevisionId,
+      required this.title,
+      required this.effectiveDate,
+      required this.summary,
+      required this.contentMarkdown,
+      required this.requiresReacceptance,
+      required this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['document_type'] = Variable<String>(documentType);
+    map['version'] = Variable<String>(version);
+    map['policy_revision_id'] = Variable<String>(policyRevisionId);
+    map['title'] = Variable<String>(title);
+    map['effective_date'] = Variable<String>(effectiveDate);
+    map['summary'] = Variable<String>(summary);
+    map['content_markdown'] = Variable<String>(contentMarkdown);
+    map['requires_reacceptance'] = Variable<bool>(requiresReacceptance);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  PolicyVersionsCompanion toCompanion(bool nullToAbsent) {
+    return PolicyVersionsCompanion(
+      id: Value(id),
+      documentType: Value(documentType),
+      version: Value(version),
+      policyRevisionId: Value(policyRevisionId),
+      title: Value(title),
+      effectiveDate: Value(effectiveDate),
+      summary: Value(summary),
+      contentMarkdown: Value(contentMarkdown),
+      requiresReacceptance: Value(requiresReacceptance),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory PolicyVersionEntry.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PolicyVersionEntry(
+      id: serializer.fromJson<String>(json['id']),
+      documentType: serializer.fromJson<String>(json['documentType']),
+      version: serializer.fromJson<String>(json['version']),
+      policyRevisionId: serializer.fromJson<String>(json['policyRevisionId']),
+      title: serializer.fromJson<String>(json['title']),
+      effectiveDate: serializer.fromJson<String>(json['effectiveDate']),
+      summary: serializer.fromJson<String>(json['summary']),
+      contentMarkdown: serializer.fromJson<String>(json['contentMarkdown']),
+      requiresReacceptance:
+          serializer.fromJson<bool>(json['requiresReacceptance']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'documentType': serializer.toJson<String>(documentType),
+      'version': serializer.toJson<String>(version),
+      'policyRevisionId': serializer.toJson<String>(policyRevisionId),
+      'title': serializer.toJson<String>(title),
+      'effectiveDate': serializer.toJson<String>(effectiveDate),
+      'summary': serializer.toJson<String>(summary),
+      'contentMarkdown': serializer.toJson<String>(contentMarkdown),
+      'requiresReacceptance': serializer.toJson<bool>(requiresReacceptance),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  PolicyVersionEntry copyWith(
+          {String? id,
+          String? documentType,
+          String? version,
+          String? policyRevisionId,
+          String? title,
+          String? effectiveDate,
+          String? summary,
+          String? contentMarkdown,
+          bool? requiresReacceptance,
+          DateTime? createdAt}) =>
+      PolicyVersionEntry(
+        id: id ?? this.id,
+        documentType: documentType ?? this.documentType,
+        version: version ?? this.version,
+        policyRevisionId: policyRevisionId ?? this.policyRevisionId,
+        title: title ?? this.title,
+        effectiveDate: effectiveDate ?? this.effectiveDate,
+        summary: summary ?? this.summary,
+        contentMarkdown: contentMarkdown ?? this.contentMarkdown,
+        requiresReacceptance: requiresReacceptance ?? this.requiresReacceptance,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  PolicyVersionEntry copyWithCompanion(PolicyVersionsCompanion data) {
+    return PolicyVersionEntry(
+      id: data.id.present ? data.id.value : this.id,
+      documentType: data.documentType.present
+          ? data.documentType.value
+          : this.documentType,
+      version: data.version.present ? data.version.value : this.version,
+      policyRevisionId: data.policyRevisionId.present
+          ? data.policyRevisionId.value
+          : this.policyRevisionId,
+      title: data.title.present ? data.title.value : this.title,
+      effectiveDate: data.effectiveDate.present
+          ? data.effectiveDate.value
+          : this.effectiveDate,
+      summary: data.summary.present ? data.summary.value : this.summary,
+      contentMarkdown: data.contentMarkdown.present
+          ? data.contentMarkdown.value
+          : this.contentMarkdown,
+      requiresReacceptance: data.requiresReacceptance.present
+          ? data.requiresReacceptance.value
+          : this.requiresReacceptance,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PolicyVersionEntry(')
+          ..write('id: $id, ')
+          ..write('documentType: $documentType, ')
+          ..write('version: $version, ')
+          ..write('policyRevisionId: $policyRevisionId, ')
+          ..write('title: $title, ')
+          ..write('effectiveDate: $effectiveDate, ')
+          ..write('summary: $summary, ')
+          ..write('contentMarkdown: $contentMarkdown, ')
+          ..write('requiresReacceptance: $requiresReacceptance, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id,
+      documentType,
+      version,
+      policyRevisionId,
+      title,
+      effectiveDate,
+      summary,
+      contentMarkdown,
+      requiresReacceptance,
+      createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PolicyVersionEntry &&
+          other.id == this.id &&
+          other.documentType == this.documentType &&
+          other.version == this.version &&
+          other.policyRevisionId == this.policyRevisionId &&
+          other.title == this.title &&
+          other.effectiveDate == this.effectiveDate &&
+          other.summary == this.summary &&
+          other.contentMarkdown == this.contentMarkdown &&
+          other.requiresReacceptance == this.requiresReacceptance &&
+          other.createdAt == this.createdAt);
+}
+
+class PolicyVersionsCompanion extends UpdateCompanion<PolicyVersionEntry> {
+  final Value<String> id;
+  final Value<String> documentType;
+  final Value<String> version;
+  final Value<String> policyRevisionId;
+  final Value<String> title;
+  final Value<String> effectiveDate;
+  final Value<String> summary;
+  final Value<String> contentMarkdown;
+  final Value<bool> requiresReacceptance;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const PolicyVersionsCompanion({
+    this.id = const Value.absent(),
+    this.documentType = const Value.absent(),
+    this.version = const Value.absent(),
+    this.policyRevisionId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.effectiveDate = const Value.absent(),
+    this.summary = const Value.absent(),
+    this.contentMarkdown = const Value.absent(),
+    this.requiresReacceptance = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PolicyVersionsCompanion.insert({
+    required String id,
+    required String documentType,
+    required String version,
+    required String policyRevisionId,
+    required String title,
+    required String effectiveDate,
+    required String summary,
+    required String contentMarkdown,
+    this.requiresReacceptance = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        documentType = Value(documentType),
+        version = Value(version),
+        policyRevisionId = Value(policyRevisionId),
+        title = Value(title),
+        effectiveDate = Value(effectiveDate),
+        summary = Value(summary),
+        contentMarkdown = Value(contentMarkdown);
+  static Insertable<PolicyVersionEntry> custom({
+    Expression<String>? id,
+    Expression<String>? documentType,
+    Expression<String>? version,
+    Expression<String>? policyRevisionId,
+    Expression<String>? title,
+    Expression<String>? effectiveDate,
+    Expression<String>? summary,
+    Expression<String>? contentMarkdown,
+    Expression<bool>? requiresReacceptance,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (documentType != null) 'document_type': documentType,
+      if (version != null) 'version': version,
+      if (policyRevisionId != null) 'policy_revision_id': policyRevisionId,
+      if (title != null) 'title': title,
+      if (effectiveDate != null) 'effective_date': effectiveDate,
+      if (summary != null) 'summary': summary,
+      if (contentMarkdown != null) 'content_markdown': contentMarkdown,
+      if (requiresReacceptance != null)
+        'requires_reacceptance': requiresReacceptance,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PolicyVersionsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? documentType,
+      Value<String>? version,
+      Value<String>? policyRevisionId,
+      Value<String>? title,
+      Value<String>? effectiveDate,
+      Value<String>? summary,
+      Value<String>? contentMarkdown,
+      Value<bool>? requiresReacceptance,
+      Value<DateTime>? createdAt,
+      Value<int>? rowid}) {
+    return PolicyVersionsCompanion(
+      id: id ?? this.id,
+      documentType: documentType ?? this.documentType,
+      version: version ?? this.version,
+      policyRevisionId: policyRevisionId ?? this.policyRevisionId,
+      title: title ?? this.title,
+      effectiveDate: effectiveDate ?? this.effectiveDate,
+      summary: summary ?? this.summary,
+      contentMarkdown: contentMarkdown ?? this.contentMarkdown,
+      requiresReacceptance: requiresReacceptance ?? this.requiresReacceptance,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (documentType.present) {
+      map['document_type'] = Variable<String>(documentType.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<String>(version.value);
+    }
+    if (policyRevisionId.present) {
+      map['policy_revision_id'] = Variable<String>(policyRevisionId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (effectiveDate.present) {
+      map['effective_date'] = Variable<String>(effectiveDate.value);
+    }
+    if (summary.present) {
+      map['summary'] = Variable<String>(summary.value);
+    }
+    if (contentMarkdown.present) {
+      map['content_markdown'] = Variable<String>(contentMarkdown.value);
+    }
+    if (requiresReacceptance.present) {
+      map['requires_reacceptance'] = Variable<bool>(requiresReacceptance.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PolicyVersionsCompanion(')
+          ..write('id: $id, ')
+          ..write('documentType: $documentType, ')
+          ..write('version: $version, ')
+          ..write('policyRevisionId: $policyRevisionId, ')
+          ..write('title: $title, ')
+          ..write('effectiveDate: $effectiveDate, ')
+          ..write('summary: $summary, ')
+          ..write('contentMarkdown: $contentMarkdown, ')
+          ..write('requiresReacceptance: $requiresReacceptance, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ConsentRecordsTable extends ConsentRecords
+    with TableInfo<$ConsentRecordsTable, ConsentRecordEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ConsentRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _installationIdMeta =
+      const VerificationMeta('installationId');
+  @override
+  late final GeneratedColumn<String> installationId = GeneratedColumn<String>(
+      'installation_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _userLabelMeta =
+      const VerificationMeta('userLabel');
+  @override
+  late final GeneratedColumn<String> userLabel = GeneratedColumn<String>(
+      'user_label', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _documentTypeMeta =
+      const VerificationMeta('documentType');
+  @override
+  late final GeneratedColumn<String> documentType = GeneratedColumn<String>(
+      'document_type', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _documentVersionMeta =
+      const VerificationMeta('documentVersion');
+  @override
+  late final GeneratedColumn<String> documentVersion = GeneratedColumn<String>(
+      'document_version', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _termsVersionMeta =
+      const VerificationMeta('termsVersion');
+  @override
+  late final GeneratedColumn<String> termsVersion = GeneratedColumn<String>(
+      'terms_version', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _privacyVersionMeta =
+      const VerificationMeta('privacyVersion');
+  @override
+  late final GeneratedColumn<String> privacyVersion = GeneratedColumn<String>(
+      'privacy_version', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _policyRevisionIdMeta =
+      const VerificationMeta('policyRevisionId');
+  @override
+  late final GeneratedColumn<String> policyRevisionId = GeneratedColumn<String>(
+      'policy_revision_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _consentStatusMeta =
+      const VerificationMeta('consentStatus');
+  @override
+  late final GeneratedColumn<String> consentStatus = GeneratedColumn<String>(
+      'consent_status', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _acceptanceMethodMeta =
+      const VerificationMeta('acceptanceMethod');
+  @override
+  late final GeneratedColumn<String> acceptanceMethod = GeneratedColumn<String>(
+      'acceptance_method', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _isMandatoryMeta =
+      const VerificationMeta('isMandatory');
+  @override
+  late final GeneratedColumn<bool> isMandatory = GeneratedColumn<bool>(
+      'is_mandatory', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("is_mandatory" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _storageScopeMeta =
+      const VerificationMeta('storageScope');
+  @override
+  late final GeneratedColumn<String> storageScope = GeneratedColumn<String>(
+      'storage_scope', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('local_sqlite'));
+  static const VerificationMeta _acceptedAtUtcMeta =
+      const VerificationMeta('acceptedAtUtc');
+  @override
+  late final GeneratedColumn<DateTime> acceptedAtUtc =
+      GeneratedColumn<DateTime>('accepted_at_utc', aliasedName, false,
+          type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        installationId,
+        userLabel,
+        documentType,
+        documentVersion,
+        termsVersion,
+        privacyVersion,
+        policyRevisionId,
+        consentStatus,
+        acceptanceMethod,
+        isMandatory,
+        storageScope,
+        acceptedAtUtc,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'consent_records';
+  @override
+  VerificationContext validateIntegrity(Insertable<ConsentRecordEntry> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('installation_id')) {
+      context.handle(
+          _installationIdMeta,
+          installationId.isAcceptableOrUnknown(
+              data['installation_id']!, _installationIdMeta));
+    } else if (isInserting) {
+      context.missing(_installationIdMeta);
+    }
+    if (data.containsKey('user_label')) {
+      context.handle(_userLabelMeta,
+          userLabel.isAcceptableOrUnknown(data['user_label']!, _userLabelMeta));
+    }
+    if (data.containsKey('document_type')) {
+      context.handle(
+          _documentTypeMeta,
+          documentType.isAcceptableOrUnknown(
+              data['document_type']!, _documentTypeMeta));
+    } else if (isInserting) {
+      context.missing(_documentTypeMeta);
+    }
+    if (data.containsKey('document_version')) {
+      context.handle(
+          _documentVersionMeta,
+          documentVersion.isAcceptableOrUnknown(
+              data['document_version']!, _documentVersionMeta));
+    } else if (isInserting) {
+      context.missing(_documentVersionMeta);
+    }
+    if (data.containsKey('terms_version')) {
+      context.handle(
+          _termsVersionMeta,
+          termsVersion.isAcceptableOrUnknown(
+              data['terms_version']!, _termsVersionMeta));
+    } else if (isInserting) {
+      context.missing(_termsVersionMeta);
+    }
+    if (data.containsKey('privacy_version')) {
+      context.handle(
+          _privacyVersionMeta,
+          privacyVersion.isAcceptableOrUnknown(
+              data['privacy_version']!, _privacyVersionMeta));
+    } else if (isInserting) {
+      context.missing(_privacyVersionMeta);
+    }
+    if (data.containsKey('policy_revision_id')) {
+      context.handle(
+          _policyRevisionIdMeta,
+          policyRevisionId.isAcceptableOrUnknown(
+              data['policy_revision_id']!, _policyRevisionIdMeta));
+    } else if (isInserting) {
+      context.missing(_policyRevisionIdMeta);
+    }
+    if (data.containsKey('consent_status')) {
+      context.handle(
+          _consentStatusMeta,
+          consentStatus.isAcceptableOrUnknown(
+              data['consent_status']!, _consentStatusMeta));
+    } else if (isInserting) {
+      context.missing(_consentStatusMeta);
+    }
+    if (data.containsKey('acceptance_method')) {
+      context.handle(
+          _acceptanceMethodMeta,
+          acceptanceMethod.isAcceptableOrUnknown(
+              data['acceptance_method']!, _acceptanceMethodMeta));
+    } else if (isInserting) {
+      context.missing(_acceptanceMethodMeta);
+    }
+    if (data.containsKey('is_mandatory')) {
+      context.handle(
+          _isMandatoryMeta,
+          isMandatory.isAcceptableOrUnknown(
+              data['is_mandatory']!, _isMandatoryMeta));
+    }
+    if (data.containsKey('storage_scope')) {
+      context.handle(
+          _storageScopeMeta,
+          storageScope.isAcceptableOrUnknown(
+              data['storage_scope']!, _storageScopeMeta));
+    }
+    if (data.containsKey('accepted_at_utc')) {
+      context.handle(
+          _acceptedAtUtcMeta,
+          acceptedAtUtc.isAcceptableOrUnknown(
+              data['accepted_at_utc']!, _acceptedAtUtcMeta));
+    } else if (isInserting) {
+      context.missing(_acceptedAtUtcMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ConsentRecordEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ConsentRecordEntry(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      installationId: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}installation_id'])!,
+      userLabel: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}user_label']),
+      documentType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}document_type'])!,
+      documentVersion: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}document_version'])!,
+      termsVersion: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}terms_version'])!,
+      privacyVersion: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}privacy_version'])!,
+      policyRevisionId: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}policy_revision_id'])!,
+      consentStatus: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}consent_status'])!,
+      acceptanceMethod: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}acceptance_method'])!,
+      isMandatory: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_mandatory'])!,
+      storageScope: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}storage_scope'])!,
+      acceptedAtUtc: attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime, data['${effectivePrefix}accepted_at_utc'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+    );
+  }
+
+  @override
+  $ConsentRecordsTable createAlias(String alias) {
+    return $ConsentRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class ConsentRecordEntry extends DataClass
+    implements Insertable<ConsentRecordEntry> {
+  final String id;
+  final String installationId;
+  final String? userLabel;
+  final String documentType;
+  final String documentVersion;
+  final String termsVersion;
+  final String privacyVersion;
+  final String policyRevisionId;
+  final String consentStatus;
+  final String acceptanceMethod;
+  final bool isMandatory;
+  final String storageScope;
+  final DateTime acceptedAtUtc;
+  final DateTime createdAt;
+  const ConsentRecordEntry(
+      {required this.id,
+      required this.installationId,
+      this.userLabel,
+      required this.documentType,
+      required this.documentVersion,
+      required this.termsVersion,
+      required this.privacyVersion,
+      required this.policyRevisionId,
+      required this.consentStatus,
+      required this.acceptanceMethod,
+      required this.isMandatory,
+      required this.storageScope,
+      required this.acceptedAtUtc,
+      required this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['installation_id'] = Variable<String>(installationId);
+    if (!nullToAbsent || userLabel != null) {
+      map['user_label'] = Variable<String>(userLabel);
+    }
+    map['document_type'] = Variable<String>(documentType);
+    map['document_version'] = Variable<String>(documentVersion);
+    map['terms_version'] = Variable<String>(termsVersion);
+    map['privacy_version'] = Variable<String>(privacyVersion);
+    map['policy_revision_id'] = Variable<String>(policyRevisionId);
+    map['consent_status'] = Variable<String>(consentStatus);
+    map['acceptance_method'] = Variable<String>(acceptanceMethod);
+    map['is_mandatory'] = Variable<bool>(isMandatory);
+    map['storage_scope'] = Variable<String>(storageScope);
+    map['accepted_at_utc'] = Variable<DateTime>(acceptedAtUtc);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  ConsentRecordsCompanion toCompanion(bool nullToAbsent) {
+    return ConsentRecordsCompanion(
+      id: Value(id),
+      installationId: Value(installationId),
+      userLabel: userLabel == null && nullToAbsent
+          ? const Value.absent()
+          : Value(userLabel),
+      documentType: Value(documentType),
+      documentVersion: Value(documentVersion),
+      termsVersion: Value(termsVersion),
+      privacyVersion: Value(privacyVersion),
+      policyRevisionId: Value(policyRevisionId),
+      consentStatus: Value(consentStatus),
+      acceptanceMethod: Value(acceptanceMethod),
+      isMandatory: Value(isMandatory),
+      storageScope: Value(storageScope),
+      acceptedAtUtc: Value(acceptedAtUtc),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory ConsentRecordEntry.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ConsentRecordEntry(
+      id: serializer.fromJson<String>(json['id']),
+      installationId: serializer.fromJson<String>(json['installationId']),
+      userLabel: serializer.fromJson<String?>(json['userLabel']),
+      documentType: serializer.fromJson<String>(json['documentType']),
+      documentVersion: serializer.fromJson<String>(json['documentVersion']),
+      termsVersion: serializer.fromJson<String>(json['termsVersion']),
+      privacyVersion: serializer.fromJson<String>(json['privacyVersion']),
+      policyRevisionId: serializer.fromJson<String>(json['policyRevisionId']),
+      consentStatus: serializer.fromJson<String>(json['consentStatus']),
+      acceptanceMethod: serializer.fromJson<String>(json['acceptanceMethod']),
+      isMandatory: serializer.fromJson<bool>(json['isMandatory']),
+      storageScope: serializer.fromJson<String>(json['storageScope']),
+      acceptedAtUtc: serializer.fromJson<DateTime>(json['acceptedAtUtc']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'installationId': serializer.toJson<String>(installationId),
+      'userLabel': serializer.toJson<String?>(userLabel),
+      'documentType': serializer.toJson<String>(documentType),
+      'documentVersion': serializer.toJson<String>(documentVersion),
+      'termsVersion': serializer.toJson<String>(termsVersion),
+      'privacyVersion': serializer.toJson<String>(privacyVersion),
+      'policyRevisionId': serializer.toJson<String>(policyRevisionId),
+      'consentStatus': serializer.toJson<String>(consentStatus),
+      'acceptanceMethod': serializer.toJson<String>(acceptanceMethod),
+      'isMandatory': serializer.toJson<bool>(isMandatory),
+      'storageScope': serializer.toJson<String>(storageScope),
+      'acceptedAtUtc': serializer.toJson<DateTime>(acceptedAtUtc),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  ConsentRecordEntry copyWith(
+          {String? id,
+          String? installationId,
+          Value<String?> userLabel = const Value.absent(),
+          String? documentType,
+          String? documentVersion,
+          String? termsVersion,
+          String? privacyVersion,
+          String? policyRevisionId,
+          String? consentStatus,
+          String? acceptanceMethod,
+          bool? isMandatory,
+          String? storageScope,
+          DateTime? acceptedAtUtc,
+          DateTime? createdAt}) =>
+      ConsentRecordEntry(
+        id: id ?? this.id,
+        installationId: installationId ?? this.installationId,
+        userLabel: userLabel.present ? userLabel.value : this.userLabel,
+        documentType: documentType ?? this.documentType,
+        documentVersion: documentVersion ?? this.documentVersion,
+        termsVersion: termsVersion ?? this.termsVersion,
+        privacyVersion: privacyVersion ?? this.privacyVersion,
+        policyRevisionId: policyRevisionId ?? this.policyRevisionId,
+        consentStatus: consentStatus ?? this.consentStatus,
+        acceptanceMethod: acceptanceMethod ?? this.acceptanceMethod,
+        isMandatory: isMandatory ?? this.isMandatory,
+        storageScope: storageScope ?? this.storageScope,
+        acceptedAtUtc: acceptedAtUtc ?? this.acceptedAtUtc,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  ConsentRecordEntry copyWithCompanion(ConsentRecordsCompanion data) {
+    return ConsentRecordEntry(
+      id: data.id.present ? data.id.value : this.id,
+      installationId: data.installationId.present
+          ? data.installationId.value
+          : this.installationId,
+      userLabel: data.userLabel.present ? data.userLabel.value : this.userLabel,
+      documentType: data.documentType.present
+          ? data.documentType.value
+          : this.documentType,
+      documentVersion: data.documentVersion.present
+          ? data.documentVersion.value
+          : this.documentVersion,
+      termsVersion: data.termsVersion.present
+          ? data.termsVersion.value
+          : this.termsVersion,
+      privacyVersion: data.privacyVersion.present
+          ? data.privacyVersion.value
+          : this.privacyVersion,
+      policyRevisionId: data.policyRevisionId.present
+          ? data.policyRevisionId.value
+          : this.policyRevisionId,
+      consentStatus: data.consentStatus.present
+          ? data.consentStatus.value
+          : this.consentStatus,
+      acceptanceMethod: data.acceptanceMethod.present
+          ? data.acceptanceMethod.value
+          : this.acceptanceMethod,
+      isMandatory:
+          data.isMandatory.present ? data.isMandatory.value : this.isMandatory,
+      storageScope: data.storageScope.present
+          ? data.storageScope.value
+          : this.storageScope,
+      acceptedAtUtc: data.acceptedAtUtc.present
+          ? data.acceptedAtUtc.value
+          : this.acceptedAtUtc,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ConsentRecordEntry(')
+          ..write('id: $id, ')
+          ..write('installationId: $installationId, ')
+          ..write('userLabel: $userLabel, ')
+          ..write('documentType: $documentType, ')
+          ..write('documentVersion: $documentVersion, ')
+          ..write('termsVersion: $termsVersion, ')
+          ..write('privacyVersion: $privacyVersion, ')
+          ..write('policyRevisionId: $policyRevisionId, ')
+          ..write('consentStatus: $consentStatus, ')
+          ..write('acceptanceMethod: $acceptanceMethod, ')
+          ..write('isMandatory: $isMandatory, ')
+          ..write('storageScope: $storageScope, ')
+          ..write('acceptedAtUtc: $acceptedAtUtc, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id,
+      installationId,
+      userLabel,
+      documentType,
+      documentVersion,
+      termsVersion,
+      privacyVersion,
+      policyRevisionId,
+      consentStatus,
+      acceptanceMethod,
+      isMandatory,
+      storageScope,
+      acceptedAtUtc,
+      createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ConsentRecordEntry &&
+          other.id == this.id &&
+          other.installationId == this.installationId &&
+          other.userLabel == this.userLabel &&
+          other.documentType == this.documentType &&
+          other.documentVersion == this.documentVersion &&
+          other.termsVersion == this.termsVersion &&
+          other.privacyVersion == this.privacyVersion &&
+          other.policyRevisionId == this.policyRevisionId &&
+          other.consentStatus == this.consentStatus &&
+          other.acceptanceMethod == this.acceptanceMethod &&
+          other.isMandatory == this.isMandatory &&
+          other.storageScope == this.storageScope &&
+          other.acceptedAtUtc == this.acceptedAtUtc &&
+          other.createdAt == this.createdAt);
+}
+
+class ConsentRecordsCompanion extends UpdateCompanion<ConsentRecordEntry> {
+  final Value<String> id;
+  final Value<String> installationId;
+  final Value<String?> userLabel;
+  final Value<String> documentType;
+  final Value<String> documentVersion;
+  final Value<String> termsVersion;
+  final Value<String> privacyVersion;
+  final Value<String> policyRevisionId;
+  final Value<String> consentStatus;
+  final Value<String> acceptanceMethod;
+  final Value<bool> isMandatory;
+  final Value<String> storageScope;
+  final Value<DateTime> acceptedAtUtc;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const ConsentRecordsCompanion({
+    this.id = const Value.absent(),
+    this.installationId = const Value.absent(),
+    this.userLabel = const Value.absent(),
+    this.documentType = const Value.absent(),
+    this.documentVersion = const Value.absent(),
+    this.termsVersion = const Value.absent(),
+    this.privacyVersion = const Value.absent(),
+    this.policyRevisionId = const Value.absent(),
+    this.consentStatus = const Value.absent(),
+    this.acceptanceMethod = const Value.absent(),
+    this.isMandatory = const Value.absent(),
+    this.storageScope = const Value.absent(),
+    this.acceptedAtUtc = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ConsentRecordsCompanion.insert({
+    required String id,
+    required String installationId,
+    this.userLabel = const Value.absent(),
+    required String documentType,
+    required String documentVersion,
+    required String termsVersion,
+    required String privacyVersion,
+    required String policyRevisionId,
+    required String consentStatus,
+    required String acceptanceMethod,
+    this.isMandatory = const Value.absent(),
+    this.storageScope = const Value.absent(),
+    required DateTime acceptedAtUtc,
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        installationId = Value(installationId),
+        documentType = Value(documentType),
+        documentVersion = Value(documentVersion),
+        termsVersion = Value(termsVersion),
+        privacyVersion = Value(privacyVersion),
+        policyRevisionId = Value(policyRevisionId),
+        consentStatus = Value(consentStatus),
+        acceptanceMethod = Value(acceptanceMethod),
+        acceptedAtUtc = Value(acceptedAtUtc);
+  static Insertable<ConsentRecordEntry> custom({
+    Expression<String>? id,
+    Expression<String>? installationId,
+    Expression<String>? userLabel,
+    Expression<String>? documentType,
+    Expression<String>? documentVersion,
+    Expression<String>? termsVersion,
+    Expression<String>? privacyVersion,
+    Expression<String>? policyRevisionId,
+    Expression<String>? consentStatus,
+    Expression<String>? acceptanceMethod,
+    Expression<bool>? isMandatory,
+    Expression<String>? storageScope,
+    Expression<DateTime>? acceptedAtUtc,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (installationId != null) 'installation_id': installationId,
+      if (userLabel != null) 'user_label': userLabel,
+      if (documentType != null) 'document_type': documentType,
+      if (documentVersion != null) 'document_version': documentVersion,
+      if (termsVersion != null) 'terms_version': termsVersion,
+      if (privacyVersion != null) 'privacy_version': privacyVersion,
+      if (policyRevisionId != null) 'policy_revision_id': policyRevisionId,
+      if (consentStatus != null) 'consent_status': consentStatus,
+      if (acceptanceMethod != null) 'acceptance_method': acceptanceMethod,
+      if (isMandatory != null) 'is_mandatory': isMandatory,
+      if (storageScope != null) 'storage_scope': storageScope,
+      if (acceptedAtUtc != null) 'accepted_at_utc': acceptedAtUtc,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ConsentRecordsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? installationId,
+      Value<String?>? userLabel,
+      Value<String>? documentType,
+      Value<String>? documentVersion,
+      Value<String>? termsVersion,
+      Value<String>? privacyVersion,
+      Value<String>? policyRevisionId,
+      Value<String>? consentStatus,
+      Value<String>? acceptanceMethod,
+      Value<bool>? isMandatory,
+      Value<String>? storageScope,
+      Value<DateTime>? acceptedAtUtc,
+      Value<DateTime>? createdAt,
+      Value<int>? rowid}) {
+    return ConsentRecordsCompanion(
+      id: id ?? this.id,
+      installationId: installationId ?? this.installationId,
+      userLabel: userLabel ?? this.userLabel,
+      documentType: documentType ?? this.documentType,
+      documentVersion: documentVersion ?? this.documentVersion,
+      termsVersion: termsVersion ?? this.termsVersion,
+      privacyVersion: privacyVersion ?? this.privacyVersion,
+      policyRevisionId: policyRevisionId ?? this.policyRevisionId,
+      consentStatus: consentStatus ?? this.consentStatus,
+      acceptanceMethod: acceptanceMethod ?? this.acceptanceMethod,
+      isMandatory: isMandatory ?? this.isMandatory,
+      storageScope: storageScope ?? this.storageScope,
+      acceptedAtUtc: acceptedAtUtc ?? this.acceptedAtUtc,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (installationId.present) {
+      map['installation_id'] = Variable<String>(installationId.value);
+    }
+    if (userLabel.present) {
+      map['user_label'] = Variable<String>(userLabel.value);
+    }
+    if (documentType.present) {
+      map['document_type'] = Variable<String>(documentType.value);
+    }
+    if (documentVersion.present) {
+      map['document_version'] = Variable<String>(documentVersion.value);
+    }
+    if (termsVersion.present) {
+      map['terms_version'] = Variable<String>(termsVersion.value);
+    }
+    if (privacyVersion.present) {
+      map['privacy_version'] = Variable<String>(privacyVersion.value);
+    }
+    if (policyRevisionId.present) {
+      map['policy_revision_id'] = Variable<String>(policyRevisionId.value);
+    }
+    if (consentStatus.present) {
+      map['consent_status'] = Variable<String>(consentStatus.value);
+    }
+    if (acceptanceMethod.present) {
+      map['acceptance_method'] = Variable<String>(acceptanceMethod.value);
+    }
+    if (isMandatory.present) {
+      map['is_mandatory'] = Variable<bool>(isMandatory.value);
+    }
+    if (storageScope.present) {
+      map['storage_scope'] = Variable<String>(storageScope.value);
+    }
+    if (acceptedAtUtc.present) {
+      map['accepted_at_utc'] = Variable<DateTime>(acceptedAtUtc.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ConsentRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('installationId: $installationId, ')
+          ..write('userLabel: $userLabel, ')
+          ..write('documentType: $documentType, ')
+          ..write('documentVersion: $documentVersion, ')
+          ..write('termsVersion: $termsVersion, ')
+          ..write('privacyVersion: $privacyVersion, ')
+          ..write('policyRevisionId: $policyRevisionId, ')
+          ..write('consentStatus: $consentStatus, ')
+          ..write('acceptanceMethod: $acceptanceMethod, ')
+          ..write('isMandatory: $isMandatory, ')
+          ..write('storageScope: $storageScope, ')
+          ..write('acceptedAtUtc: $acceptedAtUtc, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $RemindersTable extends Reminders
+    with TableInfo<$RemindersTable, ReminderEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RemindersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _notificationIdMeta =
+      const VerificationMeta('notificationId');
+  @override
+  late final GeneratedColumn<int> notificationId = GeneratedColumn<int>(
+      'notification_id', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+      'title', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _reminderTypeMeta =
+      const VerificationMeta('reminderType');
+  @override
+  late final GeneratedColumn<String> reminderType = GeneratedColumn<String>(
+      'reminder_type', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('daily_practice'));
+  static const VerificationMeta _customMessageMeta =
+      const VerificationMeta('customMessage');
+  @override
+  late final GeneratedColumn<String> customMessage = GeneratedColumn<String>(
+      'custom_message', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _isEnabledMeta =
+      const VerificationMeta('isEnabled');
+  @override
+  late final GeneratedColumn<bool> isEnabled = GeneratedColumn<bool>(
+      'is_enabled', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_enabled" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _hourMeta = const VerificationMeta('hour');
+  @override
+  late final GeneratedColumn<int> hour = GeneratedColumn<int>(
+      'hour', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(20));
+  static const VerificationMeta _minuteMeta = const VerificationMeta('minute');
+  @override
+  late final GeneratedColumn<int> minute = GeneratedColumn<int>(
+      'minute', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _weekdaysJsonMeta =
+      const VerificationMeta('weekdaysJson');
+  @override
+  late final GeneratedColumn<String> weekdaysJson = GeneratedColumn<String>(
+      'weekdays_json', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('[1,2,3,4,5,6,7]'));
+  static const VerificationMeta _frequencyMeta =
+      const VerificationMeta('frequency');
+  @override
+  late final GeneratedColumn<String> frequency = GeneratedColumn<String>(
+      'frequency', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('daily'));
+  static const VerificationMeta _timezoneNameMeta =
+      const VerificationMeta('timezoneName');
+  @override
+  late final GeneratedColumn<String> timezoneName = GeneratedColumn<String>(
+      'timezone_name', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('UTC'));
+  static const VerificationMeta _quietHoursEnabledMeta =
+      const VerificationMeta('quietHoursEnabled');
+  @override
+  late final GeneratedColumn<bool> quietHoursEnabled = GeneratedColumn<bool>(
+      'quiet_hours_enabled', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("quiet_hours_enabled" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _quietStartHourMeta =
+      const VerificationMeta('quietStartHour');
+  @override
+  late final GeneratedColumn<int> quietStartHour = GeneratedColumn<int>(
+      'quiet_start_hour', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(22));
+  static const VerificationMeta _quietStartMinuteMeta =
+      const VerificationMeta('quietStartMinute');
+  @override
+  late final GeneratedColumn<int> quietStartMinute = GeneratedColumn<int>(
+      'quiet_start_minute', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _quietEndHourMeta =
+      const VerificationMeta('quietEndHour');
+  @override
+  late final GeneratedColumn<int> quietEndHour = GeneratedColumn<int>(
+      'quiet_end_hour', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(7));
+  static const VerificationMeta _quietEndMinuteMeta =
+      const VerificationMeta('quietEndMinute');
+  @override
+  late final GeneratedColumn<int> quietEndMinute = GeneratedColumn<int>(
+      'quiet_end_minute', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _lastScheduledAtMeta =
+      const VerificationMeta('lastScheduledAt');
+  @override
+  late final GeneratedColumn<DateTime> lastScheduledAt =
+      GeneratedColumn<DateTime>('last_scheduled_at', aliasedName, true,
+          type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        notificationId,
+        title,
+        reminderType,
+        customMessage,
+        isEnabled,
+        hour,
+        minute,
+        weekdaysJson,
+        frequency,
+        timezoneName,
+        quietHoursEnabled,
+        quietStartHour,
+        quietStartMinute,
+        quietEndHour,
+        quietEndMinute,
+        lastScheduledAt,
+        createdAt,
+        updatedAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'reminders';
+  @override
+  VerificationContext validateIntegrity(Insertable<ReminderEntry> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('notification_id')) {
+      context.handle(
+          _notificationIdMeta,
+          notificationId.isAcceptableOrUnknown(
+              data['notification_id']!, _notificationIdMeta));
+    } else if (isInserting) {
+      context.missing(_notificationIdMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+          _titleMeta, title.isAcceptableOrUnknown(data['title']!, _titleMeta));
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('reminder_type')) {
+      context.handle(
+          _reminderTypeMeta,
+          reminderType.isAcceptableOrUnknown(
+              data['reminder_type']!, _reminderTypeMeta));
+    }
+    if (data.containsKey('custom_message')) {
+      context.handle(
+          _customMessageMeta,
+          customMessage.isAcceptableOrUnknown(
+              data['custom_message']!, _customMessageMeta));
+    } else if (isInserting) {
+      context.missing(_customMessageMeta);
+    }
+    if (data.containsKey('is_enabled')) {
+      context.handle(_isEnabledMeta,
+          isEnabled.isAcceptableOrUnknown(data['is_enabled']!, _isEnabledMeta));
+    }
+    if (data.containsKey('hour')) {
+      context.handle(
+          _hourMeta, hour.isAcceptableOrUnknown(data['hour']!, _hourMeta));
+    }
+    if (data.containsKey('minute')) {
+      context.handle(_minuteMeta,
+          minute.isAcceptableOrUnknown(data['minute']!, _minuteMeta));
+    }
+    if (data.containsKey('weekdays_json')) {
+      context.handle(
+          _weekdaysJsonMeta,
+          weekdaysJson.isAcceptableOrUnknown(
+              data['weekdays_json']!, _weekdaysJsonMeta));
+    }
+    if (data.containsKey('frequency')) {
+      context.handle(_frequencyMeta,
+          frequency.isAcceptableOrUnknown(data['frequency']!, _frequencyMeta));
+    }
+    if (data.containsKey('timezone_name')) {
+      context.handle(
+          _timezoneNameMeta,
+          timezoneName.isAcceptableOrUnknown(
+              data['timezone_name']!, _timezoneNameMeta));
+    }
+    if (data.containsKey('quiet_hours_enabled')) {
+      context.handle(
+          _quietHoursEnabledMeta,
+          quietHoursEnabled.isAcceptableOrUnknown(
+              data['quiet_hours_enabled']!, _quietHoursEnabledMeta));
+    }
+    if (data.containsKey('quiet_start_hour')) {
+      context.handle(
+          _quietStartHourMeta,
+          quietStartHour.isAcceptableOrUnknown(
+              data['quiet_start_hour']!, _quietStartHourMeta));
+    }
+    if (data.containsKey('quiet_start_minute')) {
+      context.handle(
+          _quietStartMinuteMeta,
+          quietStartMinute.isAcceptableOrUnknown(
+              data['quiet_start_minute']!, _quietStartMinuteMeta));
+    }
+    if (data.containsKey('quiet_end_hour')) {
+      context.handle(
+          _quietEndHourMeta,
+          quietEndHour.isAcceptableOrUnknown(
+              data['quiet_end_hour']!, _quietEndHourMeta));
+    }
+    if (data.containsKey('quiet_end_minute')) {
+      context.handle(
+          _quietEndMinuteMeta,
+          quietEndMinute.isAcceptableOrUnknown(
+              data['quiet_end_minute']!, _quietEndMinuteMeta));
+    }
+    if (data.containsKey('last_scheduled_at')) {
+      context.handle(
+          _lastScheduledAtMeta,
+          lastScheduledAt.isAcceptableOrUnknown(
+              data['last_scheduled_at']!, _lastScheduledAtMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ReminderEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReminderEntry(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      notificationId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}notification_id'])!,
+      title: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}title'])!,
+      reminderType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}reminder_type'])!,
+      customMessage: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}custom_message'])!,
+      isEnabled: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_enabled'])!,
+      hour: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}hour'])!,
+      minute: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}minute'])!,
+      weekdaysJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}weekdays_json'])!,
+      frequency: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}frequency'])!,
+      timezoneName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}timezone_name'])!,
+      quietHoursEnabled: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}quiet_hours_enabled'])!,
+      quietStartHour: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}quiet_start_hour'])!,
+      quietStartMinute: attachedDatabase.typeMapping.read(
+          DriftSqlType.int, data['${effectivePrefix}quiet_start_minute'])!,
+      quietEndHour: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}quiet_end_hour'])!,
+      quietEndMinute: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}quiet_end_minute'])!,
+      lastScheduledAt: attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime, data['${effectivePrefix}last_scheduled_at']),
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+    );
+  }
+
+  @override
+  $RemindersTable createAlias(String alias) {
+    return $RemindersTable(attachedDatabase, alias);
+  }
+}
+
+class ReminderEntry extends DataClass implements Insertable<ReminderEntry> {
+  final String id;
+  final int notificationId;
+  final String title;
+  final String reminderType;
+  final String customMessage;
+  final bool isEnabled;
+  final int hour;
+  final int minute;
+  final String weekdaysJson;
+  final String frequency;
+  final String timezoneName;
+  final bool quietHoursEnabled;
+  final int quietStartHour;
+  final int quietStartMinute;
+  final int quietEndHour;
+  final int quietEndMinute;
+  final DateTime? lastScheduledAt;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const ReminderEntry(
+      {required this.id,
+      required this.notificationId,
+      required this.title,
+      required this.reminderType,
+      required this.customMessage,
+      required this.isEnabled,
+      required this.hour,
+      required this.minute,
+      required this.weekdaysJson,
+      required this.frequency,
+      required this.timezoneName,
+      required this.quietHoursEnabled,
+      required this.quietStartHour,
+      required this.quietStartMinute,
+      required this.quietEndHour,
+      required this.quietEndMinute,
+      this.lastScheduledAt,
+      required this.createdAt,
+      required this.updatedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['notification_id'] = Variable<int>(notificationId);
+    map['title'] = Variable<String>(title);
+    map['reminder_type'] = Variable<String>(reminderType);
+    map['custom_message'] = Variable<String>(customMessage);
+    map['is_enabled'] = Variable<bool>(isEnabled);
+    map['hour'] = Variable<int>(hour);
+    map['minute'] = Variable<int>(minute);
+    map['weekdays_json'] = Variable<String>(weekdaysJson);
+    map['frequency'] = Variable<String>(frequency);
+    map['timezone_name'] = Variable<String>(timezoneName);
+    map['quiet_hours_enabled'] = Variable<bool>(quietHoursEnabled);
+    map['quiet_start_hour'] = Variable<int>(quietStartHour);
+    map['quiet_start_minute'] = Variable<int>(quietStartMinute);
+    map['quiet_end_hour'] = Variable<int>(quietEndHour);
+    map['quiet_end_minute'] = Variable<int>(quietEndMinute);
+    if (!nullToAbsent || lastScheduledAt != null) {
+      map['last_scheduled_at'] = Variable<DateTime>(lastScheduledAt);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  RemindersCompanion toCompanion(bool nullToAbsent) {
+    return RemindersCompanion(
+      id: Value(id),
+      notificationId: Value(notificationId),
+      title: Value(title),
+      reminderType: Value(reminderType),
+      customMessage: Value(customMessage),
+      isEnabled: Value(isEnabled),
+      hour: Value(hour),
+      minute: Value(minute),
+      weekdaysJson: Value(weekdaysJson),
+      frequency: Value(frequency),
+      timezoneName: Value(timezoneName),
+      quietHoursEnabled: Value(quietHoursEnabled),
+      quietStartHour: Value(quietStartHour),
+      quietStartMinute: Value(quietStartMinute),
+      quietEndHour: Value(quietEndHour),
+      quietEndMinute: Value(quietEndMinute),
+      lastScheduledAt: lastScheduledAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastScheduledAt),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory ReminderEntry.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ReminderEntry(
+      id: serializer.fromJson<String>(json['id']),
+      notificationId: serializer.fromJson<int>(json['notificationId']),
+      title: serializer.fromJson<String>(json['title']),
+      reminderType: serializer.fromJson<String>(json['reminderType']),
+      customMessage: serializer.fromJson<String>(json['customMessage']),
+      isEnabled: serializer.fromJson<bool>(json['isEnabled']),
+      hour: serializer.fromJson<int>(json['hour']),
+      minute: serializer.fromJson<int>(json['minute']),
+      weekdaysJson: serializer.fromJson<String>(json['weekdaysJson']),
+      frequency: serializer.fromJson<String>(json['frequency']),
+      timezoneName: serializer.fromJson<String>(json['timezoneName']),
+      quietHoursEnabled: serializer.fromJson<bool>(json['quietHoursEnabled']),
+      quietStartHour: serializer.fromJson<int>(json['quietStartHour']),
+      quietStartMinute: serializer.fromJson<int>(json['quietStartMinute']),
+      quietEndHour: serializer.fromJson<int>(json['quietEndHour']),
+      quietEndMinute: serializer.fromJson<int>(json['quietEndMinute']),
+      lastScheduledAt: serializer.fromJson<DateTime?>(json['lastScheduledAt']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'notificationId': serializer.toJson<int>(notificationId),
+      'title': serializer.toJson<String>(title),
+      'reminderType': serializer.toJson<String>(reminderType),
+      'customMessage': serializer.toJson<String>(customMessage),
+      'isEnabled': serializer.toJson<bool>(isEnabled),
+      'hour': serializer.toJson<int>(hour),
+      'minute': serializer.toJson<int>(minute),
+      'weekdaysJson': serializer.toJson<String>(weekdaysJson),
+      'frequency': serializer.toJson<String>(frequency),
+      'timezoneName': serializer.toJson<String>(timezoneName),
+      'quietHoursEnabled': serializer.toJson<bool>(quietHoursEnabled),
+      'quietStartHour': serializer.toJson<int>(quietStartHour),
+      'quietStartMinute': serializer.toJson<int>(quietStartMinute),
+      'quietEndHour': serializer.toJson<int>(quietEndHour),
+      'quietEndMinute': serializer.toJson<int>(quietEndMinute),
+      'lastScheduledAt': serializer.toJson<DateTime?>(lastScheduledAt),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  ReminderEntry copyWith(
+          {String? id,
+          int? notificationId,
+          String? title,
+          String? reminderType,
+          String? customMessage,
+          bool? isEnabled,
+          int? hour,
+          int? minute,
+          String? weekdaysJson,
+          String? frequency,
+          String? timezoneName,
+          bool? quietHoursEnabled,
+          int? quietStartHour,
+          int? quietStartMinute,
+          int? quietEndHour,
+          int? quietEndMinute,
+          Value<DateTime?> lastScheduledAt = const Value.absent(),
+          DateTime? createdAt,
+          DateTime? updatedAt}) =>
+      ReminderEntry(
+        id: id ?? this.id,
+        notificationId: notificationId ?? this.notificationId,
+        title: title ?? this.title,
+        reminderType: reminderType ?? this.reminderType,
+        customMessage: customMessage ?? this.customMessage,
+        isEnabled: isEnabled ?? this.isEnabled,
+        hour: hour ?? this.hour,
+        minute: minute ?? this.minute,
+        weekdaysJson: weekdaysJson ?? this.weekdaysJson,
+        frequency: frequency ?? this.frequency,
+        timezoneName: timezoneName ?? this.timezoneName,
+        quietHoursEnabled: quietHoursEnabled ?? this.quietHoursEnabled,
+        quietStartHour: quietStartHour ?? this.quietStartHour,
+        quietStartMinute: quietStartMinute ?? this.quietStartMinute,
+        quietEndHour: quietEndHour ?? this.quietEndHour,
+        quietEndMinute: quietEndMinute ?? this.quietEndMinute,
+        lastScheduledAt: lastScheduledAt.present
+            ? lastScheduledAt.value
+            : this.lastScheduledAt,
+        createdAt: createdAt ?? this.createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+  ReminderEntry copyWithCompanion(RemindersCompanion data) {
+    return ReminderEntry(
+      id: data.id.present ? data.id.value : this.id,
+      notificationId: data.notificationId.present
+          ? data.notificationId.value
+          : this.notificationId,
+      title: data.title.present ? data.title.value : this.title,
+      reminderType: data.reminderType.present
+          ? data.reminderType.value
+          : this.reminderType,
+      customMessage: data.customMessage.present
+          ? data.customMessage.value
+          : this.customMessage,
+      isEnabled: data.isEnabled.present ? data.isEnabled.value : this.isEnabled,
+      hour: data.hour.present ? data.hour.value : this.hour,
+      minute: data.minute.present ? data.minute.value : this.minute,
+      weekdaysJson: data.weekdaysJson.present
+          ? data.weekdaysJson.value
+          : this.weekdaysJson,
+      frequency: data.frequency.present ? data.frequency.value : this.frequency,
+      timezoneName: data.timezoneName.present
+          ? data.timezoneName.value
+          : this.timezoneName,
+      quietHoursEnabled: data.quietHoursEnabled.present
+          ? data.quietHoursEnabled.value
+          : this.quietHoursEnabled,
+      quietStartHour: data.quietStartHour.present
+          ? data.quietStartHour.value
+          : this.quietStartHour,
+      quietStartMinute: data.quietStartMinute.present
+          ? data.quietStartMinute.value
+          : this.quietStartMinute,
+      quietEndHour: data.quietEndHour.present
+          ? data.quietEndHour.value
+          : this.quietEndHour,
+      quietEndMinute: data.quietEndMinute.present
+          ? data.quietEndMinute.value
+          : this.quietEndMinute,
+      lastScheduledAt: data.lastScheduledAt.present
+          ? data.lastScheduledAt.value
+          : this.lastScheduledAt,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReminderEntry(')
+          ..write('id: $id, ')
+          ..write('notificationId: $notificationId, ')
+          ..write('title: $title, ')
+          ..write('reminderType: $reminderType, ')
+          ..write('customMessage: $customMessage, ')
+          ..write('isEnabled: $isEnabled, ')
+          ..write('hour: $hour, ')
+          ..write('minute: $minute, ')
+          ..write('weekdaysJson: $weekdaysJson, ')
+          ..write('frequency: $frequency, ')
+          ..write('timezoneName: $timezoneName, ')
+          ..write('quietHoursEnabled: $quietHoursEnabled, ')
+          ..write('quietStartHour: $quietStartHour, ')
+          ..write('quietStartMinute: $quietStartMinute, ')
+          ..write('quietEndHour: $quietEndHour, ')
+          ..write('quietEndMinute: $quietEndMinute, ')
+          ..write('lastScheduledAt: $lastScheduledAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id,
+      notificationId,
+      title,
+      reminderType,
+      customMessage,
+      isEnabled,
+      hour,
+      minute,
+      weekdaysJson,
+      frequency,
+      timezoneName,
+      quietHoursEnabled,
+      quietStartHour,
+      quietStartMinute,
+      quietEndHour,
+      quietEndMinute,
+      lastScheduledAt,
+      createdAt,
+      updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ReminderEntry &&
+          other.id == this.id &&
+          other.notificationId == this.notificationId &&
+          other.title == this.title &&
+          other.reminderType == this.reminderType &&
+          other.customMessage == this.customMessage &&
+          other.isEnabled == this.isEnabled &&
+          other.hour == this.hour &&
+          other.minute == this.minute &&
+          other.weekdaysJson == this.weekdaysJson &&
+          other.frequency == this.frequency &&
+          other.timezoneName == this.timezoneName &&
+          other.quietHoursEnabled == this.quietHoursEnabled &&
+          other.quietStartHour == this.quietStartHour &&
+          other.quietStartMinute == this.quietStartMinute &&
+          other.quietEndHour == this.quietEndHour &&
+          other.quietEndMinute == this.quietEndMinute &&
+          other.lastScheduledAt == this.lastScheduledAt &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class RemindersCompanion extends UpdateCompanion<ReminderEntry> {
+  final Value<String> id;
+  final Value<int> notificationId;
+  final Value<String> title;
+  final Value<String> reminderType;
+  final Value<String> customMessage;
+  final Value<bool> isEnabled;
+  final Value<int> hour;
+  final Value<int> minute;
+  final Value<String> weekdaysJson;
+  final Value<String> frequency;
+  final Value<String> timezoneName;
+  final Value<bool> quietHoursEnabled;
+  final Value<int> quietStartHour;
+  final Value<int> quietStartMinute;
+  final Value<int> quietEndHour;
+  final Value<int> quietEndMinute;
+  final Value<DateTime?> lastScheduledAt;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const RemindersCompanion({
+    this.id = const Value.absent(),
+    this.notificationId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.reminderType = const Value.absent(),
+    this.customMessage = const Value.absent(),
+    this.isEnabled = const Value.absent(),
+    this.hour = const Value.absent(),
+    this.minute = const Value.absent(),
+    this.weekdaysJson = const Value.absent(),
+    this.frequency = const Value.absent(),
+    this.timezoneName = const Value.absent(),
+    this.quietHoursEnabled = const Value.absent(),
+    this.quietStartHour = const Value.absent(),
+    this.quietStartMinute = const Value.absent(),
+    this.quietEndHour = const Value.absent(),
+    this.quietEndMinute = const Value.absent(),
+    this.lastScheduledAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RemindersCompanion.insert({
+    required String id,
+    required int notificationId,
+    required String title,
+    this.reminderType = const Value.absent(),
+    required String customMessage,
+    this.isEnabled = const Value.absent(),
+    this.hour = const Value.absent(),
+    this.minute = const Value.absent(),
+    this.weekdaysJson = const Value.absent(),
+    this.frequency = const Value.absent(),
+    this.timezoneName = const Value.absent(),
+    this.quietHoursEnabled = const Value.absent(),
+    this.quietStartHour = const Value.absent(),
+    this.quietStartMinute = const Value.absent(),
+    this.quietEndHour = const Value.absent(),
+    this.quietEndMinute = const Value.absent(),
+    this.lastScheduledAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        notificationId = Value(notificationId),
+        title = Value(title),
+        customMessage = Value(customMessage);
+  static Insertable<ReminderEntry> custom({
+    Expression<String>? id,
+    Expression<int>? notificationId,
+    Expression<String>? title,
+    Expression<String>? reminderType,
+    Expression<String>? customMessage,
+    Expression<bool>? isEnabled,
+    Expression<int>? hour,
+    Expression<int>? minute,
+    Expression<String>? weekdaysJson,
+    Expression<String>? frequency,
+    Expression<String>? timezoneName,
+    Expression<bool>? quietHoursEnabled,
+    Expression<int>? quietStartHour,
+    Expression<int>? quietStartMinute,
+    Expression<int>? quietEndHour,
+    Expression<int>? quietEndMinute,
+    Expression<DateTime>? lastScheduledAt,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (notificationId != null) 'notification_id': notificationId,
+      if (title != null) 'title': title,
+      if (reminderType != null) 'reminder_type': reminderType,
+      if (customMessage != null) 'custom_message': customMessage,
+      if (isEnabled != null) 'is_enabled': isEnabled,
+      if (hour != null) 'hour': hour,
+      if (minute != null) 'minute': minute,
+      if (weekdaysJson != null) 'weekdays_json': weekdaysJson,
+      if (frequency != null) 'frequency': frequency,
+      if (timezoneName != null) 'timezone_name': timezoneName,
+      if (quietHoursEnabled != null) 'quiet_hours_enabled': quietHoursEnabled,
+      if (quietStartHour != null) 'quiet_start_hour': quietStartHour,
+      if (quietStartMinute != null) 'quiet_start_minute': quietStartMinute,
+      if (quietEndHour != null) 'quiet_end_hour': quietEndHour,
+      if (quietEndMinute != null) 'quiet_end_minute': quietEndMinute,
+      if (lastScheduledAt != null) 'last_scheduled_at': lastScheduledAt,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RemindersCompanion copyWith(
+      {Value<String>? id,
+      Value<int>? notificationId,
+      Value<String>? title,
+      Value<String>? reminderType,
+      Value<String>? customMessage,
+      Value<bool>? isEnabled,
+      Value<int>? hour,
+      Value<int>? minute,
+      Value<String>? weekdaysJson,
+      Value<String>? frequency,
+      Value<String>? timezoneName,
+      Value<bool>? quietHoursEnabled,
+      Value<int>? quietStartHour,
+      Value<int>? quietStartMinute,
+      Value<int>? quietEndHour,
+      Value<int>? quietEndMinute,
+      Value<DateTime?>? lastScheduledAt,
+      Value<DateTime>? createdAt,
+      Value<DateTime>? updatedAt,
+      Value<int>? rowid}) {
+    return RemindersCompanion(
+      id: id ?? this.id,
+      notificationId: notificationId ?? this.notificationId,
+      title: title ?? this.title,
+      reminderType: reminderType ?? this.reminderType,
+      customMessage: customMessage ?? this.customMessage,
+      isEnabled: isEnabled ?? this.isEnabled,
+      hour: hour ?? this.hour,
+      minute: minute ?? this.minute,
+      weekdaysJson: weekdaysJson ?? this.weekdaysJson,
+      frequency: frequency ?? this.frequency,
+      timezoneName: timezoneName ?? this.timezoneName,
+      quietHoursEnabled: quietHoursEnabled ?? this.quietHoursEnabled,
+      quietStartHour: quietStartHour ?? this.quietStartHour,
+      quietStartMinute: quietStartMinute ?? this.quietStartMinute,
+      quietEndHour: quietEndHour ?? this.quietEndHour,
+      quietEndMinute: quietEndMinute ?? this.quietEndMinute,
+      lastScheduledAt: lastScheduledAt ?? this.lastScheduledAt,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (notificationId.present) {
+      map['notification_id'] = Variable<int>(notificationId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (reminderType.present) {
+      map['reminder_type'] = Variable<String>(reminderType.value);
+    }
+    if (customMessage.present) {
+      map['custom_message'] = Variable<String>(customMessage.value);
+    }
+    if (isEnabled.present) {
+      map['is_enabled'] = Variable<bool>(isEnabled.value);
+    }
+    if (hour.present) {
+      map['hour'] = Variable<int>(hour.value);
+    }
+    if (minute.present) {
+      map['minute'] = Variable<int>(minute.value);
+    }
+    if (weekdaysJson.present) {
+      map['weekdays_json'] = Variable<String>(weekdaysJson.value);
+    }
+    if (frequency.present) {
+      map['frequency'] = Variable<String>(frequency.value);
+    }
+    if (timezoneName.present) {
+      map['timezone_name'] = Variable<String>(timezoneName.value);
+    }
+    if (quietHoursEnabled.present) {
+      map['quiet_hours_enabled'] = Variable<bool>(quietHoursEnabled.value);
+    }
+    if (quietStartHour.present) {
+      map['quiet_start_hour'] = Variable<int>(quietStartHour.value);
+    }
+    if (quietStartMinute.present) {
+      map['quiet_start_minute'] = Variable<int>(quietStartMinute.value);
+    }
+    if (quietEndHour.present) {
+      map['quiet_end_hour'] = Variable<int>(quietEndHour.value);
+    }
+    if (quietEndMinute.present) {
+      map['quiet_end_minute'] = Variable<int>(quietEndMinute.value);
+    }
+    if (lastScheduledAt.present) {
+      map['last_scheduled_at'] = Variable<DateTime>(lastScheduledAt.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RemindersCompanion(')
+          ..write('id: $id, ')
+          ..write('notificationId: $notificationId, ')
+          ..write('title: $title, ')
+          ..write('reminderType: $reminderType, ')
+          ..write('customMessage: $customMessage, ')
+          ..write('isEnabled: $isEnabled, ')
+          ..write('hour: $hour, ')
+          ..write('minute: $minute, ')
+          ..write('weekdaysJson: $weekdaysJson, ')
+          ..write('frequency: $frequency, ')
+          ..write('timezoneName: $timezoneName, ')
+          ..write('quietHoursEnabled: $quietHoursEnabled, ')
+          ..write('quietStartHour: $quietStartHour, ')
+          ..write('quietStartMinute: $quietStartMinute, ')
+          ..write('quietEndHour: $quietEndHour, ')
+          ..write('quietEndMinute: $quietEndMinute, ')
+          ..write('lastScheduledAt: $lastScheduledAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SecurityAuditLogsTable extends SecurityAuditLogs
+    with TableInfo<$SecurityAuditLogsTable, SecurityAuditLogEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SecurityAuditLogsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _eventTypeMeta =
+      const VerificationMeta('eventType');
+  @override
+  late final GeneratedColumn<String> eventType = GeneratedColumn<String>(
+      'event_type', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _featureMeta =
+      const VerificationMeta('feature');
+  @override
+  late final GeneratedColumn<String> feature = GeneratedColumn<String>(
+      'feature', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _actorScopeMeta =
+      const VerificationMeta('actorScope');
+  @override
+  late final GeneratedColumn<String> actorScope = GeneratedColumn<String>(
+      'actor_scope', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('local_device'));
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+      'status', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _metadataJsonMeta =
+      const VerificationMeta('metadataJson');
+  @override
+  late final GeneratedColumn<String> metadataJson = GeneratedColumn<String>(
+      'metadata_json', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('{}'));
+  static const VerificationMeta _occurredAtUtcMeta =
+      const VerificationMeta('occurredAtUtc');
+  @override
+  late final GeneratedColumn<DateTime> occurredAtUtc =
+      GeneratedColumn<DateTime>('occurred_at_utc', aliasedName, false,
+          type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, eventType, feature, actorScope, status, metadataJson, occurredAtUtc];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'security_audit_logs';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<SecurityAuditLogEntry> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('event_type')) {
+      context.handle(_eventTypeMeta,
+          eventType.isAcceptableOrUnknown(data['event_type']!, _eventTypeMeta));
+    } else if (isInserting) {
+      context.missing(_eventTypeMeta);
+    }
+    if (data.containsKey('feature')) {
+      context.handle(_featureMeta,
+          feature.isAcceptableOrUnknown(data['feature']!, _featureMeta));
+    } else if (isInserting) {
+      context.missing(_featureMeta);
+    }
+    if (data.containsKey('actor_scope')) {
+      context.handle(
+          _actorScopeMeta,
+          actorScope.isAcceptableOrUnknown(
+              data['actor_scope']!, _actorScopeMeta));
+    }
+    if (data.containsKey('status')) {
+      context.handle(_statusMeta,
+          status.isAcceptableOrUnknown(data['status']!, _statusMeta));
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('metadata_json')) {
+      context.handle(
+          _metadataJsonMeta,
+          metadataJson.isAcceptableOrUnknown(
+              data['metadata_json']!, _metadataJsonMeta));
+    }
+    if (data.containsKey('occurred_at_utc')) {
+      context.handle(
+          _occurredAtUtcMeta,
+          occurredAtUtc.isAcceptableOrUnknown(
+              data['occurred_at_utc']!, _occurredAtUtcMeta));
+    } else if (isInserting) {
+      context.missing(_occurredAtUtcMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SecurityAuditLogEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SecurityAuditLogEntry(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      eventType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}event_type'])!,
+      feature: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}feature'])!,
+      actorScope: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}actor_scope'])!,
+      status: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}status'])!,
+      metadataJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}metadata_json'])!,
+      occurredAtUtc: attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime, data['${effectivePrefix}occurred_at_utc'])!,
+    );
+  }
+
+  @override
+  $SecurityAuditLogsTable createAlias(String alias) {
+    return $SecurityAuditLogsTable(attachedDatabase, alias);
+  }
+}
+
+class SecurityAuditLogEntry extends DataClass
+    implements Insertable<SecurityAuditLogEntry> {
+  final String id;
+  final String eventType;
+  final String feature;
+  final String actorScope;
+  final String status;
+  final String metadataJson;
+  final DateTime occurredAtUtc;
+  const SecurityAuditLogEntry(
+      {required this.id,
+      required this.eventType,
+      required this.feature,
+      required this.actorScope,
+      required this.status,
+      required this.metadataJson,
+      required this.occurredAtUtc});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['event_type'] = Variable<String>(eventType);
+    map['feature'] = Variable<String>(feature);
+    map['actor_scope'] = Variable<String>(actorScope);
+    map['status'] = Variable<String>(status);
+    map['metadata_json'] = Variable<String>(metadataJson);
+    map['occurred_at_utc'] = Variable<DateTime>(occurredAtUtc);
+    return map;
+  }
+
+  SecurityAuditLogsCompanion toCompanion(bool nullToAbsent) {
+    return SecurityAuditLogsCompanion(
+      id: Value(id),
+      eventType: Value(eventType),
+      feature: Value(feature),
+      actorScope: Value(actorScope),
+      status: Value(status),
+      metadataJson: Value(metadataJson),
+      occurredAtUtc: Value(occurredAtUtc),
+    );
+  }
+
+  factory SecurityAuditLogEntry.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SecurityAuditLogEntry(
+      id: serializer.fromJson<String>(json['id']),
+      eventType: serializer.fromJson<String>(json['eventType']),
+      feature: serializer.fromJson<String>(json['feature']),
+      actorScope: serializer.fromJson<String>(json['actorScope']),
+      status: serializer.fromJson<String>(json['status']),
+      metadataJson: serializer.fromJson<String>(json['metadataJson']),
+      occurredAtUtc: serializer.fromJson<DateTime>(json['occurredAtUtc']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'eventType': serializer.toJson<String>(eventType),
+      'feature': serializer.toJson<String>(feature),
+      'actorScope': serializer.toJson<String>(actorScope),
+      'status': serializer.toJson<String>(status),
+      'metadataJson': serializer.toJson<String>(metadataJson),
+      'occurredAtUtc': serializer.toJson<DateTime>(occurredAtUtc),
+    };
+  }
+
+  SecurityAuditLogEntry copyWith(
+          {String? id,
+          String? eventType,
+          String? feature,
+          String? actorScope,
+          String? status,
+          String? metadataJson,
+          DateTime? occurredAtUtc}) =>
+      SecurityAuditLogEntry(
+        id: id ?? this.id,
+        eventType: eventType ?? this.eventType,
+        feature: feature ?? this.feature,
+        actorScope: actorScope ?? this.actorScope,
+        status: status ?? this.status,
+        metadataJson: metadataJson ?? this.metadataJson,
+        occurredAtUtc: occurredAtUtc ?? this.occurredAtUtc,
+      );
+  SecurityAuditLogEntry copyWithCompanion(SecurityAuditLogsCompanion data) {
+    return SecurityAuditLogEntry(
+      id: data.id.present ? data.id.value : this.id,
+      eventType: data.eventType.present ? data.eventType.value : this.eventType,
+      feature: data.feature.present ? data.feature.value : this.feature,
+      actorScope:
+          data.actorScope.present ? data.actorScope.value : this.actorScope,
+      status: data.status.present ? data.status.value : this.status,
+      metadataJson: data.metadataJson.present
+          ? data.metadataJson.value
+          : this.metadataJson,
+      occurredAtUtc: data.occurredAtUtc.present
+          ? data.occurredAtUtc.value
+          : this.occurredAtUtc,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SecurityAuditLogEntry(')
+          ..write('id: $id, ')
+          ..write('eventType: $eventType, ')
+          ..write('feature: $feature, ')
+          ..write('actorScope: $actorScope, ')
+          ..write('status: $status, ')
+          ..write('metadataJson: $metadataJson, ')
+          ..write('occurredAtUtc: $occurredAtUtc')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id, eventType, feature, actorScope, status, metadataJson, occurredAtUtc);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SecurityAuditLogEntry &&
+          other.id == this.id &&
+          other.eventType == this.eventType &&
+          other.feature == this.feature &&
+          other.actorScope == this.actorScope &&
+          other.status == this.status &&
+          other.metadataJson == this.metadataJson &&
+          other.occurredAtUtc == this.occurredAtUtc);
+}
+
+class SecurityAuditLogsCompanion
+    extends UpdateCompanion<SecurityAuditLogEntry> {
+  final Value<String> id;
+  final Value<String> eventType;
+  final Value<String> feature;
+  final Value<String> actorScope;
+  final Value<String> status;
+  final Value<String> metadataJson;
+  final Value<DateTime> occurredAtUtc;
+  final Value<int> rowid;
+  const SecurityAuditLogsCompanion({
+    this.id = const Value.absent(),
+    this.eventType = const Value.absent(),
+    this.feature = const Value.absent(),
+    this.actorScope = const Value.absent(),
+    this.status = const Value.absent(),
+    this.metadataJson = const Value.absent(),
+    this.occurredAtUtc = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SecurityAuditLogsCompanion.insert({
+    required String id,
+    required String eventType,
+    required String feature,
+    this.actorScope = const Value.absent(),
+    required String status,
+    this.metadataJson = const Value.absent(),
+    required DateTime occurredAtUtc,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        eventType = Value(eventType),
+        feature = Value(feature),
+        status = Value(status),
+        occurredAtUtc = Value(occurredAtUtc);
+  static Insertable<SecurityAuditLogEntry> custom({
+    Expression<String>? id,
+    Expression<String>? eventType,
+    Expression<String>? feature,
+    Expression<String>? actorScope,
+    Expression<String>? status,
+    Expression<String>? metadataJson,
+    Expression<DateTime>? occurredAtUtc,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (eventType != null) 'event_type': eventType,
+      if (feature != null) 'feature': feature,
+      if (actorScope != null) 'actor_scope': actorScope,
+      if (status != null) 'status': status,
+      if (metadataJson != null) 'metadata_json': metadataJson,
+      if (occurredAtUtc != null) 'occurred_at_utc': occurredAtUtc,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SecurityAuditLogsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? eventType,
+      Value<String>? feature,
+      Value<String>? actorScope,
+      Value<String>? status,
+      Value<String>? metadataJson,
+      Value<DateTime>? occurredAtUtc,
+      Value<int>? rowid}) {
+    return SecurityAuditLogsCompanion(
+      id: id ?? this.id,
+      eventType: eventType ?? this.eventType,
+      feature: feature ?? this.feature,
+      actorScope: actorScope ?? this.actorScope,
+      status: status ?? this.status,
+      metadataJson: metadataJson ?? this.metadataJson,
+      occurredAtUtc: occurredAtUtc ?? this.occurredAtUtc,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (eventType.present) {
+      map['event_type'] = Variable<String>(eventType.value);
+    }
+    if (feature.present) {
+      map['feature'] = Variable<String>(feature.value);
+    }
+    if (actorScope.present) {
+      map['actor_scope'] = Variable<String>(actorScope.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (metadataJson.present) {
+      map['metadata_json'] = Variable<String>(metadataJson.value);
+    }
+    if (occurredAtUtc.present) {
+      map['occurred_at_utc'] = Variable<DateTime>(occurredAtUtc.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SecurityAuditLogsCompanion(')
+          ..write('id: $id, ')
+          ..write('eventType: $eventType, ')
+          ..write('feature: $feature, ')
+          ..write('actorScope: $actorScope, ')
+          ..write('status: $status, ')
+          ..write('metadataJson: $metadataJson, ')
+          ..write('occurredAtUtc: $occurredAtUtc, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -9913,6 +13073,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $StonesOwnedTable stonesOwned = $StonesOwnedTable(this);
   late final $StonesEquippedTable stonesEquipped = $StonesEquippedTable(this);
   late final $TombstonesTable tombstones = $TombstonesTable(this);
+  late final $PracticeEventsTable practiceEvents = $PracticeEventsTable(this);
+  late final $PolicyVersionsTable policyVersions = $PolicyVersionsTable(this);
+  late final $ConsentRecordsTable consentRecords = $ConsentRecordsTable(this);
+  late final $RemindersTable reminders = $RemindersTable(this);
+  late final $SecurityAuditLogsTable securityAuditLogs =
+      $SecurityAuditLogsTable(this);
   late final Index idxActivitiesCompletionDate = Index(
       'idx_activities_completion_date',
       'CREATE INDEX idx_activities_completion_date ON activities (completion_date)');
@@ -9945,6 +13111,19 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       'CREATE INDEX idx_rec_history_date_slug ON recommendation_history (date_key, problem_slug)');
   late final Index idxTombstonesLookup = Index('idx_tombstones_lookup',
       'CREATE INDEX idx_tombstones_lookup ON tombstones (platform, external_id, slug)');
+  late final Index idxPracticeEventsCanonical = Index(
+      'idx_practice_events_canonical',
+      'CREATE INDEX idx_practice_events_canonical ON practice_events (canonical_key, occurred_at)');
+  late final Index idxPolicyVersionsDocVer = Index(
+      'idx_policy_versions_doc_ver',
+      'CREATE UNIQUE INDEX idx_policy_versions_doc_ver ON policy_versions (document_type, version)');
+  late final Index idxConsentRecordsDoc = Index('idx_consent_records_doc',
+      'CREATE INDEX idx_consent_records_doc ON consent_records (document_type, document_version, accepted_at_utc)');
+  late final Index idxRemindersNotifId = Index('idx_reminders_notif_id',
+      'CREATE UNIQUE INDEX idx_reminders_notif_id ON reminders (notification_id)');
+  late final Index idxSecurityAuditOccurred = Index(
+      'idx_security_audit_occurred',
+      'CREATE INDEX idx_security_audit_occurred ON security_audit_logs (occurred_at_utc, event_type)');
   late final ActivityDao activityDao = ActivityDao(this as AppDatabase);
   late final ReminderSettingsDao reminderSettingsDao =
       ReminderSettingsDao(this as AppDatabase);
@@ -9984,6 +13163,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         stonesOwned,
         stonesEquipped,
         tombstones,
+        practiceEvents,
+        policyVersions,
+        consentRecords,
+        reminders,
+        securityAuditLogs,
         idxActivitiesCompletionDate,
         idxActivitiesPlatform,
         idxActivitiesTopic,
@@ -9998,7 +13182,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         idxProblemsPlatformPid,
         idxSolveRecordsKeyLang,
         idxRecHistoryDateSlug,
-        idxTombstonesLookup
+        idxTombstonesLookup,
+        idxPracticeEventsCanonical,
+        idxPolicyVersionsDocVer,
+        idxConsentRecordsDoc,
+        idxRemindersNotifId,
+        idxSecurityAuditOccurred
       ];
 }
 
@@ -10015,6 +13204,7 @@ typedef $$ActivitiesTableCreateCompanionBuilder = ActivitiesCompanion Function({
   Value<DateTime> createdAt,
   Value<String> source,
   Value<String?> externalId,
+  Value<String?> canonicalKey,
   Value<String?> problemNumber,
   Value<String?> slug,
   Value<DateTime?> solvedAt,
@@ -10046,6 +13236,7 @@ typedef $$ActivitiesTableUpdateCompanionBuilder = ActivitiesCompanion Function({
   Value<DateTime> createdAt,
   Value<String> source,
   Value<String?> externalId,
+  Value<String?> canonicalKey,
   Value<String?> problemNumber,
   Value<String?> slug,
   Value<DateTime?> solvedAt,
@@ -10111,6 +13302,9 @@ class $$ActivitiesTableFilterComposer
 
   ColumnFilters<String> get externalId => $composableBuilder(
       column: $table.externalId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get canonicalKey => $composableBuilder(
+      column: $table.canonicalKey, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get problemNumber => $composableBuilder(
       column: $table.problemNumber, builder: (column) => ColumnFilters(column));
@@ -10215,6 +13409,10 @@ class $$ActivitiesTableOrderingComposer
   ColumnOrderings<String> get externalId => $composableBuilder(
       column: $table.externalId, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get canonicalKey => $composableBuilder(
+      column: $table.canonicalKey,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get problemNumber => $composableBuilder(
       column: $table.problemNumber,
       builder: (column) => ColumnOrderings(column));
@@ -10318,6 +13516,9 @@ class $$ActivitiesTableAnnotationComposer
   GeneratedColumn<String> get externalId => $composableBuilder(
       column: $table.externalId, builder: (column) => column);
 
+  GeneratedColumn<String> get canonicalKey => $composableBuilder(
+      column: $table.canonicalKey, builder: (column) => column);
+
   GeneratedColumn<String> get problemNumber => $composableBuilder(
       column: $table.problemNumber, builder: (column) => column);
 
@@ -10405,6 +13606,7 @@ class $$ActivitiesTableTableManager extends RootTableManager<
             Value<DateTime> createdAt = const Value.absent(),
             Value<String> source = const Value.absent(),
             Value<String?> externalId = const Value.absent(),
+            Value<String?> canonicalKey = const Value.absent(),
             Value<String?> problemNumber = const Value.absent(),
             Value<String?> slug = const Value.absent(),
             Value<DateTime?> solvedAt = const Value.absent(),
@@ -10436,6 +13638,7 @@ class $$ActivitiesTableTableManager extends RootTableManager<
             createdAt: createdAt,
             source: source,
             externalId: externalId,
+            canonicalKey: canonicalKey,
             problemNumber: problemNumber,
             slug: slug,
             solvedAt: solvedAt,
@@ -10467,6 +13670,7 @@ class $$ActivitiesTableTableManager extends RootTableManager<
             Value<DateTime> createdAt = const Value.absent(),
             Value<String> source = const Value.absent(),
             Value<String?> externalId = const Value.absent(),
+            Value<String?> canonicalKey = const Value.absent(),
             Value<String?> problemNumber = const Value.absent(),
             Value<String?> slug = const Value.absent(),
             Value<DateTime?> solvedAt = const Value.absent(),
@@ -10498,6 +13702,7 @@ class $$ActivitiesTableTableManager extends RootTableManager<
             createdAt: createdAt,
             source: source,
             externalId: externalId,
+            canonicalKey: canonicalKey,
             problemNumber: problemNumber,
             slug: slug,
             solvedAt: solvedAt,
@@ -14906,6 +18111,1461 @@ typedef $$TombstonesTableProcessedTableManager = ProcessedTableManager<
     ),
     TombstoneEntry,
     PrefetchHooks Function()>;
+typedef $$PracticeEventsTableCreateCompanionBuilder = PracticeEventsCompanion
+    Function({
+  required String id,
+  required String canonicalKey,
+  required String platform,
+  Value<String?> externalSubmissionId,
+  required DateTime occurredAt,
+  Value<String> language,
+  Value<String> status,
+  Value<int?> runtimeMs,
+  Value<int?> memoryBytes,
+  Value<String> source,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+typedef $$PracticeEventsTableUpdateCompanionBuilder = PracticeEventsCompanion
+    Function({
+  Value<String> id,
+  Value<String> canonicalKey,
+  Value<String> platform,
+  Value<String?> externalSubmissionId,
+  Value<DateTime> occurredAt,
+  Value<String> language,
+  Value<String> status,
+  Value<int?> runtimeMs,
+  Value<int?> memoryBytes,
+  Value<String> source,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+
+class $$PracticeEventsTableFilterComposer
+    extends Composer<_$AppDatabase, $PracticeEventsTable> {
+  $$PracticeEventsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get canonicalKey => $composableBuilder(
+      column: $table.canonicalKey, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get platform => $composableBuilder(
+      column: $table.platform, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get externalSubmissionId => $composableBuilder(
+      column: $table.externalSubmissionId,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get occurredAt => $composableBuilder(
+      column: $table.occurredAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get language => $composableBuilder(
+      column: $table.language, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get runtimeMs => $composableBuilder(
+      column: $table.runtimeMs, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get memoryBytes => $composableBuilder(
+      column: $table.memoryBytes, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get source => $composableBuilder(
+      column: $table.source, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$PracticeEventsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PracticeEventsTable> {
+  $$PracticeEventsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get canonicalKey => $composableBuilder(
+      column: $table.canonicalKey,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get platform => $composableBuilder(
+      column: $table.platform, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get externalSubmissionId => $composableBuilder(
+      column: $table.externalSubmissionId,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get occurredAt => $composableBuilder(
+      column: $table.occurredAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get language => $composableBuilder(
+      column: $table.language, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get runtimeMs => $composableBuilder(
+      column: $table.runtimeMs, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get memoryBytes => $composableBuilder(
+      column: $table.memoryBytes, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get source => $composableBuilder(
+      column: $table.source, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PracticeEventsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PracticeEventsTable> {
+  $$PracticeEventsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get canonicalKey => $composableBuilder(
+      column: $table.canonicalKey, builder: (column) => column);
+
+  GeneratedColumn<String> get platform =>
+      $composableBuilder(column: $table.platform, builder: (column) => column);
+
+  GeneratedColumn<String> get externalSubmissionId => $composableBuilder(
+      column: $table.externalSubmissionId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get occurredAt => $composableBuilder(
+      column: $table.occurredAt, builder: (column) => column);
+
+  GeneratedColumn<String> get language =>
+      $composableBuilder(column: $table.language, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get runtimeMs =>
+      $composableBuilder(column: $table.runtimeMs, builder: (column) => column);
+
+  GeneratedColumn<int> get memoryBytes => $composableBuilder(
+      column: $table.memoryBytes, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PracticeEventsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $PracticeEventsTable,
+    PracticeEventEntry,
+    $$PracticeEventsTableFilterComposer,
+    $$PracticeEventsTableOrderingComposer,
+    $$PracticeEventsTableAnnotationComposer,
+    $$PracticeEventsTableCreateCompanionBuilder,
+    $$PracticeEventsTableUpdateCompanionBuilder,
+    (
+      PracticeEventEntry,
+      BaseReferences<_$AppDatabase, $PracticeEventsTable, PracticeEventEntry>
+    ),
+    PracticeEventEntry,
+    PrefetchHooks Function()> {
+  $$PracticeEventsTableTableManager(
+      _$AppDatabase db, $PracticeEventsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PracticeEventsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PracticeEventsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PracticeEventsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> canonicalKey = const Value.absent(),
+            Value<String> platform = const Value.absent(),
+            Value<String?> externalSubmissionId = const Value.absent(),
+            Value<DateTime> occurredAt = const Value.absent(),
+            Value<String> language = const Value.absent(),
+            Value<String> status = const Value.absent(),
+            Value<int?> runtimeMs = const Value.absent(),
+            Value<int?> memoryBytes = const Value.absent(),
+            Value<String> source = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              PracticeEventsCompanion(
+            id: id,
+            canonicalKey: canonicalKey,
+            platform: platform,
+            externalSubmissionId: externalSubmissionId,
+            occurredAt: occurredAt,
+            language: language,
+            status: status,
+            runtimeMs: runtimeMs,
+            memoryBytes: memoryBytes,
+            source: source,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String canonicalKey,
+            required String platform,
+            Value<String?> externalSubmissionId = const Value.absent(),
+            required DateTime occurredAt,
+            Value<String> language = const Value.absent(),
+            Value<String> status = const Value.absent(),
+            Value<int?> runtimeMs = const Value.absent(),
+            Value<int?> memoryBytes = const Value.absent(),
+            Value<String> source = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              PracticeEventsCompanion.insert(
+            id: id,
+            canonicalKey: canonicalKey,
+            platform: platform,
+            externalSubmissionId: externalSubmissionId,
+            occurredAt: occurredAt,
+            language: language,
+            status: status,
+            runtimeMs: runtimeMs,
+            memoryBytes: memoryBytes,
+            source: source,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$PracticeEventsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $PracticeEventsTable,
+    PracticeEventEntry,
+    $$PracticeEventsTableFilterComposer,
+    $$PracticeEventsTableOrderingComposer,
+    $$PracticeEventsTableAnnotationComposer,
+    $$PracticeEventsTableCreateCompanionBuilder,
+    $$PracticeEventsTableUpdateCompanionBuilder,
+    (
+      PracticeEventEntry,
+      BaseReferences<_$AppDatabase, $PracticeEventsTable, PracticeEventEntry>
+    ),
+    PracticeEventEntry,
+    PrefetchHooks Function()>;
+typedef $$PolicyVersionsTableCreateCompanionBuilder = PolicyVersionsCompanion
+    Function({
+  required String id,
+  required String documentType,
+  required String version,
+  required String policyRevisionId,
+  required String title,
+  required String effectiveDate,
+  required String summary,
+  required String contentMarkdown,
+  Value<bool> requiresReacceptance,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+typedef $$PolicyVersionsTableUpdateCompanionBuilder = PolicyVersionsCompanion
+    Function({
+  Value<String> id,
+  Value<String> documentType,
+  Value<String> version,
+  Value<String> policyRevisionId,
+  Value<String> title,
+  Value<String> effectiveDate,
+  Value<String> summary,
+  Value<String> contentMarkdown,
+  Value<bool> requiresReacceptance,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+
+class $$PolicyVersionsTableFilterComposer
+    extends Composer<_$AppDatabase, $PolicyVersionsTable> {
+  $$PolicyVersionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get documentType => $composableBuilder(
+      column: $table.documentType, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get version => $composableBuilder(
+      column: $table.version, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get policyRevisionId => $composableBuilder(
+      column: $table.policyRevisionId,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get title => $composableBuilder(
+      column: $table.title, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get effectiveDate => $composableBuilder(
+      column: $table.effectiveDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get summary => $composableBuilder(
+      column: $table.summary, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get contentMarkdown => $composableBuilder(
+      column: $table.contentMarkdown,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get requiresReacceptance => $composableBuilder(
+      column: $table.requiresReacceptance,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$PolicyVersionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PolicyVersionsTable> {
+  $$PolicyVersionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get documentType => $composableBuilder(
+      column: $table.documentType,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get version => $composableBuilder(
+      column: $table.version, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get policyRevisionId => $composableBuilder(
+      column: $table.policyRevisionId,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get title => $composableBuilder(
+      column: $table.title, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get effectiveDate => $composableBuilder(
+      column: $table.effectiveDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get summary => $composableBuilder(
+      column: $table.summary, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get contentMarkdown => $composableBuilder(
+      column: $table.contentMarkdown,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get requiresReacceptance => $composableBuilder(
+      column: $table.requiresReacceptance,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PolicyVersionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PolicyVersionsTable> {
+  $$PolicyVersionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get documentType => $composableBuilder(
+      column: $table.documentType, builder: (column) => column);
+
+  GeneratedColumn<String> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+
+  GeneratedColumn<String> get policyRevisionId => $composableBuilder(
+      column: $table.policyRevisionId, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get effectiveDate => $composableBuilder(
+      column: $table.effectiveDate, builder: (column) => column);
+
+  GeneratedColumn<String> get summary =>
+      $composableBuilder(column: $table.summary, builder: (column) => column);
+
+  GeneratedColumn<String> get contentMarkdown => $composableBuilder(
+      column: $table.contentMarkdown, builder: (column) => column);
+
+  GeneratedColumn<bool> get requiresReacceptance => $composableBuilder(
+      column: $table.requiresReacceptance, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PolicyVersionsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $PolicyVersionsTable,
+    PolicyVersionEntry,
+    $$PolicyVersionsTableFilterComposer,
+    $$PolicyVersionsTableOrderingComposer,
+    $$PolicyVersionsTableAnnotationComposer,
+    $$PolicyVersionsTableCreateCompanionBuilder,
+    $$PolicyVersionsTableUpdateCompanionBuilder,
+    (
+      PolicyVersionEntry,
+      BaseReferences<_$AppDatabase, $PolicyVersionsTable, PolicyVersionEntry>
+    ),
+    PolicyVersionEntry,
+    PrefetchHooks Function()> {
+  $$PolicyVersionsTableTableManager(
+      _$AppDatabase db, $PolicyVersionsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PolicyVersionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PolicyVersionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PolicyVersionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> documentType = const Value.absent(),
+            Value<String> version = const Value.absent(),
+            Value<String> policyRevisionId = const Value.absent(),
+            Value<String> title = const Value.absent(),
+            Value<String> effectiveDate = const Value.absent(),
+            Value<String> summary = const Value.absent(),
+            Value<String> contentMarkdown = const Value.absent(),
+            Value<bool> requiresReacceptance = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              PolicyVersionsCompanion(
+            id: id,
+            documentType: documentType,
+            version: version,
+            policyRevisionId: policyRevisionId,
+            title: title,
+            effectiveDate: effectiveDate,
+            summary: summary,
+            contentMarkdown: contentMarkdown,
+            requiresReacceptance: requiresReacceptance,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String documentType,
+            required String version,
+            required String policyRevisionId,
+            required String title,
+            required String effectiveDate,
+            required String summary,
+            required String contentMarkdown,
+            Value<bool> requiresReacceptance = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              PolicyVersionsCompanion.insert(
+            id: id,
+            documentType: documentType,
+            version: version,
+            policyRevisionId: policyRevisionId,
+            title: title,
+            effectiveDate: effectiveDate,
+            summary: summary,
+            contentMarkdown: contentMarkdown,
+            requiresReacceptance: requiresReacceptance,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$PolicyVersionsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $PolicyVersionsTable,
+    PolicyVersionEntry,
+    $$PolicyVersionsTableFilterComposer,
+    $$PolicyVersionsTableOrderingComposer,
+    $$PolicyVersionsTableAnnotationComposer,
+    $$PolicyVersionsTableCreateCompanionBuilder,
+    $$PolicyVersionsTableUpdateCompanionBuilder,
+    (
+      PolicyVersionEntry,
+      BaseReferences<_$AppDatabase, $PolicyVersionsTable, PolicyVersionEntry>
+    ),
+    PolicyVersionEntry,
+    PrefetchHooks Function()>;
+typedef $$ConsentRecordsTableCreateCompanionBuilder = ConsentRecordsCompanion
+    Function({
+  required String id,
+  required String installationId,
+  Value<String?> userLabel,
+  required String documentType,
+  required String documentVersion,
+  required String termsVersion,
+  required String privacyVersion,
+  required String policyRevisionId,
+  required String consentStatus,
+  required String acceptanceMethod,
+  Value<bool> isMandatory,
+  Value<String> storageScope,
+  required DateTime acceptedAtUtc,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+typedef $$ConsentRecordsTableUpdateCompanionBuilder = ConsentRecordsCompanion
+    Function({
+  Value<String> id,
+  Value<String> installationId,
+  Value<String?> userLabel,
+  Value<String> documentType,
+  Value<String> documentVersion,
+  Value<String> termsVersion,
+  Value<String> privacyVersion,
+  Value<String> policyRevisionId,
+  Value<String> consentStatus,
+  Value<String> acceptanceMethod,
+  Value<bool> isMandatory,
+  Value<String> storageScope,
+  Value<DateTime> acceptedAtUtc,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+
+class $$ConsentRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $ConsentRecordsTable> {
+  $$ConsentRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get installationId => $composableBuilder(
+      column: $table.installationId,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get userLabel => $composableBuilder(
+      column: $table.userLabel, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get documentType => $composableBuilder(
+      column: $table.documentType, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get documentVersion => $composableBuilder(
+      column: $table.documentVersion,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get termsVersion => $composableBuilder(
+      column: $table.termsVersion, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get privacyVersion => $composableBuilder(
+      column: $table.privacyVersion,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get policyRevisionId => $composableBuilder(
+      column: $table.policyRevisionId,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get consentStatus => $composableBuilder(
+      column: $table.consentStatus, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get acceptanceMethod => $composableBuilder(
+      column: $table.acceptanceMethod,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isMandatory => $composableBuilder(
+      column: $table.isMandatory, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get storageScope => $composableBuilder(
+      column: $table.storageScope, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get acceptedAtUtc => $composableBuilder(
+      column: $table.acceptedAtUtc, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$ConsentRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ConsentRecordsTable> {
+  $$ConsentRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get installationId => $composableBuilder(
+      column: $table.installationId,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get userLabel => $composableBuilder(
+      column: $table.userLabel, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get documentType => $composableBuilder(
+      column: $table.documentType,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get documentVersion => $composableBuilder(
+      column: $table.documentVersion,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get termsVersion => $composableBuilder(
+      column: $table.termsVersion,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get privacyVersion => $composableBuilder(
+      column: $table.privacyVersion,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get policyRevisionId => $composableBuilder(
+      column: $table.policyRevisionId,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get consentStatus => $composableBuilder(
+      column: $table.consentStatus,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get acceptanceMethod => $composableBuilder(
+      column: $table.acceptanceMethod,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isMandatory => $composableBuilder(
+      column: $table.isMandatory, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get storageScope => $composableBuilder(
+      column: $table.storageScope,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get acceptedAtUtc => $composableBuilder(
+      column: $table.acceptedAtUtc,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$ConsentRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ConsentRecordsTable> {
+  $$ConsentRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get installationId => $composableBuilder(
+      column: $table.installationId, builder: (column) => column);
+
+  GeneratedColumn<String> get userLabel =>
+      $composableBuilder(column: $table.userLabel, builder: (column) => column);
+
+  GeneratedColumn<String> get documentType => $composableBuilder(
+      column: $table.documentType, builder: (column) => column);
+
+  GeneratedColumn<String> get documentVersion => $composableBuilder(
+      column: $table.documentVersion, builder: (column) => column);
+
+  GeneratedColumn<String> get termsVersion => $composableBuilder(
+      column: $table.termsVersion, builder: (column) => column);
+
+  GeneratedColumn<String> get privacyVersion => $composableBuilder(
+      column: $table.privacyVersion, builder: (column) => column);
+
+  GeneratedColumn<String> get policyRevisionId => $composableBuilder(
+      column: $table.policyRevisionId, builder: (column) => column);
+
+  GeneratedColumn<String> get consentStatus => $composableBuilder(
+      column: $table.consentStatus, builder: (column) => column);
+
+  GeneratedColumn<String> get acceptanceMethod => $composableBuilder(
+      column: $table.acceptanceMethod, builder: (column) => column);
+
+  GeneratedColumn<bool> get isMandatory => $composableBuilder(
+      column: $table.isMandatory, builder: (column) => column);
+
+  GeneratedColumn<String> get storageScope => $composableBuilder(
+      column: $table.storageScope, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get acceptedAtUtc => $composableBuilder(
+      column: $table.acceptedAtUtc, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$ConsentRecordsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $ConsentRecordsTable,
+    ConsentRecordEntry,
+    $$ConsentRecordsTableFilterComposer,
+    $$ConsentRecordsTableOrderingComposer,
+    $$ConsentRecordsTableAnnotationComposer,
+    $$ConsentRecordsTableCreateCompanionBuilder,
+    $$ConsentRecordsTableUpdateCompanionBuilder,
+    (
+      ConsentRecordEntry,
+      BaseReferences<_$AppDatabase, $ConsentRecordsTable, ConsentRecordEntry>
+    ),
+    ConsentRecordEntry,
+    PrefetchHooks Function()> {
+  $$ConsentRecordsTableTableManager(
+      _$AppDatabase db, $ConsentRecordsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ConsentRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ConsentRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ConsentRecordsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> installationId = const Value.absent(),
+            Value<String?> userLabel = const Value.absent(),
+            Value<String> documentType = const Value.absent(),
+            Value<String> documentVersion = const Value.absent(),
+            Value<String> termsVersion = const Value.absent(),
+            Value<String> privacyVersion = const Value.absent(),
+            Value<String> policyRevisionId = const Value.absent(),
+            Value<String> consentStatus = const Value.absent(),
+            Value<String> acceptanceMethod = const Value.absent(),
+            Value<bool> isMandatory = const Value.absent(),
+            Value<String> storageScope = const Value.absent(),
+            Value<DateTime> acceptedAtUtc = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              ConsentRecordsCompanion(
+            id: id,
+            installationId: installationId,
+            userLabel: userLabel,
+            documentType: documentType,
+            documentVersion: documentVersion,
+            termsVersion: termsVersion,
+            privacyVersion: privacyVersion,
+            policyRevisionId: policyRevisionId,
+            consentStatus: consentStatus,
+            acceptanceMethod: acceptanceMethod,
+            isMandatory: isMandatory,
+            storageScope: storageScope,
+            acceptedAtUtc: acceptedAtUtc,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String installationId,
+            Value<String?> userLabel = const Value.absent(),
+            required String documentType,
+            required String documentVersion,
+            required String termsVersion,
+            required String privacyVersion,
+            required String policyRevisionId,
+            required String consentStatus,
+            required String acceptanceMethod,
+            Value<bool> isMandatory = const Value.absent(),
+            Value<String> storageScope = const Value.absent(),
+            required DateTime acceptedAtUtc,
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              ConsentRecordsCompanion.insert(
+            id: id,
+            installationId: installationId,
+            userLabel: userLabel,
+            documentType: documentType,
+            documentVersion: documentVersion,
+            termsVersion: termsVersion,
+            privacyVersion: privacyVersion,
+            policyRevisionId: policyRevisionId,
+            consentStatus: consentStatus,
+            acceptanceMethod: acceptanceMethod,
+            isMandatory: isMandatory,
+            storageScope: storageScope,
+            acceptedAtUtc: acceptedAtUtc,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$ConsentRecordsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $ConsentRecordsTable,
+    ConsentRecordEntry,
+    $$ConsentRecordsTableFilterComposer,
+    $$ConsentRecordsTableOrderingComposer,
+    $$ConsentRecordsTableAnnotationComposer,
+    $$ConsentRecordsTableCreateCompanionBuilder,
+    $$ConsentRecordsTableUpdateCompanionBuilder,
+    (
+      ConsentRecordEntry,
+      BaseReferences<_$AppDatabase, $ConsentRecordsTable, ConsentRecordEntry>
+    ),
+    ConsentRecordEntry,
+    PrefetchHooks Function()>;
+typedef $$RemindersTableCreateCompanionBuilder = RemindersCompanion Function({
+  required String id,
+  required int notificationId,
+  required String title,
+  Value<String> reminderType,
+  required String customMessage,
+  Value<bool> isEnabled,
+  Value<int> hour,
+  Value<int> minute,
+  Value<String> weekdaysJson,
+  Value<String> frequency,
+  Value<String> timezoneName,
+  Value<bool> quietHoursEnabled,
+  Value<int> quietStartHour,
+  Value<int> quietStartMinute,
+  Value<int> quietEndHour,
+  Value<int> quietEndMinute,
+  Value<DateTime?> lastScheduledAt,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+typedef $$RemindersTableUpdateCompanionBuilder = RemindersCompanion Function({
+  Value<String> id,
+  Value<int> notificationId,
+  Value<String> title,
+  Value<String> reminderType,
+  Value<String> customMessage,
+  Value<bool> isEnabled,
+  Value<int> hour,
+  Value<int> minute,
+  Value<String> weekdaysJson,
+  Value<String> frequency,
+  Value<String> timezoneName,
+  Value<bool> quietHoursEnabled,
+  Value<int> quietStartHour,
+  Value<int> quietStartMinute,
+  Value<int> quietEndHour,
+  Value<int> quietEndMinute,
+  Value<DateTime?> lastScheduledAt,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+
+class $$RemindersTableFilterComposer
+    extends Composer<_$AppDatabase, $RemindersTable> {
+  $$RemindersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get notificationId => $composableBuilder(
+      column: $table.notificationId,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get title => $composableBuilder(
+      column: $table.title, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get reminderType => $composableBuilder(
+      column: $table.reminderType, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get customMessage => $composableBuilder(
+      column: $table.customMessage, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isEnabled => $composableBuilder(
+      column: $table.isEnabled, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get hour => $composableBuilder(
+      column: $table.hour, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get minute => $composableBuilder(
+      column: $table.minute, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get weekdaysJson => $composableBuilder(
+      column: $table.weekdaysJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get frequency => $composableBuilder(
+      column: $table.frequency, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get timezoneName => $composableBuilder(
+      column: $table.timezoneName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get quietHoursEnabled => $composableBuilder(
+      column: $table.quietHoursEnabled,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get quietStartHour => $composableBuilder(
+      column: $table.quietStartHour,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get quietStartMinute => $composableBuilder(
+      column: $table.quietStartMinute,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get quietEndHour => $composableBuilder(
+      column: $table.quietEndHour, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get quietEndMinute => $composableBuilder(
+      column: $table.quietEndMinute,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get lastScheduledAt => $composableBuilder(
+      column: $table.lastScheduledAt,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$RemindersTableOrderingComposer
+    extends Composer<_$AppDatabase, $RemindersTable> {
+  $$RemindersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get notificationId => $composableBuilder(
+      column: $table.notificationId,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get title => $composableBuilder(
+      column: $table.title, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get reminderType => $composableBuilder(
+      column: $table.reminderType,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get customMessage => $composableBuilder(
+      column: $table.customMessage,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isEnabled => $composableBuilder(
+      column: $table.isEnabled, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get hour => $composableBuilder(
+      column: $table.hour, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get minute => $composableBuilder(
+      column: $table.minute, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get weekdaysJson => $composableBuilder(
+      column: $table.weekdaysJson,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get frequency => $composableBuilder(
+      column: $table.frequency, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get timezoneName => $composableBuilder(
+      column: $table.timezoneName,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get quietHoursEnabled => $composableBuilder(
+      column: $table.quietHoursEnabled,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get quietStartHour => $composableBuilder(
+      column: $table.quietStartHour,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get quietStartMinute => $composableBuilder(
+      column: $table.quietStartMinute,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get quietEndHour => $composableBuilder(
+      column: $table.quietEndHour,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get quietEndMinute => $composableBuilder(
+      column: $table.quietEndMinute,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get lastScheduledAt => $composableBuilder(
+      column: $table.lastScheduledAt,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$RemindersTableAnnotationComposer
+    extends Composer<_$AppDatabase, $RemindersTable> {
+  $$RemindersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get notificationId => $composableBuilder(
+      column: $table.notificationId, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get reminderType => $composableBuilder(
+      column: $table.reminderType, builder: (column) => column);
+
+  GeneratedColumn<String> get customMessage => $composableBuilder(
+      column: $table.customMessage, builder: (column) => column);
+
+  GeneratedColumn<bool> get isEnabled =>
+      $composableBuilder(column: $table.isEnabled, builder: (column) => column);
+
+  GeneratedColumn<int> get hour =>
+      $composableBuilder(column: $table.hour, builder: (column) => column);
+
+  GeneratedColumn<int> get minute =>
+      $composableBuilder(column: $table.minute, builder: (column) => column);
+
+  GeneratedColumn<String> get weekdaysJson => $composableBuilder(
+      column: $table.weekdaysJson, builder: (column) => column);
+
+  GeneratedColumn<String> get frequency =>
+      $composableBuilder(column: $table.frequency, builder: (column) => column);
+
+  GeneratedColumn<String> get timezoneName => $composableBuilder(
+      column: $table.timezoneName, builder: (column) => column);
+
+  GeneratedColumn<bool> get quietHoursEnabled => $composableBuilder(
+      column: $table.quietHoursEnabled, builder: (column) => column);
+
+  GeneratedColumn<int> get quietStartHour => $composableBuilder(
+      column: $table.quietStartHour, builder: (column) => column);
+
+  GeneratedColumn<int> get quietStartMinute => $composableBuilder(
+      column: $table.quietStartMinute, builder: (column) => column);
+
+  GeneratedColumn<int> get quietEndHour => $composableBuilder(
+      column: $table.quietEndHour, builder: (column) => column);
+
+  GeneratedColumn<int> get quietEndMinute => $composableBuilder(
+      column: $table.quietEndMinute, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastScheduledAt => $composableBuilder(
+      column: $table.lastScheduledAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$RemindersTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $RemindersTable,
+    ReminderEntry,
+    $$RemindersTableFilterComposer,
+    $$RemindersTableOrderingComposer,
+    $$RemindersTableAnnotationComposer,
+    $$RemindersTableCreateCompanionBuilder,
+    $$RemindersTableUpdateCompanionBuilder,
+    (
+      ReminderEntry,
+      BaseReferences<_$AppDatabase, $RemindersTable, ReminderEntry>
+    ),
+    ReminderEntry,
+    PrefetchHooks Function()> {
+  $$RemindersTableTableManager(_$AppDatabase db, $RemindersTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RemindersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RemindersTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RemindersTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<int> notificationId = const Value.absent(),
+            Value<String> title = const Value.absent(),
+            Value<String> reminderType = const Value.absent(),
+            Value<String> customMessage = const Value.absent(),
+            Value<bool> isEnabled = const Value.absent(),
+            Value<int> hour = const Value.absent(),
+            Value<int> minute = const Value.absent(),
+            Value<String> weekdaysJson = const Value.absent(),
+            Value<String> frequency = const Value.absent(),
+            Value<String> timezoneName = const Value.absent(),
+            Value<bool> quietHoursEnabled = const Value.absent(),
+            Value<int> quietStartHour = const Value.absent(),
+            Value<int> quietStartMinute = const Value.absent(),
+            Value<int> quietEndHour = const Value.absent(),
+            Value<int> quietEndMinute = const Value.absent(),
+            Value<DateTime?> lastScheduledAt = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              RemindersCompanion(
+            id: id,
+            notificationId: notificationId,
+            title: title,
+            reminderType: reminderType,
+            customMessage: customMessage,
+            isEnabled: isEnabled,
+            hour: hour,
+            minute: minute,
+            weekdaysJson: weekdaysJson,
+            frequency: frequency,
+            timezoneName: timezoneName,
+            quietHoursEnabled: quietHoursEnabled,
+            quietStartHour: quietStartHour,
+            quietStartMinute: quietStartMinute,
+            quietEndHour: quietEndHour,
+            quietEndMinute: quietEndMinute,
+            lastScheduledAt: lastScheduledAt,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required int notificationId,
+            required String title,
+            Value<String> reminderType = const Value.absent(),
+            required String customMessage,
+            Value<bool> isEnabled = const Value.absent(),
+            Value<int> hour = const Value.absent(),
+            Value<int> minute = const Value.absent(),
+            Value<String> weekdaysJson = const Value.absent(),
+            Value<String> frequency = const Value.absent(),
+            Value<String> timezoneName = const Value.absent(),
+            Value<bool> quietHoursEnabled = const Value.absent(),
+            Value<int> quietStartHour = const Value.absent(),
+            Value<int> quietStartMinute = const Value.absent(),
+            Value<int> quietEndHour = const Value.absent(),
+            Value<int> quietEndMinute = const Value.absent(),
+            Value<DateTime?> lastScheduledAt = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              RemindersCompanion.insert(
+            id: id,
+            notificationId: notificationId,
+            title: title,
+            reminderType: reminderType,
+            customMessage: customMessage,
+            isEnabled: isEnabled,
+            hour: hour,
+            minute: minute,
+            weekdaysJson: weekdaysJson,
+            frequency: frequency,
+            timezoneName: timezoneName,
+            quietHoursEnabled: quietHoursEnabled,
+            quietStartHour: quietStartHour,
+            quietStartMinute: quietStartMinute,
+            quietEndHour: quietEndHour,
+            quietEndMinute: quietEndMinute,
+            lastScheduledAt: lastScheduledAt,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$RemindersTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $RemindersTable,
+    ReminderEntry,
+    $$RemindersTableFilterComposer,
+    $$RemindersTableOrderingComposer,
+    $$RemindersTableAnnotationComposer,
+    $$RemindersTableCreateCompanionBuilder,
+    $$RemindersTableUpdateCompanionBuilder,
+    (
+      ReminderEntry,
+      BaseReferences<_$AppDatabase, $RemindersTable, ReminderEntry>
+    ),
+    ReminderEntry,
+    PrefetchHooks Function()>;
+typedef $$SecurityAuditLogsTableCreateCompanionBuilder
+    = SecurityAuditLogsCompanion Function({
+  required String id,
+  required String eventType,
+  required String feature,
+  Value<String> actorScope,
+  required String status,
+  Value<String> metadataJson,
+  required DateTime occurredAtUtc,
+  Value<int> rowid,
+});
+typedef $$SecurityAuditLogsTableUpdateCompanionBuilder
+    = SecurityAuditLogsCompanion Function({
+  Value<String> id,
+  Value<String> eventType,
+  Value<String> feature,
+  Value<String> actorScope,
+  Value<String> status,
+  Value<String> metadataJson,
+  Value<DateTime> occurredAtUtc,
+  Value<int> rowid,
+});
+
+class $$SecurityAuditLogsTableFilterComposer
+    extends Composer<_$AppDatabase, $SecurityAuditLogsTable> {
+  $$SecurityAuditLogsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get eventType => $composableBuilder(
+      column: $table.eventType, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get feature => $composableBuilder(
+      column: $table.feature, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get actorScope => $composableBuilder(
+      column: $table.actorScope, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get metadataJson => $composableBuilder(
+      column: $table.metadataJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get occurredAtUtc => $composableBuilder(
+      column: $table.occurredAtUtc, builder: (column) => ColumnFilters(column));
+}
+
+class $$SecurityAuditLogsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SecurityAuditLogsTable> {
+  $$SecurityAuditLogsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get eventType => $composableBuilder(
+      column: $table.eventType, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get feature => $composableBuilder(
+      column: $table.feature, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get actorScope => $composableBuilder(
+      column: $table.actorScope, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get metadataJson => $composableBuilder(
+      column: $table.metadataJson,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get occurredAtUtc => $composableBuilder(
+      column: $table.occurredAtUtc,
+      builder: (column) => ColumnOrderings(column));
+}
+
+class $$SecurityAuditLogsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SecurityAuditLogsTable> {
+  $$SecurityAuditLogsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get eventType =>
+      $composableBuilder(column: $table.eventType, builder: (column) => column);
+
+  GeneratedColumn<String> get feature =>
+      $composableBuilder(column: $table.feature, builder: (column) => column);
+
+  GeneratedColumn<String> get actorScope => $composableBuilder(
+      column: $table.actorScope, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get metadataJson => $composableBuilder(
+      column: $table.metadataJson, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get occurredAtUtc => $composableBuilder(
+      column: $table.occurredAtUtc, builder: (column) => column);
+}
+
+class $$SecurityAuditLogsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $SecurityAuditLogsTable,
+    SecurityAuditLogEntry,
+    $$SecurityAuditLogsTableFilterComposer,
+    $$SecurityAuditLogsTableOrderingComposer,
+    $$SecurityAuditLogsTableAnnotationComposer,
+    $$SecurityAuditLogsTableCreateCompanionBuilder,
+    $$SecurityAuditLogsTableUpdateCompanionBuilder,
+    (
+      SecurityAuditLogEntry,
+      BaseReferences<_$AppDatabase, $SecurityAuditLogsTable,
+          SecurityAuditLogEntry>
+    ),
+    SecurityAuditLogEntry,
+    PrefetchHooks Function()> {
+  $$SecurityAuditLogsTableTableManager(
+      _$AppDatabase db, $SecurityAuditLogsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SecurityAuditLogsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SecurityAuditLogsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SecurityAuditLogsTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> eventType = const Value.absent(),
+            Value<String> feature = const Value.absent(),
+            Value<String> actorScope = const Value.absent(),
+            Value<String> status = const Value.absent(),
+            Value<String> metadataJson = const Value.absent(),
+            Value<DateTime> occurredAtUtc = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SecurityAuditLogsCompanion(
+            id: id,
+            eventType: eventType,
+            feature: feature,
+            actorScope: actorScope,
+            status: status,
+            metadataJson: metadataJson,
+            occurredAtUtc: occurredAtUtc,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String eventType,
+            required String feature,
+            Value<String> actorScope = const Value.absent(),
+            required String status,
+            Value<String> metadataJson = const Value.absent(),
+            required DateTime occurredAtUtc,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SecurityAuditLogsCompanion.insert(
+            id: id,
+            eventType: eventType,
+            feature: feature,
+            actorScope: actorScope,
+            status: status,
+            metadataJson: metadataJson,
+            occurredAtUtc: occurredAtUtc,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$SecurityAuditLogsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $SecurityAuditLogsTable,
+    SecurityAuditLogEntry,
+    $$SecurityAuditLogsTableFilterComposer,
+    $$SecurityAuditLogsTableOrderingComposer,
+    $$SecurityAuditLogsTableAnnotationComposer,
+    $$SecurityAuditLogsTableCreateCompanionBuilder,
+    $$SecurityAuditLogsTableUpdateCompanionBuilder,
+    (
+      SecurityAuditLogEntry,
+      BaseReferences<_$AppDatabase, $SecurityAuditLogsTable,
+          SecurityAuditLogEntry>
+    ),
+    SecurityAuditLogEntry,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -14955,4 +19615,14 @@ class $AppDatabaseManager {
       $$StonesEquippedTableTableManager(_db, _db.stonesEquipped);
   $$TombstonesTableTableManager get tombstones =>
       $$TombstonesTableTableManager(_db, _db.tombstones);
+  $$PracticeEventsTableTableManager get practiceEvents =>
+      $$PracticeEventsTableTableManager(_db, _db.practiceEvents);
+  $$PolicyVersionsTableTableManager get policyVersions =>
+      $$PolicyVersionsTableTableManager(_db, _db.policyVersions);
+  $$ConsentRecordsTableTableManager get consentRecords =>
+      $$ConsentRecordsTableTableManager(_db, _db.consentRecords);
+  $$RemindersTableTableManager get reminders =>
+      $$RemindersTableTableManager(_db, _db.reminders);
+  $$SecurityAuditLogsTableTableManager get securityAuditLogs =>
+      $$SecurityAuditLogsTableTableManager(_db, _db.securityAuditLogs);
 }

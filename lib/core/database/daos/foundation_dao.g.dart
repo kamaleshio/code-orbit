@@ -19,4 +19,10 @@ mixin _$FoundationDaoMixin on DatabaseAccessor<AppDatabase> {
   $StonesOwnedTable get stonesOwned => attachedDatabase.stonesOwned;
   $StonesEquippedTable get stonesEquipped => attachedDatabase.stonesEquipped;
   $TombstonesTable get tombstones => attachedDatabase.tombstones;
+  $PracticeEventsTable get practiceEvents => attachedDatabase.practiceEvents;
+  $PolicyVersionsTable get policyVersions => attachedDatabase.policyVersions;
+  $ConsentRecordsTable get consentRecords => attachedDatabase.consentRecords;
+  $RemindersTable get reminders => attachedDatabase.reminders;
+  $SecurityAuditLogsTable get securityAuditLogs =>
+      attachedDatabase.securityAuditLogs;
 }

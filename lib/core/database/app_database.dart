@@ -17,6 +17,7 @@ import 'package:codeorbit/core/database/tables/sketches_table.dart';
 import 'package:codeorbit/core/database/tables/stone_tables.dart';
 import 'package:codeorbit/core/database/tables/topic_notes_table.dart';
 import 'package:codeorbit/core/database/tables/user_templates_table.dart';
+import 'package:codeorbit/core/utils/canonical_problem_identity.dart';
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
@@ -46,6 +47,11 @@ part 'app_database.g.dart';
     StonesOwned,
     StonesEquipped,
     Tombstones,
+    PracticeEvents,
+    PolicyVersions,
+    ConsentRecords,
+    Reminders,
+    SecurityAuditLogs,
   ],
   daos: [
     ActivityDao,
@@ -82,12 +88,13 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) async {
           await m.createAll();
+          await _ensureV9UniqueIndexes();
         },
         onUpgrade: (m, from, to) async {
           await MigrationManager.migrateWithRollback(
@@ -282,6 +289,9 @@ class AppDatabase extends _$AppDatabase {
               if (from < 8 && to >= 8) {
                 await _upgradeToV8(m);
               }
+              if (from < 9 && to >= 9) {
+                await _upgradeToV9(m);
+              }
             },
           );
         },
@@ -370,6 +380,483 @@ class AppDatabase extends _$AppDatabase {
     );
 
     await _backfillNormalizedV8Data();
+  }
+
+  Future<void> _ensureV9UniqueIndexes() async {
+    await customStatement(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_activities_canonical_key '
+      'ON activities (canonical_key) WHERE canonical_key IS NOT NULL;',
+    );
+    await customStatement(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_practice_events_submission '
+      'ON practice_events (platform, external_submission_id) '
+      'WHERE external_submission_id IS NOT NULL;',
+    );
+  }
+
+  Future<void> _upgradeToV9(Migrator m) async {
+    await _addColumnIfMissing('activities', 'canonical_key', 'TEXT');
+
+    if (!await _tableExists('practice_events')) {
+      await m.createTable(practiceEvents);
+    }
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_practice_events_canonical '
+      'ON practice_events (canonical_key, occurred_at);',
+    );
+
+    if (!await _tableExists('policy_versions')) {
+      await m.createTable(policyVersions);
+    }
+    await customStatement(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_policy_versions_doc_ver '
+      'ON policy_versions (document_type, version);',
+    );
+
+    if (!await _tableExists('consent_records')) {
+      await m.createTable(consentRecords);
+    }
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_consent_records_doc '
+      'ON consent_records (document_type, document_version, accepted_at_utc);',
+    );
+
+    if (!await _tableExists('reminders')) {
+      await m.createTable(reminders);
+    }
+    await customStatement(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_reminders_notif_id '
+      'ON reminders (notification_id);',
+    );
+
+    if (!await _tableExists('security_audit_logs')) {
+      await m.createTable(securityAuditLogs);
+    }
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_security_audit_occurred '
+      'ON security_audit_logs (occurred_at_utc, event_type);',
+    );
+
+    await _reconcileAndDeduplicateV9();
+    await _migrateLegacyReminderSettingsV9();
+    await _ensureV9UniqueIndexes();
+  }
+
+  Future<void> _reconcileAndDeduplicateV9() async {
+    if (!await _tableExists('activities')) return;
+    final rows = await customSelect('SELECT * FROM activities;').get();
+    if (rows.isEmpty) return;
+
+    final grouped = <String, List<Map<String, Object?>>>{};
+    for (final r in rows) {
+      final key = CanonicalProblemIdentity.computeKeyFromRow(r.data);
+      grouped.putIfAbsent(key, () => []).add(r.data);
+    }
+
+    int syncRank(String? state) {
+      return switch ((state ?? '').trim().toLowerCase()) {
+        'synced' => 6,
+        'pushed' => 6,
+        'pending' => 5,
+        'pending_push' => 4,
+        'failed' => 3,
+        'code_missing' => 2,
+        'skipped_no_code' => 2,
+        'no_code' => 2,
+        _ => 1,
+      };
+    }
+
+    bool nonEmpty(Object? val) => val is String && val.trim().isNotEmpty;
+
+    int? validEpochSeconds(Object? rawVal) {
+      if (rawVal is! int) return null;
+      final sec = _toEpochSeconds(rawVal);
+      return sec > 86400 ? sec : null;
+    }
+
+    final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+    for (final entry in grouped.entries) {
+      final canonicalKey = entry.key;
+      final group = entry.value;
+
+      // Record every existing submission/solve in practice_events first so no
+      // legitimate repeated practice date or submission attempt is lost.
+      for (final row in group) {
+        final id = (row['id'] as String?) ?? '';
+        if (id.isEmpty) continue;
+        final platform = CanonicalProblemIdentity.normalizePlatformId(
+            row['platform'] as String?);
+        final extId = (row['external_id'] as String?)?.trim();
+        final extSubId =
+            (extId != null && extId.isNotEmpty) ? extId : 'row::$id';
+        final rawOccurred = (row['solved_at'] as int?) ??
+            (row['completion_date'] as int?) ??
+            (row['created_at'] as int?) ??
+            nowSec;
+        final occurredSec = _toEpochSeconds(rawOccurred);
+        final rawLang = (row['language'] as String?)?.trim() ?? '';
+        final lang = rawLang.isNotEmpty ? rawLang.toLowerCase() : 'unknown';
+        final rawSource = (row['source'] as String?)?.trim() ?? '';
+        final source =
+            rawSource.isNotEmpty ? rawSource.toLowerCase() : 'manual';
+
+        await customStatement(
+          '''
+          INSERT OR IGNORE INTO practice_events (
+            id, canonical_key, platform, external_submission_id, occurred_at,
+            language, status, runtime_ms, memory_bytes, source, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, 'accepted', ?, ?, ?, ?)
+          ON CONFLICT DO NOTHING;
+          ''',
+          [
+            'pe_$id',
+            canonicalKey,
+            platform,
+            extSubId,
+            occurredSec,
+            lang,
+            row['runtime_ms'],
+            row['memory_bytes'],
+            source,
+            nowSec,
+          ],
+        );
+      }
+
+      if (group.length == 1) {
+        final sole = group.first;
+        final soleId = sole['id'] as String?;
+        if (soleId == null || soleId.isEmpty) continue;
+        final displayPlatform = CanonicalProblemIdentity.displayPlatformName(
+          sole['platform'] as String?,
+        );
+        final resolvedSlug = CanonicalProblemIdentity.resolveSlug(
+          platform: displayPlatform,
+          slug: sole['slug'] as String?,
+          url: sole['problem_url'] as String?,
+          title: sole['title'] as String?,
+          externalId: sole['external_id'] as String?,
+          problemNumber: sole['problem_number'] as String?,
+        );
+        final slugArg = resolvedSlug.isNotEmpty ? resolvedSlug : null;
+        await customStatement(
+          '''
+          UPDATE activities
+          SET canonical_key = ?,
+              platform = ?,
+              slug = COALESCE(NULLIF(slug, ''), ?)
+          WHERE id = ?;
+          ''',
+          [
+            canonicalKey,
+            displayPlatform,
+            slugArg,
+            soleId,
+          ],
+        );
+        continue;
+      }
+
+      // Deterministic survivor selection: prefer rows with code, higher sync rank,
+      // manual source preservation, and richer metadata.
+      int scoreRow(Map<String, Object?> r) {
+        var score = 0;
+        if (nonEmpty(r['solution_code'])) score += 100;
+        if ((r['source'] as String?)?.trim().toLowerCase() == 'manual') {
+          score += 40;
+        }
+        score += syncRank(r['github_sync_state'] as String?) * 10;
+        if (nonEmpty(r['notes'])) score += 20;
+        if (nonEmpty(r['problem_number'])) score += 8;
+        if ((r['difficulty'] as String?)?.toLowerCase() != 'unknown') {
+          score += 5;
+        }
+        return score;
+      }
+
+      final sorted = [...group]
+        ..sort((a, b) => scoreRow(b).compareTo(scoreRow(a)));
+      final survivor = sorted.first;
+      final survivorId = survivor['id'] as String?;
+      if (survivorId == null || survivorId.isEmpty) continue;
+
+      String? bestTitle = survivor['title'] as String?;
+      String? bestDifficulty = survivor['difficulty'] as String?;
+      String? bestTopic = survivor['topic'] as String?;
+      String? bestUrl = survivor['problem_url'] as String?;
+      String? bestNotes;
+      String? bestCode;
+      String? bestNumber = survivor['problem_number'] as String?;
+      String? bestSlug = survivor['slug'] as String?;
+      String? bestLang = survivor['language'] as String?;
+      String? bestTags = survivor['tags'] as String?;
+      String? bestExtId = survivor['external_id'] as String?;
+      int? earliestFirst;
+      int? latestSolved;
+      int? earliestCompletion;
+      var bestSyncRank = syncRank(survivor['github_sync_state'] as String?);
+      var bestSyncState = survivor['github_sync_state'] as String?;
+      var bestGhPath = survivor['github_path'] as String?;
+      var bestGhSha = survivor['github_commit_sha'] as String?;
+      var bestGhUrl = survivor['github_commit_url'] as String?;
+      var bestGhHash = survivor['last_pushed_content_hash'] as String?;
+
+      for (final row in sorted) {
+        final src =
+            (row['source'] as String?)?.trim().toLowerCase() ?? 'manual';
+        if (nonEmpty(row['notes'])) {
+          if (bestNotes == null || src == 'manual') {
+            bestNotes ??= row['notes'] as String?;
+            if (src == 'manual') bestNotes = row['notes'] as String?;
+          }
+        }
+        if (nonEmpty(row['solution_code'])) {
+          if (bestCode == null || src == 'manual') {
+            bestCode = row['solution_code'] as String?;
+          }
+        }
+        if (!nonEmpty(bestNumber) && nonEmpty(row['problem_number'])) {
+          bestNumber = row['problem_number'] as String?;
+        }
+        if (!nonEmpty(bestSlug) && nonEmpty(row['slug'])) {
+          bestSlug = row['slug'] as String?;
+        }
+        if (!nonEmpty(bestUrl) && nonEmpty(row['problem_url'])) {
+          bestUrl = row['problem_url'] as String?;
+        }
+        if (!nonEmpty(bestLang) && nonEmpty(row['language'])) {
+          bestLang = row['language'] as String?;
+        }
+        if (!nonEmpty(bestTags) && nonEmpty(row['tags'])) {
+          bestTags = row['tags'] as String?;
+        }
+        if (!nonEmpty(bestExtId) && nonEmpty(row['external_id'])) {
+          bestExtId = row['external_id'] as String?;
+        }
+        final rowDiff = (row['difficulty'] as String?)?.trim() ?? '';
+        if ((bestDifficulty ?? 'Unknown').toLowerCase() == 'unknown' &&
+            rowDiff.isNotEmpty &&
+            rowDiff.toLowerCase() != 'unknown') {
+          bestDifficulty = rowDiff;
+        }
+        if ((bestTopic ?? 'General') == 'General' &&
+            nonEmpty(row['topic']) &&
+            row['topic'] != 'General') {
+          bestTopic = row['topic'] as String?;
+        }
+        final rowTitle = (row['title'] as String?)?.trim() ?? '';
+        if (rowTitle.isNotEmpty &&
+            (!nonEmpty(bestTitle) ||
+                ((bestTitle ?? '').contains('-') && !rowTitle.contains('-')))) {
+          bestTitle = row['title'] as String?;
+        }
+
+        final fa = validEpochSeconds(row['first_accepted_at']) ??
+            validEpochSeconds(row['completion_date']);
+        if (fa != null && (earliestFirst == null || fa < earliestFirst)) {
+          earliestFirst = fa;
+        }
+        final sa = validEpochSeconds(row['solved_at']) ??
+            validEpochSeconds(row['completion_date']);
+        if (sa != null && (latestSolved == null || sa > latestSolved)) {
+          latestSolved = sa;
+        }
+        final cd = validEpochSeconds(row['completion_date']);
+        if (cd != null &&
+            (earliestCompletion == null || cd < earliestCompletion)) {
+          earliestCompletion = cd;
+        }
+
+        final rRank = syncRank(row['github_sync_state'] as String?);
+        if (rRank > bestSyncRank) {
+          bestSyncRank = rRank;
+          bestSyncState = row['github_sync_state'] as String?;
+          bestGhPath = (row['github_path'] as String?) ?? bestGhPath;
+          bestGhSha = (row['github_commit_sha'] as String?) ?? bestGhSha;
+          bestGhUrl = (row['github_commit_url'] as String?) ?? bestGhUrl;
+          bestGhHash =
+              (row['last_pushed_content_hash'] as String?) ?? bestGhHash;
+        }
+      }
+
+      final displayPlatform = CanonicalProblemIdentity.displayPlatformName(
+        survivor['platform'] as String?,
+      );
+      final resolvedSlug = CanonicalProblemIdentity.resolveSlug(
+        platform: displayPlatform,
+        slug: bestSlug,
+        url: bestUrl,
+        title: bestTitle,
+        externalId: bestExtId,
+        problemNumber: bestNumber,
+      );
+      final hasAllManual = sorted.every(
+        (r) =>
+            ((r['source'] as String?)?.trim().toLowerCase() ?? '') == 'manual',
+      );
+      final mergedSource = hasAllManual ? 'manual' : 'synced';
+
+      final mergedSlugArg = resolvedSlug.isNotEmpty ? resolvedSlug : bestSlug;
+      await customStatement(
+        '''
+        UPDATE activities SET
+          canonical_key = ?,
+          platform = ?,
+          title = ?,
+          difficulty = ?,
+          topic = ?,
+          problem_url = ?,
+          notes = ?,
+          solution_code = ?,
+          problem_number = ?,
+          slug = ?,
+          language = ?,
+          tags = ?,
+          external_id = ?,
+          source = ?,
+          first_accepted_at = COALESCE(?, first_accepted_at),
+          solved_at = COALESCE(?, solved_at),
+          completion_date = COALESCE(?, completion_date),
+          github_sync_state = ?,
+          github_path = ?,
+          github_commit_sha = ?,
+          github_commit_url = ?,
+          last_pushed_content_hash = ?
+        WHERE id = ?;
+        ''',
+        [
+          canonicalKey,
+          displayPlatform,
+          bestTitle ?? survivor['title'],
+          bestDifficulty ?? 'Unknown',
+          bestTopic ?? 'General',
+          bestUrl,
+          bestNotes ?? survivor['notes'],
+          bestCode ?? survivor['solution_code'],
+          bestNumber,
+          mergedSlugArg,
+          bestLang,
+          bestTags,
+          bestExtId,
+          mergedSource,
+          earliestFirst,
+          latestSolved,
+          earliestCompletion,
+          bestSyncState ?? 'none',
+          bestGhPath,
+          bestGhSha,
+          bestGhUrl,
+          bestGhHash,
+          survivorId,
+        ],
+      );
+
+      for (final dup in sorted.skip(1)) {
+        final dupId = dup['id'] as String?;
+        if (dupId == null || dupId == survivorId) continue;
+        final dupSlug = (dup['slug'] as String?)?.trim();
+        if (dupSlug != null &&
+            dupSlug.isNotEmpty &&
+            mergedSlugArg != null &&
+            mergedSlugArg.isNotEmpty &&
+            dupSlug != mergedSlugArg &&
+            await _tableExists('scratchpad_notes')) {
+          final dupNotes = await customSelect(
+            'SELECT content, updated_at FROM scratchpad_notes WHERE problem_slug = ?;',
+            variables: [Variable.withString(dupSlug)],
+          ).get();
+          for (final n in dupNotes) {
+            final content = (n.data['content'] as String?)?.trim() ?? '';
+            if (content.isNotEmpty) {
+              await customStatement(
+                '''
+                INSERT INTO scratchpad_notes (problem_slug, content, updated_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(problem_slug) DO UPDATE SET
+                  content = CASE
+                    WHEN NULLIF(TRIM(scratchpad_notes.content), '') IS NULL THEN excluded.content
+                    ELSE scratchpad_notes.content
+                  END;
+                ''',
+                [mergedSlugArg, content, n.data['updated_at'] ?? 0],
+              );
+            }
+          }
+          await customStatement(
+            'DELETE FROM scratchpad_notes WHERE problem_slug = ?;',
+            [dupSlug],
+          );
+        }
+        await customStatement(
+          'DELETE FROM activities WHERE id = ?;',
+          [dupId],
+        );
+      }
+    }
+  }
+
+  Future<void> _migrateLegacyReminderSettingsV9() async {
+    if (!await _tableExists('reminder_settings') ||
+        !await _tableExists('reminders')) {
+      return;
+    }
+    final existing =
+        await customSelect('SELECT COUNT(*) AS c FROM reminders;').getSingle();
+    if (((existing.data['c'] as int?) ?? 0) > 0) return;
+
+    final legacyRows =
+        await customSelect('SELECT * FROM reminder_settings LIMIT 1;').get();
+    if (legacyRows.isEmpty) return;
+
+    final row = legacyRows.first.data;
+    final enabled = (row['is_enabled'] as int? ?? 0) == 1;
+    final hour = (row['hour'] as int? ?? 20).clamp(0, 23);
+    final minute = (row['minute'] as int? ?? 0).clamp(0, 59);
+    final repeatDaysRaw = (row['repeat_days'] as String?) ?? '1,2,3,4,5,6,7';
+    final days = repeatDaysRaw
+        .split(',')
+        .map((s) => int.tryParse(s.trim()))
+        .whereType<int>()
+        .where((d) => d >= 1 && d <= 7)
+        .toList();
+    final weekdaysJson =
+        days.isEmpty ? '[1,2,3,4,5,6,7]' : '[${days.join(',')}]';
+    final customMsg = (row['custom_message'] as String?)?.trim();
+    final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+    final resolvedMsg = (customMsg != null && customMsg.isNotEmpty)
+        ? customMsg
+        : 'Your CodeOrbit session is waiting. Solve one problem today and keep your progress moving.';
+    final enabledInt = enabled ? 1 : 0;
+    final freqVal = days.length == 7 ? 'daily' : 'custom';
+
+    await customStatement(
+      '''
+      INSERT OR IGNORE INTO reminders (
+        id, notification_id, title, reminder_type, custom_message, is_enabled,
+        hour, minute, weekdays_json, frequency, timezone_name,
+        quiet_hours_enabled, quiet_start_hour, quiet_start_minute,
+        quiet_end_hour, quiet_end_minute, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 22, 0, 7, 0, ?, ?);
+      ''',
+      [
+        'rem-migrated-1',
+        1001,
+        'Daily coding practice',
+        'daily_practice',
+        resolvedMsg,
+        enabledInt,
+        hour,
+        minute,
+        weekdaysJson,
+        freqVal,
+        'UTC',
+        nowSec,
+        nowSec,
+      ],
+    );
   }
 
   Future<void> _backfillNormalizedV8Data() async {

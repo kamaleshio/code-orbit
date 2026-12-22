@@ -99,65 +99,6 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
-  void _showPrivacyPolicy(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.darkSurface,
-        shape: const RoundedRectangleBorder(
-          borderRadius: AppRadii.cardRadius,
-          side: BorderSide(color: AppColors.darkBorder),
-        ),
-        title: Row(
-          children: [
-            const Icon(Icons.shield_outlined,
-                color: AppColors.primary, size: 24),
-            const SizedBox(width: AppSpacing.sm8),
-            Text(
-              'Privacy Policy',
-              style: AppTypography.headingMedium
-                  .copyWith(color: AppColors.darkTextPrimary),
-            ),
-          ],
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Local-First & Zero Telemetry',
-                style: AppTypography.labelLarge.copyWith(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Code Orbit is designed local-first. All your solved problems, scratchpad notes, sketches, and practice metrics are stored directly on your device in SQLite.\n\n'
-                '• No advertising trackers or third-party analytics\n'
-                '• Your solution code, notes, and READMEs are sent ONLY to your own connected GitHub repository when you authorize a push — never to any developer or third-party server.\n'
-                '• Authentication tokens and session cookies are kept exclusively in hardware-backed secure storage (Android KeyStore / iOS Keychain) and are never logged or included in JSON/CSV exports.\n\n'
-                'Network calls are made only to platforms you explicitly connect (GitHub, LeetCode, Codeforces). You can scrub all tokens, cookies, and WebView storage at any time via Settings -> Disconnect All Accounts.',
-                style: AppTypography.bodySmall.copyWith(
-                  color: AppColors.darkTextSecondary,
-                  height: 1.5,
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          AppButton(
-            text: 'Done',
-            isFullWidth: false,
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-        ],
-      ),
-    );
-  }
-
   String _formatTimeSince(DateTime dt) {
     final diff = DateTime.now().difference(dt);
     if (diff.inMinutes < 1) return 'Just now';
@@ -481,9 +422,12 @@ class SettingsScreen extends ConsumerWidget {
                 : 'Practice history JSON (${activities.length} solves) exported cleanly.',
           );
         }
-      } catch (e) {
+      } catch (_) {
         if (context.mounted) {
-          AppSnackbar.showError(context, 'Export failed: $e');
+          AppSnackbar.showError(
+            context,
+            'Export failed. Please check device storage and retry.',
+          );
         }
       }
     });
@@ -1234,8 +1178,26 @@ class SettingsScreen extends ConsumerWidget {
                         _buildSettingsRow(
                           svgPath: FigmaAssets.exportPracticeHistoryIcon,
                           title: 'Export Practice History',
-                          subtitle: 'Save your solutions as CSV archive',
+                          subtitle:
+                              'Save your solutions as JSON or CSV archive',
                           onTap: () => _exportData(context, ref),
+                        ),
+                        const Divider(height: 1, color: Color(0xFF2C3033)),
+                        _buildSettingsRow(
+                          icon: Icons.verified_user_outlined,
+                          iconColor: AppColors.primary,
+                          title: 'Privacy & Consent Controls',
+                          subtitle:
+                              'Manage optional consents, policy versions & personal export',
+                          onTap: () => context.push('/legal/consent'),
+                        ),
+                        const Divider(height: 1, color: Color(0xFF2C3033)),
+                        _buildSettingsRow(
+                          icon: Icons.gavel_rounded,
+                          iconColor: AppColors.primary,
+                          title: 'Terms & Conditions',
+                          subtitle: 'Review active terms and revision history',
+                          onTap: () => context.push('/legal/terms'),
                         ),
                       ]),
                       const SizedBox(height: 22),
@@ -1245,7 +1207,8 @@ class SettingsScreen extends ConsumerWidget {
                       // ==========================================
                       _AboutAndDeveloperSection(
                         sectionTitle: l10n?.aboutSection ?? 'About',
-                        onShowPrivacyPolicy: () => _showPrivacyPolicy(context),
+                        onShowPrivacyPolicy: () =>
+                            context.push('/legal/privacy'),
                         onReplaySetup: () async {
                           await ref
                               .read(userProfileProvider.notifier)

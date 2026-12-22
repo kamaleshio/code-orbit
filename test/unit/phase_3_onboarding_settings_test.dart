@@ -1,3 +1,4 @@
+import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_theme.dart';
 import 'package:codeorbit/features/dashboard/domain/streak_calculator.dart';
@@ -6,6 +7,8 @@ import 'package:codeorbit/features/integrations/presentation/controllers/connect
 import 'package:codeorbit/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:codeorbit/features/settings/presentation/reminders_screen.dart';
 import 'package:codeorbit/features/settings/presentation/settings_screen.dart';
+import 'package:codeorbit/main.dart';
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -119,14 +122,18 @@ void main() {
 
   group('WP11: RemindersScreen Widget Tests', () {
     testWidgets(
-        'Renders Reminders screen with time, timezone, and permissions guidance',
+        'Renders Reminders screen with timezone, permission controls, and multi-reminder card',
         (tester) async {
       tester.view.physicalSize = const Size(412, 1800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
 
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+
       await tester.pumpWidget(
         ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(db)],
           child: MaterialApp(
             theme: AppTheme.darkTheme,
             home: const RemindersScreen(),
@@ -136,10 +143,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Practice Reminders'), findsOneWidget);
-      expect(find.text('Daily Practice Reminder'), findsOneWidget);
-      expect(find.text('Permission Status'), findsOneWidget);
-      expect(find.text('Battery & Delivery Reliability'), findsOneWidget);
+      expect(find.text('Configured Reminders (0)'), findsOneWidget);
+      expect(
+        find.text('Battery-Friendly Delivery & Quiet Hours'),
+        findsOneWidget,
+      );
       expect(find.text('Send Test Notification'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(Duration.zero);
     });
   });
 
@@ -230,7 +242,7 @@ void main() {
 
   group('WP1: OnboardingScreen Multi-Step Flow Tests', () {
     testWidgets(
-        'Step A presents validated name, goal stepper, and reminder picker',
+        'Step 1 Welcome and Step 2 Profile Setup validate name and goal stepper cleanly',
         (tester) async {
       tester.view.physicalSize = const Size(412, 900);
       tester.view.devicePixelRatio = 1.0;
@@ -246,16 +258,21 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Header and step progress
+      // Step 1 Welcome
       expect(find.text('Welcome to Code Orbit'), findsOneWidget);
-      expect(find.text('STEP 1 OF 3'), findsOneWidget);
+      expect(find.text('STEP 1 OF 5'), findsOneWidget);
+      expect(find.text('Get Started'), findsOneWidget);
 
-      // Step A inputs
+      await tester.ensureVisible(find.text('Get Started'));
+      await tester.tap(find.text('Get Started'));
+      await tester.pumpAndSettle();
+
+      // Step 2 Profile inputs
+      expect(find.text('Set up your profile'), findsOneWidget);
       expect(find.text('Your name or handle'), findsOneWidget);
       expect(find.text('Weekly practice target'), findsOneWidget);
-      expect(find.text('Daily focus hour'), findsOneWidget);
       expect(find.text('Orbit ring style'), findsNothing);
-      expect(find.text('Continue to Accounts'), findsOneWidget);
+      expect(find.text('Continue to Platforms'), findsOneWidget);
     });
   });
 }

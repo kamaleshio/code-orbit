@@ -11,6 +11,7 @@ import 'package:codeorbit/core/services/notification_service.dart';
 import 'package:codeorbit/core/services/session_tracker.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
 import 'package:codeorbit/core/widgets/app_recovery_screen.dart';
+import 'package:codeorbit/features/reminders/data/reminder_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -89,6 +90,10 @@ Future<void> main() async {
 
     final notificationService = NotificationService();
     await notificationService.initialize();
+    try {
+      await ReminderService(db, notificationService)
+          .rescheduleAllEnabledReminders();
+    } catch (_) {}
 
     final backgroundSync = BackgroundSyncService();
     await backgroundSync.initialize();
@@ -105,6 +110,7 @@ Future<void> main() async {
       overrides: [
         databaseProvider.overrideWithValue(db),
         sessionTrackerProvider.overrideWithValue(sessionTracker),
+        notificationServiceProvider.overrideWithValue(notificationService),
         healthServiceProvider.overrideWithValue(healthService),
       ],
     );

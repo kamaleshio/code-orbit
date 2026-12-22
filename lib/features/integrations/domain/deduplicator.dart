@@ -1,4 +1,5 @@
 import 'package:codeorbit/core/database/app_database.dart';
+import 'package:codeorbit/core/utils/canonical_problem_identity.dart';
 
 /// Strategy for handling imported activity vs. existing database records.
 enum DeduplicationAction {
@@ -8,8 +9,8 @@ enum DeduplicationAction {
   /// Matches an existing manual entry on the same platform and problem on the same local calendar day.
   mergeWithManual,
 
-  /// Problem (`titleSlug`) already exists on the same platform; update earliest/latest timestamps
-  /// and metadata without creating a duplicate solve entry.
+  /// Problem (`titleSlug` / canonical key) already exists on the same platform; update earliest/latest
+  /// timestamps and metadata without creating a duplicate solve entry.
   updateSynced,
 
   /// Completely new problem record to insert.
@@ -22,14 +23,13 @@ class ActivityDeduplicator {
   const ActivityDeduplicator();
 
   static String normalizeSlug(String value) {
-    return value
-        .trim()
-        .toLowerCase()
-        .replaceAll(RegExp('[^a-z0-9]+'), '-')
-        .replaceAll(RegExp(r'^-+|-+$'), '');
+    return CanonicalProblemIdentity.normalizeSlug(value);
   }
 
-  /// Evaluates an incoming submission against existing records.
+  /// Evaluates an incoming submission against existing records using:
+  /// 1. Exact `(platform, externalId)` submission match (`skipDuplicate`).
+  /// 2. Centralized canonical problem key match (`<platform>::<slug|id>`).
+  /// 3. Normalized slug / stripped numeric-prefix title fallback.
   static ({
     DeduplicationAction action,
     ActivityEntry? matchedEntry,
@@ -40,61 +40,96 @@ class ActivityDeduplicator {
     required String? slug,
     required DateTime solvedAt,
     String? language,
+    String? title,
+    String? problemNumber,
+    String? url,
   }) {
-    final targetPlatform = platform.trim().toLowerCase();
-    final targetSlug = slug != null && slug.trim().isNotEmpty
-        ? slug.trim().toLowerCase()
-        : null;
+    final targetPlatform =
+        CanonicalProblemIdentity.normalizePlatformId(platform);
+    final incomingCanonicalKey = CanonicalProblemIdentity.computeKey(
+      platform: targetPlatform,
+      slug: slug,
+      problemNumber: problemNumber,
+      url: url,
+      title: title,
+      externalId: externalId,
+    );
+    final targetSlug = CanonicalProblemIdentity.resolveSlug(
+      platform: targetPlatform,
+      slug: slug,
+      url: url,
+      title: title,
+      externalId: externalId,
+      problemNumber: problemNumber,
+    );
     final solvedLocal = solvedAt.toLocal();
 
     // 1. Check exact match by platform + externalId (Idempotent replay)
-    for (final entry in existingActivities) {
-      if (entry.platform.trim().toLowerCase() == targetPlatform &&
-          entry.externalId != null &&
-          entry.externalId == externalId) {
-        return (
-          action: DeduplicationAction.skipDuplicate,
-          matchedEntry: entry,
-        );
-      }
-    }
-
-    // 2. Deduplicate by problem (titleSlug) across the same platform
-    if (targetSlug != null) {
+    final trimmedExtId = externalId.trim();
+    if (trimmedExtId.isNotEmpty) {
       for (final entry in existingActivities) {
-        if (entry.platform.trim().toLowerCase() != targetPlatform) {
-          continue;
-        }
-
-        final existingSlug = entry.slug?.trim().toLowerCase();
-        final matchesSlug =
-            (existingSlug != null && existingSlug == targetSlug) ||
-                normalizeSlug(entry.title) == targetSlug;
-
-        if (!matchesSlug) {
-          continue;
-        }
-
-        final completionLocal = entry.completionDate.toLocal();
-        final isSameLocalDate = completionLocal.year == solvedLocal.year &&
-            completionLocal.month == solvedLocal.month &&
-            completionLocal.day == solvedLocal.day;
-
-        if (entry.source == 'manual' && isSameLocalDate) {
+        if (CanonicalProblemIdentity.normalizePlatformId(entry.platform) ==
+                targetPlatform &&
+            entry.externalId != null &&
+            entry.externalId!.trim() == trimmedExtId) {
           return (
-            action: DeduplicationAction.mergeWithManual,
+            action: DeduplicationAction.skipDuplicate,
             matchedEntry: entry,
           );
         }
-
-        return (
-          action: DeduplicationAction.updateSynced,
-          matchedEntry: entry,
-        );
       }
     }
 
-    // 3. Brand new problem entry
+    // 2. Match by centralized canonical key, slug, or problemNumber on the same platform
+    for (final entry in existingActivities) {
+      if (CanonicalProblemIdentity.normalizePlatformId(entry.platform) !=
+          targetPlatform) {
+        continue;
+      }
+
+      final entryKey = CanonicalProblemIdentity.computeKeyForEntry(entry);
+      final entrySlug = CanonicalProblemIdentity.resolveSlug(
+        platform: targetPlatform,
+        slug: entry.slug,
+        url: entry.problemUrl,
+        title: entry.title,
+        externalId: entry.externalId,
+        problemNumber: entry.problemNumber,
+      );
+
+      final matchesKey = entryKey == incomingCanonicalKey;
+      final matchesSlug = targetSlug.isNotEmpty &&
+          (entrySlug == targetSlug ||
+              CanonicalProblemIdentity.normalizeSlug(entry.title) ==
+                  targetSlug);
+      final matchesProblemNum = problemNumber != null &&
+          problemNumber.trim().isNotEmpty &&
+          entry.problemNumber != null &&
+          entry.problemNumber!.trim() == problemNumber.trim();
+
+      if (!matchesKey && !matchesSlug && !matchesProblemNum) {
+        continue;
+      }
+
+      final completionLocal = entry.completionDate.toLocal();
+      final isSameLocalDate = completionLocal.year == solvedLocal.year &&
+          completionLocal.month == solvedLocal.month &&
+          completionLocal.day == solvedLocal.day;
+
+      if (entry.source.toLowerCase() == 'manual' && isSameLocalDate) {
+        return (
+          action: DeduplicationAction.mergeWithManual,
+          matchedEntry: entry,
+        );
+      }
+
+      return (
+        action: DeduplicationAction.updateSynced,
+        matchedEntry: entry,
+      );
+    }
+
+    // 3. Brand new canonical problem entry
     return (
       action: DeduplicationAction.insertNew,
       matchedEntry: null,

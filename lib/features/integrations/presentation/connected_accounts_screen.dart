@@ -11,6 +11,7 @@ import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
+import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_error_mapper.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_public_client.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_sync_summary.dart';
@@ -548,6 +549,8 @@ class _ConnectedAccountsScreenState
                       leetCodeAccount,
                       ref.watch(allActivitiesStreamProvider).valueOrNull ??
                           const [],
+                      ref.watch(practiceEventsStreamProvider).valueOrNull ??
+                          const [],
                       ref.watch(leetCodePublicClientProvider),
                     ),
                   ],
@@ -841,12 +844,17 @@ class _ConnectedAccountsScreenState
     BuildContext context,
     ConnectedAccountEntry account,
     List<ActivityEntry> activities,
+    List<PracticeEventEntry> practiceEvents,
     LeetCodePublicClient publicClient,
   ) {
+    final lcAttempts = practiceEvents
+        .where((e) => e.platform.trim().toLowerCase() == 'leetcode')
+        .length;
     final summary = LeetCodeSyncSummary.fromDatabaseRows(
       activities: activities,
       account: account,
       publicCapDetected: publicClient.lastPublicCapDetected,
+      practiceEventCount: lcAttempts,
     );
 
     Widget statPill(String label, String value, {Color? valueColor}) {
@@ -900,6 +908,8 @@ class _ConnectedAccountsScreenState
             children: [
               statPill('Detected', '${summary.detectedTotal ?? '--'}'),
               statPill('Imported', '${summary.importedUniqueCount}'),
+              statPill('Unmatched', '${summary.remainingUnfetchedCount}'),
+              statPill('Attempts', '${summary.practiceEventCount}'),
               statPill(
                 'With Code',
                 '${summary.withSourceCodeCount}',

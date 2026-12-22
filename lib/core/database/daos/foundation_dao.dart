@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/database/tables/normalized_tables.dart';
+import 'package:codeorbit/core/utils/app_logger.dart';
 import 'package:drift/drift.dart';
 
 part 'foundation_dao.g.dart';
@@ -17,6 +20,11 @@ part 'foundation_dao.g.dart';
     StonesOwned,
     StonesEquipped,
     Tombstones,
+    PracticeEvents,
+    PolicyVersions,
+    ConsentRecords,
+    Reminders,
+    SecurityAuditLogs,
   ],
 )
 class FoundationDao extends DatabaseAccessor<AppDatabase>
@@ -310,5 +318,185 @@ class FoundationDao extends DatabaseAccessor<AppDatabase>
 
   Future<int> unequipSlot(String slotId) {
     return (delete(stonesEquipped)..where((t) => t.slotId.equals(slotId))).go();
+  }
+
+  // --- Practice Events (v9) ---
+
+  Future<void> recordPracticeEvent(PracticeEventsCompanion entry) async {
+    final extId = entry.externalSubmissionId.present
+        ? entry.externalSubmissionId.value
+        : null;
+    if (extId != null && extId.trim().isNotEmpty) {
+      final existing = await (select(practiceEvents)
+            ..where((t) =>
+                t.platform.equals(entry.platform.value) &
+                t.externalSubmissionId.equals(extId)))
+          .getSingleOrNull();
+      if (existing != null) {
+        return;
+      }
+    }
+    await into(practiceEvents).insertOnConflictUpdate(entry);
+  }
+
+  Future<List<PracticeEventEntry>> getPracticeEvents({String? platform}) {
+    final q = select(practiceEvents);
+    if (platform != null && platform.trim().isNotEmpty) {
+      q.where((t) => t.platform.equals(platform.trim().toLowerCase()));
+    }
+    q.orderBy([(t) => OrderingTerm.desc(t.occurredAt)]);
+    return q.get();
+  }
+
+  Future<int> countPracticeEvents({
+    String? platform,
+    String status = 'accepted',
+  }) async {
+    final rows = await getPracticeEvents(platform: platform);
+    return rows.where((r) => r.status == status).length;
+  }
+
+  Stream<List<PracticeEventEntry>> watchPracticeEvents({String? platform}) {
+    final q = select(practiceEvents);
+    if (platform != null && platform.trim().isNotEmpty) {
+      q.where((t) => t.platform.equals(platform.trim().toLowerCase()));
+    }
+    q.orderBy([(t) => OrderingTerm.desc(t.occurredAt)]);
+    return q.watch();
+  }
+
+  // --- Policy Versions & Consent Records (v9) ---
+
+  Future<void> upsertPolicyVersion(PolicyVersionsCompanion entry) {
+    return into(policyVersions).insertOnConflictUpdate(entry);
+  }
+
+  Future<List<PolicyVersionEntry>> getPolicyVersions({String? documentType}) {
+    final q = select(policyVersions);
+    if (documentType != null) {
+      q.where((t) => t.documentType.equals(documentType));
+    }
+    q.orderBy([(t) => OrderingTerm.desc(t.createdAt)]);
+    return q.get();
+  }
+
+  Future<PolicyVersionEntry?> getPolicyVersion(
+    String documentType,
+    String version,
+  ) {
+    return (select(policyVersions)
+          ..where((t) =>
+              t.documentType.equals(documentType) & t.version.equals(version)))
+        .getSingleOrNull();
+  }
+
+  Future<void> insertConsentRecord(ConsentRecordsCompanion entry) {
+    return into(consentRecords).insert(entry);
+  }
+
+  Future<List<ConsentRecordEntry>> getConsentRecords({String? documentType}) {
+    final q = select(consentRecords);
+    if (documentType != null) {
+      q.where((t) => t.documentType.equals(documentType));
+    }
+    q.orderBy([
+      (t) => OrderingTerm.desc(t.acceptedAtUtc),
+      (t) => OrderingTerm.desc(t.createdAt),
+    ]);
+    return q.get();
+  }
+
+  Stream<List<ConsentRecordEntry>> watchConsentRecords() {
+    return (select(consentRecords)
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.acceptedAtUtc),
+            (t) => OrderingTerm.desc(t.createdAt),
+          ]))
+        .watch();
+  }
+
+  Future<ConsentRecordEntry?> getLatestConsentForDocument(
+    String documentType,
+  ) async {
+    final rows = await (select(consentRecords)
+          ..where((t) => t.documentType.equals(documentType))
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.acceptedAtUtc),
+            (t) => OrderingTerm.desc(t.createdAt),
+            (t) => OrderingTerm.desc(const CustomExpression<int>('rowid')),
+          ])
+          ..limit(1))
+        .get();
+    return rows.isEmpty ? null : rows.first;
+  }
+
+  // --- Reminders (v9) ---
+
+  Future<List<ReminderEntry>> getReminders() {
+    return (select(reminders)
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.hour),
+            (t) => OrderingTerm.asc(t.minute),
+            (t) => OrderingTerm.asc(t.createdAt),
+          ]))
+        .get();
+  }
+
+  Stream<List<ReminderEntry>> watchReminders() {
+    return (select(reminders)
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.hour),
+            (t) => OrderingTerm.asc(t.minute),
+            (t) => OrderingTerm.asc(t.createdAt),
+          ]))
+        .watch();
+  }
+
+  Future<ReminderEntry?> getReminderById(String id) {
+    return (select(reminders)..where((t) => t.id.equals(id))).getSingleOrNull();
+  }
+
+  Future<void> upsertReminder(RemindersCompanion entry) {
+    return into(reminders).insertOnConflictUpdate(entry);
+  }
+
+  Future<int> deleteReminder(String id) {
+    return (delete(reminders)..where((t) => t.id.equals(id))).go();
+  }
+
+  // --- Security Audit Logs (v9) ---
+
+  Future<void> insertSecurityAuditEvent({
+    required String id,
+    required String eventType,
+    required String feature,
+    required String status,
+    Map<String, Object?> metadata = const {},
+    String actorScope = 'local_device',
+    DateTime? occurredAtUtc,
+  }) {
+    final sanitizedMeta = <String, Object?>{};
+    for (final entry in metadata.entries) {
+      final val = entry.value;
+      sanitizedMeta[entry.key] = val is String ? LogRecord.sanitize(val) : val;
+    }
+    return into(securityAuditLogs).insert(
+      SecurityAuditLogsCompanion.insert(
+        id: id,
+        eventType: eventType,
+        feature: feature,
+        actorScope: Value(actorScope),
+        status: status,
+        metadataJson: Value(jsonEncode(sanitizedMeta)),
+        occurredAtUtc: (occurredAtUtc ?? DateTime.now()).toUtc(),
+      ),
+    );
+  }
+
+  Future<List<SecurityAuditLogEntry>> getSecurityAuditLogs({int limit = 100}) {
+    return (select(securityAuditLogs)
+          ..orderBy([(t) => OrderingTerm.desc(t.occurredAtUtc)])
+          ..limit(limit))
+        .get();
   }
 }

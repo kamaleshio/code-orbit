@@ -30,6 +30,7 @@ class Activities extends Table {
   // Integration extensions (v3)
   TextColumn get source => text().withDefault(const Constant('manual'))();
   TextColumn get externalId => text().nullable()();
+  TextColumn get canonicalKey => text().nullable()();
   TextColumn get problemNumber => text().nullable()();
   TextColumn get slug => text().nullable()();
   DateTimeColumn get solvedAt => dateTime().nullable()();

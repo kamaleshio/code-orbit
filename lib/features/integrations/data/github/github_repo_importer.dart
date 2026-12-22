@@ -1,5 +1,6 @@
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
+import 'package:codeorbit/core/utils/canonical_problem_identity.dart';
 import 'package:codeorbit/features/integrations/data/github/git_data_client.dart';
 import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
 import 'package:codeorbit/features/integrations/domain/deduplicator.dart';
@@ -574,17 +575,6 @@ class GitHubRepoImporter {
           }
         } catch (_) {}
 
-        // Deduplication & Rich Merge
-        final eval = ActivityDeduplicator.evaluate(
-          existingActivities: existingActivities,
-          platform: 'leetcode',
-          externalId: parsed.problemNumber ?? parsed.slug ?? folder,
-          slug: parsed.slug,
-          solvedAt: solvedAt,
-        );
-
-        // Check if an entry with the exact same slug already exists
-        ActivityEntry? sameSlugEntry;
         final resolvedTitle = (parsed.title != null && parsed.title!.isNotEmpty)
             ? parsed.title!
             : resolvedSlug;
@@ -593,34 +583,56 @@ class GitHubRepoImporter {
                 ? parsed.difficulty!
                 : 'Easy';
 
-        for (final act in existingActivities) {
-          if (act.platform.toLowerCase() == 'leetcode' &&
-              ((act.slug != null && act.slug == parsed.slug) ||
-                  act.title.toLowerCase() == resolvedTitle.toLowerCase())) {
-            sameSlugEntry = act;
-            break;
-          }
+        // Deduplication & Rich Merge via canonical problem identity
+        final eval = ActivityDeduplicator.evaluate(
+          existingActivities: existingActivities,
+          platform: 'LeetCode',
+          externalId: parsed.problemNumber ?? parsed.slug ?? folder,
+          slug: parsed.slug,
+          solvedAt: solvedAt,
+          title: resolvedTitle,
+          problemNumber: parsed.problemNumber,
+          url: parsed.problemUrl,
+        );
+
+        if (eval.action == DeduplicationAction.skipDuplicate &&
+            eval.matchedEntry != null &&
+            (eval.matchedEntry!.solutionCode?.trim().isNotEmpty ?? false)) {
+          continue;
         }
 
-        if (sameSlugEntry != null) {
-          // Enrich existing record with full code, statement, notes, language
+        final matchedExisting = eval.matchedEntry;
+        if (matchedExisting != null) {
+          final isManual = matchedExisting.source.toLowerCase() == 'manual';
+          final hasExistingCode =
+              matchedExisting.solutionCode?.trim().isNotEmpty ?? false;
+          final hasExistingNotes =
+              matchedExisting.notes?.trim().isNotEmpty ?? false;
+
           await _db.activityDao.updateActivity(
             ActivitiesCompanion(
-              id: Value(sameSlugEntry.id),
-              solutionCode: Value(solutionCode),
-              notes: memo != null ? Value(memo) : Value(sameSlugEntry.notes),
-              language: language != null
-                  ? Value(language)
-                  : Value(sameSlugEntry.language),
+              id: Value(matchedExisting.id),
+              platform: const Value('LeetCode'),
+              solutionCode: (!isManual || !hasExistingCode)
+                  ? Value(solutionCode)
+                  : const Value.absent(),
+              notes: (!hasExistingNotes && memo != null && memo.isNotEmpty)
+                  ? Value(memo)
+                  : const Value.absent(),
+              language:
+                  language != null ? Value(language) : const Value.absent(),
               problemUrl: parsed.problemUrl != null
                   ? Value(parsed.problemUrl)
-                  : Value(sameSlugEntry.problemUrl),
+                  : const Value.absent(),
               problemNumber: parsed.problemNumber != null
                   ? Value(parsed.problemNumber)
-                  : Value(sameSlugEntry.problemNumber),
+                  : const Value.absent(),
+              slug: parsed.slug != null
+                  ? Value(parsed.slug)
+                  : const Value.absent(),
               tags: parsed.tags.isNotEmpty
                   ? Value(parsed.tags.join(','))
-                  : Value(sameSlugEntry.tags),
+                  : const Value.absent(),
               githubSyncState: const Value('synced'),
               githubPath: Value(folder),
             ),
@@ -629,8 +641,8 @@ class GitHubRepoImporter {
 
           if (memo != null && memo.isNotEmpty) {
             await _db.scratchpadDao.upsertNote(
-              problemId: sameSlugEntry.id,
-              platform: 'leetcode',
+              problemId: matchedExisting.id,
+              platform: 'LeetCode',
               slug: resolvedSlug,
               notes: memo,
             );
@@ -647,28 +659,37 @@ class GitHubRepoImporter {
               ),
             );
           }
-          updatedCount++;
-        } else if (eval.action == DeduplicationAction.mergeWithManual) {
-          final matched = eval.matchedEntry!;
-          await _db.activityDao.updateActivity(
-            ActivitiesCompanion(
-              id: Value(matched.id),
-              solutionCode: Value(solutionCode),
-              problemNumber: Value(parsed.problemNumber),
-              slug: Value(parsed.slug),
-              githubSyncState: const Value('synced'),
-              githubPath: Value(folder),
+          await _db.foundationDao.recordPracticeEvent(
+            PracticeEventsCompanion.insert(
+              id: _uuid.v4(),
+              canonicalKey: matchedExisting.canonicalKey ??
+                  CanonicalProblemIdentity.computeKeyForEntry(matchedExisting),
+              platform: 'leetcode',
+              externalSubmissionId: Value(
+                parsed.problemNumber ?? parsed.slug ?? folder,
+              ),
+              occurredAt: solvedAt,
+              language: Value(language ?? 'unknown'),
+              status: const Value('accepted'),
+              source: const Value('leetcode_github'),
             ),
-            operationId: opId,
           );
           updatedCount++;
         } else {
-          // Insert brand new historical record
+          // Insert brand new historical record with canonical platform & key
           final newId = _uuid.v4();
+          final canonicalKey = CanonicalProblemIdentity.computeKey(
+            platform: 'LeetCode',
+            slug: parsed.slug,
+            problemNumber: parsed.problemNumber,
+            url: parsed.problemUrl,
+            title: resolvedTitle,
+            fallbackId: newId,
+          );
           final newEntry = ActivitiesCompanion.insert(
             id: newId,
             title: resolvedTitle,
-            platform: 'leetcode',
+            platform: 'LeetCode',
             topic: parsed.tags.isNotEmpty ? parsed.tags.first : 'General',
             difficulty: resolvedDifficulty,
             completionDate: solvedAt,
@@ -679,6 +700,7 @@ class GitHubRepoImporter {
             externalId: Value(parsed.problemNumber ?? parsed.slug ?? folder),
             problemNumber: Value(parsed.problemNumber),
             slug: Value(parsed.slug),
+            canonicalKey: Value(canonicalKey),
             solvedAt: Value(solvedAt),
             language: Value(language),
             tags: Value(parsed.tags.join(',')),
@@ -688,8 +710,26 @@ class GitHubRepoImporter {
           );
 
           await _db.activityDao.insertActivity(newEntry, operationId: opId);
-          existingActivities.add(
-              await _db.activityDao.getActivityById(newId).then((a) => a!));
+          final saved = await _db.activityDao.getActivityById(newId) ??
+              await _db.activityDao.getActivityByCanonicalKey(canonicalKey);
+          if (saved != null &&
+              !existingActivities.any((a) => a.id == saved.id)) {
+            existingActivities.add(saved);
+          }
+          await _db.foundationDao.recordPracticeEvent(
+            PracticeEventsCompanion.insert(
+              id: _uuid.v4(),
+              canonicalKey: canonicalKey,
+              platform: 'leetcode',
+              externalSubmissionId: Value(
+                parsed.problemNumber ?? parsed.slug ?? folder,
+              ),
+              occurredAt: solvedAt,
+              language: Value(language ?? 'unknown'),
+              status: const Value('accepted'),
+              source: const Value('leetcode_github'),
+            ),
+          );
 
           if (memo != null && memo.isNotEmpty) {
             await _db.scratchpadDao.upsertNote(

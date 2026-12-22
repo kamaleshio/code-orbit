@@ -74,7 +74,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
 
         expect(find.text('Welcome to Code Orbit'), findsOneWidget);
-        expect(find.text('Your name or handle'), findsOneWidget);
+        expect(find.text('Get Started'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         await tester.pumpWidget(const SizedBox());
@@ -138,7 +138,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
 
         expect(find.text('Practice Reminders'), findsOneWidget);
-        expect(find.text('Daily Practice Reminder'), findsOneWidget);
+        expect(find.text('Configured Reminders (0)'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         await tester.pumpWidget(const SizedBox());

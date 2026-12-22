@@ -53,7 +53,7 @@ class LogRecord {
   String toJsonString() => jsonEncode(toJson());
 
   static final RegExp _secretPattern = RegExp(
-    r'''(Bearer\s+[^\s"';]+|Authorization\s*[:=]\s*[^\s"';,\r\n]+|Cookie\s*[:=]\s*[^\r\n]+|gh[opurs]_[a-zA-Z0-9_]{10,}|github_pat_[a-zA-Z0-9_]{10,}|(?:access_token|device_code|user_code|refresh_token|client_secret|LEETCODE_SESSION|csrftoken)\s*[:=]\s*"?[^\s;,"'&]+"?|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})''',
+    r'''(Bearer\s+[^\s"';]+|Authorization\s*[:=]\s*[^\s"';,\r\n]+|(?:Set-)?Cookie\s*[:=]\s*[^\r\n]+|gh[opurs]_[a-zA-Z0-9_]{10,}|github_pat_[a-zA-Z0-9_]{10,}|(?:access_token|device_code|user_code|refresh_token|client_secret|LEETCODE_SESSION|x-csrftoken|csrftoken|password|api_key)\s*[:=]\s*"?[^\s;,"'&]+"?|[?&](?:token|code|secret|auth|session|csrftoken)=[^\s&#]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})''',
     caseSensitive: false,
   );
 

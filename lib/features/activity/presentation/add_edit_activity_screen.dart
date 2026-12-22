@@ -8,6 +8,7 @@ import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/action_throttler.dart';
+import 'package:codeorbit/core/utils/canonical_problem_identity.dart';
 import 'package:codeorbit/core/utils/date_formatter.dart';
 import 'package:codeorbit/core/utils/url_validator.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
@@ -15,6 +16,7 @@ import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/rewards/presentation/success_moment_sheet.dart';
+import 'package:codeorbit/main.dart' show databaseProvider;
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -138,9 +140,25 @@ class _AddEditActivityScreenState extends ConsumerState<AddEditActivityScreen> {
       final title = _titleController.text.trim();
       final url = _urlController.text.trim();
       final notes = _notesController.text.trim();
-      final timeSpent = int.tryParse(_timeSpentController.text.trim());
+      final parsedTimeSpent = int.tryParse(_timeSpentController.text.trim());
+      final timeSpent = (parsedTimeSpent != null && parsedTimeSpent >= 0)
+          ? parsedTimeSpent
+          : null;
+      final canonicalSlug = CanonicalProblemIdentity.resolveSlug(
+        platform: _platform.displayName,
+        url: url.isNotEmpty ? url : null,
+        title: title,
+      );
+      final canonicalKey = CanonicalProblemIdentity.computeKey(
+        platform: _platform.displayName,
+        slug: canonicalSlug,
+        url: url.isNotEmpty ? url : null,
+        title: title,
+        fallbackId: id,
+      );
 
       final repo = ref.read(activityRepositoryProvider);
+      final db = ref.read(databaseProvider);
       final isEditing = widget.activityId != null;
 
       try {
@@ -154,6 +172,9 @@ class _AddEditActivityScreenState extends ConsumerState<AddEditActivityScreen> {
               difficulty: drift.Value(_difficulty.displayName),
               completionDate: drift.Value(_completionDate),
               problemUrl: drift.Value(url.isNotEmpty ? url : null),
+              slug:
+                  drift.Value(canonicalSlug.isNotEmpty ? canonicalSlug : null),
+              canonicalKey: drift.Value(canonicalKey),
               notes: drift.Value(notes.isNotEmpty ? notes : null),
               timeSpentMinutes: drift.Value(timeSpent),
             ),
@@ -168,8 +189,22 @@ class _AddEditActivityScreenState extends ConsumerState<AddEditActivityScreen> {
               difficulty: _difficulty.displayName,
               completionDate: _completionDate,
               problemUrl: drift.Value(url.isNotEmpty ? url : null),
+              slug:
+                  drift.Value(canonicalSlug.isNotEmpty ? canonicalSlug : null),
+              canonicalKey: drift.Value(canonicalKey),
               notes: drift.Value(notes.isNotEmpty ? notes : null),
               timeSpentMinutes: drift.Value(timeSpent),
+            ),
+          );
+          await db.foundationDao.recordPracticeEvent(
+            PracticeEventsCompanion.insert(
+              id: const Uuid().v4(),
+              canonicalKey: canonicalKey,
+              platform: CanonicalProblemIdentity.normalizePlatformId(
+                  _platform.displayName),
+              occurredAt: _completionDate,
+              status: const drift.Value('accepted'),
+              source: const drift.Value('manual'),
             ),
           );
         }
@@ -535,6 +570,16 @@ class _AddEditActivityScreenState extends ConsumerState<AddEditActivityScreen> {
                                 vertical: AppSpacing.md12,
                               ),
                             ),
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return null;
+                              }
+                              final parsed = int.tryParse(value.trim());
+                              if (parsed == null || parsed < 0) {
+                                return 'Enter >= 0';
+                              }
+                              return null;
+                            },
                           ),
                         ],
                       ),

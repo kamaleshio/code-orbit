@@ -3,6 +3,7 @@ import 'package:codeorbit/core/constants/app_strings.dart';
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
+import 'package:codeorbit/features/legal/services/consent_service.dart';
 import 'package:codeorbit/main.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -13,9 +14,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   late AppDatabase testDb;
 
-  setUp(() {
+  setUp(() async {
     SharedPreferences.setMockInitialValues({'has_seen_onboarding': true});
     testDb = AppDatabase.forTesting(NativeDatabase.memory());
+    await ConsentService(testDb).acceptMandatoryPolicies(
+      userLabel: 'SmokeTest',
+      acceptanceMethod: 'test_fixture',
+    );
   });
 
   tearDown(() async {

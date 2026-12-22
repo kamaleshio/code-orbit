@@ -20,6 +20,10 @@ import 'package:codeorbit/features/insights/presentation/insights_screen.dart';
 import 'package:codeorbit/features/integrations/presentation/connected_accounts_screen.dart';
 import 'package:codeorbit/features/integrations/presentation/github_repo_screen.dart';
 import 'package:codeorbit/features/integrations/presentation/solve_on_leetcode_screen.dart';
+import 'package:codeorbit/features/legal/presentation/consent_management_screen.dart';
+import 'package:codeorbit/features/legal/presentation/legal_reacceptance_screen.dart';
+import 'package:codeorbit/features/legal/presentation/privacy_policy_screen.dart';
+import 'package:codeorbit/features/legal/presentation/terms_and_conditions_screen.dart';
 import 'package:codeorbit/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:codeorbit/features/rewards/presentation/collection_screen.dart';
 import 'package:codeorbit/features/settings/presentation/diagnostics_screen.dart';
@@ -47,6 +51,26 @@ final GoRouter appRouter = GoRouter(
       path: '/onboarding',
       name: 'onboarding',
       builder: (context, state) => const OnboardingScreen(),
+    ),
+    GoRoute(
+      path: '/legal/accept',
+      name: 'legal-accept',
+      builder: (context, state) => const LegalReacceptanceScreen(),
+    ),
+    GoRoute(
+      path: '/legal/terms',
+      name: 'legal-terms',
+      builder: (context, state) => const TermsAndConditionsScreen(),
+    ),
+    GoRoute(
+      path: '/legal/privacy',
+      name: 'legal-privacy',
+      builder: (context, state) => const PrivacyPolicyScreen(),
+    ),
+    GoRoute(
+      path: '/legal/consent',
+      name: 'legal-consent',
+      builder: (context, state) => const ConsentManagementScreen(),
     ),
     ShellRoute(
       navigatorKey: _shellNavigatorKey,

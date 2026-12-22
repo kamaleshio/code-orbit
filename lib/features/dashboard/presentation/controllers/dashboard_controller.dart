@@ -1,7 +1,9 @@
 import 'package:codeorbit/core/database/app_database.dart';
+import 'package:codeorbit/core/utils/canonical_problem_identity.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/dashboard/domain/streak_calculator.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
+import 'package:codeorbit/main.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Tracks calculation executions to prove cache validity.
@@ -13,8 +15,9 @@ class DashboardRebuildTracker {
   }
 }
 
-/// Computes all dashboard & insights statistics from a single activity query
-/// so Total Solved == Easy + Medium + Hard == sum(platformCounts) everywhere.
+/// Computes all dashboard & insights statistics from canonical unique problems
+/// so Total Solved == Easy + Medium + Hard == sum(platformCounts) everywhere
+/// and duplicate rows never inflate unique solved totals.
 StreakStats computeStatsFromActivities(
   List<ActivityEntry> list, {
   DateTime? now,
@@ -22,6 +25,26 @@ StreakStats computeStatsFromActivities(
   if (list.isEmpty) {
     return StreakStats.empty;
   }
+
+  // Deduplicate by canonical problem identity so duplicate historical rows or
+  // multi-submission mocks never inflate unique solved totals.
+  final uniqueByKey = <String, ActivityEntry>{};
+  for (final a in list) {
+    final key = CanonicalProblemIdentity.computeKeyForEntry(a);
+    final prev = uniqueByKey[key];
+    if (prev == null) {
+      uniqueByKey[key] = a;
+    } else {
+      final prevHasCode =
+          prev.solutionCode != null && prev.solutionCode!.trim().isNotEmpty;
+      final nextHasCode =
+          a.solutionCode != null && a.solutionCode!.trim().isNotEmpty;
+      if (nextHasCode && !prevHasCode) {
+        uniqueByKey[key] = a;
+      }
+    }
+  }
+  final uniqueProblems = uniqueByKey.values.toList();
 
   final knownDates = <DateTime>[];
   for (final a in list) {
@@ -48,7 +71,7 @@ StreakStats computeStatsFromActivities(
   final platformCounts = <String, int>{};
   final topicCounts = <String, int>{};
 
-  for (final a in list) {
+  for (final a in uniqueProblems) {
     totalMinutes += a.timeSpentMinutes ?? 0;
     final knownDt = StreakCalculator.effectiveSolveDate(
       solvedAt: a.solvedAt,
@@ -57,7 +80,10 @@ StreakStats computeStatsFromActivities(
     if (knownDt != null) {
       datesSet.add(StreakCalculator.toIsoDate(knownDt));
     }
-    platformCounts[a.platform] = (platformCounts[a.platform] ?? 0) + 1;
+    final displayPlatform =
+        CanonicalProblemIdentity.displayPlatformName(a.platform);
+    platformCounts[displayPlatform] =
+        (platformCounts[displayPlatform] ?? 0) + 1;
     topicCounts[a.topic] = (topicCounts[a.topic] ?? 0) + 1;
 
     final diff = a.difficulty.toLowerCase();
@@ -120,4 +146,9 @@ final dashboardStatsProvider = Provider<StreakStats>((ref) {
     },
     orElse: () => StreakStats.empty,
   );
+});
+
+final practiceEventsStreamProvider =
+    StreamProvider<List<PracticeEventEntry>>((ref) {
+  return ref.watch(databaseProvider).foundationDao.watchPracticeEvents();
 });

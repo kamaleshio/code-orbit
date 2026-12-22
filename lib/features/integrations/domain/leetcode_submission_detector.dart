@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:codeorbit/core/database/app_database.dart';
+import 'package:codeorbit/core/utils/canonical_problem_identity.dart';
 import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
 import 'package:codeorbit/features/integrations/domain/deduplicator.dart';
 import 'package:codeorbit/features/integrations/domain/platform_provider.dart';
@@ -155,13 +156,13 @@ class LeetCodeSolveRecorder {
         ? submission.submissionId!.trim()
         : '${problem.titleSlug}-${solvedAt.millisecondsSinceEpoch}';
 
-    final existing = await _db.activityDao.getAllActivities();
-    final dedup = ActivityDeduplicator.evaluate(
-      existingActivities: existing,
+    final canonicalKey = CanonicalProblemIdentity.computeKey(
       platform: 'LeetCode',
-      externalId: extId,
       slug: problem.titleSlug,
-      solvedAt: solvedAt,
+      problemNumber: problem.problemNumber,
+      url: problem.problemUrl,
+      title: problem.title,
+      externalId: extId,
     );
 
     final primaryTopic =
@@ -172,73 +173,110 @@ class LeetCodeSolveRecorder {
     final notesLine =
         attemptNumber > 1 ? 'Accepted on attempt #$attemptNumber' : null;
 
-    String activityId;
-    if (dedup.matchedEntry != null &&
-        dedup.action != DeduplicationAction.insertNew) {
-      final matched = dedup.matchedEntry!;
-      activityId = matched.id;
-      final firstAccepted = matched.firstAcceptedAt ?? matched.completionDate;
-      await _db.activityDao.updateActivity(
-        ActivitiesCompanion(
-          id: Value(activityId),
-          title: Value(problem.title),
-          platform: const Value('LeetCode'),
-          topic: Value(primaryTopic),
-          difficulty: Value(problem.difficulty),
-          problemUrl: Value(problem.problemUrl),
-          externalId: Value(extId),
-          problemNumber: Value(problem.problemNumber),
-          slug: Value(problem.titleSlug),
-          firstAcceptedAt: Value(firstAccepted),
-          solvedAt: Value(solvedAt),
-          language: Value(submission.language),
-          runtimeMs: Value(submission.runtimeMs),
-          runtimePercentile: Value(submission.runtimePercentile),
-          memoryBytes: Value(submission.memoryBytes),
-          memoryPercentile: Value(submission.memoryPercentile),
-          tags: tagsJson != null ? Value(tagsJson) : const Value.absent(),
-          solutionCode: Value(submission.code),
-          notes: matched.notes == null && notesLine != null
-              ? Value(notesLine)
-              : const Value.absent(),
-          githubSyncState: autoPushToGitHub
-              ? const Value('pending_push')
-              : const Value('none'),
-        ),
+    var saved = await _db.transaction(() async {
+      final existing = await _db.activityDao.getAllActivities();
+      final dedup = ActivityDeduplicator.evaluate(
+        existingActivities: existing,
+        platform: 'LeetCode',
+        externalId: extId,
+        slug: problem.titleSlug,
+        solvedAt: solvedAt,
+        title: problem.title,
+        problemNumber: problem.problemNumber,
+        url: problem.problemUrl,
       );
-    } else {
-      activityId = _uuid.v4();
-      await _db.activityDao.insertActivity(
-        ActivitiesCompanion.insert(
-          id: activityId,
-          title: problem.title,
-          platform: 'LeetCode',
-          topic: primaryTopic,
-          difficulty: problem.difficulty,
-          completionDate: localDay,
-          problemUrl: Value(problem.problemUrl),
-          notes: Value(notesLine),
-          source: const Value('synced'),
-          externalId: Value(extId),
-          problemNumber: Value(problem.problemNumber),
-          slug: Value(problem.titleSlug),
-          firstAcceptedAt: Value(solvedAt),
-          solvedAt: Value(solvedAt),
-          language: Value(submission.language),
-          runtimeMs: Value(submission.runtimeMs),
-          runtimePercentile: Value(submission.runtimePercentile),
-          memoryBytes: Value(submission.memoryBytes),
-          memoryPercentile: Value(submission.memoryPercentile),
-          tags: Value(tagsJson),
-          solutionCode: Value(submission.code),
-          githubSyncState: autoPushToGitHub
-              ? const Value('pending_push')
-              : const Value('none'),
-        ),
-      );
-    }
 
-    var saved = (await _db.activityDao.getActivityById(activityId))!;
+      String activityId;
+      if (dedup.matchedEntry != null &&
+          dedup.action != DeduplicationAction.insertNew) {
+        final matched = dedup.matchedEntry!;
+        activityId = matched.id;
+        final firstAccepted = matched.firstAcceptedAt ?? matched.completionDate;
+        await _db.activityDao.updateActivity(
+          ActivitiesCompanion(
+            id: Value(activityId),
+            title: Value(problem.title),
+            platform: const Value('LeetCode'),
+            topic: Value(primaryTopic),
+            difficulty: Value(problem.difficulty),
+            problemUrl: Value(problem.problemUrl),
+            externalId: Value(extId),
+            problemNumber: Value(problem.problemNumber),
+            slug: Value(problem.titleSlug),
+            canonicalKey: Value(matched.canonicalKey ?? canonicalKey),
+            firstAcceptedAt: Value(firstAccepted),
+            solvedAt: Value(solvedAt),
+            language: Value(submission.language),
+            runtimeMs: Value(submission.runtimeMs),
+            runtimePercentile: Value(submission.runtimePercentile),
+            memoryBytes: Value(submission.memoryBytes),
+            memoryPercentile: Value(submission.memoryPercentile),
+            tags: tagsJson != null ? Value(tagsJson) : const Value.absent(),
+            solutionCode: Value(submission.code),
+            notes: matched.notes == null && notesLine != null
+                ? Value(notesLine)
+                : const Value.absent(),
+            githubSyncState: autoPushToGitHub
+                ? const Value('pending_push')
+                : const Value('none'),
+          ),
+        );
+      } else {
+        activityId = _uuid.v4();
+        await _db.activityDao.insertActivity(
+          ActivitiesCompanion.insert(
+            id: activityId,
+            title: problem.title,
+            platform: 'LeetCode',
+            topic: primaryTopic,
+            difficulty: problem.difficulty,
+            completionDate: localDay,
+            problemUrl: Value(problem.problemUrl),
+            notes: Value(notesLine),
+            source: const Value('synced'),
+            externalId: Value(extId),
+            problemNumber: Value(problem.problemNumber),
+            slug: Value(problem.titleSlug),
+            canonicalKey: Value(canonicalKey),
+            firstAcceptedAt: Value(solvedAt),
+            solvedAt: Value(solvedAt),
+            language: Value(submission.language),
+            runtimeMs: Value(submission.runtimeMs),
+            runtimePercentile: Value(submission.runtimePercentile),
+            memoryBytes: Value(submission.memoryBytes),
+            memoryPercentile: Value(submission.memoryPercentile),
+            tags: Value(tagsJson),
+            solutionCode: Value(submission.code),
+            githubSyncState: autoPushToGitHub
+                ? const Value('pending_push')
+                : const Value('none'),
+          ),
+        );
+      }
+
+      await _db.foundationDao.recordPracticeEvent(
+        PracticeEventsCompanion.insert(
+          id: _uuid.v4(),
+          canonicalKey: canonicalKey,
+          platform: 'leetcode',
+          externalSubmissionId: Value(extId),
+          occurredAt: solvedAt,
+          language: Value(submission.language ?? 'unknown'),
+          status: const Value('accepted'),
+          runtimeMs: Value(submission.runtimeMs),
+          memoryBytes: Value(submission.memoryBytes),
+          source: const Value('leetcode_webview'),
+        ),
+      );
+
+      final resolved = await _db.activityDao.getActivityById(activityId) ??
+          await _db.activityDao.getActivityByCanonicalKey(canonicalKey);
+      if (resolved == null) {
+        throw StateError('Failed to persist accepted submission $extId.');
+      }
+      return resolved;
+    });
+    final activityId = saved.id;
     if (!autoPushToGitHub) {
       return AcceptedSolveSaveOutcome(
         activity: saved,

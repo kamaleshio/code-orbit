@@ -219,3 +219,156 @@ class Tombstones extends Table {
   @override
   Set<Column> get primaryKey => {id};
 }
+
+/// Individual practice / submission event log separate from unique problem
+/// totals. Preserves legitimate repeated practice attempts without inflating
+/// unique solved counts.
+@DataClassName('PracticeEventEntry')
+@TableIndex(
+  name: 'idx_practice_events_canonical',
+  columns: {#canonicalKey, #occurredAt},
+)
+class PracticeEvents extends Table {
+  @override
+  String get tableName => 'practice_events';
+
+  TextColumn get id => text()();
+  TextColumn get canonicalKey => text()();
+  TextColumn get platform => text()();
+  TextColumn get externalSubmissionId => text().nullable()();
+  DateTimeColumn get occurredAt => dateTime()();
+  TextColumn get language => text().withDefault(const Constant('unknown'))();
+  TextColumn get status => text().withDefault(const Constant('accepted'))();
+  IntColumn get runtimeMs => integer().nullable()();
+  IntColumn get memoryBytes => integer().nullable()();
+  TextColumn get source => text().withDefault(const Constant('manual'))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Versioned legal policy metadata (Terms & Conditions, Privacy Policy) so
+/// document revisions and re-acceptance gates can update cleanly without schema
+/// rewrites.
+@DataClassName('PolicyVersionEntry')
+@TableIndex(
+  name: 'idx_policy_versions_doc_ver',
+  columns: {#documentType, #version},
+  unique: true,
+)
+class PolicyVersions extends Table {
+  @override
+  String get tableName => 'policy_versions';
+
+  TextColumn get id => text()();
+  TextColumn get documentType => text()(); // 'terms' | 'privacy'
+  TextColumn get version => text()();
+  TextColumn get policyRevisionId => text()();
+  TextColumn get title => text()();
+  TextColumn get effectiveDate => text()();
+  TextColumn get summary => text()();
+  TextColumn get contentMarkdown => text()();
+  BoolColumn get requiresReacceptance =>
+      boolean().withDefault(const Constant(true))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Auditable local consent & legal acceptance records. Preserves history when
+/// policy versions update and clearly records local storage scope.
+@DataClassName('ConsentRecordEntry')
+@TableIndex(
+  name: 'idx_consent_records_doc',
+  columns: {#documentType, #documentVersion, #acceptedAtUtc},
+)
+class ConsentRecords extends Table {
+  @override
+  String get tableName => 'consent_records';
+
+  TextColumn get id => text()();
+  TextColumn get installationId => text()();
+  TextColumn get userLabel => text().nullable()();
+  TextColumn get documentType =>
+      text()(); // 'terms' | 'privacy' | 'diagnostics' | 'analytics' | 'reminders'
+  TextColumn get documentVersion => text()();
+  TextColumn get termsVersion => text()();
+  TextColumn get privacyVersion => text()();
+  TextColumn get policyRevisionId => text()();
+  TextColumn get consentStatus =>
+      text()(); // 'accepted' | 'withdrawn' | 'declined'
+  TextColumn get acceptanceMethod => text()();
+  BoolColumn get isMandatory => boolean().withDefault(const Constant(true))();
+  TextColumn get storageScope =>
+      text().withDefault(const Constant('local_sqlite'))();
+  DateTimeColumn get acceptedAtUtc => dateTime()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Configurable coding practice reminders with weekday, frequency, quiet-hours,
+/// and timezone metadata.
+@DataClassName('ReminderEntry')
+@TableIndex(
+  name: 'idx_reminders_notif_id',
+  columns: {#notificationId},
+  unique: true,
+)
+class Reminders extends Table {
+  @override
+  String get tableName => 'reminders';
+
+  TextColumn get id => text()();
+  IntColumn get notificationId => integer()();
+  TextColumn get title => text()();
+  TextColumn get reminderType =>
+      text().withDefault(const Constant('daily_practice'))();
+  TextColumn get customMessage => text()();
+  BoolColumn get isEnabled => boolean().withDefault(const Constant(true))();
+  IntColumn get hour => integer().withDefault(const Constant(20))();
+  IntColumn get minute => integer().withDefault(const Constant(0))();
+  TextColumn get weekdaysJson =>
+      text().withDefault(const Constant('[1,2,3,4,5,6,7]'))();
+  TextColumn get frequency => text().withDefault(const Constant('daily'))();
+  TextColumn get timezoneName => text().withDefault(const Constant('UTC'))();
+  BoolColumn get quietHoursEnabled =>
+      boolean().withDefault(const Constant(false))();
+  IntColumn get quietStartHour => integer().withDefault(const Constant(22))();
+  IntColumn get quietStartMinute => integer().withDefault(const Constant(0))();
+  IntColumn get quietEndHour => integer().withDefault(const Constant(7))();
+  IntColumn get quietEndMinute => integer().withDefault(const Constant(0))();
+  DateTimeColumn get lastScheduledAt => dateTime().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Redacted local security & privacy audit trail (auth failures, consent
+/// updates, account disconnects, exports, and data deletion events).
+@DataClassName('SecurityAuditLogEntry')
+@TableIndex(
+  name: 'idx_security_audit_occurred',
+  columns: {#occurredAtUtc, #eventType},
+)
+class SecurityAuditLogs extends Table {
+  @override
+  String get tableName => 'security_audit_logs';
+
+  TextColumn get id => text()();
+  TextColumn get eventType => text()();
+  TextColumn get feature => text()();
+  TextColumn get actorScope =>
+      text().withDefault(const Constant('local_device'))();
+  TextColumn get status => text()(); // 'success' | 'denied' | 'failed'
+  TextColumn get metadataJson => text().withDefault(const Constant('{}'))();
+  DateTimeColumn get occurredAtUtc => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}

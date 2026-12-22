@@ -5,6 +5,7 @@ import 'package:codeorbit/core/database/repositories/codeorbit_repository.dart';
 import 'package:codeorbit/core/network/api_client.dart';
 import 'package:codeorbit/core/services/undo_service.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
+import 'package:codeorbit/core/utils/canonical_problem_identity.dart';
 import 'package:codeorbit/features/integrations/data/codeforces/codeforces_client.dart';
 import 'package:codeorbit/features/integrations/data/codeforces/codeforces_mapper.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_auth_client.dart';
@@ -12,6 +13,7 @@ import 'package:codeorbit/features/integrations/data/leetcode/leetcode_error_map
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_mapper.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_public_client.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
+import 'package:codeorbit/features/integrations/data/secure_store/session_wipe_service.dart';
 import 'package:codeorbit/features/integrations/domain/deduplicator.dart';
 import 'package:codeorbit/features/integrations/domain/platform_provider.dart';
 import 'package:drift/drift.dart';
@@ -327,10 +329,48 @@ class SyncEngine {
         );
         rawFetchedCount = rawAccepted.length;
 
+        // Preserve every accepted attempt in practice_events without inflating unique solves.
+        for (final rawSub in rawAccepted) {
+          final eventKey = CanonicalProblemIdentity.computeKey(
+            platform: normalizedPlatform,
+            slug: rawSub.problemSlug,
+            problemNumber: rawSub.problemNumber,
+            url: rawSub.problemUrl,
+            title: rawSub.problemTitle,
+            externalId: rawSub.id,
+          );
+          await _db.foundationDao.recordPracticeEvent(
+            PracticeEventsCompanion.insert(
+              id: _uuid.v4(),
+              canonicalKey: eventKey,
+              platform: normalizedPlatform,
+              externalSubmissionId: Value(rawSub.id),
+              occurredAt: rawSub.solvedAt,
+              language: Value(rawSub.language ?? 'unknown'),
+              status: const Value('accepted'),
+              runtimeMs: Value(rawSub.runtimeMs),
+              memoryBytes: Value(rawSub.memoryBytes),
+              source: const Value('leetcode_auth'),
+            ),
+          );
+        }
+
         final deduped =
             LeetCodeAuthClient.deduplicateByProblemAndLanguage(rawAccepted);
         final targets = deduped.latestPerProblemAndLang;
-        uniqueTargetCount = targets.length;
+        uniqueTargetCount = targets
+            .map(
+              (s) => CanonicalProblemIdentity.computeKey(
+                platform: normalizedPlatform,
+                slug: s.problemSlug,
+                problemNumber: s.problemNumber,
+                url: s.problemUrl,
+                title: s.problemTitle,
+                externalId: s.id,
+              ),
+            )
+            .toSet()
+            .length;
         final earliestBySlug = deduped.earliestSolvedAtBySlug;
         final enrichedList = <PlatformSubmission>[];
         final totalTargets = targets.length;
@@ -424,8 +464,16 @@ class SyncEngine {
         );
         rawFetchedCount = remoteSubs.length;
         uniqueTargetCount = remoteSubs
-            .map((s) =>
-                '${s.problemSlug.toLowerCase()}::${(s.language ?? 'unknown').toLowerCase()}')
+            .map(
+              (s) => CanonicalProblemIdentity.computeKey(
+                platform: normalizedPlatform,
+                slug: s.problemSlug,
+                problemNumber: s.problemNumber,
+                url: s.problemUrl,
+                title: s.problemTitle,
+                externalId: s.id,
+              ),
+            )
             .toSet()
             .length;
 
@@ -592,6 +640,15 @@ class SyncEngine {
         try {
           await _secureStore.deleteLeetCodeSession();
         } catch (_) {}
+        try {
+          await _db.foundationDao.insertSecurityAuditEvent(
+            id: _uuid.v4(),
+            eventType: 'auth_session_expired',
+            feature: 'sync_engine',
+            status: 'failure',
+            metadata: {'platform': normalizedPlatform},
+          );
+        } catch (_) {}
       }
       final friendly = normalizedPlatform == 'leetcode'
           ? LeetCodeErrorMapper.toFriendlyMessage(e)
@@ -663,13 +720,24 @@ class SyncEngine {
       }
     } catch (_) {}
 
+    final canonicalKey = CanonicalProblemIdentity.computeKey(
+      platform: sub.platform,
+      slug: sub.problemSlug,
+      problemNumber: sub.problemNumber,
+      url: sub.problemUrl,
+      title: sub.problemTitle,
+      externalId: sub.id,
+    );
+
     final evaluation = ActivityDeduplicator.evaluate(
       existingActivities: workingActivities,
       platform: sub.platform,
       externalId: sub.id,
       slug: sub.problemSlug,
       solvedAt: sub.solvedAt,
-      language: sub.language,
+      title: sub.problemTitle,
+      problemNumber: sub.problemNumber,
+      url: sub.problemUrl,
     );
 
     Future<PlatformProblemDetail?> loadDetail() async {
@@ -687,38 +755,59 @@ class SyncEngine {
       return fetched;
     }
 
+    Future<void> logPracticeEvent() {
+      return _db.foundationDao.recordPracticeEvent(
+        PracticeEventsCompanion.insert(
+          id: _uuid.v4(),
+          canonicalKey: canonicalKey,
+          platform: normalizedPlatform,
+          externalSubmissionId: Value(sub.id),
+          occurredAt: sub.solvedAt,
+          language: Value(sub.language ?? 'unknown'),
+          status: const Value('accepted'),
+          runtimeMs: Value(sub.runtimeMs),
+          memoryBytes: Value(sub.memoryBytes),
+          source: Value('${normalizedPlatform}_sync'),
+        ),
+      );
+    }
+
     switch (evaluation.action) {
       case DeduplicationAction.skipDuplicate:
         // Still allow enriching notes/code if missing without duplicating row.
-        final matched = evaluation.matchedEntry;
-        if (matched != null) {
-          final missingNotes =
-              matched.notes == null || matched.notes!.trim().isEmpty;
-          final hasNotes = sub.notes != null && sub.notes!.trim().isNotEmpty;
-          final missingCode = matched.solutionCode == null ||
-              matched.solutionCode!.trim().isEmpty;
-          final hasCode =
-              sub.solutionCode != null && sub.solutionCode!.trim().isNotEmpty;
-          if ((missingNotes && hasNotes) || (missingCode && hasCode)) {
-            await _db.activityDao.updateActivity(
-              ActivitiesCompanion(
-                id: Value(matched.id),
-                notes: (missingNotes && hasNotes)
-                    ? Value(sub.notes!.trim())
-                    : const Value.absent(),
-                solutionCode: (missingCode && hasCode)
-                    ? Value(sub.solutionCode)
-                    : const Value.absent(),
-                githubSyncState: (missingCode &&
-                        hasCode &&
-                        matched.githubSyncState != 'synced')
-                    ? const Value('pending')
-                    : const Value.absent(),
-              ),
-              operationId: opId,
-            );
+        await _db.transaction(() async {
+          await logPracticeEvent();
+          final matched = evaluation.matchedEntry;
+          if (matched != null) {
+            final missingNotes =
+                matched.notes == null || matched.notes!.trim().isEmpty;
+            final hasNotes = sub.notes != null && sub.notes!.trim().isNotEmpty;
+            final missingCode = matched.solutionCode == null ||
+                matched.solutionCode!.trim().isEmpty;
+            final hasCode =
+                sub.solutionCode != null && sub.solutionCode!.trim().isNotEmpty;
+            if ((missingNotes && hasNotes) || (missingCode && hasCode)) {
+              await _db.activityDao.updateActivity(
+                ActivitiesCompanion(
+                  id: Value(matched.id),
+                  canonicalKey: Value(matched.canonicalKey ?? canonicalKey),
+                  notes: (missingNotes && hasNotes)
+                      ? Value(sub.notes!.trim())
+                      : const Value.absent(),
+                  solutionCode: (missingCode && hasCode)
+                      ? Value(sub.solutionCode)
+                      : const Value.absent(),
+                  githubSyncState: (missingCode &&
+                          hasCode &&
+                          matched.githubSyncState != 'synced')
+                      ? const Value('pending')
+                      : const Value.absent(),
+                ),
+                operationId: opId,
+              );
+            }
           }
-        }
+        });
         return false;
 
       case DeduplicationAction.mergeWithManual:
@@ -925,38 +1014,49 @@ class SyncEngine {
           companion = CodeforcesMapper.toActivityCompanion(sub);
         }
 
-        await _db.activityDao.insertActivity(companion, operationId: opId);
-        await _repo.upsertProblemAndSolve(
-          platform: normalizedPlatform,
-          platformProblemId: detail?.problemNumber.isNotEmpty ?? false
-              ? detail!.problemNumber
-              : (sub.problemSlug.isNotEmpty ? sub.problemSlug : sub.id),
-          titleSlug: sub.problemSlug,
-          title: detail?.title.isNotEmpty ?? false
-              ? detail!.title
-              : sub.problemTitle,
-          difficulty: detail?.difficulty ??
-              (sub.difficulty.isEmpty ? 'Unknown' : sub.difficulty),
-          topics: detail?.tags ?? sub.tags,
-          url: sub.problemUrl,
-          solvedAt: sub.solvedAt,
-          language: sub.language,
-          code: sub.solutionCode,
-          codeSource:
-              (sub.solutionCode != null && sub.solutionCode!.trim().isNotEmpty)
-                  ? 'remote'
-                  : 'none',
-          notes: sub.notes,
-          runtimeMs: sub.runtimeMs,
-          memoryBytes: sub.memoryBytes,
-          isManualEdit: false,
-        );
+        await _db.transaction(() async {
+          await logPracticeEvent();
+          await _db.activityDao.insertActivity(companion, operationId: opId);
+          await _repo.upsertProblemAndSolve(
+            platform: normalizedPlatform,
+            platformProblemId: detail?.problemNumber.isNotEmpty ?? false
+                ? detail!.problemNumber
+                : (sub.problemSlug.isNotEmpty ? sub.problemSlug : sub.id),
+            titleSlug: sub.problemSlug,
+            title: detail?.title.isNotEmpty ?? false
+                ? detail!.title
+                : sub.problemTitle,
+            difficulty: detail?.difficulty ??
+                (sub.difficulty.isEmpty ? 'Unknown' : sub.difficulty),
+            topics: detail?.tags ?? sub.tags,
+            url: sub.problemUrl,
+            solvedAt: sub.solvedAt,
+            language: sub.language,
+            code: sub.solutionCode,
+            codeSource: (sub.solutionCode != null &&
+                    sub.solutionCode!.trim().isNotEmpty)
+                ? 'remote'
+                : 'none',
+            notes: sub.notes,
+            runtimeMs: sub.runtimeMs,
+            memoryBytes: sub.memoryBytes,
+            isManualEdit: false,
+          );
+        });
         final inserted =
-            await _db.activityDao.getActivityById(companion.id.value);
+            await _db.activityDao.getActivityById(companion.id.value) ??
+                await _db.activityDao.getActivityByCanonicalKey(canonicalKey);
         if (inserted != null) {
-          workingActivities.add(inserted);
+          final existingIdx =
+              workingActivities.indexWhere((a) => a.id == inserted.id);
+          if (existingIdx >= 0) {
+            workingActivities[existingIdx] = inserted;
+          } else {
+            workingActivities.add(inserted);
+            return true;
+          }
         }
-        return true;
+        return inserted == null;
     }
   }
 
@@ -964,6 +1064,9 @@ class SyncEngine {
   /// connected in public profile mode and preserving imported solves.
   Future<void> disconnectLeetCodeSession() async {
     await _secureStore.deleteLeetCodeSession();
+    try {
+      await SessionWipeService().clearWebViewData();
+    } catch (_) {}
     final existing =
         await _db.connectedAccountDao.getAccountByPlatform('leetcode');
     if (existing != null) {
@@ -979,6 +1082,15 @@ class SyncEngine {
         ),
       );
     }
+    try {
+      await _db.foundationDao.insertSecurityAuditEvent(
+        id: _uuid.v4(),
+        eventType: 'leetcode_session_disconnected',
+        feature: 'sync_engine',
+        status: 'success',
+        metadata: {'mode_after': 'public'},
+      );
+    } catch (_) {}
   }
 
   /// Disconnects account and optionally deletes all data imported from that platform.
@@ -1000,6 +1112,9 @@ class SyncEngine {
 
     if (normalized == 'leetcode') {
       await _secureStore.deleteLeetCodeSession();
+      try {
+        await SessionWipeService().clearWebViewData();
+      } catch (_) {}
     }
 
     if (deleteImportedData) {
@@ -1013,5 +1128,18 @@ class SyncEngine {
         }
       }
     }
+
+    try {
+      await _db.foundationDao.insertSecurityAuditEvent(
+        id: _uuid.v4(),
+        eventType: 'account_disconnected',
+        feature: 'sync_engine',
+        status: 'success',
+        metadata: {
+          'platform': normalized,
+          'deleted_imported_data': deleteImportedData,
+        },
+      );
+    } catch (_) {}
   }
 }

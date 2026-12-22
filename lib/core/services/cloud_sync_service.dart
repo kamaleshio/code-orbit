@@ -146,7 +146,8 @@ class CloudSyncNotifier extends StateNotifier<CloudAccountState> {
     } catch (_) {}
   }
 
-  /// Sign in or create an optional cloud account.
+  /// Stores an optional local backup profile label in Secure Storage.
+  /// CodeOrbit is strictly local-first with no central cloud server.
   Future<bool> signInOrCreate(String email) async {
     final trimmed = email.trim().toLowerCase();
     if (trimmed.isEmpty || !trimmed.contains('@')) {
@@ -157,12 +158,9 @@ class CloudSyncNotifier extends StateNotifier<CloudAccountState> {
     state = state.copyWith(isSyncing: true, clearError: true);
 
     try {
-      // Simulate network verification and device registration
-      await Future<void>.delayed(const Duration(milliseconds: 600));
-
       final accountId = 'acc_${_uuid.v4().substring(0, 8)}';
       final defaultDevices = [
-        'This Device (Android)',
+        'This Device (Local Only)',
       ];
       final now = DateTime.now();
 
@@ -191,32 +189,33 @@ class CloudSyncNotifier extends StateNotifier<CloudAccountState> {
       );
 
       AppLogger.instance.info(
-        'cloud_account_sign_in_success',
+        'local_backup_profile_saved',
         feature: 'cloud_sync',
-        message: 'Signed in to cloud account.',
+        message: 'Saved optional local backup profile label.',
       );
       return true;
     } catch (e) {
       AppLogger.instance.error(
         'cloud_account_sign_in_failed',
         feature: 'cloud_sync',
-        message: 'Cloud account sign-in failed (${e.runtimeType}).',
+        message: 'Local backup profile setup failed (${e.runtimeType}).',
       );
       state = state.copyWith(
         isSyncing: false,
-        lastError: 'Failed to connect to cloud. Please try again.',
+        lastError: 'Could not save local backup profile. Please try again.',
       );
       return false;
     }
   }
 
-  /// Runs full bi-directional sync cycle with conflict resolution and tombstone respect.
+  /// Runs a local integrity/tombstone verification pass.
+  /// No remote backend server is contacted.
   Future<({bool success, int syncedCount, String? error})> syncNow() async {
     if (!state.isSignedIn) {
       return (
         success: false,
         syncedCount: 0,
-        error: 'Not signed in to cloud sync.',
+        error: 'No local backup profile configured.',
       );
     }
 
@@ -226,7 +225,7 @@ class CloudSyncNotifier extends StateNotifier<CloudAccountState> {
       final undoService = _ref.read(undoServiceProvider);
       final allActivities = await _db.activityDao.getAllActivities();
 
-      // Check tombstones to ensure soft-deleted activities aren't revived
+      // Check tombstones to ensure soft-deleted activities aren't counted
       final activeActivities = <ActivityEntry>[];
       for (final act in allActivities) {
         final isTomb = await undoService.isTombstoned(
@@ -238,9 +237,6 @@ class CloudSyncNotifier extends StateNotifier<CloudAccountState> {
           activeActivities.add(act);
         }
       }
-
-      // Simulate cloud round-trip with timestamp-based conflict merge
-      await Future<void>.delayed(const Duration(milliseconds: 800));
 
       final now = DateTime.now();
       final prefs = await SharedPreferences.getInstance();
@@ -260,12 +256,12 @@ class CloudSyncNotifier extends StateNotifier<CloudAccountState> {
     } catch (e) {
       state = state.copyWith(
         isSyncing: false,
-        lastError: 'Sync cycle failed: $e',
+        lastError: 'Local backup verification failed. Please try again.',
       );
       return (
         success: false,
         syncedCount: 0,
-        error: e.toString(),
+        error: 'Local backup verification failed.',
       );
     }
   }
@@ -287,11 +283,10 @@ class CloudSyncNotifier extends StateNotifier<CloudAccountState> {
     } catch (_) {}
   }
 
-  /// Completely deletes the cloud account and wipes server records.
+  /// Clears local profile state.
   Future<void> deleteAccount() async {
     state = state.copyWith(isSyncing: true);
     try {
-      await Future<void>.delayed(const Duration(milliseconds: 500));
       await signOut();
     } catch (_) {}
   }

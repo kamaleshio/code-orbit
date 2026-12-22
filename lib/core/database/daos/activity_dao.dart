@@ -3,6 +3,7 @@ import 'package:codeorbit/core/database/models/activity_stats_summary.dart';
 import 'package:codeorbit/core/database/tables/activities_table.dart';
 import 'package:codeorbit/core/services/latency_tracker.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
+import 'package:codeorbit/core/utils/canonical_problem_identity.dart';
 import 'package:drift/drift.dart';
 
 part 'activity_dao.g.dart';
@@ -18,7 +19,21 @@ class ActivityDao extends DatabaseAccessor<AppDatabase>
   }) async {
     final sw = Stopwatch()..start();
     try {
-      final id = await into(activities).insert(entry);
+      final prepared = _prepareCanonicalCompanion(entry);
+      final id = await transaction(() async {
+        final key =
+            prepared.canonicalKey.present ? prepared.canonicalKey.value : null;
+        if (key != null && key.isNotEmpty) {
+          final existing = await (select(activities)
+                ..where((tbl) => tbl.canonicalKey.equals(key)))
+              .getSingleOrNull();
+          if (existing != null) {
+            await _mergeIntoExistingCanonical(existing, prepared);
+            return 0;
+          }
+        }
+        return into(activities).insert(prepared);
+      });
       sw.stop();
       LatencyTracker.instance.record('db_write', sw.elapsedMilliseconds);
       if (operationId != null) {
@@ -43,6 +58,119 @@ class ActivityDao extends DatabaseAccessor<AppDatabase>
       }
       rethrow;
     }
+  }
+
+  ActivitiesCompanion _prepareCanonicalCompanion(ActivitiesCompanion entry) {
+    final rawPlat = entry.platform.present ? entry.platform.value : 'Manual';
+    final displayPlat = CanonicalProblemIdentity.displayPlatformName(rawPlat);
+    final rawSlug = entry.slug.present ? entry.slug.value : null;
+    final rawTitle = entry.title.present ? entry.title.value : null;
+    final rawUrl = entry.problemUrl.present ? entry.problemUrl.value : null;
+    final rawNum =
+        entry.problemNumber.present ? entry.problemNumber.value : null;
+    final rawExtId = entry.externalId.present ? entry.externalId.value : null;
+    final rawId = entry.id.present ? entry.id.value : null;
+
+    final key = (entry.canonicalKey.present &&
+            (entry.canonicalKey.value?.trim().isNotEmpty ?? false))
+        ? entry.canonicalKey.value!.trim().toLowerCase()
+        : CanonicalProblemIdentity.computeKey(
+            platform: displayPlat,
+            slug: rawSlug,
+            problemNumber: rawNum,
+            url: rawUrl,
+            title: rawTitle,
+            externalId: rawExtId,
+            fallbackId: rawId,
+          );
+
+    final resolvedSlug = (rawSlug != null && rawSlug.trim().isNotEmpty)
+        ? CanonicalProblemIdentity.resolveSlug(
+            platform: displayPlat,
+            slug: rawSlug,
+            url: rawUrl,
+            title: rawTitle,
+            externalId: rawExtId,
+            problemNumber: rawNum,
+          )
+        : CanonicalProblemIdentity.resolveSlug(
+            platform: displayPlat,
+            url: rawUrl,
+            title: rawTitle,
+            externalId: rawExtId,
+            problemNumber: rawNum,
+          );
+
+    final hasExplicitSlug = rawSlug != null && rawSlug.trim().isNotEmpty;
+    return entry.copyWith(
+      platform: Value(displayPlat),
+      canonicalKey: Value(key),
+      slug: (hasExplicitSlug && resolvedSlug.isNotEmpty)
+          ? Value(resolvedSlug)
+          : entry.slug,
+    );
+  }
+
+  Future<void> _mergeIntoExistingCanonical(
+    ActivityEntry existing,
+    ActivitiesCompanion incoming,
+  ) async {
+    final existingIsManual = existing.source.toLowerCase() == 'manual';
+    final existingHasCode = existing.solutionCode != null &&
+        existing.solutionCode!.trim().isNotEmpty;
+    final incomingCode =
+        incoming.solutionCode.present ? incoming.solutionCode.value : null;
+    final incomingHasCode =
+        incomingCode != null && incomingCode.trim().isNotEmpty;
+    final allowCode =
+        incomingHasCode && (!existingIsManual || !existingHasCode);
+
+    final existingHasNotes =
+        existing.notes != null && existing.notes!.trim().isNotEmpty;
+    final incomingNotes = incoming.notes.present ? incoming.notes.value : null;
+    final incomingHasNotes =
+        incomingNotes != null && incomingNotes.trim().isNotEmpty;
+    final allowNotes = incomingHasNotes && !existingHasNotes;
+
+    await (update(activities)..where((tbl) => tbl.id.equals(existing.id)))
+        .write(
+      ActivitiesCompanion(
+        canonicalKey: incoming.canonicalKey,
+        platform: incoming.platform,
+        problemNumber: (existing.problemNumber == null ||
+                    existing.problemNumber!.trim().isEmpty) &&
+                incoming.problemNumber.present
+            ? incoming.problemNumber
+            : const Value.absent(),
+        slug: (existing.slug == null || existing.slug!.trim().isEmpty) &&
+                incoming.slug.present
+            ? incoming.slug
+            : const Value.absent(),
+        problemUrl: (existing.problemUrl == null ||
+                    existing.problemUrl!.trim().isEmpty) &&
+                incoming.problemUrl.present
+            ? incoming.problemUrl
+            : const Value.absent(),
+        difficulty: existing.difficulty.toLowerCase() == 'unknown' &&
+                incoming.difficulty.present
+            ? incoming.difficulty
+            : const Value.absent(),
+        notes: allowNotes ? Value(incomingNotes) : const Value.absent(),
+        solutionCode: allowCode ? Value(incomingCode) : const Value.absent(),
+        solvedAt: incoming.solvedAt.present &&
+                incoming.solvedAt.value != null &&
+                (existing.solvedAt == null ||
+                    incoming.solvedAt.value!.isAfter(existing.solvedAt!))
+            ? incoming.solvedAt
+            : const Value.absent(),
+      ),
+    );
+  }
+
+  Future<ActivityEntry?> getActivityByCanonicalKey(String canonicalKey) {
+    return (select(activities)
+          ..where((tbl) => tbl.canonicalKey.equals(canonicalKey)))
+        .getSingleOrNull();
   }
 
   Future<bool> updateActivity(
@@ -195,7 +323,7 @@ class ActivityDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (platform != null && platform.isNotEmpty && platform != 'All') {
-        predicates.add(tbl.platform.equals(platform));
+        predicates.add(tbl.platform.lower().equals(platform.toLowerCase()));
       }
 
       if (topic != null && topic.isNotEmpty && topic != 'All') {
@@ -286,7 +414,7 @@ class ActivityDao extends DatabaseAccessor<AppDatabase>
         predicates.add(tbl.title.lower().like(term));
       }
       if (platform != null && platform.isNotEmpty && platform != 'All') {
-        predicates.add(tbl.platform.equals(platform));
+        predicates.add(tbl.platform.lower().equals(platform.toLowerCase()));
       }
       if (topic != null && topic.isNotEmpty && topic != 'All') {
         predicates.add(tbl.topic.equals(topic));
@@ -358,10 +486,14 @@ class ActivityDao extends DatabaseAccessor<AppDatabase>
       GROUP BY platform;
     ''').get();
 
-    return {
-      for (final row in rows)
-        row.read<String>('platform'): row.read<int>('count'),
-    };
+    final merged = <String, int>{};
+    for (final row in rows) {
+      final display = CanonicalProblemIdentity.displayPlatformName(
+        row.read<String>('platform'),
+      );
+      merged[display] = (merged[display] ?? 0) + row.read<int>('count');
+    }
+    return merged;
   }
 
   /// Single GROUP BY query for topic distribution.

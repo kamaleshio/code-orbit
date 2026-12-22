@@ -4,11 +4,13 @@ import 'dart:io';
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/database/repositories/codeorbit_repository.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
+import 'package:codeorbit/core/utils/canonical_problem_identity.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_auth_client.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_mapper.dart';
 import 'package:codeorbit/features/integrations/domain/deduplicator.dart';
 import 'package:codeorbit/features/integrations/domain/platform_provider.dart';
 import 'package:drift/drift.dart';
+import 'package:uuid/uuid.dart';
 
 class LeetCodeExportImportResult {
   const LeetCodeExportImportResult({
@@ -113,6 +115,31 @@ class LeetCodeExportImporter {
       );
     }
 
+    for (final rawSub in parsed) {
+      final rawKey = CanonicalProblemIdentity.computeKey(
+        platform: 'LeetCode',
+        slug: rawSub.problemSlug,
+        problemNumber: rawSub.problemNumber,
+        url: rawSub.problemUrl,
+        title: rawSub.problemTitle,
+        externalId: rawSub.id,
+      );
+      await _db.foundationDao.recordPracticeEvent(
+        PracticeEventsCompanion.insert(
+          id: const Uuid().v4(),
+          canonicalKey: rawKey,
+          platform: 'leetcode',
+          externalSubmissionId: Value(rawSub.id),
+          occurredAt: rawSub.solvedAt,
+          language: Value(rawSub.language ?? 'unknown'),
+          status: const Value('accepted'),
+          runtimeMs: Value(rawSub.runtimeMs),
+          memoryBytes: Value(rawSub.memoryBytes),
+          source: const Value('leetcode_export'),
+        ),
+      );
+    }
+
     final deduped = LeetCodeAuthClient.deduplicateByProblemAndLanguage(parsed);
     final targets = deduped.latestPerProblemAndLang;
     final earliestBySlug = deduped.earliestSolvedAtBySlug;
@@ -141,6 +168,14 @@ class LeetCodeExportImporter {
         if (dead.isNotEmpty) continue;
       } catch (_) {}
 
+      final canonicalKey = CanonicalProblemIdentity.computeKey(
+        platform: 'LeetCode',
+        slug: sub.problemSlug,
+        problemNumber: sub.problemNumber,
+        url: sub.problemUrl,
+        title: sub.problemTitle,
+        externalId: sub.id,
+      );
       final firstAt = earliestBySlug[sub.problemSlug] ?? sub.solvedAt;
       final eval = ActivityDeduplicator.evaluate(
         existingActivities: working,
@@ -148,7 +183,9 @@ class LeetCodeExportImporter {
         externalId: sub.id,
         slug: sub.problemSlug,
         solvedAt: sub.solvedAt,
-        language: sub.language,
+        title: sub.problemTitle,
+        problemNumber: sub.problemNumber,
+        url: sub.problemUrl,
       );
 
       final hasNewCode =
@@ -221,11 +258,17 @@ class LeetCodeExportImporter {
           );
           await _db.activityDao.insertActivity(companion);
           final inserted =
-              await _db.activityDao.getActivityById(companion.id.value);
+              await _db.activityDao.getActivityById(companion.id.value) ??
+                  await _db.activityDao.getActivityByCanonicalKey(canonicalKey);
           if (inserted != null) {
-            working.add(inserted);
+            final idx = working.indexWhere((a) => a.id == inserted.id);
+            if (idx >= 0) {
+              working[idx] = inserted;
+            } else {
+              working.add(inserted);
+              importedCount++;
+            }
           }
-          importedCount++;
       }
 
       await _repo.upsertProblemAndSolve(

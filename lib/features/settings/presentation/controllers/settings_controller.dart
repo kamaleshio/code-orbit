@@ -104,6 +104,11 @@ class SettingsRepository {
       await _db.delete(_db.userPreferences).go();
       await _db.delete(_db.stonesOwned).go();
       await _db.delete(_db.stonesEquipped).go();
+      await _db.delete(_db.practiceEvents).go();
+      await _db.delete(_db.policyVersions).go();
+      await _db.delete(_db.consentRecords).go();
+      await _db.delete(_db.reminders).go();
+      await _db.delete(_db.securityAuditLogs).go();
     });
 
     for (final rawTable in const ['tombstones', 'deleted_entities']) {
@@ -133,14 +138,20 @@ class SettingsRepository {
         'profile_orbit_ring_style',
         'settings_haptics_enabled',
         'settings_reduce_motion',
+        'settings_sound_enabled',
         'settings_theme_mode',
         'settings_language_code',
         'has_seen_onboarding',
+        'onboarding_step',
+        'reminder_hour',
+        'reminder_minute',
+        'reminder_enabled',
         'weekly_goal',
         'collection_star_map_explainer_dismissed',
         'collection_streak_fleet_explainer_dismissed',
         'profile_banner_dismissed',
         'github_push_consent_granted',
+        'legal_installation_id',
       ]) {
         await prefs.remove(key);
       }

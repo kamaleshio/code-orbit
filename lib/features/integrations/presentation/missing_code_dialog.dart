@@ -8,6 +8,7 @@ import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_sync_summary.dart';
+import 'package:codeorbit/features/integrations/domain/webview_security_policy.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/leetcode_export_import_dialog.dart';
 import 'package:codeorbit/features/integrations/presentation/leetcode_login_webview.dart';
@@ -38,10 +39,8 @@ class _MissingCodeDialogState extends ConsumerState<MissingCodeDialog> {
             : null);
     if (target == null) return;
     final uri = Uri.tryParse(target);
-    if (uri != null &&
-        (uri.scheme == 'https' || uri.scheme == 'http') &&
-        uri.host.toLowerCase().endsWith('leetcode.com')) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (WebViewSecurityPolicy.isTrustedLeetCodeUri(uri)) {
+      await launchUrl(uri!, mode: LaunchMode.externalApplication);
     }
   }
 

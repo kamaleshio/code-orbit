@@ -220,12 +220,15 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.tap(find.text('Get Started'));
+      await tester.pumpAndSettle();
+
       await tester.enterText(find.byType(TextFormField).first, 'Alex');
-      await tester.tap(find.text('Continue to Accounts'));
+      await tester.tap(find.text('Continue to Platforms'));
       await tester.pumpAndSettle();
 
       expect(find.text('Connect your practice'), findsOneWidget);
-      expect(find.text('Not connected'), findsNWidgets(2));
+      expect(find.text('Not connected'), findsNWidgets(3));
       expect(find.text('Verify'), findsNWidgets(2));
     });
   });
