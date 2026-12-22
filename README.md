@@ -41,7 +41,7 @@
 
 <!-- DIRECT APK DOWNLOAD -->
 <p align="center">
-  <a href="https://github.com/kamaleshio/code-orbit/releases/latest/download/CodeOrbit-v1.0.5.apk" title="Download Code Orbit APK">
+  <a href="https://github.com/kamaleshio/code-orbit/releases/latest/download/CodeOrbit-v1.0.6.apk" title="Download Code Orbit APK">
     <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=24&duration=1800&pause=700&color=FFD95A&background=101827&center=true&vCenter=true&width=440&height=85&lines=CLICK+TO+DOWNLOAD;DOWNLOAD+CODE+ORBIT" alt="Click to download Code Orbit"/>
   </a>
 </p>
@@ -554,19 +554,19 @@ Emergency overrides are supported where configured.
 ## 📦 Download Code Orbit
 
 <p align="center">
-  <a href="https://github.com/kamaleshio/code-orbit/releases/latest/download/CodeOrbit-v1.0.5.apk">
+  <a href="https://github.com/kamaleshio/code-orbit/releases/latest/download/CodeOrbit-v1.0.6.apk">
     <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=24&duration=1800&pause=700&color=FFD95A&background=101827&center=true&vCenter=true&width=440&height=85&lines=CLICK+TO+DOWNLOAD;DOWNLOAD+CODE+ORBIT" alt="Download Code Orbit"/>
   </a>
 </p>
 
 - **Platform:** Android
-- **Release:** v1.0.5
+- **Release:** v1.0.6
 - **Highlights:** Horizontal swipe navigation across primary screens, single-ticker skeleton loading, deduplicated pull-to-refresh, motion-aware micro-interactions, and unified error/empty recovery states.
 
 [View all releases and release notes](https://github.com/kamaleshio/code-orbit/releases).
 
 ### Install APK on Android
-1. Download `CodeOrbit-v1.0.5.apk` from [GitHub Releases](https://github.com/kamaleshio/code-orbit/releases/latest).
+1. Download `CodeOrbit-v1.0.6.apk` from [GitHub Releases](https://github.com/kamaleshio/code-orbit/releases/latest).
 2. Open the downloaded `.apk` file and enable **Install unknown apps** for your browser or file manager if prompted.
 3. Verify the APK's SHA-256 checksum from the release assets when needed.
 

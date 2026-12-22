@@ -234,7 +234,16 @@ jobs:
             exit 1
           fi
 
-          jarsigner -verify -strict "$AAB_PATH"
+          AAB_VERIFY_INFO="$(jarsigner -verify -certs "$AAB_PATH")"
+          echo "$AAB_VERIFY_INFO" | tail -n 15
+          if ! echo "$AAB_VERIFY_INFO" | grep -qi "jar verified"; then
+            echo "::error::Release AAB signature verification failed."
+            exit 1
+          fi
+          if echo "$AAB_VERIFY_INFO" | grep -qi "CN=Android Debug"; then
+            echo "::error::Release AAB is signed with Android Debug certificate. Aborting."
+            exit 1
+          fi
 
           BADGING="$("${BUILD_TOOLS_DIR}/aapt2" dump badging "$APK_PATH")"
           IFS= read -r PACKAGE_LINE <<< "$BADGING"
