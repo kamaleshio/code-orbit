@@ -7,6 +7,7 @@ import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
+import 'package:codeorbit/core/widgets/orbit_loader.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
 import 'package:codeorbit/features/reminders/data/reminder_service.dart';
 import 'package:flutter/material.dart';
@@ -515,175 +516,182 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
       ),
       body: SafeArea(
         child: ResponsiveContainer(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.pageMargin,
-              AppSpacing.md16,
-              AppSpacing.pageMargin,
-              96,
-            ),
-            children: [
-              // Permission Health Card with contextual rationale + settings fallback
-              AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(AppSpacing.sm8),
-                          decoration: BoxDecoration(
-                            color: _permissionGranted
-                                ? AppColors.success.withValues(alpha: 0.15)
-                                : AppColors.warning.withValues(alpha: 0.15),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            _permissionGranted
-                                ? Icons.check_circle_rounded
-                                : Icons.notifications_off_rounded,
-                            color: _permissionGranted
-                                ? AppColors.success
-                                : AppColors.warning,
-                            size: 22,
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.md12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _checkingPermission
-                                    ? 'Checking permission status...'
-                                    : (_permissionGranted
-                                        ? 'Notifications Enabled'
-                                        : 'Notification Permission Off'),
-                                style: AppTypography.labelLarge.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(
-                                _permissionGranted
-                                    ? 'Local timezone: $_timezoneName (battery-friendly inexact schedule)'
-                                    : 'Optional. Allow notifications to receive your custom study reminders.',
-                                style: AppTypography.bodySmall.copyWith(
-                                  color: AppColors.darkTextSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (!_permissionGranted) ...[
-                      const SizedBox(height: AppSpacing.md12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          AppButton(
-                            text: 'Enable Notifications',
-                            isFullWidth: false,
-                            onPressed: _requestPermissionWithRationale,
-                          ),
-                          AppButton(
-                            text: 'Open System Settings',
-                            variant: AppButtonVariant.outlined,
-                            isFullWidth: false,
-                            onPressed: () => ref
-                                .read(notificationServiceProvider)
-                                .openSystemNotificationSettings(),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
+          child: OrbitPullRefreshView(
+            onRefresh: () async {
+              await _refreshEnvironment();
+              ref.invalidate(remindersStreamProvider);
+            },
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.pageMargin,
+                AppSpacing.md16,
+                AppSpacing.pageMargin,
+                96,
               ),
-              const SizedBox(height: AppSpacing.lg20),
-
-              Text(
-                'Configured Reminders (${reminders.length})',
-                style: AppTypography.headingSmall.copyWith(
-                  color: AppColors.darkTextPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm8),
-
-              if (reminders.isEmpty)
+              children: [
+                // Permission Health Card with contextual rationale + settings fallback
                 AppCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'No reminders scheduled yet',
-                        style: AppTypography.labelLarge.copyWith(
-                          color: AppColors.darkTextPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Create daily practice reminders, streak protection alerts before midnight, or weekly goal reviews.',
-                        style: AppTypography.bodySmall.copyWith(
-                          color: AppColors.darkTextSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md12),
-                      AppButton(
-                        text: 'Create First Reminder',
-                        icon: Icons.add_rounded,
-                        onPressed: _openEditor,
-                      ),
-                    ],
-                  ),
-                )
-              else
-                ...reminders.map(_buildReminderCard),
-
-              const SizedBox(height: AppSpacing.lg20),
-              AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.battery_saver_rounded,
-                          color: AppColors.primary,
-                          size: 20,
-                        ),
-                        const SizedBox(width: AppSpacing.sm8),
-                        Expanded(
-                          child: Text(
-                            'Battery-Friendly Delivery & Quiet Hours',
-                            style: AppTypography.labelLarge.copyWith(
-                              fontWeight: FontWeight.w600,
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(AppSpacing.sm8),
+                            decoration: BoxDecoration(
+                              color: _permissionGranted
+                                  ? AppColors.success.withValues(alpha: 0.15)
+                                  : AppColors.warning.withValues(alpha: 0.15),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              _permissionGranted
+                                  ? Icons.check_circle_rounded
+                                  : Icons.notifications_off_rounded,
+                              color: _permissionGranted
+                                  ? AppColors.success
+                                  : AppColors.warning,
+                              size: 22,
                             ),
                           ),
+                          const SizedBox(width: AppSpacing.md12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _checkingPermission
+                                      ? 'Checking permission status...'
+                                      : (_permissionGranted
+                                          ? 'Notifications Enabled'
+                                          : 'Notification Permission Off'),
+                                  style: AppTypography.labelLarge.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                Text(
+                                  _permissionGranted
+                                      ? 'Local timezone: $_timezoneName (battery-friendly inexact schedule)'
+                                      : 'Optional. Allow notifications to receive your custom study reminders.',
+                                  style: AppTypography.bodySmall.copyWith(
+                                    color: AppColors.darkTextSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (!_permissionGranted) ...[
+                        const SizedBox(height: AppSpacing.md12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            AppButton(
+                              text: 'Enable Notifications',
+                              isFullWidth: false,
+                              onPressed: _requestPermissionWithRationale,
+                            ),
+                            AppButton(
+                              text: 'Open System Settings',
+                              variant: AppButtonVariant.outlined,
+                              isFullWidth: false,
+                              onPressed: () => ref
+                                  .read(notificationServiceProvider)
+                                  .openSystemNotificationSettings(),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg20),
+
+                Text(
+                  'Configured Reminders (${reminders.length})',
+                  style: AppTypography.headingSmall.copyWith(
+                    color: AppColors.darkTextPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm8),
+
+                if (reminders.isEmpty)
+                  AppCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'No reminders scheduled yet',
+                          style: AppTypography.labelLarge.copyWith(
+                            color: AppColors.darkTextPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Create daily practice reminders, streak protection alerts before midnight, or weekly goal reviews.',
+                          style: AppTypography.bodySmall.copyWith(
+                            color: AppColors.darkTextSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md12),
+                        AppButton(
+                          text: 'Create First Reminder',
+                          icon: Icons.add_rounded,
+                          onPressed: _openEditor,
                         ),
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.sm8),
-                    Text(
-                      'CodeOrbit schedules local reminders using battery-efficient inexact Android alarms without requesting intrusive exact-alarm permissions. Device manufacturers may group reminders by a few minutes during Doze mode.',
-                      style: AppTypography.bodySmall.copyWith(
-                        color: AppColors.darkTextSecondary,
-                        height: 1.4,
+                  )
+                else
+                  ...reminders.map(_buildReminderCard),
+
+                const SizedBox(height: AppSpacing.lg20),
+                AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.battery_saver_rounded,
+                            color: AppColors.primary,
+                            size: 20,
+                          ),
+                          const SizedBox(width: AppSpacing.sm8),
+                          Expanded(
+                            child: Text(
+                              'Battery-Friendly Delivery & Quiet Hours',
+                              style: AppTypography.labelLarge.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: AppSpacing.sm8),
+                      Text(
+                        'CodeOrbit schedules local reminders using battery-efficient inexact Android alarms without requesting intrusive exact-alarm permissions. Device manufacturers may group reminders by a few minutes during Doze mode.',
+                        style: AppTypography.bodySmall.copyWith(
+                          color: AppColors.darkTextSecondary,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.md16),
-              AppButton(
-                text: 'Send Test Notification',
-                icon: Icons.notifications_active_outlined,
-                variant: AppButtonVariant.outlined,
-                onPressed: _sendTestNotification,
-              ),
-            ],
+                const SizedBox(height: AppSpacing.md16),
+                AppButton(
+                  text: 'Send Test Notification',
+                  icon: Icons.notifications_active_outlined,
+                  variant: AppButtonVariant.outlined,
+                  onPressed: _sendTestNotification,
+                ),
+              ],
+            ),
           ),
         ),
       ),

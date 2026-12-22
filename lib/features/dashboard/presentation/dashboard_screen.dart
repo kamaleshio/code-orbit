@@ -1389,14 +1389,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
           Row(
             children: [
               if (bgImport.isRunning)
-                const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.primary,
-                  ),
-                )
+                const OrbitLoader(size: 18)
               else
                 const Icon(
                   Icons.error_outline_rounded,

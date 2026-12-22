@@ -8,6 +8,8 @@ import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
+import 'package:codeorbit/core/widgets/app_state_view.dart';
+import 'package:codeorbit/core/widgets/skeleton_system.dart';
 import 'package:codeorbit/features/integrations/data/github/path_builder.dart';
 import 'package:codeorbit/features/study_workspace/domain/sketch_model.dart';
 import 'package:codeorbit/features/study_workspace/presentation/controllers/study_workspace_controller.dart';
@@ -284,8 +286,22 @@ class _ScratchpadViewState extends ConsumerState<ScratchpadView> {
               AppSpacing.md12,
             ),
             child: sketchesAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, _) => Center(child: Text('Error: $err')),
+              loading: () => const SkeletonPulseScope(
+                child: Column(
+                  children: [
+                    SkeletonCard(height: 160),
+                    SizedBox(height: AppSpacing.sm8),
+                    SkeletonText(width: 140, height: 10),
+                  ],
+                ),
+              ),
+              error: (_, __) => const AppStateView(
+                kind: AppStateKind.databaseFailure,
+                title: 'Unable to load sketches',
+                message:
+                    'Your saved sketch data could not be loaded right now.',
+                compact: true,
+              ),
               data: (sketches) {
                 if (sketches.isEmpty) {
                   return Center(

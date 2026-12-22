@@ -10,8 +10,10 @@ import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
+import 'package:codeorbit/core/widgets/app_state_view.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
+import 'package:codeorbit/core/widgets/skeleton_system.dart';
 import 'package:codeorbit/features/settings/presentation/widgets/diagnostics_cards.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -127,42 +129,67 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
       ),
       body: SafeArea(
         child: ResponsiveContainer(
-          child: _isLoading
-              ? const Center(child: OrbitLoader(size: 36))
-              : ListView(
-                  padding: AppSpacing.pagePadding,
-                  children: [
-                    if (hasSpike) ...[
-                      _buildAlertBanner(),
-                      const SizedBox(height: AppSpacing.md16),
-                    ],
-                    HealthOverviewCard(health: _healthResult),
-                    const SizedBox(height: AppSpacing.md16),
-                    IntegrationsDiagnosticsCard(
-                      leetCodeStatus:
-                          _healthResult?.integrations?.leetCodeStatus ??
-                              'Disconnected',
-                      codeforcesStatus:
-                          _healthResult?.integrations?.codeforcesStatus ??
-                              'Disconnected',
-                      gitHubStatus: _healthResult?.integrations?.gitHubStatus ??
-                          'Unconfigured',
-                      pendingPushQueueLength:
-                          _healthResult?.integrations?.pendingPushQueueLength ??
-                              0,
-                    ),
-                    const SizedBox(height: AppSpacing.md16),
-                    LatencySummaryCard(summaries: summaries),
-                    const SizedBox(height: AppSpacing.md16),
-                    RecentLogsViewerCard(logs: logs),
-                    const SizedBox(height: AppSpacing.xl24),
-                    AppButton(
-                      text: 'Export Diagnostics & Logs',
-                      icon: Icons.share_rounded,
-                      onPressed: _exportDiagnostics,
-                    ),
-                    const SizedBox(height: AppSpacing.xl28),
-                  ],
+          child: _isLoading && _healthResult == null
+              ? const DiagnosticsSkeleton()
+              : OrbitPullRefreshView(
+                  onRefresh: _runCheck,
+                  isRefreshing: _isLoading && _healthResult != null,
+                  child: _healthResult == null
+                      ? LayoutBuilder(
+                          builder: (context, constraints) =>
+                              SingleChildScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minHeight: constraints.maxHeight,
+                              ),
+                              child: AppStateView(
+                                kind: AppStateKind.unexpected,
+                                title: 'Diagnostics unavailable',
+                                message:
+                                    'Pull down to refresh or tap Retry to run system checks.',
+                                onAction: _runCheck,
+                              ),
+                            ),
+                          ),
+                        )
+                      : ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: AppSpacing.pagePadding,
+                          children: [
+                            if (hasSpike) ...[
+                              _buildAlertBanner(),
+                              const SizedBox(height: AppSpacing.md16),
+                            ],
+                            HealthOverviewCard(health: _healthResult),
+                            const SizedBox(height: AppSpacing.md16),
+                            IntegrationsDiagnosticsCard(
+                              leetCodeStatus:
+                                  _healthResult?.integrations?.leetCodeStatus ??
+                                      'Disconnected',
+                              codeforcesStatus: _healthResult
+                                      ?.integrations?.codeforcesStatus ??
+                                  'Disconnected',
+                              gitHubStatus:
+                                  _healthResult?.integrations?.gitHubStatus ??
+                                      'Unconfigured',
+                              pendingPushQueueLength: _healthResult
+                                      ?.integrations?.pendingPushQueueLength ??
+                                  0,
+                            ),
+                            const SizedBox(height: AppSpacing.md16),
+                            LatencySummaryCard(summaries: summaries),
+                            const SizedBox(height: AppSpacing.md16),
+                            RecentLogsViewerCard(logs: logs),
+                            const SizedBox(height: AppSpacing.xl24),
+                            AppButton(
+                              text: 'Export Diagnostics & Logs',
+                              icon: Icons.share_rounded,
+                              onPressed: _exportDiagnostics,
+                            ),
+                            const SizedBox(height: AppSpacing.xl28),
+                          ],
+                        ),
                 ),
         ),
       ),

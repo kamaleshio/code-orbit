@@ -4,7 +4,9 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
+import 'package:codeorbit/core/theme/motion_policy.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 enum AppButtonVariant {
   primary,
@@ -102,7 +104,7 @@ class _AppButtonState extends State<AppButton>
   bool get _isInteractive => _hasAction && !_effectiveLoading;
 
   void _onTapDown(TapDownDetails _) {
-    if (_isInteractive) {
+    if (_isInteractive && !MotionPolicy.resolve(context).reduced) {
       _scaleController.forward();
     }
   }
@@ -133,6 +135,7 @@ class _AppButtonState extends State<AppButton>
       try {
         await widget.onPressedAsync!();
         if (!mounted) return;
+        unawaited(HapticFeedback.selectionClick());
         setState(() {
           _isAsyncRunning = false;
           _showingSuccess = widget.showSuccessBrieflyOnAsync;
@@ -414,7 +417,9 @@ class _AppTapSurfaceState extends State<AppTapSurface>
               borderRadius: radius,
               splashColor: AppColors.primary.withValues(alpha: 0.14),
               highlightColor: AppColors.primary.withValues(alpha: 0.06),
-              onTapDown: enabled ? (_) => _scaleController.forward() : null,
+              onTapDown: enabled && !MotionPolicy.resolve(context).reduced
+                  ? (_) => _scaleController.forward()
+                  : null,
               onTapUp: enabled ? (_) => _scaleController.reverse() : null,
               onTapCancel: () => _scaleController.reverse(),
               onTap: enabled ? _handleTap : null,

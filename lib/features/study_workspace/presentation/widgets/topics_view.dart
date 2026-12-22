@@ -8,6 +8,8 @@ import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
+import 'package:codeorbit/core/widgets/app_state_view.dart';
+import 'package:codeorbit/core/widgets/skeleton_system.dart';
 import 'package:codeorbit/features/study_workspace/presentation/controllers/study_workspace_controller.dart';
 import 'package:codeorbit/features/study_workspace/presentation/widgets/code_viewer.dart';
 import 'package:flutter/material.dart';
@@ -305,8 +307,22 @@ class _TopicsViewState extends ConsumerState<TopicsView> {
               ),
               const SizedBox(height: AppSpacing.md12),
               templatesAsync.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Text('Error loading templates: $e'),
+                loading: () => const SkeletonPulseScope(
+                  child: Column(
+                    children: [
+                      SkeletonCard(height: 132),
+                      SizedBox(height: AppSpacing.sm8),
+                      SkeletonCard(height: 132),
+                    ],
+                  ),
+                ),
+                error: (_, __) => const AppStateView(
+                  kind: AppStateKind.databaseFailure,
+                  title: 'Unable to load templates',
+                  message:
+                      'Saved templates for this topic could not be loaded right now.',
+                  compact: true,
+                ),
                 data: (templates) {
                   if (templates.isEmpty) {
                     return Padding(

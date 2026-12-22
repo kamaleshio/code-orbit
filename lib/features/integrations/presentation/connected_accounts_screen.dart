@@ -8,8 +8,10 @@ import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
+import 'package:codeorbit/core/widgets/app_state_view.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
+import 'package:codeorbit/core/widgets/skeleton_system.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_error_mapper.dart';
@@ -363,27 +365,25 @@ class _ConnectedAccountsScreenState
       body: SafeArea(
         child: ResponsiveContainer(
           child: accountsAsync.when(
-            loading: () => const Center(child: OrbitLoader(size: 48)),
-            error: (_, __) => Center(
-              child: Padding(
-                padding: AppSpacing.pagePadding,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Could not load connected accounts.',
-                      style: AppTypography.bodyMedium.copyWith(
-                        color: AppColors.error,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md12),
-                    AppButton(
-                      text: 'Retry',
-                      isFullWidth: false,
-                      onPressed: () =>
+            loading: () => const ConnectedAccountsSkeleton(),
+            error: (_, __) => OrbitPullRefreshView(
+              onRefresh: () =>
+                  ref.read(syncCoordinatorProvider).refreshAllAndCheckStatus(),
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  child: ConstrainedBox(
+                    constraints:
+                        BoxConstraints(minHeight: constraints.maxHeight),
+                    child: AppStateView(
+                      kind: AppStateKind.databaseFailure,
+                      title: 'Could not load connected accounts',
+                      message:
+                          'Pull down to refresh or tap Retry to load your connected platforms.',
+                      onAction: () =>
                           ref.invalidate(connectedAccountsStreamProvider),
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -398,231 +398,251 @@ class _ConnectedAccountsScreenState
                 if (a.status == 'needs_attention') errorAccount = a;
               }
 
-              return ListView(
-                padding: AppSpacing.pagePadding,
-                children: [
-                  // 1. Sync Banner if attention needed
-                  if (errorAccount != null)
-                    SyncStatusBanner(
-                      isError: true,
-                      message:
-                          '${errorAccount.platform} sync failed: ${errorAccount.lastErrorMessage ?? 'Network error'}.',
+              return OrbitPullRefreshView(
+                onRefresh: () async {
+                  final res = await ref
+                      .read(syncCoordinatorProvider)
+                      .refreshAllAndCheckStatus();
+                  if (!context.mounted) return;
+                  if (!res.success && res.errorMessage != null) {
+                    AppSnackbar.showError(
+                      context,
+                      res.errorMessage!,
                       actionLabel: 'Retry',
-                      onAction: () => _syncNow(errorAccount!.platform),
-                    ),
+                      onAction: () => ref
+                          .read(syncCoordinatorProvider)
+                          .refreshAllAndCheckStatus(),
+                    );
+                  }
+                },
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: AppSpacing.pagePadding,
+                  children: [
+                    // 1. Sync Banner if attention needed
+                    if (errorAccount != null)
+                      SyncStatusBanner(
+                        isError: true,
+                        message:
+                            '${errorAccount.platform} sync failed: ${errorAccount.lastErrorMessage ?? 'Network error'}.',
+                        actionLabel: 'Retry',
+                        onAction: () => _syncNow(errorAccount!.platform),
+                      ),
 
-                  // 2. GitHub Auto-Push Target Banner
-                  AppTapSurface(
-                    onTap: () => context.push('/settings/github-repo'),
-                    borderRadius: AppRadii.cardRadius,
-                    child: AppCard(
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(AppSpacing.sm8),
-                            decoration: BoxDecoration(
-                              color: AppColors.darkSurfaceHigh,
-                              borderRadius: AppRadii.smBorder,
+                    // 2. GitHub Auto-Push Target Banner
+                    AppTapSurface(
+                      onTap: () => context.push('/settings/github-repo'),
+                      borderRadius: AppRadii.cardRadius,
+                      child: AppCard(
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(AppSpacing.sm8),
+                              decoration: BoxDecoration(
+                                color: AppColors.darkSurfaceHigh,
+                                borderRadius: AppRadii.smBorder,
+                              ),
+                              child: const Icon(
+                                Icons.cloud_upload_outlined,
+                                color: AppColors.primary,
+                                size: 24,
+                              ),
                             ),
-                            child: const Icon(
-                              Icons.cloud_upload_outlined,
+                            const SizedBox(width: AppSpacing.md12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'GitHub Repository Target',
+                                    style: AppTypography.labelLarge.copyWith(
+                                      color: AppColors.darkTextPrimary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.xs4),
+                                  Text(
+                                    'Auto-push solutions with sketches & notes',
+                                    style: AppTypography.bodySmall.copyWith(
+                                      color: AppColors.darkTextSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(
+                              Icons.chevron_right_rounded,
                               color: AppColors.primary,
-                              size: 24,
                             ),
-                          ),
-                          const SizedBox(width: AppSpacing.md12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'GitHub Repository Target',
-                                  style: AppTypography.labelLarge.copyWith(
-                                    color: AppColors.darkTextPrimary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const SizedBox(height: AppSpacing.xs4),
-                                Text(
-                                  'Auto-push solutions with sketches & notes',
-                                  style: AppTypography.bodySmall.copyWith(
-                                    color: AppColors.darkTextSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const Icon(
-                            Icons.chevron_right_rounded,
-                            color: AppColors.primary,
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ),
 
-                  const SizedBox(height: AppSpacing.xl24),
+                    const SizedBox(height: AppSpacing.xl24),
 
-                  // 3. Platform Sync Section
-                  Text(
-                    'Sync Platforms',
-                    style: AppTypography.headingSmall.copyWith(
-                      color: AppColors.darkTextPrimary,
-                      fontWeight: FontWeight.w600,
+                    // 3. Platform Sync Section
+                    Text(
+                      'Sync Platforms',
+                      style: AppTypography.headingSmall.copyWith(
+                        color: AppColors.darkTextPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm8),
+                    const SizedBox(height: AppSpacing.sm8),
 
-                  // LeetCode Card
-                  _buildPlatformCard(
-                    title: 'LeetCode',
-                    badge: leetCodeAccount?.mode == 'authenticated'
-                        ? 'Session Token'
-                        : 'Public Profile',
-                    color: AppColors.leetCode,
-                    account: leetCodeAccount,
-                    isSyncing: _syncingMap['leetcode'] ?? false,
-                    onConnect: () => _openConnectSheet('leetcode', 'LeetCode'),
-                    onSync: () => _syncNow('leetcode'),
-                    onDisconnect: () => _showDisconnectDialog(
-                      context,
-                      'leetcode',
-                      leetCodeAccount?.username ?? '',
-                    ),
-                    description: leetCodeAccount?.mode == 'authenticated'
-                        ? (AppLocalizations.of(context)
-                                ?.leetCodeSessionExplanation ??
-                            'Full accepted history, source code, percentiles & GitHub push enabled.')
-                        : 'Public totals, difficulty breakdown, calendar & recent accepted solves.',
-                    extraAction: leetCodeAccount != null
-                        ? Wrap(
-                            spacing: AppSpacing.sm8,
-                            runSpacing: AppSpacing.sm8,
-                            children: [
-                              if (leetCodeAccount.lastErrorCode ==
-                                      'SESSION_EXPIRED' ||
-                                  leetCodeAccount.mode != 'authenticated')
+                    // LeetCode Card
+                    _buildPlatformCard(
+                      title: 'LeetCode',
+                      badge: leetCodeAccount?.mode == 'authenticated'
+                          ? 'Session Token'
+                          : 'Public Profile',
+                      color: AppColors.leetCode,
+                      account: leetCodeAccount,
+                      isSyncing: _syncingMap['leetcode'] ?? false,
+                      onConnect: () =>
+                          _openConnectSheet('leetcode', 'LeetCode'),
+                      onSync: () => _syncNow('leetcode'),
+                      onDisconnect: () => _showDisconnectDialog(
+                        context,
+                        'leetcode',
+                        leetCodeAccount?.username ?? '',
+                      ),
+                      description: leetCodeAccount?.mode == 'authenticated'
+                          ? (AppLocalizations.of(context)
+                                  ?.leetCodeSessionExplanation ??
+                              'Full accepted history, source code, percentiles & GitHub push enabled.')
+                          : 'Public totals, difficulty breakdown, calendar & recent accepted solves.',
+                      extraAction: leetCodeAccount != null
+                          ? Wrap(
+                              spacing: AppSpacing.sm8,
+                              runSpacing: AppSpacing.sm8,
+                              children: [
+                                if (leetCodeAccount.lastErrorCode ==
+                                        'SESSION_EXPIRED' ||
+                                    leetCodeAccount.mode != 'authenticated')
+                                  AppButton(
+                                    text: leetCodeAccount.lastErrorCode ==
+                                            'SESSION_EXPIRED'
+                                        ? 'Reconnect LeetCode'
+                                        : (AppLocalizations.of(context)
+                                                ?.signInToLeetCode ??
+                                            'Sign in to LeetCode'),
+                                    variant: AppButtonVariant.outlined,
+                                    isFullWidth: false,
+                                    icon: Icons.login_rounded,
+                                    onPressed: _openLeetCodeLoginWebView,
+                                  ),
                                 AppButton(
-                                  text: leetCodeAccount.lastErrorCode ==
-                                          'SESSION_EXPIRED'
-                                      ? 'Reconnect LeetCode'
-                                      : (AppLocalizations.of(context)
-                                              ?.signInToLeetCode ??
-                                          'Sign in to LeetCode'),
+                                  text: 'Import JSON/CSV',
                                   variant: AppButtonVariant.outlined,
                                   isFullWidth: false,
-                                  icon: Icons.login_rounded,
-                                  onPressed: _openLeetCodeLoginWebView,
+                                  icon: Icons.upload_file_rounded,
+                                  onPressed: () async {
+                                    await showDialog<bool>(
+                                      context: context,
+                                      builder: (_) =>
+                                          const LeetCodeExportImportDialog(),
+                                    );
+                                  },
                                 ),
-                              AppButton(
-                                text: 'Import JSON/CSV',
-                                variant: AppButtonVariant.outlined,
-                                isFullWidth: false,
-                                icon: Icons.upload_file_rounded,
-                                onPressed: () async {
-                                  await showDialog<bool>(
-                                    context: context,
-                                    builder: (_) =>
-                                        const LeetCodeExportImportDialog(),
-                                  );
-                                },
-                              ),
-                              if (leetCodeAccount.mode == 'authenticated')
-                                AppButton(
-                                  text: AppLocalizations.of(context)
-                                          ?.disconnectLeetCodeSession ??
-                                      'Disconnect Session',
-                                  variant: AppButtonVariant.text,
-                                  isFullWidth: false,
-                                  foregroundColor: AppColors.warning,
-                                  onPressed: _disconnectLeetCodeSession,
-                                ),
-                            ],
-                          )
-                        : null,
-                  ),
+                                if (leetCodeAccount.mode == 'authenticated')
+                                  AppButton(
+                                    text: AppLocalizations.of(context)
+                                            ?.disconnectLeetCodeSession ??
+                                        'Disconnect Session',
+                                    variant: AppButtonVariant.text,
+                                    isFullWidth: false,
+                                    foregroundColor: AppColors.warning,
+                                    onPressed: _disconnectLeetCodeSession,
+                                  ),
+                              ],
+                            )
+                          : null,
+                    ),
 
-                  if (leetCodeAccount != null) ...[
+                    if (leetCodeAccount != null) ...[
+                      const SizedBox(height: AppSpacing.sm8),
+                      _buildLeetCodeBreakdownCard(
+                        context,
+                        leetCodeAccount,
+                        ref.watch(allActivitiesStreamProvider).valueOrNull ??
+                            const [],
+                        ref.watch(practiceEventsStreamProvider).valueOrNull ??
+                            const [],
+                        ref.watch(leetCodePublicClientProvider),
+                      ),
+                    ],
+
+                    const SizedBox(height: AppSpacing.md16),
+
+                    // Codeforces Card
+                    _buildPlatformCard(
+                      title: 'Codeforces',
+                      badge: 'Public Handle',
+                      color: AppColors.codeforces,
+                      account: codeforcesAccount,
+                      isSyncing: _syncingMap['codeforces'] ?? false,
+                      onConnect: () =>
+                          _openConnectSheet('codeforces', 'Codeforces'),
+                      onSync: () => _syncNow('codeforces'),
+                      onDisconnect: () => _showDisconnectDialog(
+                        context,
+                        'codeforces',
+                        codeforcesAccount?.username ?? '',
+                      ),
+                      description:
+                          'Accepted problem solves, contest ratings & submission tags.',
+                    ),
+
+                    const SizedBox(height: AppSpacing.xl24),
+
+                    // 4. Other Practice Profiles
+                    Text(
+                      'Other Practice Profiles',
+                      style: AppTypography.headingSmall.copyWith(
+                        color: AppColors.darkTextPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs4),
+                    Text(
+                      'These platforms do not provide public submission APIs. Solutions on these platforms are recorded via manual logging.',
+                      style: AppTypography.bodySmall.copyWith(
+                        color: AppColors.darkTextSecondary,
+                      ),
+                    ),
                     const SizedBox(height: AppSpacing.sm8),
-                    _buildLeetCodeBreakdownCard(
-                      context,
-                      leetCodeAccount,
-                      ref.watch(allActivitiesStreamProvider).valueOrNull ??
-                          const [],
-                      ref.watch(practiceEventsStreamProvider).valueOrNull ??
-                          const [],
-                      ref.watch(leetCodePublicClientProvider),
+
+                    _buildTierBCard(
+                      title: 'HackerRank',
+                      color: AppColors.hackerRank,
+                      subtitle: 'Manual log entry & profile link',
+                    ),
+                    const SizedBox(height: AppSpacing.sm8),
+                    _buildTierBCard(
+                      title: 'CodeChef',
+                      color: AppColors.codeChef,
+                      subtitle: 'Manual log entry & profile link',
+                    ),
+                    const SizedBox(height: AppSpacing.sm8),
+                    _buildTierBCard(
+                      title: 'GeeksforGeeks',
+                      color: AppColors.geeksForGeeks,
+                      subtitle: 'Manual log entry & profile link',
+                    ),
+                    const SizedBox(height: AppSpacing.md12),
+                    AppButton(
+                      text: 'Log a practice session manually',
+                      variant: AppButtonVariant.outlined,
+                      icon: Icons.edit_note_rounded,
+                      foregroundColor: AppColors.primary,
+                      borderColor: AppColors.primary,
+                      borderRadius: AppRadii.mdBorder,
+                      onPressed: () => context.push('/activity/add'),
                     ),
                   ],
-
-                  const SizedBox(height: AppSpacing.md16),
-
-                  // Codeforces Card
-                  _buildPlatformCard(
-                    title: 'Codeforces',
-                    badge: 'Public Handle',
-                    color: AppColors.codeforces,
-                    account: codeforcesAccount,
-                    isSyncing: _syncingMap['codeforces'] ?? false,
-                    onConnect: () =>
-                        _openConnectSheet('codeforces', 'Codeforces'),
-                    onSync: () => _syncNow('codeforces'),
-                    onDisconnect: () => _showDisconnectDialog(
-                      context,
-                      'codeforces',
-                      codeforcesAccount?.username ?? '',
-                    ),
-                    description:
-                        'Accepted problem solves, contest ratings & submission tags.',
-                  ),
-
-                  const SizedBox(height: AppSpacing.xl24),
-
-                  // 4. Other Practice Profiles
-                  Text(
-                    'Other Practice Profiles',
-                    style: AppTypography.headingSmall.copyWith(
-                      color: AppColors.darkTextPrimary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs4),
-                  Text(
-                    'These platforms do not provide public submission APIs. Solutions on these platforms are recorded via manual logging.',
-                    style: AppTypography.bodySmall.copyWith(
-                      color: AppColors.darkTextSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm8),
-
-                  _buildTierBCard(
-                    title: 'HackerRank',
-                    color: AppColors.hackerRank,
-                    subtitle: 'Manual log entry & profile link',
-                  ),
-                  const SizedBox(height: AppSpacing.sm8),
-                  _buildTierBCard(
-                    title: 'CodeChef',
-                    color: AppColors.codeChef,
-                    subtitle: 'Manual log entry & profile link',
-                  ),
-                  const SizedBox(height: AppSpacing.sm8),
-                  _buildTierBCard(
-                    title: 'GeeksforGeeks',
-                    color: AppColors.geeksForGeeks,
-                    subtitle: 'Manual log entry & profile link',
-                  ),
-                  const SizedBox(height: AppSpacing.md12),
-                  AppButton(
-                    text: 'Log a practice session manually',
-                    variant: AppButtonVariant.outlined,
-                    icon: Icons.edit_note_rounded,
-                    foregroundColor: AppColors.primary,
-                    borderColor: AppColors.primary,
-                    borderRadius: AppRadii.mdBorder,
-                    onPressed: () => context.push('/activity/add'),
-                  ),
-                ],
+                ),
               );
             },
           ),

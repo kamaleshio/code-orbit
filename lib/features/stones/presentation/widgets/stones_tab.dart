@@ -5,9 +5,10 @@ import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_motion.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
-import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
+import 'package:codeorbit/core/widgets/app_state_view.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
+import 'package:codeorbit/core/widgets/shimmer.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/stones/domain/stone_models.dart';
 import 'package:codeorbit/features/stones/presentation/controllers/stones_controller.dart';
@@ -44,15 +45,22 @@ class _StonesTabState extends ConsumerState<StonesTab> {
     final snapshotAsync = ref.watch(stonesSnapshotProvider);
 
     return snapshotAsync.when(
-      loading: () => const Center(child: OrbitLoader(size: 48)),
-      error: (err, _) => Center(
-        child: Padding(
-          padding: AppSpacing.pagePadding,
-          child: Text(
-            'Unable to evaluate Stones right now: $err',
-            textAlign: TextAlign.center,
-            style: AppTypography.bodyMedium
-                .copyWith(color: AppColors.darkTextSecondary),
+      loading: () => const CollectionFullSkeleton(),
+      error: (_, __) => OrbitPullRefreshView(
+        onRefresh: () => ref.refresh(stonesSnapshotProvider.future),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: AppStateView(
+                kind: AppStateKind.unexpected,
+                title: 'Unable to evaluate Stones',
+                message:
+                    'Pull down to refresh or tap Retry to recalculate your collection progress.',
+                onAction: () => ref.invalidate(stonesSnapshotProvider),
+              ),
+            ),
           ),
         ),
       ),

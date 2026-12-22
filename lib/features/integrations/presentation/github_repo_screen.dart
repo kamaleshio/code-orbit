@@ -9,8 +9,10 @@ import 'package:codeorbit/core/utils/async_timeout.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
+import 'package:codeorbit/core/widgets/app_state_view.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
+import 'package:codeorbit/core/widgets/skeleton_system.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/integrations/data/github/git_data_client.dart';
 import 'package:codeorbit/features/integrations/data/github/github_auth_client.dart';
@@ -270,6 +272,7 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
 
   Future<void> _copyUserCode(String code) async {
     await Clipboard.setData(ClipboardData(text: code));
+    unawaited(HapticFeedback.lightImpact());
     if (mounted) {
       AppSnackbar.showSuccess(context, 'Code copied: $code');
     }
@@ -1026,54 +1029,56 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
       ),
       body: SafeArea(
         child: ResponsiveContainer(
-          child: ListView(
-            padding: AppSpacing.pagePadding,
-            children: [
-              userAsync.when(
-                loading: () => const Center(child: OrbitLoader(size: 40)),
-                error: (err, _) => AppCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        GitHubErrorMapper.toFriendlyMessage(err),
-                        style: AppTypography.bodyMedium
-                            .copyWith(color: AppColors.error),
-                      ),
-                      const SizedBox(height: AppSpacing.md12),
-                      AppButton(
-                        text: l10n?.retryAction ?? 'Retry',
-                        onPressed: () =>
-                            ref.invalidate(gitHubUserFutureProvider),
-                      ),
-                      const SizedBox(height: AppSpacing.sm8),
-                      AppButton(
-                        text: l10n?.reconnectGitHub ?? 'Reconnect GitHub',
-                        variant: AppButtonVariant.text,
-                        onPressed: _disconnect,
-                      ),
-                    ],
+          child: OrbitPullRefreshView(
+            onRefresh: () async {
+              ref.invalidate(gitHubUserFutureProvider);
+              ref.invalidate(gitHubLastPushSummaryProvider);
+              await ref
+                  .read(gitHubUserFutureProvider.future)
+                  .catchError((_) => null);
+            },
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: AppSpacing.pagePadding,
+              children: [
+                userAsync.when(
+                  loading: () => const SkeletonPulseScope(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: AppSpacing.sm8),
+                      child: SkeletonCard(height: 180),
+                    ),
                   ),
-                ),
-                data: (user) {
-                  if (user == null) {
-                    return _buildPairingView(
-                      flowState,
-                      reconnectRequired: reconnectRequired,
+                  error: (err, _) => AppStateView(
+                    kind: AppStateKind.gitHubFailure,
+                    title: 'GitHub connection error',
+                    message: GitHubErrorMapper.toFriendlyMessage(err),
+                    actionLabel: l10n?.retryAction ?? 'Retry',
+                    onAction: () => ref.invalidate(gitHubUserFutureProvider),
+                    secondaryActionLabel:
+                        l10n?.reconnectGitHub ?? 'Reconnect GitHub',
+                    onSecondaryAction: _disconnect,
+                  ),
+                  data: (user) {
+                    if (user == null) {
+                      return _buildPairingView(
+                        flowState,
+                        reconnectRequired: reconnectRequired,
+                        l10n: l10n,
+                      );
+                    }
+                    _ensureInitialReposLoaded(user);
+                    return _buildConnectedView(
+                      user,
+                      settingsAsync,
+                      lastPushAsync.valueOrNull ??
+                          const GitHubLastPushSummary(),
+                      repoSkipped: repoSkipped,
                       l10n: l10n,
                     );
-                  }
-                  _ensureInitialReposLoaded(user);
-                  return _buildConnectedView(
-                    user,
-                    settingsAsync,
-                    lastPushAsync.valueOrNull ?? const GitHubLastPushSummary(),
-                    repoSkipped: repoSkipped,
-                    l10n: l10n,
-                  );
-                },
-              ),
-            ],
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1170,14 +1175,7 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.primary,
-                  ),
-                ),
+                const OrbitLoader(size: 16),
                 const SizedBox(width: AppSpacing.sm8),
                 Flexible(
                   child: Text(

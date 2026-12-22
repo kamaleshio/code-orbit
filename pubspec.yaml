@@ -1,7 +1,7 @@
 name: codeorbit
 description: "A production-grade coding practice tracker with a daily habit orbit."
 publish_to: "none"
-version: 1.0.4+5
+version: 1.0.5+6
 environment:
   sdk: ">=3.5.0 <4.0.0"
   flutter: ">=3.27.0"

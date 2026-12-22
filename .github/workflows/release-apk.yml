@@ -90,7 +90,7 @@ jobs:
           if [[ "$IS_PRERELEASE" == "true" ]]; then
             RELEASE_TITLE="CodeOrbit ${TAG_NAME} Pre-Release"
           else
-            RELEASE_TITLE="CodeOrbit ${TAG_NAME}"
+            RELEASE_TITLE="CodeOrbit ${TAG_NAME} — Premium UI & Interaction Upgrade"
           fi
 
           {
@@ -186,7 +186,7 @@ jobs:
             exit 1
           fi
 
-      - name: Build signed release APK
+      - name: Build signed release APK & AAB
         env:
           CODEORBIT_KEYSTORE_PATH: ${{ runner.temp }}/release-keystore.jks
           CODEORBIT_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -195,13 +195,14 @@ jobs:
         run: |
           set -euo pipefail
           flutter build apk --release
+          flutter build appbundle --release
 
       - name: Clean up temporary release keystore
         if: always()
         run: |
           rm -f "${RUNNER_TEMP}/release-keystore.jks"
 
-      - name: Verify APK signature, package ID, version & checksum
+      - name: Verify APK & AAB signature, package ID, version & checksums
         env:
           TAG_NAME: ${{ needs.validate-and-test.outputs.tag_name }}
           EXPECTED_VERSION_NAME: ${{ needs.validate-and-test.outputs.version_name }}
@@ -209,8 +210,13 @@ jobs:
         run: |
           set -euo pipefail
           APK_PATH="build/app/outputs/flutter-apk/app-release.apk"
+          AAB_PATH="build/app/outputs/bundle/release/app-release.aab"
           if [[ ! -s "$APK_PATH" ]]; then
             echo "::error::Release APK missing or empty at '$APK_PATH'."
+            exit 1
+          fi
+          if [[ ! -s "$AAB_PATH" ]]; then
+            echo "::error::Release AAB missing or empty at '$AAB_PATH'."
             exit 1
           fi
 
@@ -227,6 +233,8 @@ jobs:
             echo "::error::Release APK is signed with Android Debug certificate. Aborting."
             exit 1
           fi
+
+          jarsigner -verify -strict "$AAB_PATH"
 
           BADGING="$("${BUILD_TOOLS_DIR}/aapt2" dump badging "$APK_PATH")"
           IFS= read -r PACKAGE_LINE <<< "$BADGING"
@@ -248,19 +256,25 @@ jobs:
           STAGE_DIR="${RUNNER_TEMP}/release-assets"
           mkdir -p "$STAGE_DIR"
           ASSET_NAME="CodeOrbit-${TAG_NAME}.apk"
+          AAB_ASSET_NAME="CodeOrbit-${TAG_NAME}.aab"
           cp "$APK_PATH" "${STAGE_DIR}/${ASSET_NAME}"
-          (cd "$STAGE_DIR" && sha256sum "$ASSET_NAME" > "${ASSET_NAME}.sha256")
+          cp "$AAB_PATH" "${STAGE_DIR}/${AAB_ASSET_NAME}"
+          (cd "$STAGE_DIR" && sha256sum "$ASSET_NAME" > "${ASSET_NAME}.sha256" && sha256sum "$AAB_ASSET_NAME" > "${AAB_ASSET_NAME}.sha256")
           stat -c%s "${STAGE_DIR}/${ASSET_NAME}" > "${STAGE_DIR}/apk-size-bytes.txt"
+          stat -c%s "${STAGE_DIR}/${AAB_ASSET_NAME}" > "${STAGE_DIR}/aab-size-bytes.txt"
           ls -lh "$STAGE_DIR"
 
-      - name: Upload verified release APK artifact
+      - name: Upload verified release APK & AAB artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: codeorbit-${{ needs.validate-and-test.outputs.tag_name }}-apk
           path: |
             ${{ runner.temp }}/release-assets/CodeOrbit-*.apk
             ${{ runner.temp }}/release-assets/CodeOrbit-*.apk.sha256
+            ${{ runner.temp }}/release-assets/CodeOrbit-*.aab
+            ${{ runner.temp }}/release-assets/CodeOrbit-*.aab.sha256
             ${{ runner.temp }}/release-assets/apk-size-bytes.txt
+            ${{ runner.temp }}/release-assets/aab-size-bytes.txt
           if-no-files-found: error
           retention-days: 7
 
@@ -278,7 +292,7 @@ jobs:
           name: codeorbit-${{ needs.validate-and-test.outputs.tag_name }}-apk
           path: ${{ runner.temp }}/release-assets
 
-      - name: Create public GitHub Release with APK & SHA-256
+      - name: Create public GitHub Release with APK, AAB & SHA-256
         env:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ needs.validate-and-test.outputs.tag_name }}
@@ -290,35 +304,62 @@ jobs:
           set -euo pipefail
           STAGE_DIR="${RUNNER_TEMP}/release-assets"
           APK_FILE="${STAGE_DIR}/CodeOrbit-${TAG_NAME}.apk"
-          SHA_FILE="${APK_FILE}.sha256"
-          SIZE_FILE="${STAGE_DIR}/apk-size-bytes.txt"
+          APK_SHA_FILE="${APK_FILE}.sha256"
+          APK_SIZE_FILE="${STAGE_DIR}/apk-size-bytes.txt"
+          AAB_FILE="${STAGE_DIR}/CodeOrbit-${TAG_NAME}.aab"
+          AAB_SHA_FILE="${AAB_FILE}.sha256"
+          AAB_SIZE_FILE="${STAGE_DIR}/aab-size-bytes.txt"
 
           test -s "$APK_FILE"
-          test -s "$SHA_FILE"
-          test -s "$SIZE_FILE"
+          test -s "$APK_SHA_FILE"
+          test -s "$APK_SIZE_FILE"
+          test -s "$AAB_FILE"
+          test -s "$AAB_SHA_FILE"
+          test -s "$AAB_SIZE_FILE"
 
           if gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "::error::Release '$TAG_NAME' already exists. Aborting without overwriting."
             exit 1
           fi
 
-          BYTES="$(cat "$SIZE_FILE" | tr -d '[:space:]')"
-          SIZE_MB="$(awk "BEGIN { printf \"%.2f MB\", ${BYTES} / 1048576 }")"
-          CHECKSUM="$(cat "$SHA_FILE")"
+          APK_BYTES="$(cat "$APK_SIZE_FILE" | tr -d '[:space:]')"
+          APK_SIZE_MB="$(awk "BEGIN { printf \"%.2f MB\", ${APK_BYTES} / 1048576 }")"
+          APK_CHECKSUM="$(cat "$APK_SHA_FILE")"
+          AAB_BYTES="$(cat "$AAB_SIZE_FILE" | tr -d '[:space:]')"
+          AAB_SIZE_MB="$(awk "BEGIN { printf \"%.2f MB\", ${AAB_BYTES} / 1048576 }")"
+          AAB_CHECKSUM="$(cat "$AAB_SHA_FILE")"
 
           NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
           {
             printf '## Download CodeOrbit for Android (%s)\n\n' "$TAG_NAME"
             printf -- '- **Version:** `%s` (Build `%s`)\n' "$VERSION_NAME" "$VERSION_CODE"
             printf -- '- **Package ID:** `com.codeorbit.app`\n'
-            printf -- '- **APK File:** `CodeOrbit-%s.apk` (%s / %s bytes)\n\n' "$TAG_NAME" "$SIZE_MB" "$BYTES"
+            printf -- '- **APK File:** `CodeOrbit-%s.apk` (%s / %s bytes)\n' "$TAG_NAME" "$APK_SIZE_MB" "$APK_BYTES"
+            printf -- '- **AAB Bundle:** `CodeOrbit-%s.aab` (%s / %s bytes)\n\n' "$TAG_NAME" "$AAB_SIZE_MB" "$AAB_BYTES"
+            printf '### Highlights\n'
+            printf -- '- Horizontal swipe navigation across five primary screens.\n'
+            printf -- '- Synchronized bottom navigation with animated active indicator and back-to-dashboard handling.\n'
+            printf -- '- Pull-to-refresh improvements across data and settings screens.\n'
+            printf -- '- Consistent dark-theme skeleton loading system.\n'
+            printf -- '- Professional error, empty, and success states (`AppStateView`).\n'
+            printf -- '- Motion-aware micro-interactions and reduced-motion accessibility improvements.\n\n'
+            printf '### Technical Improvements\n'
+            printf -- '- Refresh request deduplication (`OrbitPullRefreshView` single-flight guard).\n'
+            printf -- '- Shared-ticker skeleton loading (`SkeletonPulseScope`) and gesture-locked Scratchpad canvas.\n'
+            printf -- '- Improved error recovery without exposing raw exception strings.\n'
+            printf -- '- Expanded widget test coverage (`premium_ui_interactions_test.dart`).\n\n'
+            printf '### Verification\n'
+            printf -- '- Flutter analyzer: Clean (`flutter analyze --no-pub`)\n'
+            printf -- '- Dart formatting: Clean (`dart format --output=none --set-exit-if-changed .`)\n'
+            printf -- '- Automated test suite: Verified passing in CI before artifact signing.\n'
+            printf -- '- Release build: Signed APK and AAB verified with `apksigner`, `aapt2`, and `jarsigner`.\n\n'
             printf '### How to Install on Android\n'
             printf '1. Download **`CodeOrbit-%s.apk`** from the **Assets** section below.\n' "$TAG_NAME"
             printf '2. Open the downloaded `.apk` file in your Android Downloads or Files app.\n'
             printf '3. If prompted, tap **Settings** and enable **Install unknown apps** for your browser or Files app, then tap **Install**.\n'
             printf '4. Future updates signed with the same release key install cleanly over this version without losing local practice history or scratchpad data.\n\n'
-            printf '### SHA-256 Checksum\n'
-            printf '```text\n%s\n```\n\n---\n\n' "$CHECKSUM"
+            printf '### SHA-256 Checksums\n'
+            printf '```text\n%s\n%s\n```\n\n---\n\n' "$APK_CHECKSUM" "$AAB_CHECKSUM"
           } > "$NOTES_FILE"
 
           gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
@@ -332,7 +373,9 @@ jobs:
 
           gh release create "$TAG_NAME" \
             "$APK_FILE" \
-            "$SHA_FILE" \
+            "$APK_SHA_FILE" \
+            "$AAB_FILE" \
+            "$AAB_SHA_FILE" \
             --repo "$GITHUB_REPOSITORY" \
             --title "$RELEASE_TITLE" \
             --notes-file "$NOTES_FILE" \

@@ -31,16 +31,26 @@ class StudyWorkspaceScreen extends ConsumerStatefulWidget {
 class _StudyWorkspaceScreenState extends ConsumerState<StudyWorkspaceScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
+  int _activeTabIndex = 0;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 3, vsync: this)
+      ..addListener(_handleTabChange);
+  }
+
+  void _handleTabChange() {
+    if (_activeTabIndex != _tabController.index && mounted) {
+      setState(() => _activeTabIndex = _tabController.index);
+    }
   }
 
   @override
   void dispose() {
-    _tabController.dispose();
+    _tabController
+      ..removeListener(_handleTabChange)
+      ..dispose();
     super.dispose();
   }
 
@@ -112,6 +122,11 @@ class _StudyWorkspaceScreenState extends ConsumerState<StudyWorkspaceScreen>
 
             return TabBarView(
               controller: _tabController,
+              // Disable horizontal tab swiping while Scratchpad (index 1) is
+              // active so freehand SketchCanvas strokes never conflict.
+              physics: _activeTabIndex == 1
+                  ? const NeverScrollableScrollPhysics()
+                  : const ClampingScrollPhysics(),
               children: [
                 // 1. Problem Statement
                 ProblemStatementView(activity: activity),

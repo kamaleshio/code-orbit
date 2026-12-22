@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:codeorbit/core/constants/figma_assets.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
@@ -312,25 +313,75 @@ class _OrbitOrbPainter extends CustomPainter {
 /// Native pull-to-refresh wrapper using Code Orbit's yellow accent
 /// `RefreshIndicator` so no static "Pull to refresh" banner occupies layout
 /// when idle; the indicator appears only while pulling or refreshing.
-class OrbitPullRefreshView extends StatelessWidget {
+class OrbitPullRefreshView extends StatefulWidget {
   const OrbitPullRefreshView({
     super.key,
     required this.onRefresh,
     required this.child,
     this.isRefreshing = false,
+    this.triggerHaptics = true,
   });
 
   final Future<void> Function() onRefresh;
   final Widget child;
   final bool isRefreshing;
+  final bool triggerHaptics;
+
+  @override
+  State<OrbitPullRefreshView> createState() => _OrbitPullRefreshViewState();
+}
+
+class _OrbitPullRefreshViewState extends State<OrbitPullRefreshView> {
+  Future<void>? _activeRefresh;
+
+  Future<void> _handleRefresh() async {
+    final existing = _activeRefresh;
+    if (existing != null) {
+      return existing;
+    }
+    final future = () async {
+      try {
+        await widget.onRefresh();
+        if (mounted && widget.triggerHaptics) {
+          await HapticFeedback.lightImpact();
+        }
+      } finally {
+        _activeRefresh = null;
+      }
+    }();
+    _activeRefresh = future;
+    return future;
+  }
 
   @override
   Widget build(BuildContext context) {
-    return RefreshIndicator(
+    final indicator = RefreshIndicator(
       color: AppColors.primary,
       backgroundColor: AppColors.darkSurface,
-      onRefresh: onRefresh,
-      child: child,
+      onRefresh: _handleRefresh,
+      child: widget.child,
+    );
+
+    if (!widget.isRefreshing) {
+      return indicator;
+    }
+
+    return Stack(
+      children: [
+        indicator,
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: IgnorePointer(
+            child: LinearProgressIndicator(
+              minHeight: 2,
+              backgroundColor: Colors.transparent,
+              color: AppColors.primary.withValues(alpha: 0.85),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

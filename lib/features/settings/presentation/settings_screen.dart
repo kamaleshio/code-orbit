@@ -1017,14 +1017,7 @@ class SettingsScreen extends ConsumerWidget {
                                 ? 'Last synced: ${_formatTimeSince(cloudAccount.lastSyncedAt!)}'
                                 : 'Online sync active',
                             trailing: cloudAccount.isSyncing
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: AppColors.primary,
-                                    ),
-                                  )
+                                ? const OrbitLoader(size: 20)
                                 : AppButton(
                                     text: 'Sync Now',
                                     variant: AppButtonVariant.text,

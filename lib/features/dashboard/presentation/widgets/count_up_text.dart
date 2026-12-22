@@ -1,3 +1,4 @@
+import 'package:codeorbit/core/theme/motion_policy.dart';
 import 'package:flutter/material.dart';
 
 class CountUpText extends StatelessWidget {
@@ -16,7 +17,8 @@ class CountUpText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (MotionPolicy.resolve(context).reduced ||
+        MediaQuery.disableAnimationsOf(context)) {
       return Text('$target$suffix', style: style);
     }
 

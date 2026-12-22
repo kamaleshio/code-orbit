@@ -212,16 +212,23 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                             minWidth: 42,
                             minHeight: 42,
                           ),
-                          suffixIcon: _searchController.text.isNotEmpty
-                              ? IconButton(
-                                  icon: const Icon(
-                                    Icons.close_rounded,
-                                    size: 18,
-                                    color: AppColors.darkTextSecondary,
+                          suffixIcon: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 150),
+                            child: _searchController.text.isNotEmpty
+                                ? IconButton(
+                                    key: const ValueKey('clear_search'),
+                                    tooltip: 'Clear search',
+                                    icon: const Icon(
+                                      Icons.close_rounded,
+                                      size: 18,
+                                      color: AppColors.darkTextSecondary,
+                                    ),
+                                    onPressed: _clearSearch,
+                                  )
+                                : const SizedBox.shrink(
+                                    key: ValueKey('empty_search_suffix'),
                                   ),
-                                  onPressed: _clearSearch,
-                                )
-                              : null,
+                          ),
                           filled: true,
                           fillColor: AppColors.darkSurface,
                           isDense: true,

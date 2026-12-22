@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:codeorbit/core/constants/app_strings.dart';
@@ -75,7 +76,11 @@ final GoRouter appRouter = GoRouter(
     ShellRoute(
       navigatorKey: _shellNavigatorKey,
       builder: (context, state, child) {
-        return ScaffoldWithNavBar(child: child);
+        return ScaffoldWithNavBar(
+          selectedIndex: _tabIndexForPath(state.uri.path),
+          onNavigateTab: (index) => context.go(_shellTabPaths[index]),
+          child: child,
+        );
       },
       routes: [
         GoRoute(
@@ -233,102 +238,252 @@ final GoRouter appRouter = GoRouter(
   ),
 );
 
-class ScaffoldWithNavBar extends StatelessWidget {
+const List<String> _shellTabPaths = <String>[
+  '/dashboard',
+  '/history',
+  '/collection',
+  '/insights',
+  '/settings',
+];
+
+int _tabIndexForPath(String path) {
+  if (path.startsWith('/dashboard')) return 0;
+  if (path.startsWith('/history')) return 1;
+  if (path.startsWith('/collection')) return 2;
+  if (path.startsWith('/insights')) return 3;
+  if (path.startsWith('/settings')) return 4;
+  return 0;
+}
+
+class ScaffoldWithNavBar extends StatefulWidget {
   const ScaffoldWithNavBar({
-    required this.child,
+    this.child = const SizedBox.shrink(),
+    this.pages,
+    this.selectedIndex,
+    this.initialIndex = 0,
+    this.onNavigateTab,
     super.key,
   });
 
   final Widget child;
+  final List<Widget>? pages;
+  final int? selectedIndex;
+  final int initialIndex;
+  final ValueChanged<int>? onNavigateTab;
 
-  int _calculateSelectedIndex(BuildContext context) {
-    final location = GoRouterState.of(context).uri.path;
-    if (location.startsWith('/dashboard')) return 0;
-    if (location.startsWith('/history')) return 1;
-    if (location.startsWith('/collection')) return 2;
-    if (location.startsWith('/insights')) return 3;
-    if (location.startsWith('/settings')) return 4;
-    return 0;
+  @override
+  State<ScaffoldWithNavBar> createState() => _ScaffoldWithNavBarState();
+}
+
+class _ScaffoldWithNavBarState extends State<ScaffoldWithNavBar> {
+  late int _currentIndex;
+  late final PageController _pageController;
+  int? _programmaticTarget;
+
+  int get _pageCount => widget.pages?.length ?? 5;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentIndex =
+        (widget.selectedIndex ?? widget.initialIndex).clamp(0, _pageCount - 1);
+    _pageController = PageController(initialPage: _currentIndex);
   }
 
-  void _onItemTapped(int index, BuildContext context) {
-    switch (index) {
-      case 0:
-        context.go('/dashboard');
-      case 1:
-        context.go('/history');
-      case 2:
-        context.go('/collection');
-      case 3:
-        context.go('/insights');
-      case 4:
-        context.go('/settings');
+  @override
+  void didUpdateWidget(covariant ScaffoldWithNavBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final incoming = widget.selectedIndex;
+    if (incoming == null || incoming == _currentIndex) return;
+    final clamped = incoming.clamp(0, _pageCount - 1);
+    _currentIndex = clamped;
+    final currentPageRound = _pageController.hasClients
+        ? (_pageController.page?.round() ?? _currentIndex)
+        : _currentIndex;
+    if (currentPageRound != clamped && _programmaticTarget != clamped) {
+      _animateOrJumpToPage(clamped);
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final currentIndex = _calculateSelectedIndex(context);
-    final l10n = AppLocalizations.of(context);
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
 
-    return Scaffold(
-      body: child,
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.navBarBg,
-          border: Border(
-            top: BorderSide(color: Color(0xFF2A2D31)),
-          ),
+  void _animateOrJumpToPage(int index) {
+    if (!_pageController.hasClients) return;
+    final reduced = MotionPolicy.resolve(context).reduced;
+    if (reduced) {
+      _programmaticTarget = index;
+      _pageController.jumpToPage(index);
+      _programmaticTarget = null;
+      return;
+    }
+    _programmaticTarget = index;
+    _pageController
+        .animateToPage(
+      index,
+      duration: AppMotion.navDissolve,
+      curve: AppMotion.figmaEaseOut,
+    )
+        .whenComplete(() {
+      if (mounted && _programmaticTarget == index) {
+        _programmaticTarget = null;
+      }
+    });
+  }
+
+  void _onItemTapped(int index) {
+    final target = index.clamp(0, _pageCount - 1);
+    if (target == _currentIndex) return;
+    HapticFeedback.selectionClick();
+    setState(() => _currentIndex = target);
+    _animateOrJumpToPage(target);
+    widget.onNavigateTab?.call(target);
+  }
+
+  void _onPageChanged(int index) {
+    if (_programmaticTarget != null && index != _programmaticTarget) {
+      return;
+    }
+    final changed = _currentIndex != index;
+    if (changed) {
+      HapticFeedback.selectionClick();
+      setState(() => _currentIndex = index);
+      widget.onNavigateTab?.call(index);
+    }
+    if (_programmaticTarget == index) {
+      _programmaticTarget = null;
+    }
+  }
+
+  List<Widget> _buildPages() {
+    final customPages = widget.pages;
+    if (customPages != null && customPages.isNotEmpty) {
+      return customPages
+          .map((page) => _KeepAliveTabPage(child: page))
+          .toList(growable: false);
+    }
+    return const <Widget>[
+      _KeepAliveTabPage(child: DashboardScreen()),
+      _KeepAliveTabPage(child: HistoryScreen()),
+      _KeepAliveTabPage(child: CollectionScreen()),
+      _KeepAliveTabPage(child: InsightsScreen()),
+      _KeepAliveTabPage(child: SettingsScreen()),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final reduceMotion = MotionPolicy.resolve(context).reduced;
+    final pages = _buildPages();
+
+    return PopScope(
+      canPop: _currentIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _currentIndex != 0) {
+          _onItemTapped(0);
+        }
+      },
+      child: Scaffold(
+        body: PageView.builder(
+          controller: _pageController,
+          physics: const PageScrollPhysics(parent: ClampingScrollPhysics()),
+          itemCount: pages.length,
+          onPageChanged: _onPageChanged,
+          itemBuilder: (context, index) => pages[index],
         ),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            child: Row(
+        bottomNavigationBar: Container(
+          decoration: const BoxDecoration(
+            color: AppColors.navBarBg,
+            border: Border(
+              top: BorderSide(color: Color(0xFF2A2D31)),
+            ),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: _NavBarItem(
-                    activeAsset: FigmaAssets.navDashboardActive,
-                    inactiveAsset: FigmaAssets.navDashboardInactive,
-                    label: l10n?.navDashboard ?? AppStrings.navDashboard,
-                    isSelected: currentIndex == 0,
-                    onTap: () => _onItemTapped(0, context),
+                AnimatedAlign(
+                  alignment: Alignment(
+                    _pageCount <= 1
+                        ? 0
+                        : -1.0 + (2.0 * _currentIndex / (_pageCount - 1)),
+                    0,
+                  ),
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 220),
+                  curve: AppMotion.figmaEaseOut,
+                  child: FractionallySizedBox(
+                    widthFactor: 1 / _pageCount,
+                    child: Center(
+                      child: Container(
+                        width: 28,
+                        height: 2.5,
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          borderRadius: AppRadii.fullBorder,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-                Expanded(
-                  child: _NavBarItem(
-                    activeAsset: FigmaAssets.navHistoryActive,
-                    inactiveAsset: FigmaAssets.navHistoryInactive,
-                    label: l10n?.navHistory ?? AppStrings.navHistory,
-                    isSelected: currentIndex == 1,
-                    onTap: () => _onItemTapped(1, context),
-                  ),
-                ),
-                Expanded(
-                  child: _NavBarItem(
-                    activeAsset: FigmaAssets.navCollectionActive,
-                    inactiveAsset: FigmaAssets.navCollectionInactive,
-                    label: l10n?.navCollection ?? AppStrings.navCollection,
-                    isSelected: currentIndex == 2,
-                    onTap: () => _onItemTapped(2, context),
-                  ),
-                ),
-                Expanded(
-                  child: _NavBarItem(
-                    activeAsset: FigmaAssets.navInsightsActive,
-                    inactiveAsset: FigmaAssets.navInsightsInactive,
-                    label: l10n?.navInsights ?? AppStrings.navInsights,
-                    isSelected: currentIndex == 3,
-                    onTap: () => _onItemTapped(3, context),
-                  ),
-                ),
-                Expanded(
-                  child: _NavBarItem(
-                    activeAsset: FigmaAssets.navSettingsActive,
-                    inactiveAsset: FigmaAssets.navSettingsInactive,
-                    label: l10n?.navSettings ?? AppStrings.navSettings,
-                    isSelected: currentIndex == 4,
-                    onTap: () => _onItemTapped(4, context),
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _NavBarItem(
+                          activeAsset: FigmaAssets.navDashboardActive,
+                          inactiveAsset: FigmaAssets.navDashboardInactive,
+                          label: l10n?.navDashboard ?? AppStrings.navDashboard,
+                          isSelected: _currentIndex == 0,
+                          onTap: () => _onItemTapped(0),
+                        ),
+                      ),
+                      Expanded(
+                        child: _NavBarItem(
+                          activeAsset: FigmaAssets.navHistoryActive,
+                          inactiveAsset: FigmaAssets.navHistoryInactive,
+                          label: l10n?.navHistory ?? AppStrings.navHistory,
+                          isSelected: _currentIndex == 1,
+                          onTap: () => _onItemTapped(1),
+                        ),
+                      ),
+                      Expanded(
+                        child: _NavBarItem(
+                          activeAsset: FigmaAssets.navCollectionActive,
+                          inactiveAsset: FigmaAssets.navCollectionInactive,
+                          label:
+                              l10n?.navCollection ?? AppStrings.navCollection,
+                          isSelected: _currentIndex == 2,
+                          onTap: () => _onItemTapped(2),
+                        ),
+                      ),
+                      Expanded(
+                        child: _NavBarItem(
+                          activeAsset: FigmaAssets.navInsightsActive,
+                          inactiveAsset: FigmaAssets.navInsightsInactive,
+                          label: l10n?.navInsights ?? AppStrings.navInsights,
+                          isSelected: _currentIndex == 3,
+                          onTap: () => _onItemTapped(3),
+                        ),
+                      ),
+                      Expanded(
+                        child: _NavBarItem(
+                          activeAsset: FigmaAssets.navSettingsActive,
+                          inactiveAsset: FigmaAssets.navSettingsInactive,
+                          label: l10n?.navSettings ?? AppStrings.navSettings,
+                          isSelected: _currentIndex == 4,
+                          onTap: () => _onItemTapped(4),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -340,36 +495,35 @@ class ScaffoldWithNavBar extends StatelessWidget {
   }
 }
 
+class _KeepAliveTabPage extends StatefulWidget {
+  const _KeepAliveTabPage({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeepAliveTabPage> createState() => _KeepAliveTabPageState();
+}
+
+class _KeepAliveTabPageState extends State<_KeepAliveTabPage>
+    with AutomaticKeepAliveClientMixin<_KeepAliveTabPage> {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
+}
+
 Page<void> _buildTabTransitionPage(
   BuildContext context,
   GoRouterState state,
   Widget child,
 ) {
-  final reduceMotion = MotionPolicy.resolve(context).reduced;
-  final bgColor = Theme.of(context).brightness == Brightness.dark
-      ? AppColors.darkBackground
-      : AppColors.lightBackground;
-  if (reduceMotion) {
-    return NoTransitionPage<void>(key: state.pageKey, child: child);
-  }
-  return CustomTransitionPage<void>(
-    key: state.pageKey,
-    child: child,
-    transitionDuration: AppMotion.navDissolve,
-    reverseTransitionDuration: Duration.zero,
-    transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      return FadeTransition(
-        opacity: CurvedAnimation(
-          parent: animation,
-          curve: AppMotion.figmaEaseOut,
-        ),
-        child: ColoredBox(
-          color: bgColor,
-          child: child,
-        ),
-      );
-    },
-  );
+  // Top-level transitions and page caching are handled by ScaffoldWithNavBar's
+  // PageView so route changes remain synchronized without double fades or rebuilds.
+  return NoTransitionPage<void>(key: state.pageKey, child: child);
 }
 
 class _NavBarItem extends StatelessWidget {
@@ -413,10 +567,17 @@ class _NavBarItem extends StatelessWidget {
                   color: isSelected ? AppColors.navPillBg : Colors.transparent,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: SvgPicture.asset(
-                  isSelected ? activeAsset : inactiveAsset,
-                  width: 20,
-                  height: 20,
+                child: AnimatedScale(
+                  scale: isSelected && !reduceMotion ? 1.06 : 1.0,
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  curve: AppMotion.figmaEaseOut,
+                  child: SvgPicture.asset(
+                    isSelected ? activeAsset : inactiveAsset,
+                    width: 20,
+                    height: 20,
+                  ),
                 ),
               ),
               const SizedBox(height: 4),

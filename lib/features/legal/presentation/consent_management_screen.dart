@@ -8,8 +8,10 @@ import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
+import 'package:codeorbit/core/widgets/app_state_view.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
+import 'package:codeorbit/core/widgets/shimmer.dart';
 import 'package:codeorbit/features/legal/domain/legal_documents.dart';
 import 'package:codeorbit/features/legal/services/consent_service.dart';
 import 'package:codeorbit/main.dart';
@@ -137,166 +139,194 @@ class _ConsentManagementScreenState
       ),
       body: SafeArea(
         child: ResponsiveContainer(
-          child: _loading || snap == null
-              ? const Center(child: OrbitLoader(size: 32))
-              : ListView(
-                  padding: AppSpacing.pagePadding,
-                  children: [
-                    AppCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Active Mandatory Policies',
-                            style: AppTypography.headingSmall.copyWith(
-                              color: AppColors.darkTextPrimary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Local-only storage scope (`local_sqlite`). Installation ID: ${snap.installationId}',
-                            style: AppTypography.codeSmall.copyWith(
-                              color: AppColors.darkTextTertiary,
-                              fontSize: 11,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.md12),
-                          _policyRow(
-                            title: 'Terms & Conditions',
-                            version: LegalDocumentsRegistry.currentTermsVersion,
-                            accepted: snap.termsAccepted,
-                            onTap: () => context.push('/legal/terms'),
-                          ),
-                          const Divider(height: 16),
-                          _policyRow(
-                            title: 'Privacy Policy',
-                            version:
-                                LegalDocumentsRegistry.currentPrivacyVersion,
-                            accepted: snap.privacyAccepted,
-                            onTap: () => context.push('/legal/privacy'),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md16),
-                    AppCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Optional Consents (Independent)',
-                            style: AppTypography.headingSmall.copyWith(
-                              color: AppColors.darkTextPrimary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Withdrawing optional consents does not block core coding practice tracking.',
-                            style: AppTypography.bodySmall.copyWith(
-                              color: AppColors.darkTextSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.sm8),
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            activeColor: AppColors.primary,
-                            title: Text(
-                              'Local Diagnostic Latency Profiling',
-                              style: AppTypography.labelLarge.copyWith(
-                                color: AppColors.darkTextPrimary,
+          child: _loading && snap == null
+              ? const SettingsFullSkeleton()
+              : OrbitPullRefreshView(
+                  onRefresh: _load,
+                  isRefreshing: _loading && snap != null,
+                  child: snap == null
+                      ? LayoutBuilder(
+                          builder: (context, constraints) =>
+                              SingleChildScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minHeight: constraints.maxHeight,
+                              ),
+                              child: AppStateView(
+                                kind: AppStateKind.databaseFailure,
+                                title: 'Unable to load privacy controls',
+                                message:
+                                    'Pull down to refresh or tap Retry to reload your consent snapshot.',
+                                onAction: _load,
                               ),
                             ),
-                            subtitle: Text(
-                              'Stores redacted local performance & error telemetry only on this device for manual export.',
-                              style: AppTypography.bodySmall.copyWith(
-                                color: AppColors.darkTextSecondary,
+                          ),
+                        )
+                      : ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: AppSpacing.pagePadding,
+                          children: [
+                            AppCard(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Active Mandatory Policies',
+                                    style: AppTypography.headingSmall.copyWith(
+                                      color: AppColors.darkTextPrimary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Local-only storage scope (`local_sqlite`). Installation ID: ${snap.installationId}',
+                                    style: AppTypography.codeSmall.copyWith(
+                                      color: AppColors.darkTextTertiary,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.md12),
+                                  _policyRow(
+                                    title: 'Terms & Conditions',
+                                    version: LegalDocumentsRegistry
+                                        .currentTermsVersion,
+                                    accepted: snap.termsAccepted,
+                                    onTap: () => context.push('/legal/terms'),
+                                  ),
+                                  const Divider(height: 16),
+                                  _policyRow(
+                                    title: 'Privacy Policy',
+                                    version: LegalDocumentsRegistry
+                                        .currentPrivacyVersion,
+                                    accepted: snap.privacyAccepted,
+                                    onTap: () => context.push('/legal/privacy'),
+                                  ),
+                                ],
                               ),
                             ),
-                            value: snap.diagnosticsConsent,
-                            onChanged: _updating
-                                ? null
-                                : (val) => _toggleOptional('diagnostics', val),
-                          ),
-                          const Divider(height: 8),
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            activeColor: AppColors.primary,
-                            title: Text(
-                              'Practice Reminder Notifications',
-                              style: AppTypography.labelLarge.copyWith(
-                                color: AppColors.darkTextPrimary,
+                            const SizedBox(height: AppSpacing.md16),
+                            AppCard(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Optional Consents (Independent)',
+                                    style: AppTypography.headingSmall.copyWith(
+                                      color: AppColors.darkTextPrimary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Withdrawing optional consents does not block core coding practice tracking.',
+                                    style: AppTypography.bodySmall.copyWith(
+                                      color: AppColors.darkTextSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.sm8),
+                                  SwitchListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    activeColor: AppColors.primary,
+                                    title: Text(
+                                      'Local Diagnostic Latency Profiling',
+                                      style: AppTypography.labelLarge.copyWith(
+                                        color: AppColors.darkTextPrimary,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      'Stores redacted local performance & error telemetry only on this device for manual export.',
+                                      style: AppTypography.bodySmall.copyWith(
+                                        color: AppColors.darkTextSecondary,
+                                      ),
+                                    ),
+                                    value: snap.diagnosticsConsent,
+                                    onChanged: _updating
+                                        ? null
+                                        : (val) =>
+                                            _toggleOptional('diagnostics', val),
+                                  ),
+                                  const Divider(height: 8),
+                                  SwitchListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    activeColor: AppColors.primary,
+                                    title: Text(
+                                      'Practice Reminder Notifications',
+                                      style: AppTypography.labelLarge.copyWith(
+                                        color: AppColors.darkTextPrimary,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      'Enables local Android notification schedules when you configure reminders.',
+                                      style: AppTypography.bodySmall.copyWith(
+                                        color: AppColors.darkTextSecondary,
+                                      ),
+                                    ),
+                                    value: snap.remindersConsent,
+                                    onChanged: _updating
+                                        ? null
+                                        : (val) =>
+                                            _toggleOptional('reminders', val),
+                                  ),
+                                ],
                               ),
                             ),
-                            subtitle: Text(
-                              'Enables local Android notification schedules when you configure reminders.',
-                              style: AppTypography.bodySmall.copyWith(
-                                color: AppColors.darkTextSecondary,
+                            const SizedBox(height: AppSpacing.md16),
+                            AppCard(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Your Data Rights (DPDP / Local Controls)',
+                                    style: AppTypography.headingSmall.copyWith(
+                                      color: AppColors.darkTextPrimary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Export a portable JSON bundle containing your profile preferences, practice history, consents, reminders, and redacted audit events (never tokens or cookies).',
+                                    style: AppTypography.bodySmall.copyWith(
+                                      color: AppColors.darkTextSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.md12),
+                                  AppButton(
+                                    text:
+                                        'Export Personal & Consent Data (JSON)',
+                                    icon: Icons.download_rounded,
+                                    onPressed: _exportPersonalDataBundle,
+                                  ),
+                                ],
                               ),
                             ),
-                            value: snap.remindersConsent,
-                            onChanged: _updating
-                                ? null
-                                : (val) => _toggleOptional('reminders', val),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md16),
-                    AppCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Your Data Rights (DPDP / Local Controls)',
-                            style: AppTypography.headingSmall.copyWith(
-                              color: AppColors.darkTextPrimary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Export a portable JSON bundle containing your profile preferences, practice history, consents, reminders, and redacted audit events (never tokens or cookies).',
-                            style: AppTypography.bodySmall.copyWith(
-                              color: AppColors.darkTextSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.md12),
-                          AppButton(
-                            text: 'Export Personal & Consent Data (JSON)',
-                            icon: Icons.download_rounded,
-                            onPressed: _exportPersonalDataBundle,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md16),
-                    AppCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Consent & Acceptance History (${snap.history.length})',
-                            style: AppTypography.headingSmall.copyWith(
-                              color: AppColors.darkTextPrimary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.sm8),
-                          if (snap.history.isEmpty)
-                            Text(
-                              'No consent records recorded yet.',
-                              style: AppTypography.bodySmall.copyWith(
-                                color: AppColors.darkTextTertiary,
+                            const SizedBox(height: AppSpacing.md16),
+                            AppCard(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Consent & Acceptance History (${snap.history.length})',
+                                    style: AppTypography.headingSmall.copyWith(
+                                      color: AppColors.darkTextPrimary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.sm8),
+                                  if (snap.history.isEmpty)
+                                    Text(
+                                      'No consent records recorded yet.',
+                                      style: AppTypography.bodySmall.copyWith(
+                                        color: AppColors.darkTextTertiary,
+                                      ),
+                                    )
+                                  else
+                                    ...snap.history.map(_buildHistoryTile),
+                                ],
                               ),
-                            )
-                          else
-                            ...snap.history.map(_buildHistoryTile),
-                        ],
-                      ),
-                    ),
-                  ],
+                            ),
+                          ],
+                        ),
                 ),
         ),
       ),

@@ -8,8 +8,11 @@ import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
+import 'package:codeorbit/core/widgets/app_state_view.dart';
 import 'package:codeorbit/core/widgets/empty_state.dart';
+import 'package:codeorbit/core/widgets/orbit_loader.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
+import 'package:codeorbit/core/widgets/skeleton_system.dart';
 
 final recentlyDeletedStreamProvider =
     FutureProvider.autoDispose<List<DeletedEntity>>((ref) async {
@@ -162,117 +165,148 @@ class RecentlyDeletedScreen extends ConsumerWidget {
       body: SafeArea(
         child: ResponsiveContainer(
           child: deletedItemsAsync.when(
-            loading: () => const Center(
-              child: CircularProgressIndicator(color: AppColors.primary),
-            ),
-            error: (err, _) => Center(
-              child: Text(
-                'Could not load recently deleted items.',
-                style: AppTypography.bodyMedium
-                    .copyWith(color: AppColors.darkTextSecondary),
+            loading: () => const RecentlyDeletedSkeleton(),
+            error: (_, __) => OrbitPullRefreshView(
+              onRefresh: () =>
+                  ref.refresh(recentlyDeletedStreamProvider.future),
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  child: ConstrainedBox(
+                    constraints:
+                        BoxConstraints(minHeight: constraints.maxHeight),
+                    child: AppStateView(
+                      kind: AppStateKind.databaseFailure,
+                      title: 'Could not load recently deleted items',
+                      message:
+                          'Pull down to refresh or tap Retry to read your local trash items.',
+                      onAction: () =>
+                          ref.invalidate(recentlyDeletedStreamProvider),
+                    ),
+                  ),
+                ),
               ),
             ),
             data: (items) {
               if (items.isEmpty) {
-                return const EmptyState(
-                  title: 'Trash is Empty',
-                  message:
-                      'When you delete problems or notes, they stay here for 30 days before being removed forever.',
+                return OrbitPullRefreshView(
+                  onRefresh: () =>
+                      ref.refresh(recentlyDeletedStreamProvider.future),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      child: ConstrainedBox(
+                        constraints:
+                            BoxConstraints(minHeight: constraints.maxHeight),
+                        child: const EmptyState(
+                          title: 'Trash is Empty',
+                          message:
+                              'When you delete problems or notes, they stay here for 30 days before being removed forever.',
+                        ),
+                      ),
+                    ),
+                  ),
                 );
               }
 
-              return ListView.builder(
-                padding: const EdgeInsets.all(AppSpacing.pageMargin),
-                itemCount: items.length,
-                itemBuilder: (context, index) {
-                  final item = items[index];
-                  final daysLeft = item.daysRemaining;
+              return OrbitPullRefreshView(
+                onRefresh: () =>
+                    ref.refresh(recentlyDeletedStreamProvider.future),
+                child: ListView.builder(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(AppSpacing.pageMargin),
+                  itemCount: items.length,
+                  itemBuilder: (context, index) {
+                    final item = items[index];
+                    final daysLeft = item.daysRemaining;
 
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.md12),
-                    child: AppCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.sm8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.darkSurfaceHigh,
-                                  borderRadius: AppRadii.pillRadius,
-                                  border: Border.all(
-                                      color: AppColors.darkBorderSubtle),
-                                ),
-                                child: Text(
-                                  item.platform != null
-                                      ? '${item.platform!.toUpperCase()} · ${item.entityType.toUpperCase()}'
-                                      : item.entityType.toUpperCase(),
-                                  style: AppTypography.labelSmall.copyWith(
-                                    color: AppColors.primary,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.md12),
+                      child: AppCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.sm8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.darkSurfaceHigh,
+                                    borderRadius: AppRadii.pillRadius,
+                                    border: Border.all(
+                                        color: AppColors.darkBorderSubtle),
+                                  ),
+                                  child: Text(
+                                    item.platform != null
+                                        ? '${item.platform!.toUpperCase()} · ${item.entityType.toUpperCase()}'
+                                        : item.entityType.toUpperCase(),
+                                    style: AppTypography.labelSmall.copyWith(
+                                      color: AppColors.primary,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const Spacer(),
-                              Text(
-                                daysLeft == 1
-                                    ? '1 day left'
-                                    : '$daysLeft days left',
-                                style: AppTypography.bodySmall.copyWith(
-                                  color: daysLeft <= 3
-                                      ? AppColors.warning
-                                      : AppColors.darkTextTertiary,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: AppSpacing.sm8),
-                          Text(
-                            item.title,
-                            style: AppTypography.labelLarge.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.darkTextPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.md12),
-                          SizedBox(
-                            width: double.infinity,
-                            child: Wrap(
-                              alignment: WrapAlignment.end,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: AppSpacing.sm8,
-                              runSpacing: AppSpacing.xs4,
-                              children: [
-                                AppButton(
-                                  text: 'Delete Forever',
-                                  variant: AppButtonVariant.text,
-                                  isFullWidth: false,
-                                  icon: Icons.delete_forever_rounded,
-                                  foregroundColor: AppColors.darkTextSecondary,
-                                  onPressed: () =>
-                                      _deleteForever(context, ref, item),
-                                ),
-                                AppButton(
-                                  text: 'Restore',
-                                  isFullWidth: false,
-                                  icon: Icons.restore_rounded,
-                                  onPressed: () =>
-                                      _restoreItem(context, ref, item),
+                                const Spacer(),
+                                Text(
+                                  daysLeft == 1
+                                      ? '1 day left'
+                                      : '$daysLeft days left',
+                                  style: AppTypography.bodySmall.copyWith(
+                                    color: daysLeft <= 3
+                                        ? AppColors.warning
+                                        : AppColors.darkTextTertiary,
+                                    fontSize: 11,
+                                  ),
                                 ),
                               ],
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: AppSpacing.sm8),
+                            Text(
+                              item.title,
+                              style: AppTypography.labelLarge.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.darkTextPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.md12),
+                            SizedBox(
+                              width: double.infinity,
+                              child: Wrap(
+                                alignment: WrapAlignment.end,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: AppSpacing.sm8,
+                                runSpacing: AppSpacing.xs4,
+                                children: [
+                                  AppButton(
+                                    text: 'Delete Forever',
+                                    variant: AppButtonVariant.text,
+                                    isFullWidth: false,
+                                    icon: Icons.delete_forever_rounded,
+                                    foregroundColor:
+                                        AppColors.darkTextSecondary,
+                                    onPressed: () =>
+                                        _deleteForever(context, ref, item),
+                                  ),
+                                  AppButton(
+                                    text: 'Restore',
+                                    isFullWidth: false,
+                                    icon: Icons.restore_rounded,
+                                    onPressed: () =>
+                                        _restoreItem(context, ref, item),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               );
             },
           ),

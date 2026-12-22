@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:codeorbit/core/theme/app_colors.dart';
+import 'package:codeorbit/core/theme/app_motion.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
@@ -7,7 +10,7 @@ import 'package:codeorbit/features/study_workspace/domain/syntax_highlighter.dar
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-class CodeViewer extends StatelessWidget {
+class CodeViewer extends StatefulWidget {
   const CodeViewer({
     super.key,
     required this.code,
@@ -21,8 +24,31 @@ class CodeViewer extends StatelessWidget {
   final String? title;
   final VoidCallback? onEdit;
 
+  @override
+  State<CodeViewer> createState() => _CodeViewerState();
+}
+
+class _CodeViewerState extends State<CodeViewer> {
+  bool _copied = false;
+  Timer? _copiedResetTimer;
+
+  @override
+  void dispose() {
+    _copiedResetTimer?.cancel();
+    super.dispose();
+  }
+
   Future<void> _copyToClipboard(BuildContext context) async {
-    await Clipboard.setData(ClipboardData(text: code));
+    await Clipboard.setData(ClipboardData(text: widget.code));
+    unawaited(HapticFeedback.lightImpact());
+    _copiedResetTimer?.cancel();
+    if (!mounted) return;
+    setState(() => _copied = true);
+    _copiedResetTimer = Timer(const Duration(milliseconds: 1500), () {
+      if (mounted) {
+        setState(() => _copied = false);
+      }
+    });
     if (context.mounted) {
       AppSnackbar.showSuccess(context, 'Copied code to clipboard');
     }
@@ -30,7 +56,7 @@ class CodeViewer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lines = code.split('\n');
+    final lines = widget.code.split('\n');
 
     return Container(
       decoration: BoxDecoration(
@@ -62,7 +88,7 @@ class CodeViewer extends StatelessWidget {
                 const SizedBox(width: AppSpacing.xs4),
                 Expanded(
                   child: Text(
-                    title ?? language ?? 'Source Code',
+                    widget.title ?? widget.language ?? 'Source Code',
                     style: AppTypography.labelSmall.copyWith(
                       color: AppColors.darkTextSecondary,
                       fontWeight: FontWeight.bold,
@@ -70,18 +96,29 @@ class CodeViewer extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                if (onEdit != null)
+                if (widget.onEdit != null)
                   IconButton(
                     icon: const Icon(Icons.edit_outlined, size: 16),
                     color: AppColors.darkTextSecondary,
                     tooltip: 'Edit Template',
                     visualDensity: VisualDensity.compact,
-                    onPressed: onEdit,
+                    onPressed: widget.onEdit,
                   ),
                 IconButton(
-                  icon: const Icon(Icons.copy_rounded, size: 16),
-                  color: AppColors.darkTextSecondary,
-                  tooltip: 'Copy Code',
+                  icon: AnimatedSwitcher(
+                    duration: AppMotion.fast,
+                    child: Icon(
+                      _copied ? Icons.check_rounded : Icons.copy_rounded,
+                      key: ValueKey(_copied),
+                      size: 16,
+                      color: _copied
+                          ? AppColors.success
+                          : AppColors.darkTextSecondary,
+                    ),
+                  ),
+                  color:
+                      _copied ? AppColors.success : AppColors.darkTextSecondary,
+                  tooltip: _copied ? 'Copied' : 'Copy Code',
                   visualDensity: VisualDensity.compact,
                   onPressed: () => _copyToClipboard(context),
                 ),
@@ -113,7 +150,10 @@ class CodeViewer extends StatelessWidget {
                 const SizedBox(width: AppSpacing.sm8),
                 // Highlighted Code
                 SelectableText.rich(
-                  SyntaxHighlighter.highlight(code, language: language),
+                  SyntaxHighlighter.highlight(
+                    widget.code,
+                    language: widget.language,
+                  ),
                 ),
               ],
             ),
