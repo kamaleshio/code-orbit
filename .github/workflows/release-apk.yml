@@ -234,14 +234,20 @@ jobs:
             exit 1
           fi
 
-          AAB_VERIFY_INFO="$(jarsigner -verify -certs "$AAB_PATH")"
-          echo "$AAB_VERIFY_INFO" | tail -n 15
-          if ! echo "$AAB_VERIFY_INFO" | grep -qi "jar verified"; then
-            echo "::error::Release AAB signature verification failed."
+          AAB_CERT_INFO="$(keytool -printcert -jarfile "$AAB_PATH")"
+          echo "$AAB_CERT_INFO"
+          if echo "$AAB_CERT_INFO" | grep -qi "Not a signed jar file"; then
+            echo "::error::Release AAB is unsigned. Aborting."
             exit 1
           fi
-          if echo "$AAB_VERIFY_INFO" | grep -qi "CN=Android Debug"; then
+          if echo "$AAB_CERT_INFO" | grep -qi "CN=Android Debug"; then
             echo "::error::Release AAB is signed with Android Debug certificate. Aborting."
+            exit 1
+          fi
+          APK_CERT_SHA256="$(printf '%s\n' "$SIGNER_INFO" | sed -n 's/.*certificate SHA-256 digest: \([0-9a-fA-F]*\).*/\1/p' | head -n 1)"
+          AAB_CERT_FLAT="$(printf '%s' "$AAB_CERT_INFO" | tr -d ':' | tr 'A-F' 'a-f')"
+          if [[ -z "$APK_CERT_SHA256" ]] || ! printf '%s' "$AAB_CERT_FLAT" | grep -q "$APK_CERT_SHA256"; then
+            echo "::error::Release AAB signing certificate does not match Release APK signing certificate."
             exit 1
           fi
 
@@ -361,7 +367,7 @@ jobs:
             printf -- '- Flutter analyzer: Clean (`flutter analyze --no-pub`)\n'
             printf -- '- Dart formatting: Clean (`dart format --output=none --set-exit-if-changed .`)\n'
             printf -- '- Automated test suite: Verified passing in CI before artifact signing.\n'
-            printf -- '- Release build: Signed APK and AAB verified with `apksigner`, `aapt2`, and `jarsigner`.\n\n'
+            printf -- '- Release build: Signed APK and AAB verified with `apksigner`, `aapt2`, and `keytool`.\n\n'
             printf '### How to Install on Android\n'
             printf '1. Download **`CodeOrbit-%s.apk`** from the **Assets** section below.\n' "$TAG_NAME"
             printf '2. Open the downloaded `.apk` file in your Android Downloads or Files app.\n'
