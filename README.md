@@ -40,27 +40,15 @@
 
 ---
 
-## 🚀 Download Code Orbit
-
+<!-- LATEST RELEASE DOWNLOAD BUTTON -->
 <p align="center">
-  <a href="https://github.com/kamaleshio/code-orbit/releases/latest/download/CodeOrbit.apk" title="Download Latest Code Orbit APK">
-    <img src="https://img.shields.io/badge/⬇_DOWNLOAD-CODE_ORBIT-FFD95A?style=for-the-badge&labelColor=101827" alt="Click to Download Code Orbit"/>
+  <a href="https://github.com/kamaleshio/code-orbit/releases/latest" title="Download the latest Code Orbit APK">
+    <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=24&duration=1800&pause=700&color=FFD95A&background=101827&center=true&vCenter=true&width=440&height=85&lines=CLICK+TO+DOWNLOAD;DOWNLOAD+CODE+ORBIT" alt="Click to download Code Orbit"/>
   </a>
 </p>
 
 <p align="center">
-  <strong>Latest Android APK · Direct Download · Always Latest Release</strong><br/>
-  <sub>Download the newest published version without manually changing the README link.</sub>
-</p>
-
-<p align="center">
-  <a href="https://github.com/kamaleshio/code-orbit/releases/latest">
-    View Latest Release
-  </a>
-  ·
-  <a href="https://github.com/kamaleshio/code-orbit/releases">
-    All Releases
-  </a>
+  <sub>Android APK · Latest release · Verified release checksums</sub>
 </p>
 
 ---
@@ -567,49 +555,89 @@ Emergency overrides are supported where configured.
 ## 📦 Download Code Orbit
 
 <p align="center">
-  <a href="https://github.com/kamaleshio/code-orbit/releases/latest/download/CodeOrbit.apk" title="Download Latest Code Orbit APK">
-    <img src="https://img.shields.io/badge/⬇_DOWNLOAD-CODE_ORBIT-FFD95A?style=for-the-badge&labelColor=101827" alt="Download Code Orbit"/>
+  <a href="https://github.com/kamaleshio/code-orbit/releases/latest" title="Open the latest Code Orbit release">
+    <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=800&size=24&duration=1800&pause=700&color=FFD95A&background=101827&center=true&vCenter=true&width=440&height=85&lines=CLICK+TO+DOWNLOAD;DOWNLOAD+CODE+ORBIT" alt="Download Code Orbit"/>
   </a>
 </p>
 
-<p align="center">
-  <strong>Android APK · Direct Download · Latest Version</strong><br/>
-  <sub>One click. One download. Always the latest published release.</sub>
-</p>
+### Latest release: v1.2.0
 
 - **Platform:** Android
-- **Release:** [Latest GitHub release](https://github.com/kamaleshio/code-orbit/releases/latest)
-- **Highlights:** Figma-matched Stellar Collection redesign, interactive 3D Orbit Gauntlet with 6 socketable beveled gemstone SVGs, individual Stone Detail pages with live SQLite equipping, real-progress Orbit Finale Preview, and responsive reduced-motion UI.
+- **Version:** 1.2.0
+- **Release:** [View v1.2.0 on GitHub](https://github.com/kamaleshio/code-orbit/releases/tag/v1.2.0)
+- **All releases:** [View all Code Orbit releases](https://github.com/kamaleshio/code-orbit/releases)
 
-[View all releases and release notes](https://github.com/kamaleshio/code-orbit/releases).
+### Direct APK download
 
-### Release asset naming (maintainers)
+[**Download CodeOrbit v1.2.0 APK (72.5 MB)**](https://github.com/kamaleshio/code-orbit/releases/download/v1.2.0/CodeOrbit-v1.2.0.apk)
 
-For the direct-download buttons above to keep working after every release, publish the APK in **every GitHub release** with this exact asset filename:
+### Android App Bundle
+
+[Download CodeOrbit v1.2.0 AAB (34.4 MB)](https://github.com/kamaleshio/code-orbit/releases/download/v1.2.0/CodeOrbit-v1.2.0.aab)
+
+### SHA-256 verification
+
+Use these SHA-256 hashes to verify the downloaded release files.
+
+**APK**
+
+```text
+dd8df52f281bc83670f6bb25b790e25e23281d8b0b2c0cb2ec9bc918ca3f6020
+```
+
+[Download APK SHA-256 file](https://github.com/kamaleshio/code-orbit/releases/download/v1.2.0/CodeOrbit-v1.2.0.apk.sha256)
+
+**AAB**
+
+```text
+05e5996d9ccf197fb29002d7caf7131b00a6cc9e86fd90ddd169f6b1cec7d4bf
+```
+
+[Download AAB SHA-256 file](https://github.com/kamaleshio/code-orbit/releases/download/v1.2.0/CodeOrbit-v1.2.0.aab.sha256)
+
+### Release highlights
+
+- Figma-matched Stellar Collection redesign.
+- Interactive 3D Orbit Gauntlet with 6 socketable beveled gemstone SVGs.
+- Individual Stone Detail pages with live SQLite equipping.
+- Real-progress Orbit Finale Preview.
+- Responsive reduced-motion UI.
+
+### Install APK on Android
+
+1. Open the [latest Code Orbit release](https://github.com/kamaleshio/code-orbit/releases/latest).
+2. Download the `.apk` asset.
+3. Open the downloaded APK file.
+4. If Android asks, enable **Install unknown apps** for your browser or file manager.
+5. Continue installation.
+
+### Future release download configuration
+
+The main download buttons above intentionally open the latest GitHub release page. This ensures they continue working even when future APK filenames change.
+
+If you want a one-click direct APK download that automatically follows every future release, configure your release workflow to upload an additional APK asset with the exact same filename every time:
 
 ```text
 CodeOrbit.apk
 ```
 
-The README uses GitHub's latest-release download URL:
+Then you can use this permanent direct-download URL:
 
 ```text
 https://github.com/kamaleshio/code-orbit/releases/latest/download/CodeOrbit.apk
 ```
 
-GitHub automatically resolves this URL to the newest published release containing that asset. You do not need to edit the README version number for each release.
+Keep the versioned APK assets too, for example:
 
-If your build produces `app-release.apk`, rename it to `CodeOrbit.apk` before attaching it to the release.
+```text
+CodeOrbit-v1.2.0.apk
+CodeOrbit-v1.3.0.apk
+CodeOrbit-v1.4.0.apk
+```
 
-**Important:** Updating the README download URL does not silently update an APK already installed on someone's phone. Existing installations need a new APK installed, an app-store update, or a properly implemented in-app update mechanism.
+The stable `CodeOrbit.apk` asset is an additional copy for the permanent download link. GitHub does not automatically rename versioned release assets.
 
-Always increase Android's `versionCode` for every new release.
-
-### Install APK on Android
-
-1. Tap the **Download Code Orbit** button above. It downloads `CodeOrbit.apk` from the latest published GitHub release. You can also open [GitHub Releases](https://github.com/kamaleshio/code-orbit/releases/latest).
-2. Open the downloaded `.apk` file and enable **Install unknown apps** for your browser or file manager if prompted.
-3. Verify the APK's SHA-256 checksum from the release assets when needed.
+Updating the download link does not automatically update an already-installed app. Users need to install the new release or receive an update through an appropriate distribution mechanism. Keep Android `versionCode` increasing with every release.
 
 ---
 
