@@ -51,6 +51,7 @@ part 'app_database.g.dart';
     PolicyVersions,
     ConsentRecords,
     Reminders,
+    ReminderPreferences,
     SecurityAuditLogs,
   ],
   daos: [
@@ -88,7 +89,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -292,6 +293,9 @@ class AppDatabase extends _$AppDatabase {
               if (from < 9 && to >= 9) {
                 await _upgradeToV9(m);
               }
+              if (from < 10 && to >= 10) {
+                await _upgradeToV10(m);
+              }
             },
           );
         },
@@ -440,6 +444,75 @@ class AppDatabase extends _$AppDatabase {
     await _reconcileAndDeduplicateV9();
     await _migrateLegacyReminderSettingsV9();
     await _ensureV9UniqueIndexes();
+  }
+
+  Future<void> _upgradeToV10(Migrator m) async {
+    if (!await _tableExists('reminder_preferences')) {
+      await m.createTable(reminderPreferences);
+    }
+
+    final existing = await customSelect(
+      "SELECT COUNT(*) AS c FROM reminder_preferences WHERE id = 'default';",
+    ).getSingle();
+    if (((existing.data['c'] as int?) ?? 0) > 0) return;
+
+    var dailyEnabled = 1;
+    var dailyHour = 9;
+    var dailyMinute = 0;
+    var quietEnabled = 1;
+    var quietStartHour = 22;
+    var quietStartMinute = 0;
+    var quietEndHour = 7;
+    var quietEndMinute = 0;
+    var tzName = 'UTC';
+
+    if (await _tableExists('reminders')) {
+      final rows = await customSelect(
+        "SELECT * FROM reminders ORDER BY CASE WHEN id = 'rem-migrated-1' THEN 0 ELSE 1 END, created_at ASC LIMIT 1;",
+      ).get();
+      if (rows.isNotEmpty) {
+        final r = rows.first.data;
+        dailyEnabled = (r['is_enabled'] as int? ?? 1) == 1 ? 1 : 0;
+        dailyHour = (r['hour'] as int? ?? 9).clamp(0, 23);
+        dailyMinute = (r['minute'] as int? ?? 0).clamp(0, 59);
+        if ((r['quiet_hours_enabled'] as int? ?? 0) == 1) {
+          quietStartHour = (r['quiet_start_hour'] as int? ?? 22).clamp(0, 23);
+          quietStartMinute =
+              (r['quiet_start_minute'] as int? ?? 0).clamp(0, 59);
+          quietEndHour = (r['quiet_end_hour'] as int? ?? 7).clamp(0, 23);
+          quietEndMinute = (r['quiet_end_minute'] as int? ?? 0).clamp(0, 59);
+        }
+        final rawTz = (r['timezone_name'] as String?)?.trim();
+        if (rawTz != null && rawTz.isNotEmpty) {
+          tzName = rawTz;
+        }
+      }
+    }
+
+    final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    await customStatement(
+      '''
+      INSERT OR IGNORE INTO reminder_preferences (
+        id, daily_focus_enabled, daily_focus_hour, daily_focus_minute,
+        motivation_enabled, motivation_frequency, quiet_hours_enabled,
+        quiet_start_hour, quiet_start_minute, quiet_end_hour, quiet_end_minute,
+        sms_enabled, sms_consent_granted, timezone_name, last_motivation_index,
+        updated_at
+      ) VALUES ('default', ?, ?, ?, 1, 'every_2_hours', ?, ?, ?, ?, ?, 0, 0, ?, 0, ?);
+      ''',
+      [
+        dailyEnabled,
+        dailyHour,
+        dailyMinute,
+        quietEnabled,
+        quietStartHour,
+        quietStartMinute,
+        quietEndHour,
+        quietEndMinute,
+        tzName,
+        nowSec,
+      ],
+    );
   }
 
   Future<void> _reconcileAndDeduplicateV9() async {

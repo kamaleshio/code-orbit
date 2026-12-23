@@ -89,7 +89,9 @@ final GoRouter appRouter = GoRouter(
           pageBuilder: (context, state) => _buildTabTransitionPage(
             context,
             state,
-            const DashboardScreen(),
+            DashboardScreen(
+              focusDailyOnOpen: state.uri.queryParameters['focus'] == 'daily',
+            ),
           ),
         ),
         GoRoute(

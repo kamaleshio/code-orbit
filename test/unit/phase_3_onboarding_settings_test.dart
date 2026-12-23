@@ -1,4 +1,5 @@
 import 'package:codeorbit/core/database/app_database.dart';
+import 'package:codeorbit/core/services/notification_service.dart';
 import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_theme.dart';
 import 'package:codeorbit/features/dashboard/domain/streak_calculator.dart';
@@ -17,6 +18,48 @@ class TestUserProfileNotifier extends UserProfileNotifier {
   TestUserProfileNotifier(UserProfile initial) {
     state = initial;
   }
+}
+
+class _StubNotificationService extends NotificationService {
+  @override
+  Future<void> initialize() async {}
+
+  @override
+  Future<String> refreshLocalTimezone() async => 'UTC';
+
+  @override
+  Future<bool> areNotificationsEnabled() async => true;
+
+  @override
+  Future<void> cancelNotificationId(int id) async {}
+
+  @override
+  Future<void> cancelNotificationRange(int startId, int count) async {}
+
+  @override
+  Future<void> scheduleDailySlot({
+    required int id,
+    required int hour,
+    required int minute,
+    required String title,
+    required String body,
+    required String payload,
+    String channelId = 'daily_focus_channel',
+    String channelName = 'Daily Focus Reminders',
+    String channelDescription = '',
+  }) async {}
+
+  @override
+  Future<void> scheduleOneShotSlot({
+    required int id,
+    required DateTime scheduledLocalTime,
+    required String title,
+    required String body,
+    required String payload,
+    String channelId = 'motivation_channel',
+    String channelName = 'Motivation Reminders',
+    String channelDescription = '',
+  }) async {}
 }
 
 void main() {
@@ -102,9 +145,9 @@ void main() {
       notifier.setWeeklyGoal(20);
       expect(container.read(userProfileProvider).weeklyGoal, 14);
 
-      // Theme mode
+      // Dark mode enforced cleanly
       notifier.setThemeMode('light');
-      expect(container.read(userProfileProvider).themeMode, 'light');
+      expect(container.read(userProfileProvider).themeMode, 'dark');
 
       // Banner dismissal
       expect(
@@ -122,18 +165,25 @@ void main() {
 
   group('WP11: RemindersScreen Widget Tests', () {
     testWidgets(
-        'Renders Reminders screen with timezone, permission controls, and multi-reminder card',
+        'Renders Reminders & Daily Focus screen with presets, motivation cadence, quiet hours, and SMS status',
         (tester) async {
       tester.view.physicalSize = const Size(412, 1800);
       tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
 
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [databaseProvider.overrideWithValue(db)],
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            notificationServiceProvider
+                .overrideWithValue(_StubNotificationService()),
+          ],
           child: MaterialApp(
             theme: AppTheme.darkTheme,
             home: const RemindersScreen(),
@@ -142,13 +192,16 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Practice Reminders'), findsOneWidget);
-      expect(find.text('Configured Reminders (0)'), findsOneWidget);
-      expect(
-        find.text('Battery-Friendly Delivery & Quiet Hours'),
-        findsOneWidget,
-      );
-      expect(find.text('Send Test Notification'), findsOneWidget);
+      expect(find.text('Reminders & Daily Focus'), findsOneWidget);
+      expect(find.text('Daily Focus Reminder'), findsOneWidget);
+      expect(find.text('7:00 AM'), findsOneWidget);
+      expect(find.text('Motivation Reminders'), findsOneWidget);
+      expect(find.text('Every 1 hour'), findsOneWidget);
+      expect(find.text('Every 2 hours'), findsOneWidget);
+      expect(find.text('Once daily'), findsOneWidget);
+      expect(find.text('Disabled'), findsOneWidget);
+      expect(find.text('Delivery Method'), findsOneWidget);
+      expect(find.text('Optional SMS Delivery'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump(Duration.zero);
@@ -202,20 +255,20 @@ void main() {
       expect(find.text('Profile'), findsOneWidget);
 
       // Section titles
-      expect(find.text('Practice'), findsOneWidget);
-      expect(find.text('Accounts & sync'), findsOneWidget);
-      expect(find.text('Appearance & feedback'), findsOneWidget);
+      expect(find.text('Preferences'), findsOneWidget);
+      expect(find.text('Reminders & Daily Focus'), findsOneWidget);
       expect(find.text('Data & privacy'), findsOneWidget);
       expect(find.text('About'), findsOneWidget);
 
-      // Practice elements
+      // Preferences & Reminders elements
       expect(find.text('Weekly goal'), findsOneWidget);
-      expect(find.text('Daily reminders'), findsOneWidget);
+      expect(find.text('Configure Reminders & Daily Focus'), findsOneWidget);
 
-      // Appearance elements
-      expect(find.text('Theme'), findsOneWidget);
+      // Removed appearance / clutter elements
+      expect(find.text('Theme'), findsNothing);
+      expect(find.text('Language'), findsNothing);
       expect(find.text('Orbit Ring Style'), findsNothing);
-      expect(find.text('Reduce motion'), findsOneWidget);
+      expect(find.text('Reduce motion'), findsNothing);
       expect(find.text('Haptic feedback'), findsNothing);
 
       // Data elements (App Health & Diagnostics hidden behind 7-tap developer menu)
@@ -223,12 +276,12 @@ void main() {
       expect(find.text('App Health & Diagnostics'), findsNothing);
       expect(find.text('Disconnect All Accounts'), findsOneWidget);
 
-      // Help & About elements
-      expect(find.text('Replay Setup'), findsOneWidget);
+      // About elements (Replay Setup removed)
+      expect(find.text('Replay Setup'), findsNothing);
       expect(find.text('Privacy Policy'), findsOneWidget);
 
       // Tapping version 7 times reveals Developer -> App Health & Diagnostics
-      final versionTile = find.text('v1.0.0 · Local-first practice orbit');
+      final versionTile = find.text('v1.2.0 · Local-first practice orbit');
       await tester.ensureVisible(versionTile);
       for (int i = 0; i < 7; i++) {
         await tester.tap(versionTile);

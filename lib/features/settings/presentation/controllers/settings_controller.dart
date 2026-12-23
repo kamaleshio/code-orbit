@@ -108,6 +108,7 @@ class SettingsRepository {
       await _db.delete(_db.policyVersions).go();
       await _db.delete(_db.consentRecords).go();
       await _db.delete(_db.reminders).go();
+      await _db.delete(_db.reminderPreferences).go();
       await _db.delete(_db.securityAuditLogs).go();
     });
 

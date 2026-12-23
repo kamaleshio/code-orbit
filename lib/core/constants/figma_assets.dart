@@ -110,31 +110,6 @@ class FigmaAssets {
   static const String titleLockStatus = '$_dir/fa1be.svg';
   static const String titleConstellationWeaver = '$_dir/a9fd0.svg';
 
-  // Collection · Companions
-  static const String companionUnlockedCheck = '$_dir/886d2.svg';
-  static const String companionHabitatRings = '$_dir/a34b6.svg';
-  static const String companionTorso = '$_dir/8d23c.svg';
-  static const String companionLeftShoulder = '$_dir/6b7d4.svg';
-  static const String companionRightShoulder = '$_dir/2a73d.svg';
-  static const String companionLeftEar = '$_dir/a707a.svg';
-  static const String companionRightEar = '$_dir/14180.svg';
-  static const String companionHeadShell = '$_dir/b25a3.svg';
-  static const String companionFaceVisor = '$_dir/fc03b.svg';
-  static const String companionMuzzleStar = '$_dir/b5ea7.svg';
-  static const String companionMilestoneIcon = '$_dir/32cc2.svg';
-  static const String companionLockedSectionIcon = '$_dir/aaba4.svg';
-  static const String companionUnlockRequirementIcon = '$_dir/21eb7.svg';
-  static const String companionNovaAntennaEars = '$_dir/38686.svg';
-  static const String companionNovaHeadCasing = '$_dir/7bf80.svg';
-  static const String companionNovaSleepingVisor = '$_dir/25acc.svg';
-  static const String companionNovaMuzzle = '$_dir/74d66.svg';
-  static const String companionOwlCasing = '$_dir/fa835.svg';
-  static const String companionOwlLeftLens = '$_dir/0a23f.svg';
-  static const String companionOwlRightLens = '$_dir/3d645.svg';
-  static const String companionOwlBeak = '$_dir/4de2c.svg';
-  static const String companionDragonHorns = '$_dir/7c673.svg';
-  static const String companionDragonHelmet = '$_dir/78451.svg';
-
   // Insights
   static const String focusTarget = '$_dir/67226.svg';
   static const String unlockedTick = '$_dir/3950d.svg';
@@ -150,14 +125,11 @@ class FigmaAssets {
   static const String platformAccountsIcon = '$_dir/f839a.svg';
   static const String gitHubRepositoryIcon = '$_dir/808f3.svg';
   static const String cloudSyncIcon = '$_dir/411d4.svg';
-  static const String reduceMotionIcon = '$_dir/8e106.svg';
-  static const String hapticFeedbackIcon = '$_dir/29da4.svg';
   static const String switchOn = '$_dir/07044.svg';
   static const String switchOff = '$_dir/f68d4.svg';
   static const String recentlyDeletedIcon = '$_dir/0669a.svg';
   static const String exportPracticeHistoryIcon = '$_dir/508cf.svg';
   static const String privacyPolicyIcon = '$_dir/03948.svg';
-  static const String replaySetupIcon = '$_dir/b1e06.svg';
   static const String disconnectAllAccountsIcon = '$_dir/69e90.svg';
   static const String eraseAllLocalDataIcon = '$_dir/44c6f.svg';
 }

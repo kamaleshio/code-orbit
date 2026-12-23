@@ -148,8 +148,8 @@ class UserProfileNotifier extends StateNotifier<UserProfile> {
       state = UserProfile(
         displayName: prefs.getString(_kDisplayName) ?? '',
         weeklyGoal: prefs.getInt(_kWeeklyGoal) ?? 5,
-        themeMode: prefs.getString(_kThemeMode) ?? 'dark',
-        languageCode: prefs.getString(_kLanguageCode) ?? 'en',
+        themeMode: 'dark',
+        languageCode: 'en',
         reduceMotion: prefs.getBool(_kReduceMotion) ?? false,
         soundEnabled: prefs.getBool(_kSoundEnabled) ?? false,
         reminderHour: prefs.getInt(_kReminderHour) ?? 20,
@@ -190,25 +190,22 @@ class UserProfileNotifier extends StateNotifier<UserProfile> {
   Future<void> setWeeklyGoal(int goal) => updateWeeklyGoal(goal);
 
   Future<void> updateThemeMode(String mode) async {
-    state = state.copyWith(themeMode: mode);
+    state = state.copyWith(themeMode: 'dark');
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_kThemeMode, mode);
+      await prefs.setString(_kThemeMode, 'dark');
     } catch (_) {}
   }
 
   Future<void> setThemeMode(dynamic mode) async {
-    final modeStr =
-        mode is String ? mode : mode.toString().split('.').last.toLowerCase();
-    await updateThemeMode(modeStr);
+    await updateThemeMode('dark');
   }
 
   Future<void> updateLanguageCode(String code) async {
-    final normalized = code == 'ta' ? 'ta' : 'en';
-    state = state.copyWith(languageCode: normalized);
+    state = state.copyWith(languageCode: 'en');
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_kLanguageCode, normalized);
+      await prefs.setString(_kLanguageCode, 'en');
     } catch (_) {}
   }
 

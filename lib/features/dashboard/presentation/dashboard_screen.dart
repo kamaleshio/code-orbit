@@ -49,7 +49,12 @@ import 'package:codeorbit/features/stones/presentation/controllers/stones_contro
 import 'package:codeorbit/main.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
-  const DashboardScreen({super.key});
+  const DashboardScreen({
+    this.focusDailyOnOpen = false,
+    super.key,
+  });
+
+  final bool focusDailyOnOpen;
 
   @override
   ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
@@ -58,6 +63,7 @@ class DashboardScreen extends ConsumerStatefulWidget {
 class _DashboardScreenState extends ConsumerState<DashboardScreen>
     with WidgetsBindingObserver {
   late final ConfettiController _confettiController;
+  final GlobalKey _dailyFocusKey = GlobalKey();
   bool _milestoneTriggered = false;
   bool _isSyncing = false;
   bool _isPushing = false;
@@ -71,7 +77,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.read(syncCoordinatorProvider).syncIfDue();
+      if (widget.focusDailyOnOpen) {
+        _scrollToDailyFocus();
+      }
     });
+  }
+
+  void _scrollToDailyFocus() {
+    final targetContext = _dailyFocusKey.currentContext;
+    if (targetContext != null) {
+      Scrollable.ensureVisible(
+        targetContext,
+        duration: AppMotion.normal,
+        curve: AppMotion.figmaEaseOut,
+      );
+    }
   }
 
   @override
@@ -371,7 +391,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                 const SizedBox(height: 16),
                               ],
 
-                              // 2. Full-width Figma "+ Log a solve" CTA Button (no FAB)
+                              // 2. Daily Focus Hero Card (prominent top section)
+                              KeyedSubtree(
+                                key: _dailyFocusKey,
+                                child: const DailyRecommendationCard(),
+                              ),
+                              const SizedBox(height: 16),
+
+                              // 3. Full-width Figma "+ Log a solve" CTA Button (no FAB)
                               AppButton(
                                 text: AppLocalizations.of(context)?.logASolve ??
                                     'Log a solve',
@@ -596,10 +623,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                     l10n: l10n,
                                   ),
                                 ),
-                                const SizedBox(height: 12),
-
-                                // 4b. Deterministic Daily Recommendation Card
-                                const DailyRecommendationCard(),
                                 const SizedBox(height: 12),
 
                                 // 5. Quick Stats Cards Row

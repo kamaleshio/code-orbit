@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version tag for manual dry-run build (must match pubspec.yaml, e.g. v1.0.2; never publishes a Release)'
+        description: 'Version tag for manual dry-run build (must match pubspec.yaml, e.g. v1.2.0; never publishes a Release)'
         required: true
-        default: 'v1.0.2'
+        default: 'v1.2.0'
 
 permissions:
   contents: read
@@ -90,7 +90,7 @@ jobs:
           if [[ "$IS_PRERELEASE" == "true" ]]; then
             RELEASE_TITLE="CodeOrbit ${TAG_NAME} Pre-Release"
           else
-            RELEASE_TITLE="CodeOrbit ${TAG_NAME} — Stellar Collection & Orbit Gauntlet"
+            RELEASE_TITLE="CodeOrbit ${TAG_NAME} — Daily Focus, Reminders & Simplified Settings"
           fi
 
           {
@@ -352,16 +352,14 @@ jobs:
             printf -- '- **APK File:** `CodeOrbit-%s.apk` (%s / %s bytes)\n' "$TAG_NAME" "$APK_SIZE_MB" "$APK_BYTES"
             printf -- '- **AAB Bundle:** `CodeOrbit-%s.aab` (%s / %s bytes)\n\n' "$TAG_NAME" "$AAB_SIZE_MB" "$AAB_BYTES"
             printf '### Highlights\n'
-            printf -- '- Figma-matched Stellar Collection redesign with dark orbital hierarchy and refined 4-tab bar.\n'
-            printf -- '- Interactive 3D Orbit Gauntlet with 6 independently clickable stone sockets and layered glow rings.\n'
-            printf -- '- Six beveled gemstone SVG designs across Locked, Draft, Beta, Release, and Equipped states.\n'
-            printf -- '- Dedicated Stone Detail experience with stone switcher, lore, stage ladder, unlock conditions, and SQLite-persisted Equip/Unequip.\n'
-            printf -- '- Real-data Orbit Finale Preview reflecting actual equipped stones, rarity tier, and unlock counts.\n'
-            printf -- '- Responsive 320px/360px/412px layouts with reduced-motion accessibility support.\n\n'
+            printf -- '- **Daily Focus at Top of Dashboard:** Moved Daily Focus above practice stats with live platform/target/reminder badges and verified completion detection (removed manual Mark as Solved).\n'
+            printf -- '- **Daily Focus & Motivation Reminders:** Configurable reminder presets, custom time picker, hourly/2-hour/daily Motivation cadence, quiet hours (10:00 PM – 7:00 AM), notification tap routing, and WorkManager reconciliation.\n'
+            printf -- '- **Simplified Settings & Focused Collection:** English-only dark UI reorganized into 6 clean sections; removed Companions from Stellar Collection (`Constellations`, `Stones`, `Titles`).\n'
+            printf -- '- **Optional Opt-In SMS Webhook Support:** Explicit consent toggle with E.164 phone validation and zero bundled credentials or `SEND_SMS` permission.\n\n'
             printf '### Technical Improvements\n'
-            printf -- '- Single authoritative `StoneWidget` & `HandSlotLayout` shared across Collection, Preview, and 1080x1350 Share PNG export.\n'
-            printf -- '- Reactive Drift/SQLite `stones_equipped` persistence with `StoneReconciliationService` unlock invariants.\n'
-            printf -- '- Expanded golden & widget integration test coverage (`stellar_collection_figma_test.dart`, `phase7_stones_exohand_png_test.dart`).\n\n'
+            printf -- '- Drift schema upgraded cleanly to v10 (`reminder_preferences`) with tested idempotent v9→v10 migration.\n'
+            printf -- '- Added `ReminderPreferencesRepository`, `DailyFocusReminderService`, `MotivationNotificationService`, `ReminderScheduler`, and `SmsDeliveryService`.\n'
+            printf -- '- Verified 485 unit, security, migration, and widget tests plus `flutter analyze --no-pub` and `dart format`.\n\n'
             printf '### Verification\n'
             printf -- '- Flutter analyzer: Clean (`flutter analyze --no-pub`)\n'
             printf -- '- Dart formatting: Clean (`dart format --output=none --set-exit-if-changed .`)\n'

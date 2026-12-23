@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/database/repositories/codeorbit_repository.dart';
 import 'package:codeorbit/core/network/api_client.dart';
+import 'package:codeorbit/core/utils/canonical_problem_identity.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_public_client.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
@@ -19,6 +20,8 @@ class DailyRecommendationState {
     this.catalogCount = 0,
     this.prefs = const RecommendationPreferences(),
     this.pick,
+    this.isPickCompleted = false,
+    this.dailyTargetLabel = '1 problem · 20 min',
     this.errorMessage,
   });
 
@@ -27,6 +30,8 @@ class DailyRecommendationState {
   final int catalogCount;
   final RecommendationPreferences prefs;
   final DailyRecommendationPick? pick;
+  final bool isPickCompleted;
+  final String dailyTargetLabel;
   final String? errorMessage;
 
   DailyRecommendationState copyWith({
@@ -36,6 +41,8 @@ class DailyRecommendationState {
     RecommendationPreferences? prefs,
     DailyRecommendationPick? pick,
     bool clearPick = false,
+    bool? isPickCompleted,
+    String? dailyTargetLabel,
     String? errorMessage,
     bool clearError = false,
   }) {
@@ -45,6 +52,8 @@ class DailyRecommendationState {
       catalogCount: catalogCount ?? this.catalogCount,
       prefs: prefs ?? this.prefs,
       pick: clearPick ? null : (pick ?? this.pick),
+      isPickCompleted: isPickCompleted ?? this.isPickCompleted,
+      dailyTargetLabel: dailyTargetLabel ?? this.dailyTargetLabel,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
   }
@@ -78,24 +87,107 @@ class DailyRecommendationController
 
   Future<void> loadFromCache() async {
     try {
+      final now = _clock();
+      final dateKey = _dateKey(now);
       final rawPrefs = await _repo.getPreference(_prefKey);
       final prefs = RecommendationPreferences.fromJsonString(rawPrefs);
       final catalog = await _repo.getProblemCatalog();
       final history = await _db.activityDao.getAllActivities();
+      final practiceEvents = await _db.foundationDao.getPracticeEvents();
       final recHistory = await _repo.getRecentRecommendations(limit: 80);
 
-      final pick = _engine.pickDaily(
+      // Build canonical verified solve set without double-counting duplicates
+      // or counting failed submissions.
+      final verifiedKeys = <String>{};
+      for (final activity in history) {
+        if (activity.source == 'failed') continue;
+        verifiedKeys.add(CanonicalProblemIdentity.computeKeyForEntry(activity));
+      }
+      for (final event in practiceEvents) {
+        if (event.source == 'failed') continue;
+        if (event.canonicalKey.trim().isNotEmpty) {
+          verifiedKeys.add(event.canonicalKey.trim());
+        }
+      }
+
+      var pick = _engine.pickDaily(
         catalog: catalog,
         solveHistory: history,
         recommendationHistory: recHistory,
         prefs: prefs,
-        now: _clock(),
+        now: now,
       );
 
+      // Sticky same-day completion detection: if today's shown/started Daily
+      // Focus item (not skipped today) was verified as solved in local history,
+      // keep showing it as Completed instead of vanishing mid-day.
+      final skippedToday = recHistory
+          .where((r) => r.dateKey == dateKey && r.action == 'skipped')
+          .map((r) => r.problemSlug)
+          .toSet();
+      final stickyCandidate = recHistory.where(
+        (r) =>
+            r.dateKey == dateKey &&
+            (r.action == 'shown' || r.action == 'started') &&
+            !skippedToday.contains(r.problemSlug),
+      );
+      if (stickyCandidate.isNotEmpty) {
+        final slug = stickyCandidate.first.problemSlug;
+        final matchedCatalog = catalog.where((c) => c.slug == slug).firstOrNull;
+        if (matchedCatalog != null) {
+          final canonical = CanonicalProblemIdentity.computeKey(
+            platform: matchedCatalog.platform,
+            slug: matchedCatalog.slug,
+            title: matchedCatalog.title,
+            url: matchedCatalog.url,
+            externalId: matchedCatalog.slug,
+            problemNumber: matchedCatalog.frontendId,
+          );
+          if (verifiedKeys.contains(canonical)) {
+            List<String> topics = const [];
+            try {
+              final decoded = jsonDecode(matchedCatalog.topicsJson);
+              if (decoded is List) {
+                topics = decoded.map((e) => e.toString()).toList();
+              }
+            } catch (_) {}
+            pick = DailyRecommendationPick(
+              item: matchedCatalog,
+              topics: topics,
+              dateKey: dateKey,
+              alreadySolved: true,
+              breakdown: const RecommendationScoreBreakdown(
+                unsolved: 0,
+                weakTopicMatch: 0,
+                difficultyFit: 0,
+                preferredTopic: 0,
+                progression: 0,
+                variety: 0,
+                unseen: 0,
+                penalty: 0,
+                totalScore: 10.0,
+                reason: "Verified solve recorded for today's Daily Focus",
+              ),
+            );
+          }
+        }
+      }
+
+      var isPickCompleted = false;
       if (pick != null) {
+        final pickCanonical = CanonicalProblemIdentity.computeKey(
+          platform: pick.item.platform,
+          slug: pick.item.slug,
+          title: pick.item.title,
+          url: pick.item.url,
+          externalId: pick.item.slug,
+          problemNumber: pick.item.frontendId,
+        );
+        isPickCompleted = verifiedKeys.contains(pickCanonical);
+
         final alreadyLoggedToday = recHistory.any(
           (r) =>
-              r.dateKey == pick.dateKey &&
+              r.dateKey == pick!.dateKey &&
               r.problemSlug == pick.item.slug &&
               r.action == 'shown',
         );
@@ -120,6 +212,7 @@ class DailyRecommendationController
         prefs: prefs,
         pick: pick,
         clearPick: pick == null,
+        isPickCompleted: isPickCompleted,
         clearError: true,
       );
     } catch (_) {
@@ -130,6 +223,13 @@ class DailyRecommendationController
             'Could not read cached recommendations from local storage.',
       );
     }
+  }
+
+  String _dateKey(DateTime dt) {
+    final local = dt.toLocal();
+    return '${local.year.toString().padLeft(4, '0')}-'
+        '${local.month.toString().padLeft(2, '0')}-'
+        '${local.day.toString().padLeft(2, '0')}';
   }
 
   /// Fetches real problems from LeetCode's public problem catalog and caches
@@ -208,63 +308,6 @@ class DailyRecommendationController
       ),
     );
     await loadFromCache();
-  }
-
-  Future<String?> markAsSolved() async {
-    final pick = state.pick;
-    if (pick == null) return null;
-    final now = _clock();
-    final activityId =
-        'manual_rec_${pick.item.slug}_${now.millisecondsSinceEpoch}';
-    final mainTopic = pick.topics.isNotEmpty ? pick.topics.first : 'Algorithms';
-
-    await _db.activityDao.insertActivity(
-      ActivitiesCompanion.insert(
-        id: activityId,
-        title: pick.item.title,
-        platform: pick.item.platform,
-        topic: mainTopic,
-        difficulty: pick.item.difficulty,
-        completionDate: now,
-        problemNumber: drift.Value(
-          pick.item.frontendId.isNotEmpty ? pick.item.frontendId : null,
-        ),
-        problemUrl: drift.Value(pick.item.url),
-        tags: drift.Value(pick.topics.join(', ')),
-        slug: drift.Value(pick.item.slug),
-        solvedAt: drift.Value(now),
-        source: const drift.Value('manual'),
-        githubSyncState: const drift.Value('skipped_no_code'),
-      ),
-    );
-
-    await _repo.upsertProblemAndSolve(
-      platform: pick.item.platform,
-      platformProblemId: pick.item.frontendId.isNotEmpty
-          ? pick.item.frontendId
-          : pick.item.slug,
-      titleSlug: pick.item.slug,
-      title: pick.item.title,
-      difficulty: pick.item.difficulty,
-      topics: pick.topics,
-      url: pick.item.url,
-      solvedAt: now,
-      isManualEdit: true,
-    );
-
-    await _repo.recordRecommendation(
-      RecommendationHistoriesCompanion.insert(
-        id: _uuid.v4(),
-        dateKey: pick.dateKey,
-        problemSlug: pick.item.slug,
-        action: 'solved',
-        reason: pick.breakdown.reason,
-        score: drift.Value(pick.breakdown.totalScore),
-      ),
-    );
-
-    await loadFromCache();
-    return activityId;
   }
 }
 

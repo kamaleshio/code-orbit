@@ -9,12 +9,15 @@ import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
 import 'package:codeorbit/features/recommendations/domain/daily_recommendation_engine.dart';
 import 'package:codeorbit/features/recommendations/presentation/controllers/daily_recommendation_controller.dart';
+import 'package:codeorbit/features/reminders/data/reminder_preferences_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Dashboard card presenting today's deterministic, explained daily problem
-/// recommendation backed strictly by the cached real LeetCode problem catalog.
+/// recommendation backed strictly by the cached real LeetCode problem catalog
+/// and verified against real practice history (no manual Mark as Solved).
 class DailyRecommendationCard extends ConsumerWidget {
   const DailyRecommendationCard({super.key});
 
@@ -58,9 +61,18 @@ class DailyRecommendationCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final recState = ref.watch(dailyRecommendationProvider);
     final controller = ref.read(dailyRecommendationProvider.notifier);
+    final reminderPrefs =
+        ref.watch(reminderPreferencesStreamProvider).valueOrNull ??
+            const ReminderPreferencesModel();
+    final reminderText = reminderPrefs.dailyFocusEnabled
+        ? reminderPrefs.formattedDailyTime
+        : 'Off';
 
     return AppCard(
       padding: const EdgeInsets.all(AppSpacing.md16),
+      borderColor: recState.isPickCompleted
+          ? AppColors.easy.withValues(alpha: 0.45)
+          : AppColors.primary.withValues(alpha: 0.28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -156,26 +168,21 @@ class DailyRecommendationCard extends ConsumerWidget {
             _PickBody(
               pick: recState.pick!,
               diffColor: _diffColor(recState.pick!.item.difficulty),
+              isCompleted: recState.isPickCompleted,
+              dailyTargetLabel: recState.dailyTargetLabel,
+              reminderTimeLabel: reminderText,
+              onReminderTap: () => context.push('/settings/reminders'),
               errorMessage: recState.errorMessage,
               onStart: () async {
                 await controller.recordStarted();
                 if (context.mounted) {
                   AppSnackbar.showSuccess(
                     context,
-                    'Started ${recState.pick!.item.title}. Mark as solved when ready.',
+                    'Opening ${recState.pick!.item.title}. Status updates automatically when verified.',
                   );
                 }
                 if (context.mounted) {
                   await _openUrl(context, recState.pick!.item.url);
-                }
-              },
-              onMarkSolved: () async {
-                await controller.markAsSolved();
-                if (context.mounted) {
-                  AppSnackbar.showSuccess(
-                    context,
-                    'Logged ${recState.pick!.item.title} as solved.',
-                  );
                 }
               },
               onSkip: controller.skipCurrent,
@@ -211,8 +218,11 @@ class _PickBody extends StatelessWidget {
   const _PickBody({
     required this.pick,
     required this.diffColor,
+    required this.isCompleted,
+    required this.dailyTargetLabel,
+    required this.reminderTimeLabel,
+    required this.onReminderTap,
     required this.onStart,
-    required this.onMarkSolved,
     required this.onSkip,
     required this.onViewProblem,
     this.errorMessage,
@@ -220,9 +230,12 @@ class _PickBody extends StatelessWidget {
 
   final DailyRecommendationPick pick;
   final Color diffColor;
+  final bool isCompleted;
+  final String dailyTargetLabel;
+  final String reminderTimeLabel;
+  final VoidCallback onReminderTap;
   final String? errorMessage;
   final Future<void> Function() onStart;
-  final Future<void> Function() onMarkSolved;
   final Future<void> Function() onSkip;
   final Future<void> Function() onViewProblem;
 
@@ -230,6 +243,7 @@ class _PickBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final prefix =
         pick.item.frontendId.isNotEmpty ? '${pick.item.frontendId}. ' : '';
+    final statusColor = isCompleted ? AppColors.easy : AppColors.primary;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -252,6 +266,41 @@ class _PickBody extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
+                color: statusColor.withValues(alpha: 0.16),
+                borderRadius: AppRadii.pillRadius,
+                border: Border.all(color: statusColor.withValues(alpha: 0.48)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    isCompleted
+                        ? Icons.verified_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    size: 12,
+                    color: statusColor,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    isCompleted ? 'Completed' : 'Pending',
+                    style: AppTypography.labelSmall.copyWith(
+                      color: statusColor,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
                 color: diffColor.withValues(alpha: 0.16),
                 borderRadius: AppRadii.pillRadius,
                 border: Border.all(color: diffColor.withValues(alpha: 0.45)),
@@ -264,37 +313,133 @@ class _PickBody extends StatelessWidget {
                 ),
               ),
             ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: AppColors.darkSurfaceHigh,
+                borderRadius: AppRadii.pillRadius,
+                border: Border.all(color: AppColors.darkBorderSubtle),
+              ),
+              child: Text(
+                pick.item.platform,
+                style: AppTypography.labelSmall.copyWith(
+                  color: AppColors.darkTextPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            for (final topic in pick.topics.take(2))
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 7,
+                  vertical: 3,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.darkSurfaceHigh,
+                  borderRadius: AppRadii.pillRadius,
+                  border: Border.all(color: AppColors.darkBorderSubtle),
+                ),
+                child: Text(
+                  topic,
+                  style: AppTypography.labelSmall.copyWith(
+                    fontSize: 11,
+                    color: AppColors.darkTextSecondary,
+                  ),
+                ),
+              ),
           ],
         ),
-        if (pick.topics.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              for (final topic in pick.topics.take(3))
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.darkSurfaceHigh,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: AppColors.darkBorderSubtle),
-                  ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 12,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.flag_outlined,
+                  size: 13,
+                  color: AppColors.darkTextTertiary,
+                ),
+                const SizedBox(width: 4),
+                Flexible(
                   child: Text(
-                    topic,
-                    style: AppTypography.labelSmall.copyWith(
-                      fontSize: 11,
+                    'Target: $dailyTargetLabel',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.bodySmall.copyWith(
+                      fontSize: 11.5,
                       color: AppColors.darkTextSecondary,
                     ),
                   ),
                 ),
-            ],
+              ],
+            ),
+            InkWell(
+              onTap: onReminderTap,
+              borderRadius: BorderRadius.circular(6),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.notifications_active_outlined,
+                      size: 13,
+                      color: AppColors.primary,
+                    ),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        'Reminder: $reminderTimeLabel',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.bodySmall.copyWith(
+                          fontSize: 11.5,
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        InkWell(
+          onTap: onViewProblem,
+          borderRadius: BorderRadius.circular(6),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.link_rounded,
+                  size: 13,
+                  color: AppColors.darkTextTertiary,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    pick.item.url,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.codeSmall.copyWith(
+                      fontSize: 11,
+                      color: AppColors.darkTextTertiary,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ],
-        const SizedBox(height: 8),
+        ),
+        const SizedBox(height: 6),
         Text(
           'Why: ${pick.breakdown.reason}',
           style: AppTypography.bodySmall.copyWith(
@@ -318,17 +463,19 @@ class _PickBody extends StatelessWidget {
           runSpacing: 8,
           children: [
             AppButton(
-              text: 'Start Practicing',
+              text: isCompleted ? 'Review Problem' : 'Start Practicing',
               isFullWidth: false,
-              icon: Icons.play_arrow_rounded,
+              icon: isCompleted
+                  ? Icons.open_in_new_rounded
+                  : Icons.play_arrow_rounded,
               onPressed: onStart,
             ),
             AppButton(
-              text: 'Mark as Solved',
+              text: 'View Problem',
               variant: AppButtonVariant.secondary,
               isFullWidth: false,
-              icon: Icons.check_rounded,
-              onPressed: onMarkSolved,
+              icon: Icons.open_in_new_rounded,
+              onPressed: onViewProblem,
             ),
             AppButton(
               text: 'Skip',
@@ -336,13 +483,6 @@ class _PickBody extends StatelessWidget {
               isFullWidth: false,
               foregroundColor: AppColors.darkTextSecondary,
               onPressed: onSkip,
-            ),
-            AppButton(
-              text: 'View Problem',
-              variant: AppButtonVariant.text,
-              isFullWidth: false,
-              icon: Icons.open_in_new_rounded,
-              onPressed: onViewProblem,
             ),
           ],
         ),

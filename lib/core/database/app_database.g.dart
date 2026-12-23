@@ -12645,6 +12645,964 @@ class RemindersCompanion extends UpdateCompanion<ReminderEntry> {
   }
 }
 
+class $ReminderPreferencesTable extends ReminderPreferences
+    with TableInfo<$ReminderPreferencesTable, ReminderPreferenceEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ReminderPreferencesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('default'));
+  static const VerificationMeta _dailyFocusEnabledMeta =
+      const VerificationMeta('dailyFocusEnabled');
+  @override
+  late final GeneratedColumn<bool> dailyFocusEnabled = GeneratedColumn<bool>(
+      'daily_focus_enabled', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("daily_focus_enabled" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _dailyFocusHourMeta =
+      const VerificationMeta('dailyFocusHour');
+  @override
+  late final GeneratedColumn<int> dailyFocusHour = GeneratedColumn<int>(
+      'daily_focus_hour', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(9));
+  static const VerificationMeta _dailyFocusMinuteMeta =
+      const VerificationMeta('dailyFocusMinute');
+  @override
+  late final GeneratedColumn<int> dailyFocusMinute = GeneratedColumn<int>(
+      'daily_focus_minute', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _motivationEnabledMeta =
+      const VerificationMeta('motivationEnabled');
+  @override
+  late final GeneratedColumn<bool> motivationEnabled = GeneratedColumn<bool>(
+      'motivation_enabled', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("motivation_enabled" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _motivationFrequencyMeta =
+      const VerificationMeta('motivationFrequency');
+  @override
+  late final GeneratedColumn<String> motivationFrequency =
+      GeneratedColumn<String>('motivation_frequency', aliasedName, false,
+          type: DriftSqlType.string,
+          requiredDuringInsert: false,
+          defaultValue: const Constant('every_2_hours'));
+  static const VerificationMeta _quietHoursEnabledMeta =
+      const VerificationMeta('quietHoursEnabled');
+  @override
+  late final GeneratedColumn<bool> quietHoursEnabled = GeneratedColumn<bool>(
+      'quiet_hours_enabled', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("quiet_hours_enabled" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _quietStartHourMeta =
+      const VerificationMeta('quietStartHour');
+  @override
+  late final GeneratedColumn<int> quietStartHour = GeneratedColumn<int>(
+      'quiet_start_hour', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(22));
+  static const VerificationMeta _quietStartMinuteMeta =
+      const VerificationMeta('quietStartMinute');
+  @override
+  late final GeneratedColumn<int> quietStartMinute = GeneratedColumn<int>(
+      'quiet_start_minute', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _quietEndHourMeta =
+      const VerificationMeta('quietEndHour');
+  @override
+  late final GeneratedColumn<int> quietEndHour = GeneratedColumn<int>(
+      'quiet_end_hour', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(7));
+  static const VerificationMeta _quietEndMinuteMeta =
+      const VerificationMeta('quietEndMinute');
+  @override
+  late final GeneratedColumn<int> quietEndMinute = GeneratedColumn<int>(
+      'quiet_end_minute', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _smsEnabledMeta =
+      const VerificationMeta('smsEnabled');
+  @override
+  late final GeneratedColumn<bool> smsEnabled = GeneratedColumn<bool>(
+      'sms_enabled', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("sms_enabled" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _smsConsentGrantedMeta =
+      const VerificationMeta('smsConsentGranted');
+  @override
+  late final GeneratedColumn<bool> smsConsentGranted = GeneratedColumn<bool>(
+      'sms_consent_granted', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("sms_consent_granted" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _smsPhoneNumberMeta =
+      const VerificationMeta('smsPhoneNumber');
+  @override
+  late final GeneratedColumn<String> smsPhoneNumber = GeneratedColumn<String>(
+      'sms_phone_number', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _timezoneNameMeta =
+      const VerificationMeta('timezoneName');
+  @override
+  late final GeneratedColumn<String> timezoneName = GeneratedColumn<String>(
+      'timezone_name', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('UTC'));
+  static const VerificationMeta _lastMotivationIndexMeta =
+      const VerificationMeta('lastMotivationIndex');
+  @override
+  late final GeneratedColumn<int> lastMotivationIndex = GeneratedColumn<int>(
+      'last_motivation_index', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _lastDailyScheduledAtMeta =
+      const VerificationMeta('lastDailyScheduledAt');
+  @override
+  late final GeneratedColumn<DateTime> lastDailyScheduledAt =
+      GeneratedColumn<DateTime>('last_daily_scheduled_at', aliasedName, true,
+          type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _lastMotivationScheduledAtMeta =
+      const VerificationMeta('lastMotivationScheduledAt');
+  @override
+  late final GeneratedColumn<DateTime> lastMotivationScheduledAt =
+      GeneratedColumn<DateTime>(
+          'last_motivation_scheduled_at', aliasedName, true,
+          type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        dailyFocusEnabled,
+        dailyFocusHour,
+        dailyFocusMinute,
+        motivationEnabled,
+        motivationFrequency,
+        quietHoursEnabled,
+        quietStartHour,
+        quietStartMinute,
+        quietEndHour,
+        quietEndMinute,
+        smsEnabled,
+        smsConsentGranted,
+        smsPhoneNumber,
+        timezoneName,
+        lastMotivationIndex,
+        lastDailyScheduledAt,
+        lastMotivationScheduledAt,
+        updatedAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'reminder_preferences';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<ReminderPreferenceEntry> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('daily_focus_enabled')) {
+      context.handle(
+          _dailyFocusEnabledMeta,
+          dailyFocusEnabled.isAcceptableOrUnknown(
+              data['daily_focus_enabled']!, _dailyFocusEnabledMeta));
+    }
+    if (data.containsKey('daily_focus_hour')) {
+      context.handle(
+          _dailyFocusHourMeta,
+          dailyFocusHour.isAcceptableOrUnknown(
+              data['daily_focus_hour']!, _dailyFocusHourMeta));
+    }
+    if (data.containsKey('daily_focus_minute')) {
+      context.handle(
+          _dailyFocusMinuteMeta,
+          dailyFocusMinute.isAcceptableOrUnknown(
+              data['daily_focus_minute']!, _dailyFocusMinuteMeta));
+    }
+    if (data.containsKey('motivation_enabled')) {
+      context.handle(
+          _motivationEnabledMeta,
+          motivationEnabled.isAcceptableOrUnknown(
+              data['motivation_enabled']!, _motivationEnabledMeta));
+    }
+    if (data.containsKey('motivation_frequency')) {
+      context.handle(
+          _motivationFrequencyMeta,
+          motivationFrequency.isAcceptableOrUnknown(
+              data['motivation_frequency']!, _motivationFrequencyMeta));
+    }
+    if (data.containsKey('quiet_hours_enabled')) {
+      context.handle(
+          _quietHoursEnabledMeta,
+          quietHoursEnabled.isAcceptableOrUnknown(
+              data['quiet_hours_enabled']!, _quietHoursEnabledMeta));
+    }
+    if (data.containsKey('quiet_start_hour')) {
+      context.handle(
+          _quietStartHourMeta,
+          quietStartHour.isAcceptableOrUnknown(
+              data['quiet_start_hour']!, _quietStartHourMeta));
+    }
+    if (data.containsKey('quiet_start_minute')) {
+      context.handle(
+          _quietStartMinuteMeta,
+          quietStartMinute.isAcceptableOrUnknown(
+              data['quiet_start_minute']!, _quietStartMinuteMeta));
+    }
+    if (data.containsKey('quiet_end_hour')) {
+      context.handle(
+          _quietEndHourMeta,
+          quietEndHour.isAcceptableOrUnknown(
+              data['quiet_end_hour']!, _quietEndHourMeta));
+    }
+    if (data.containsKey('quiet_end_minute')) {
+      context.handle(
+          _quietEndMinuteMeta,
+          quietEndMinute.isAcceptableOrUnknown(
+              data['quiet_end_minute']!, _quietEndMinuteMeta));
+    }
+    if (data.containsKey('sms_enabled')) {
+      context.handle(
+          _smsEnabledMeta,
+          smsEnabled.isAcceptableOrUnknown(
+              data['sms_enabled']!, _smsEnabledMeta));
+    }
+    if (data.containsKey('sms_consent_granted')) {
+      context.handle(
+          _smsConsentGrantedMeta,
+          smsConsentGranted.isAcceptableOrUnknown(
+              data['sms_consent_granted']!, _smsConsentGrantedMeta));
+    }
+    if (data.containsKey('sms_phone_number')) {
+      context.handle(
+          _smsPhoneNumberMeta,
+          smsPhoneNumber.isAcceptableOrUnknown(
+              data['sms_phone_number']!, _smsPhoneNumberMeta));
+    }
+    if (data.containsKey('timezone_name')) {
+      context.handle(
+          _timezoneNameMeta,
+          timezoneName.isAcceptableOrUnknown(
+              data['timezone_name']!, _timezoneNameMeta));
+    }
+    if (data.containsKey('last_motivation_index')) {
+      context.handle(
+          _lastMotivationIndexMeta,
+          lastMotivationIndex.isAcceptableOrUnknown(
+              data['last_motivation_index']!, _lastMotivationIndexMeta));
+    }
+    if (data.containsKey('last_daily_scheduled_at')) {
+      context.handle(
+          _lastDailyScheduledAtMeta,
+          lastDailyScheduledAt.isAcceptableOrUnknown(
+              data['last_daily_scheduled_at']!, _lastDailyScheduledAtMeta));
+    }
+    if (data.containsKey('last_motivation_scheduled_at')) {
+      context.handle(
+          _lastMotivationScheduledAtMeta,
+          lastMotivationScheduledAt.isAcceptableOrUnknown(
+              data['last_motivation_scheduled_at']!,
+              _lastMotivationScheduledAtMeta));
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ReminderPreferenceEntry map(Map<String, dynamic> data,
+      {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReminderPreferenceEntry(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      dailyFocusEnabled: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}daily_focus_enabled'])!,
+      dailyFocusHour: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}daily_focus_hour'])!,
+      dailyFocusMinute: attachedDatabase.typeMapping.read(
+          DriftSqlType.int, data['${effectivePrefix}daily_focus_minute'])!,
+      motivationEnabled: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}motivation_enabled'])!,
+      motivationFrequency: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}motivation_frequency'])!,
+      quietHoursEnabled: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}quiet_hours_enabled'])!,
+      quietStartHour: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}quiet_start_hour'])!,
+      quietStartMinute: attachedDatabase.typeMapping.read(
+          DriftSqlType.int, data['${effectivePrefix}quiet_start_minute'])!,
+      quietEndHour: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}quiet_end_hour'])!,
+      quietEndMinute: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}quiet_end_minute'])!,
+      smsEnabled: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}sms_enabled'])!,
+      smsConsentGranted: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}sms_consent_granted'])!,
+      smsPhoneNumber: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}sms_phone_number']),
+      timezoneName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}timezone_name'])!,
+      lastMotivationIndex: attachedDatabase.typeMapping.read(
+          DriftSqlType.int, data['${effectivePrefix}last_motivation_index'])!,
+      lastDailyScheduledAt: attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime,
+          data['${effectivePrefix}last_daily_scheduled_at']),
+      lastMotivationScheduledAt: attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime,
+          data['${effectivePrefix}last_motivation_scheduled_at']),
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+    );
+  }
+
+  @override
+  $ReminderPreferencesTable createAlias(String alias) {
+    return $ReminderPreferencesTable(attachedDatabase, alias);
+  }
+}
+
+class ReminderPreferenceEntry extends DataClass
+    implements Insertable<ReminderPreferenceEntry> {
+  final String id;
+  final bool dailyFocusEnabled;
+  final int dailyFocusHour;
+  final int dailyFocusMinute;
+  final bool motivationEnabled;
+  final String motivationFrequency;
+  final bool quietHoursEnabled;
+  final int quietStartHour;
+  final int quietStartMinute;
+  final int quietEndHour;
+  final int quietEndMinute;
+  final bool smsEnabled;
+  final bool smsConsentGranted;
+  final String? smsPhoneNumber;
+  final String timezoneName;
+  final int lastMotivationIndex;
+  final DateTime? lastDailyScheduledAt;
+  final DateTime? lastMotivationScheduledAt;
+  final DateTime updatedAt;
+  const ReminderPreferenceEntry(
+      {required this.id,
+      required this.dailyFocusEnabled,
+      required this.dailyFocusHour,
+      required this.dailyFocusMinute,
+      required this.motivationEnabled,
+      required this.motivationFrequency,
+      required this.quietHoursEnabled,
+      required this.quietStartHour,
+      required this.quietStartMinute,
+      required this.quietEndHour,
+      required this.quietEndMinute,
+      required this.smsEnabled,
+      required this.smsConsentGranted,
+      this.smsPhoneNumber,
+      required this.timezoneName,
+      required this.lastMotivationIndex,
+      this.lastDailyScheduledAt,
+      this.lastMotivationScheduledAt,
+      required this.updatedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['daily_focus_enabled'] = Variable<bool>(dailyFocusEnabled);
+    map['daily_focus_hour'] = Variable<int>(dailyFocusHour);
+    map['daily_focus_minute'] = Variable<int>(dailyFocusMinute);
+    map['motivation_enabled'] = Variable<bool>(motivationEnabled);
+    map['motivation_frequency'] = Variable<String>(motivationFrequency);
+    map['quiet_hours_enabled'] = Variable<bool>(quietHoursEnabled);
+    map['quiet_start_hour'] = Variable<int>(quietStartHour);
+    map['quiet_start_minute'] = Variable<int>(quietStartMinute);
+    map['quiet_end_hour'] = Variable<int>(quietEndHour);
+    map['quiet_end_minute'] = Variable<int>(quietEndMinute);
+    map['sms_enabled'] = Variable<bool>(smsEnabled);
+    map['sms_consent_granted'] = Variable<bool>(smsConsentGranted);
+    if (!nullToAbsent || smsPhoneNumber != null) {
+      map['sms_phone_number'] = Variable<String>(smsPhoneNumber);
+    }
+    map['timezone_name'] = Variable<String>(timezoneName);
+    map['last_motivation_index'] = Variable<int>(lastMotivationIndex);
+    if (!nullToAbsent || lastDailyScheduledAt != null) {
+      map['last_daily_scheduled_at'] = Variable<DateTime>(lastDailyScheduledAt);
+    }
+    if (!nullToAbsent || lastMotivationScheduledAt != null) {
+      map['last_motivation_scheduled_at'] =
+          Variable<DateTime>(lastMotivationScheduledAt);
+    }
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  ReminderPreferencesCompanion toCompanion(bool nullToAbsent) {
+    return ReminderPreferencesCompanion(
+      id: Value(id),
+      dailyFocusEnabled: Value(dailyFocusEnabled),
+      dailyFocusHour: Value(dailyFocusHour),
+      dailyFocusMinute: Value(dailyFocusMinute),
+      motivationEnabled: Value(motivationEnabled),
+      motivationFrequency: Value(motivationFrequency),
+      quietHoursEnabled: Value(quietHoursEnabled),
+      quietStartHour: Value(quietStartHour),
+      quietStartMinute: Value(quietStartMinute),
+      quietEndHour: Value(quietEndHour),
+      quietEndMinute: Value(quietEndMinute),
+      smsEnabled: Value(smsEnabled),
+      smsConsentGranted: Value(smsConsentGranted),
+      smsPhoneNumber: smsPhoneNumber == null && nullToAbsent
+          ? const Value.absent()
+          : Value(smsPhoneNumber),
+      timezoneName: Value(timezoneName),
+      lastMotivationIndex: Value(lastMotivationIndex),
+      lastDailyScheduledAt: lastDailyScheduledAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastDailyScheduledAt),
+      lastMotivationScheduledAt:
+          lastMotivationScheduledAt == null && nullToAbsent
+              ? const Value.absent()
+              : Value(lastMotivationScheduledAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory ReminderPreferenceEntry.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ReminderPreferenceEntry(
+      id: serializer.fromJson<String>(json['id']),
+      dailyFocusEnabled: serializer.fromJson<bool>(json['dailyFocusEnabled']),
+      dailyFocusHour: serializer.fromJson<int>(json['dailyFocusHour']),
+      dailyFocusMinute: serializer.fromJson<int>(json['dailyFocusMinute']),
+      motivationEnabled: serializer.fromJson<bool>(json['motivationEnabled']),
+      motivationFrequency:
+          serializer.fromJson<String>(json['motivationFrequency']),
+      quietHoursEnabled: serializer.fromJson<bool>(json['quietHoursEnabled']),
+      quietStartHour: serializer.fromJson<int>(json['quietStartHour']),
+      quietStartMinute: serializer.fromJson<int>(json['quietStartMinute']),
+      quietEndHour: serializer.fromJson<int>(json['quietEndHour']),
+      quietEndMinute: serializer.fromJson<int>(json['quietEndMinute']),
+      smsEnabled: serializer.fromJson<bool>(json['smsEnabled']),
+      smsConsentGranted: serializer.fromJson<bool>(json['smsConsentGranted']),
+      smsPhoneNumber: serializer.fromJson<String?>(json['smsPhoneNumber']),
+      timezoneName: serializer.fromJson<String>(json['timezoneName']),
+      lastMotivationIndex:
+          serializer.fromJson<int>(json['lastMotivationIndex']),
+      lastDailyScheduledAt:
+          serializer.fromJson<DateTime?>(json['lastDailyScheduledAt']),
+      lastMotivationScheduledAt:
+          serializer.fromJson<DateTime?>(json['lastMotivationScheduledAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'dailyFocusEnabled': serializer.toJson<bool>(dailyFocusEnabled),
+      'dailyFocusHour': serializer.toJson<int>(dailyFocusHour),
+      'dailyFocusMinute': serializer.toJson<int>(dailyFocusMinute),
+      'motivationEnabled': serializer.toJson<bool>(motivationEnabled),
+      'motivationFrequency': serializer.toJson<String>(motivationFrequency),
+      'quietHoursEnabled': serializer.toJson<bool>(quietHoursEnabled),
+      'quietStartHour': serializer.toJson<int>(quietStartHour),
+      'quietStartMinute': serializer.toJson<int>(quietStartMinute),
+      'quietEndHour': serializer.toJson<int>(quietEndHour),
+      'quietEndMinute': serializer.toJson<int>(quietEndMinute),
+      'smsEnabled': serializer.toJson<bool>(smsEnabled),
+      'smsConsentGranted': serializer.toJson<bool>(smsConsentGranted),
+      'smsPhoneNumber': serializer.toJson<String?>(smsPhoneNumber),
+      'timezoneName': serializer.toJson<String>(timezoneName),
+      'lastMotivationIndex': serializer.toJson<int>(lastMotivationIndex),
+      'lastDailyScheduledAt':
+          serializer.toJson<DateTime?>(lastDailyScheduledAt),
+      'lastMotivationScheduledAt':
+          serializer.toJson<DateTime?>(lastMotivationScheduledAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  ReminderPreferenceEntry copyWith(
+          {String? id,
+          bool? dailyFocusEnabled,
+          int? dailyFocusHour,
+          int? dailyFocusMinute,
+          bool? motivationEnabled,
+          String? motivationFrequency,
+          bool? quietHoursEnabled,
+          int? quietStartHour,
+          int? quietStartMinute,
+          int? quietEndHour,
+          int? quietEndMinute,
+          bool? smsEnabled,
+          bool? smsConsentGranted,
+          Value<String?> smsPhoneNumber = const Value.absent(),
+          String? timezoneName,
+          int? lastMotivationIndex,
+          Value<DateTime?> lastDailyScheduledAt = const Value.absent(),
+          Value<DateTime?> lastMotivationScheduledAt = const Value.absent(),
+          DateTime? updatedAt}) =>
+      ReminderPreferenceEntry(
+        id: id ?? this.id,
+        dailyFocusEnabled: dailyFocusEnabled ?? this.dailyFocusEnabled,
+        dailyFocusHour: dailyFocusHour ?? this.dailyFocusHour,
+        dailyFocusMinute: dailyFocusMinute ?? this.dailyFocusMinute,
+        motivationEnabled: motivationEnabled ?? this.motivationEnabled,
+        motivationFrequency: motivationFrequency ?? this.motivationFrequency,
+        quietHoursEnabled: quietHoursEnabled ?? this.quietHoursEnabled,
+        quietStartHour: quietStartHour ?? this.quietStartHour,
+        quietStartMinute: quietStartMinute ?? this.quietStartMinute,
+        quietEndHour: quietEndHour ?? this.quietEndHour,
+        quietEndMinute: quietEndMinute ?? this.quietEndMinute,
+        smsEnabled: smsEnabled ?? this.smsEnabled,
+        smsConsentGranted: smsConsentGranted ?? this.smsConsentGranted,
+        smsPhoneNumber:
+            smsPhoneNumber.present ? smsPhoneNumber.value : this.smsPhoneNumber,
+        timezoneName: timezoneName ?? this.timezoneName,
+        lastMotivationIndex: lastMotivationIndex ?? this.lastMotivationIndex,
+        lastDailyScheduledAt: lastDailyScheduledAt.present
+            ? lastDailyScheduledAt.value
+            : this.lastDailyScheduledAt,
+        lastMotivationScheduledAt: lastMotivationScheduledAt.present
+            ? lastMotivationScheduledAt.value
+            : this.lastMotivationScheduledAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+  ReminderPreferenceEntry copyWithCompanion(ReminderPreferencesCompanion data) {
+    return ReminderPreferenceEntry(
+      id: data.id.present ? data.id.value : this.id,
+      dailyFocusEnabled: data.dailyFocusEnabled.present
+          ? data.dailyFocusEnabled.value
+          : this.dailyFocusEnabled,
+      dailyFocusHour: data.dailyFocusHour.present
+          ? data.dailyFocusHour.value
+          : this.dailyFocusHour,
+      dailyFocusMinute: data.dailyFocusMinute.present
+          ? data.dailyFocusMinute.value
+          : this.dailyFocusMinute,
+      motivationEnabled: data.motivationEnabled.present
+          ? data.motivationEnabled.value
+          : this.motivationEnabled,
+      motivationFrequency: data.motivationFrequency.present
+          ? data.motivationFrequency.value
+          : this.motivationFrequency,
+      quietHoursEnabled: data.quietHoursEnabled.present
+          ? data.quietHoursEnabled.value
+          : this.quietHoursEnabled,
+      quietStartHour: data.quietStartHour.present
+          ? data.quietStartHour.value
+          : this.quietStartHour,
+      quietStartMinute: data.quietStartMinute.present
+          ? data.quietStartMinute.value
+          : this.quietStartMinute,
+      quietEndHour: data.quietEndHour.present
+          ? data.quietEndHour.value
+          : this.quietEndHour,
+      quietEndMinute: data.quietEndMinute.present
+          ? data.quietEndMinute.value
+          : this.quietEndMinute,
+      smsEnabled:
+          data.smsEnabled.present ? data.smsEnabled.value : this.smsEnabled,
+      smsConsentGranted: data.smsConsentGranted.present
+          ? data.smsConsentGranted.value
+          : this.smsConsentGranted,
+      smsPhoneNumber: data.smsPhoneNumber.present
+          ? data.smsPhoneNumber.value
+          : this.smsPhoneNumber,
+      timezoneName: data.timezoneName.present
+          ? data.timezoneName.value
+          : this.timezoneName,
+      lastMotivationIndex: data.lastMotivationIndex.present
+          ? data.lastMotivationIndex.value
+          : this.lastMotivationIndex,
+      lastDailyScheduledAt: data.lastDailyScheduledAt.present
+          ? data.lastDailyScheduledAt.value
+          : this.lastDailyScheduledAt,
+      lastMotivationScheduledAt: data.lastMotivationScheduledAt.present
+          ? data.lastMotivationScheduledAt.value
+          : this.lastMotivationScheduledAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReminderPreferenceEntry(')
+          ..write('id: $id, ')
+          ..write('dailyFocusEnabled: $dailyFocusEnabled, ')
+          ..write('dailyFocusHour: $dailyFocusHour, ')
+          ..write('dailyFocusMinute: $dailyFocusMinute, ')
+          ..write('motivationEnabled: $motivationEnabled, ')
+          ..write('motivationFrequency: $motivationFrequency, ')
+          ..write('quietHoursEnabled: $quietHoursEnabled, ')
+          ..write('quietStartHour: $quietStartHour, ')
+          ..write('quietStartMinute: $quietStartMinute, ')
+          ..write('quietEndHour: $quietEndHour, ')
+          ..write('quietEndMinute: $quietEndMinute, ')
+          ..write('smsEnabled: $smsEnabled, ')
+          ..write('smsConsentGranted: $smsConsentGranted, ')
+          ..write('smsPhoneNumber: $smsPhoneNumber, ')
+          ..write('timezoneName: $timezoneName, ')
+          ..write('lastMotivationIndex: $lastMotivationIndex, ')
+          ..write('lastDailyScheduledAt: $lastDailyScheduledAt, ')
+          ..write('lastMotivationScheduledAt: $lastMotivationScheduledAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id,
+      dailyFocusEnabled,
+      dailyFocusHour,
+      dailyFocusMinute,
+      motivationEnabled,
+      motivationFrequency,
+      quietHoursEnabled,
+      quietStartHour,
+      quietStartMinute,
+      quietEndHour,
+      quietEndMinute,
+      smsEnabled,
+      smsConsentGranted,
+      smsPhoneNumber,
+      timezoneName,
+      lastMotivationIndex,
+      lastDailyScheduledAt,
+      lastMotivationScheduledAt,
+      updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ReminderPreferenceEntry &&
+          other.id == this.id &&
+          other.dailyFocusEnabled == this.dailyFocusEnabled &&
+          other.dailyFocusHour == this.dailyFocusHour &&
+          other.dailyFocusMinute == this.dailyFocusMinute &&
+          other.motivationEnabled == this.motivationEnabled &&
+          other.motivationFrequency == this.motivationFrequency &&
+          other.quietHoursEnabled == this.quietHoursEnabled &&
+          other.quietStartHour == this.quietStartHour &&
+          other.quietStartMinute == this.quietStartMinute &&
+          other.quietEndHour == this.quietEndHour &&
+          other.quietEndMinute == this.quietEndMinute &&
+          other.smsEnabled == this.smsEnabled &&
+          other.smsConsentGranted == this.smsConsentGranted &&
+          other.smsPhoneNumber == this.smsPhoneNumber &&
+          other.timezoneName == this.timezoneName &&
+          other.lastMotivationIndex == this.lastMotivationIndex &&
+          other.lastDailyScheduledAt == this.lastDailyScheduledAt &&
+          other.lastMotivationScheduledAt == this.lastMotivationScheduledAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class ReminderPreferencesCompanion
+    extends UpdateCompanion<ReminderPreferenceEntry> {
+  final Value<String> id;
+  final Value<bool> dailyFocusEnabled;
+  final Value<int> dailyFocusHour;
+  final Value<int> dailyFocusMinute;
+  final Value<bool> motivationEnabled;
+  final Value<String> motivationFrequency;
+  final Value<bool> quietHoursEnabled;
+  final Value<int> quietStartHour;
+  final Value<int> quietStartMinute;
+  final Value<int> quietEndHour;
+  final Value<int> quietEndMinute;
+  final Value<bool> smsEnabled;
+  final Value<bool> smsConsentGranted;
+  final Value<String?> smsPhoneNumber;
+  final Value<String> timezoneName;
+  final Value<int> lastMotivationIndex;
+  final Value<DateTime?> lastDailyScheduledAt;
+  final Value<DateTime?> lastMotivationScheduledAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const ReminderPreferencesCompanion({
+    this.id = const Value.absent(),
+    this.dailyFocusEnabled = const Value.absent(),
+    this.dailyFocusHour = const Value.absent(),
+    this.dailyFocusMinute = const Value.absent(),
+    this.motivationEnabled = const Value.absent(),
+    this.motivationFrequency = const Value.absent(),
+    this.quietHoursEnabled = const Value.absent(),
+    this.quietStartHour = const Value.absent(),
+    this.quietStartMinute = const Value.absent(),
+    this.quietEndHour = const Value.absent(),
+    this.quietEndMinute = const Value.absent(),
+    this.smsEnabled = const Value.absent(),
+    this.smsConsentGranted = const Value.absent(),
+    this.smsPhoneNumber = const Value.absent(),
+    this.timezoneName = const Value.absent(),
+    this.lastMotivationIndex = const Value.absent(),
+    this.lastDailyScheduledAt = const Value.absent(),
+    this.lastMotivationScheduledAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ReminderPreferencesCompanion.insert({
+    this.id = const Value.absent(),
+    this.dailyFocusEnabled = const Value.absent(),
+    this.dailyFocusHour = const Value.absent(),
+    this.dailyFocusMinute = const Value.absent(),
+    this.motivationEnabled = const Value.absent(),
+    this.motivationFrequency = const Value.absent(),
+    this.quietHoursEnabled = const Value.absent(),
+    this.quietStartHour = const Value.absent(),
+    this.quietStartMinute = const Value.absent(),
+    this.quietEndHour = const Value.absent(),
+    this.quietEndMinute = const Value.absent(),
+    this.smsEnabled = const Value.absent(),
+    this.smsConsentGranted = const Value.absent(),
+    this.smsPhoneNumber = const Value.absent(),
+    this.timezoneName = const Value.absent(),
+    this.lastMotivationIndex = const Value.absent(),
+    this.lastDailyScheduledAt = const Value.absent(),
+    this.lastMotivationScheduledAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  static Insertable<ReminderPreferenceEntry> custom({
+    Expression<String>? id,
+    Expression<bool>? dailyFocusEnabled,
+    Expression<int>? dailyFocusHour,
+    Expression<int>? dailyFocusMinute,
+    Expression<bool>? motivationEnabled,
+    Expression<String>? motivationFrequency,
+    Expression<bool>? quietHoursEnabled,
+    Expression<int>? quietStartHour,
+    Expression<int>? quietStartMinute,
+    Expression<int>? quietEndHour,
+    Expression<int>? quietEndMinute,
+    Expression<bool>? smsEnabled,
+    Expression<bool>? smsConsentGranted,
+    Expression<String>? smsPhoneNumber,
+    Expression<String>? timezoneName,
+    Expression<int>? lastMotivationIndex,
+    Expression<DateTime>? lastDailyScheduledAt,
+    Expression<DateTime>? lastMotivationScheduledAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (dailyFocusEnabled != null) 'daily_focus_enabled': dailyFocusEnabled,
+      if (dailyFocusHour != null) 'daily_focus_hour': dailyFocusHour,
+      if (dailyFocusMinute != null) 'daily_focus_minute': dailyFocusMinute,
+      if (motivationEnabled != null) 'motivation_enabled': motivationEnabled,
+      if (motivationFrequency != null)
+        'motivation_frequency': motivationFrequency,
+      if (quietHoursEnabled != null) 'quiet_hours_enabled': quietHoursEnabled,
+      if (quietStartHour != null) 'quiet_start_hour': quietStartHour,
+      if (quietStartMinute != null) 'quiet_start_minute': quietStartMinute,
+      if (quietEndHour != null) 'quiet_end_hour': quietEndHour,
+      if (quietEndMinute != null) 'quiet_end_minute': quietEndMinute,
+      if (smsEnabled != null) 'sms_enabled': smsEnabled,
+      if (smsConsentGranted != null) 'sms_consent_granted': smsConsentGranted,
+      if (smsPhoneNumber != null) 'sms_phone_number': smsPhoneNumber,
+      if (timezoneName != null) 'timezone_name': timezoneName,
+      if (lastMotivationIndex != null)
+        'last_motivation_index': lastMotivationIndex,
+      if (lastDailyScheduledAt != null)
+        'last_daily_scheduled_at': lastDailyScheduledAt,
+      if (lastMotivationScheduledAt != null)
+        'last_motivation_scheduled_at': lastMotivationScheduledAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ReminderPreferencesCompanion copyWith(
+      {Value<String>? id,
+      Value<bool>? dailyFocusEnabled,
+      Value<int>? dailyFocusHour,
+      Value<int>? dailyFocusMinute,
+      Value<bool>? motivationEnabled,
+      Value<String>? motivationFrequency,
+      Value<bool>? quietHoursEnabled,
+      Value<int>? quietStartHour,
+      Value<int>? quietStartMinute,
+      Value<int>? quietEndHour,
+      Value<int>? quietEndMinute,
+      Value<bool>? smsEnabled,
+      Value<bool>? smsConsentGranted,
+      Value<String?>? smsPhoneNumber,
+      Value<String>? timezoneName,
+      Value<int>? lastMotivationIndex,
+      Value<DateTime?>? lastDailyScheduledAt,
+      Value<DateTime?>? lastMotivationScheduledAt,
+      Value<DateTime>? updatedAt,
+      Value<int>? rowid}) {
+    return ReminderPreferencesCompanion(
+      id: id ?? this.id,
+      dailyFocusEnabled: dailyFocusEnabled ?? this.dailyFocusEnabled,
+      dailyFocusHour: dailyFocusHour ?? this.dailyFocusHour,
+      dailyFocusMinute: dailyFocusMinute ?? this.dailyFocusMinute,
+      motivationEnabled: motivationEnabled ?? this.motivationEnabled,
+      motivationFrequency: motivationFrequency ?? this.motivationFrequency,
+      quietHoursEnabled: quietHoursEnabled ?? this.quietHoursEnabled,
+      quietStartHour: quietStartHour ?? this.quietStartHour,
+      quietStartMinute: quietStartMinute ?? this.quietStartMinute,
+      quietEndHour: quietEndHour ?? this.quietEndHour,
+      quietEndMinute: quietEndMinute ?? this.quietEndMinute,
+      smsEnabled: smsEnabled ?? this.smsEnabled,
+      smsConsentGranted: smsConsentGranted ?? this.smsConsentGranted,
+      smsPhoneNumber: smsPhoneNumber ?? this.smsPhoneNumber,
+      timezoneName: timezoneName ?? this.timezoneName,
+      lastMotivationIndex: lastMotivationIndex ?? this.lastMotivationIndex,
+      lastDailyScheduledAt: lastDailyScheduledAt ?? this.lastDailyScheduledAt,
+      lastMotivationScheduledAt:
+          lastMotivationScheduledAt ?? this.lastMotivationScheduledAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (dailyFocusEnabled.present) {
+      map['daily_focus_enabled'] = Variable<bool>(dailyFocusEnabled.value);
+    }
+    if (dailyFocusHour.present) {
+      map['daily_focus_hour'] = Variable<int>(dailyFocusHour.value);
+    }
+    if (dailyFocusMinute.present) {
+      map['daily_focus_minute'] = Variable<int>(dailyFocusMinute.value);
+    }
+    if (motivationEnabled.present) {
+      map['motivation_enabled'] = Variable<bool>(motivationEnabled.value);
+    }
+    if (motivationFrequency.present) {
+      map['motivation_frequency'] = Variable<String>(motivationFrequency.value);
+    }
+    if (quietHoursEnabled.present) {
+      map['quiet_hours_enabled'] = Variable<bool>(quietHoursEnabled.value);
+    }
+    if (quietStartHour.present) {
+      map['quiet_start_hour'] = Variable<int>(quietStartHour.value);
+    }
+    if (quietStartMinute.present) {
+      map['quiet_start_minute'] = Variable<int>(quietStartMinute.value);
+    }
+    if (quietEndHour.present) {
+      map['quiet_end_hour'] = Variable<int>(quietEndHour.value);
+    }
+    if (quietEndMinute.present) {
+      map['quiet_end_minute'] = Variable<int>(quietEndMinute.value);
+    }
+    if (smsEnabled.present) {
+      map['sms_enabled'] = Variable<bool>(smsEnabled.value);
+    }
+    if (smsConsentGranted.present) {
+      map['sms_consent_granted'] = Variable<bool>(smsConsentGranted.value);
+    }
+    if (smsPhoneNumber.present) {
+      map['sms_phone_number'] = Variable<String>(smsPhoneNumber.value);
+    }
+    if (timezoneName.present) {
+      map['timezone_name'] = Variable<String>(timezoneName.value);
+    }
+    if (lastMotivationIndex.present) {
+      map['last_motivation_index'] = Variable<int>(lastMotivationIndex.value);
+    }
+    if (lastDailyScheduledAt.present) {
+      map['last_daily_scheduled_at'] =
+          Variable<DateTime>(lastDailyScheduledAt.value);
+    }
+    if (lastMotivationScheduledAt.present) {
+      map['last_motivation_scheduled_at'] =
+          Variable<DateTime>(lastMotivationScheduledAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReminderPreferencesCompanion(')
+          ..write('id: $id, ')
+          ..write('dailyFocusEnabled: $dailyFocusEnabled, ')
+          ..write('dailyFocusHour: $dailyFocusHour, ')
+          ..write('dailyFocusMinute: $dailyFocusMinute, ')
+          ..write('motivationEnabled: $motivationEnabled, ')
+          ..write('motivationFrequency: $motivationFrequency, ')
+          ..write('quietHoursEnabled: $quietHoursEnabled, ')
+          ..write('quietStartHour: $quietStartHour, ')
+          ..write('quietStartMinute: $quietStartMinute, ')
+          ..write('quietEndHour: $quietEndHour, ')
+          ..write('quietEndMinute: $quietEndMinute, ')
+          ..write('smsEnabled: $smsEnabled, ')
+          ..write('smsConsentGranted: $smsConsentGranted, ')
+          ..write('smsPhoneNumber: $smsPhoneNumber, ')
+          ..write('timezoneName: $timezoneName, ')
+          ..write('lastMotivationIndex: $lastMotivationIndex, ')
+          ..write('lastDailyScheduledAt: $lastDailyScheduledAt, ')
+          ..write('lastMotivationScheduledAt: $lastMotivationScheduledAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $SecurityAuditLogsTable extends SecurityAuditLogs
     with TableInfo<$SecurityAuditLogsTable, SecurityAuditLogEntry> {
   @override
@@ -13077,6 +14035,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $PolicyVersionsTable policyVersions = $PolicyVersionsTable(this);
   late final $ConsentRecordsTable consentRecords = $ConsentRecordsTable(this);
   late final $RemindersTable reminders = $RemindersTable(this);
+  late final $ReminderPreferencesTable reminderPreferences =
+      $ReminderPreferencesTable(this);
   late final $SecurityAuditLogsTable securityAuditLogs =
       $SecurityAuditLogsTable(this);
   late final Index idxActivitiesCompletionDate = Index(
@@ -13167,6 +14127,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         policyVersions,
         consentRecords,
         reminders,
+        reminderPreferences,
         securityAuditLogs,
         idxActivitiesCompletionDate,
         idxActivitiesPlatform,
@@ -19357,6 +20318,424 @@ typedef $$RemindersTableProcessedTableManager = ProcessedTableManager<
     ),
     ReminderEntry,
     PrefetchHooks Function()>;
+typedef $$ReminderPreferencesTableCreateCompanionBuilder
+    = ReminderPreferencesCompanion Function({
+  Value<String> id,
+  Value<bool> dailyFocusEnabled,
+  Value<int> dailyFocusHour,
+  Value<int> dailyFocusMinute,
+  Value<bool> motivationEnabled,
+  Value<String> motivationFrequency,
+  Value<bool> quietHoursEnabled,
+  Value<int> quietStartHour,
+  Value<int> quietStartMinute,
+  Value<int> quietEndHour,
+  Value<int> quietEndMinute,
+  Value<bool> smsEnabled,
+  Value<bool> smsConsentGranted,
+  Value<String?> smsPhoneNumber,
+  Value<String> timezoneName,
+  Value<int> lastMotivationIndex,
+  Value<DateTime?> lastDailyScheduledAt,
+  Value<DateTime?> lastMotivationScheduledAt,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+typedef $$ReminderPreferencesTableUpdateCompanionBuilder
+    = ReminderPreferencesCompanion Function({
+  Value<String> id,
+  Value<bool> dailyFocusEnabled,
+  Value<int> dailyFocusHour,
+  Value<int> dailyFocusMinute,
+  Value<bool> motivationEnabled,
+  Value<String> motivationFrequency,
+  Value<bool> quietHoursEnabled,
+  Value<int> quietStartHour,
+  Value<int> quietStartMinute,
+  Value<int> quietEndHour,
+  Value<int> quietEndMinute,
+  Value<bool> smsEnabled,
+  Value<bool> smsConsentGranted,
+  Value<String?> smsPhoneNumber,
+  Value<String> timezoneName,
+  Value<int> lastMotivationIndex,
+  Value<DateTime?> lastDailyScheduledAt,
+  Value<DateTime?> lastMotivationScheduledAt,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+
+class $$ReminderPreferencesTableFilterComposer
+    extends Composer<_$AppDatabase, $ReminderPreferencesTable> {
+  $$ReminderPreferencesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get dailyFocusEnabled => $composableBuilder(
+      column: $table.dailyFocusEnabled,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get dailyFocusHour => $composableBuilder(
+      column: $table.dailyFocusHour,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get dailyFocusMinute => $composableBuilder(
+      column: $table.dailyFocusMinute,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get motivationEnabled => $composableBuilder(
+      column: $table.motivationEnabled,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get motivationFrequency => $composableBuilder(
+      column: $table.motivationFrequency,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get quietHoursEnabled => $composableBuilder(
+      column: $table.quietHoursEnabled,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get quietStartHour => $composableBuilder(
+      column: $table.quietStartHour,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get quietStartMinute => $composableBuilder(
+      column: $table.quietStartMinute,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get quietEndHour => $composableBuilder(
+      column: $table.quietEndHour, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get quietEndMinute => $composableBuilder(
+      column: $table.quietEndMinute,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get smsEnabled => $composableBuilder(
+      column: $table.smsEnabled, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get smsConsentGranted => $composableBuilder(
+      column: $table.smsConsentGranted,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get smsPhoneNumber => $composableBuilder(
+      column: $table.smsPhoneNumber,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get timezoneName => $composableBuilder(
+      column: $table.timezoneName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get lastMotivationIndex => $composableBuilder(
+      column: $table.lastMotivationIndex,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get lastDailyScheduledAt => $composableBuilder(
+      column: $table.lastDailyScheduledAt,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get lastMotivationScheduledAt => $composableBuilder(
+      column: $table.lastMotivationScheduledAt,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$ReminderPreferencesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ReminderPreferencesTable> {
+  $$ReminderPreferencesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get dailyFocusEnabled => $composableBuilder(
+      column: $table.dailyFocusEnabled,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get dailyFocusHour => $composableBuilder(
+      column: $table.dailyFocusHour,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get dailyFocusMinute => $composableBuilder(
+      column: $table.dailyFocusMinute,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get motivationEnabled => $composableBuilder(
+      column: $table.motivationEnabled,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get motivationFrequency => $composableBuilder(
+      column: $table.motivationFrequency,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get quietHoursEnabled => $composableBuilder(
+      column: $table.quietHoursEnabled,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get quietStartHour => $composableBuilder(
+      column: $table.quietStartHour,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get quietStartMinute => $composableBuilder(
+      column: $table.quietStartMinute,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get quietEndHour => $composableBuilder(
+      column: $table.quietEndHour,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get quietEndMinute => $composableBuilder(
+      column: $table.quietEndMinute,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get smsEnabled => $composableBuilder(
+      column: $table.smsEnabled, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get smsConsentGranted => $composableBuilder(
+      column: $table.smsConsentGranted,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get smsPhoneNumber => $composableBuilder(
+      column: $table.smsPhoneNumber,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get timezoneName => $composableBuilder(
+      column: $table.timezoneName,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get lastMotivationIndex => $composableBuilder(
+      column: $table.lastMotivationIndex,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get lastDailyScheduledAt => $composableBuilder(
+      column: $table.lastDailyScheduledAt,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get lastMotivationScheduledAt => $composableBuilder(
+      column: $table.lastMotivationScheduledAt,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$ReminderPreferencesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ReminderPreferencesTable> {
+  $$ReminderPreferencesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<bool> get dailyFocusEnabled => $composableBuilder(
+      column: $table.dailyFocusEnabled, builder: (column) => column);
+
+  GeneratedColumn<int> get dailyFocusHour => $composableBuilder(
+      column: $table.dailyFocusHour, builder: (column) => column);
+
+  GeneratedColumn<int> get dailyFocusMinute => $composableBuilder(
+      column: $table.dailyFocusMinute, builder: (column) => column);
+
+  GeneratedColumn<bool> get motivationEnabled => $composableBuilder(
+      column: $table.motivationEnabled, builder: (column) => column);
+
+  GeneratedColumn<String> get motivationFrequency => $composableBuilder(
+      column: $table.motivationFrequency, builder: (column) => column);
+
+  GeneratedColumn<bool> get quietHoursEnabled => $composableBuilder(
+      column: $table.quietHoursEnabled, builder: (column) => column);
+
+  GeneratedColumn<int> get quietStartHour => $composableBuilder(
+      column: $table.quietStartHour, builder: (column) => column);
+
+  GeneratedColumn<int> get quietStartMinute => $composableBuilder(
+      column: $table.quietStartMinute, builder: (column) => column);
+
+  GeneratedColumn<int> get quietEndHour => $composableBuilder(
+      column: $table.quietEndHour, builder: (column) => column);
+
+  GeneratedColumn<int> get quietEndMinute => $composableBuilder(
+      column: $table.quietEndMinute, builder: (column) => column);
+
+  GeneratedColumn<bool> get smsEnabled => $composableBuilder(
+      column: $table.smsEnabled, builder: (column) => column);
+
+  GeneratedColumn<bool> get smsConsentGranted => $composableBuilder(
+      column: $table.smsConsentGranted, builder: (column) => column);
+
+  GeneratedColumn<String> get smsPhoneNumber => $composableBuilder(
+      column: $table.smsPhoneNumber, builder: (column) => column);
+
+  GeneratedColumn<String> get timezoneName => $composableBuilder(
+      column: $table.timezoneName, builder: (column) => column);
+
+  GeneratedColumn<int> get lastMotivationIndex => $composableBuilder(
+      column: $table.lastMotivationIndex, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastDailyScheduledAt => $composableBuilder(
+      column: $table.lastDailyScheduledAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastMotivationScheduledAt => $composableBuilder(
+      column: $table.lastMotivationScheduledAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$ReminderPreferencesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $ReminderPreferencesTable,
+    ReminderPreferenceEntry,
+    $$ReminderPreferencesTableFilterComposer,
+    $$ReminderPreferencesTableOrderingComposer,
+    $$ReminderPreferencesTableAnnotationComposer,
+    $$ReminderPreferencesTableCreateCompanionBuilder,
+    $$ReminderPreferencesTableUpdateCompanionBuilder,
+    (
+      ReminderPreferenceEntry,
+      BaseReferences<_$AppDatabase, $ReminderPreferencesTable,
+          ReminderPreferenceEntry>
+    ),
+    ReminderPreferenceEntry,
+    PrefetchHooks Function()> {
+  $$ReminderPreferencesTableTableManager(
+      _$AppDatabase db, $ReminderPreferencesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ReminderPreferencesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ReminderPreferencesTableOrderingComposer(
+                  $db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ReminderPreferencesTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<bool> dailyFocusEnabled = const Value.absent(),
+            Value<int> dailyFocusHour = const Value.absent(),
+            Value<int> dailyFocusMinute = const Value.absent(),
+            Value<bool> motivationEnabled = const Value.absent(),
+            Value<String> motivationFrequency = const Value.absent(),
+            Value<bool> quietHoursEnabled = const Value.absent(),
+            Value<int> quietStartHour = const Value.absent(),
+            Value<int> quietStartMinute = const Value.absent(),
+            Value<int> quietEndHour = const Value.absent(),
+            Value<int> quietEndMinute = const Value.absent(),
+            Value<bool> smsEnabled = const Value.absent(),
+            Value<bool> smsConsentGranted = const Value.absent(),
+            Value<String?> smsPhoneNumber = const Value.absent(),
+            Value<String> timezoneName = const Value.absent(),
+            Value<int> lastMotivationIndex = const Value.absent(),
+            Value<DateTime?> lastDailyScheduledAt = const Value.absent(),
+            Value<DateTime?> lastMotivationScheduledAt = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              ReminderPreferencesCompanion(
+            id: id,
+            dailyFocusEnabled: dailyFocusEnabled,
+            dailyFocusHour: dailyFocusHour,
+            dailyFocusMinute: dailyFocusMinute,
+            motivationEnabled: motivationEnabled,
+            motivationFrequency: motivationFrequency,
+            quietHoursEnabled: quietHoursEnabled,
+            quietStartHour: quietStartHour,
+            quietStartMinute: quietStartMinute,
+            quietEndHour: quietEndHour,
+            quietEndMinute: quietEndMinute,
+            smsEnabled: smsEnabled,
+            smsConsentGranted: smsConsentGranted,
+            smsPhoneNumber: smsPhoneNumber,
+            timezoneName: timezoneName,
+            lastMotivationIndex: lastMotivationIndex,
+            lastDailyScheduledAt: lastDailyScheduledAt,
+            lastMotivationScheduledAt: lastMotivationScheduledAt,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<bool> dailyFocusEnabled = const Value.absent(),
+            Value<int> dailyFocusHour = const Value.absent(),
+            Value<int> dailyFocusMinute = const Value.absent(),
+            Value<bool> motivationEnabled = const Value.absent(),
+            Value<String> motivationFrequency = const Value.absent(),
+            Value<bool> quietHoursEnabled = const Value.absent(),
+            Value<int> quietStartHour = const Value.absent(),
+            Value<int> quietStartMinute = const Value.absent(),
+            Value<int> quietEndHour = const Value.absent(),
+            Value<int> quietEndMinute = const Value.absent(),
+            Value<bool> smsEnabled = const Value.absent(),
+            Value<bool> smsConsentGranted = const Value.absent(),
+            Value<String?> smsPhoneNumber = const Value.absent(),
+            Value<String> timezoneName = const Value.absent(),
+            Value<int> lastMotivationIndex = const Value.absent(),
+            Value<DateTime?> lastDailyScheduledAt = const Value.absent(),
+            Value<DateTime?> lastMotivationScheduledAt = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              ReminderPreferencesCompanion.insert(
+            id: id,
+            dailyFocusEnabled: dailyFocusEnabled,
+            dailyFocusHour: dailyFocusHour,
+            dailyFocusMinute: dailyFocusMinute,
+            motivationEnabled: motivationEnabled,
+            motivationFrequency: motivationFrequency,
+            quietHoursEnabled: quietHoursEnabled,
+            quietStartHour: quietStartHour,
+            quietStartMinute: quietStartMinute,
+            quietEndHour: quietEndHour,
+            quietEndMinute: quietEndMinute,
+            smsEnabled: smsEnabled,
+            smsConsentGranted: smsConsentGranted,
+            smsPhoneNumber: smsPhoneNumber,
+            timezoneName: timezoneName,
+            lastMotivationIndex: lastMotivationIndex,
+            lastDailyScheduledAt: lastDailyScheduledAt,
+            lastMotivationScheduledAt: lastMotivationScheduledAt,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$ReminderPreferencesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $ReminderPreferencesTable,
+    ReminderPreferenceEntry,
+    $$ReminderPreferencesTableFilterComposer,
+    $$ReminderPreferencesTableOrderingComposer,
+    $$ReminderPreferencesTableAnnotationComposer,
+    $$ReminderPreferencesTableCreateCompanionBuilder,
+    $$ReminderPreferencesTableUpdateCompanionBuilder,
+    (
+      ReminderPreferenceEntry,
+      BaseReferences<_$AppDatabase, $ReminderPreferencesTable,
+          ReminderPreferenceEntry>
+    ),
+    ReminderPreferenceEntry,
+    PrefetchHooks Function()>;
 typedef $$SecurityAuditLogsTableCreateCompanionBuilder
     = SecurityAuditLogsCompanion Function({
   required String id,
@@ -19623,6 +21002,8 @@ class $AppDatabaseManager {
       $$ConsentRecordsTableTableManager(_db, _db.consentRecords);
   $$RemindersTableTableManager get reminders =>
       $$RemindersTableTableManager(_db, _db.reminders);
+  $$ReminderPreferencesTableTableManager get reminderPreferences =>
+      $$ReminderPreferencesTableTableManager(_db, _db.reminderPreferences);
   $$SecurityAuditLogsTableTableManager get securityAuditLogs =>
       $$SecurityAuditLogsTableTableManager(_db, _db.securityAuditLogs);
 }

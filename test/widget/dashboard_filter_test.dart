@@ -63,6 +63,8 @@ void main() {
 
       expect(find.text('Showing: LeetCode only'), findsNothing);
 
+      await tester.ensureVisible(find.text('LeetCode'));
+      await tester.pump();
       await tester.tap(find.text('LeetCode'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
@@ -71,6 +73,8 @@ void main() {
       expect(find.text('Showing: LeetCode only'), findsOneWidget);
       expect(find.text('Show All'), findsOneWidget);
 
+      await tester.ensureVisible(find.text('Show All'));
+      await tester.pump();
       await tester.tap(find.text('Show All'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));

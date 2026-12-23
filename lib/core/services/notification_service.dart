@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:codeorbit/core/database/app_database.dart';
@@ -38,11 +39,21 @@ class NotificationService {
 
   bool _isInitialized = false;
   bool _tzInitialized = false;
+  String? _pendingInitialPayload;
+  final StreamController<String> _tapPayloadController =
+      StreamController<String>.broadcast();
   static const MethodChannel _settingsChannel = MethodChannel(
     'com.codeorbit.app/system_settings',
   );
 
   bool get isInitialized => _isInitialized;
+  Stream<String> get notificationTapPayloads => _tapPayloadController.stream;
+
+  String? takePendingInitialPayload() {
+    final pending = _pendingInitialPayload;
+    _pendingInitialPayload = null;
+    return pending;
+  }
 
   String get currentTimezoneName {
     try {
@@ -100,10 +111,30 @@ class NotificationService {
 
     try {
       await AsyncTimeout.run(
-        action: () => _notificationsPlugin.initialize(initSettings),
+        action: () => _notificationsPlugin.initialize(
+          initSettings,
+          onDidReceiveNotificationResponse: (details) {
+            final payload = details.payload?.trim();
+            if (payload != null && payload.isNotEmpty) {
+              _tapPayloadController.add(payload);
+            }
+          },
+        ),
         timeout: AsyncTimeout.notificationTimeout,
         operationName: 'initializeNotifications',
       );
+      final launchDetails = await AsyncTimeout.run(
+        action: _notificationsPlugin.getNotificationAppLaunchDetails,
+        timeout: AsyncTimeout.notificationTimeout,
+        operationName: 'getNotificationAppLaunchDetails',
+        onTimeout: () => null,
+      );
+      final launchPayload = (launchDetails?.didNotificationLaunchApp ?? false)
+          ? launchDetails?.notificationResponse?.payload?.trim()
+          : null;
+      if (launchPayload != null && launchPayload.isNotEmpty) {
+        _pendingInitialPayload = launchPayload;
+      }
       _isInitialized = true;
     } catch (e, stack) {
       AppLogger.instance.error(
@@ -122,7 +153,7 @@ class NotificationService {
           _notificationsPlugin.resolvePlatformSpecificImplementation<
               AndroidFlutterLocalNotificationsPlugin>();
       if (android != null) {
-        return await android.areNotificationsEnabled() ?? false;
+        return (await android.areNotificationsEnabled()) ?? false;
       }
       return true;
     } catch (_) {
@@ -235,6 +266,131 @@ class NotificationService {
         },
         timeout: AsyncTimeout.notificationTimeout,
         operationName: 'cancelReminderIds',
+      );
+    });
+  }
+
+  Future<void> cancelNotificationId(int id) async {
+    await circuitBreaker.execute(() async {
+      await AsyncTimeout.run(
+        action: () => _notificationsPlugin.cancel(id),
+        timeout: AsyncTimeout.notificationTimeout,
+        operationName: 'cancelNotificationId',
+      );
+    });
+  }
+
+  Future<void> cancelNotificationRange(int startId, int count) async {
+    await circuitBreaker.execute(() async {
+      await AsyncTimeout.run(
+        action: () async {
+          for (var i = 0; i < count; i++) {
+            await _notificationsPlugin.cancel(startId + i);
+          }
+        },
+        timeout: AsyncTimeout.notificationTimeout,
+        operationName: 'cancelNotificationRange',
+      );
+    });
+  }
+
+  /// Schedules a recurring daily inexact notification at [hour]:[minute] in
+  /// the device's local timezone with deep-link [payload].
+  Future<void> scheduleDailySlot({
+    required int id,
+    required int hour,
+    required int minute,
+    required String title,
+    required String body,
+    required String payload,
+    String channelId = 'daily_focus_channel',
+    String channelName = 'Daily Focus Reminders',
+    String channelDescription =
+        "Daily notifications reminding you of today's Daily Focus problem",
+  }) async {
+    await circuitBreaker.execute(() async {
+      if (!_isInitialized) await initialize();
+      await refreshLocalTimezone();
+
+      final scheduledDate = _nextInstanceOfTime(hour, minute);
+      await AsyncTimeout.run(
+        action: () => _notificationsPlugin.zonedSchedule(
+          id,
+          title,
+          body,
+          scheduledDate,
+          NotificationDetails(
+            android: AndroidNotificationDetails(
+              channelId,
+              channelName,
+              channelDescription: channelDescription,
+              importance: Importance.high,
+              priority: Priority.high,
+            ),
+            iOS: const DarwinNotificationDetails(),
+          ),
+          payload: payload,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+          matchDateTimeComponents: DateTimeComponents.time,
+        ),
+        timeout: AsyncTimeout.notificationTimeout,
+        operationName: 'scheduleDailySlot',
+      );
+    });
+  }
+
+  /// Schedules a one-shot inexact notification at [scheduledLocalTime] with
+  /// deep-link [payload].
+  Future<void> scheduleOneShotSlot({
+    required int id,
+    required DateTime scheduledLocalTime,
+    required String title,
+    required String body,
+    required String payload,
+    String channelId = 'motivation_channel',
+    String channelName = 'Motivation Reminders',
+    String channelDescription =
+        'Short coding encouragement reminders outside quiet hours',
+  }) async {
+    await circuitBreaker.execute(() async {
+      if (!_isInitialized) await initialize();
+      await refreshLocalTimezone();
+
+      final tzDate = tz.TZDateTime(
+        tz.local,
+        scheduledLocalTime.year,
+        scheduledLocalTime.month,
+        scheduledLocalTime.day,
+        scheduledLocalTime.hour,
+        scheduledLocalTime.minute,
+        scheduledLocalTime.second,
+      );
+
+      await AsyncTimeout.run(
+        action: () => _notificationsPlugin.zonedSchedule(
+          id,
+          title,
+          body,
+          tzDate,
+          NotificationDetails(
+            android: AndroidNotificationDetails(
+              channelId,
+              channelName,
+              channelDescription: channelDescription,
+              importance: Importance.defaultImportance,
+              priority: Priority.defaultPriority,
+            ),
+            iOS: const DarwinNotificationDetails(),
+          ),
+          payload: payload,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+        ),
+        timeout: AsyncTimeout.notificationTimeout,
+        operationName: 'scheduleOneShotSlot',
       );
     });
   }
@@ -393,6 +549,7 @@ class NotificationService {
     int id = 1,
     required String title,
     required String body,
+    String? payload,
   }) async {
     await circuitBreaker.execute(() async {
       if (!_isInitialized) await initialize();
@@ -412,6 +569,7 @@ class NotificationService {
             ),
             iOS: DarwinNotificationDetails(),
           ),
+          payload: payload,
         ),
         timeout: AsyncTimeout.notificationTimeout,
         operationName: 'showInstantNotification',

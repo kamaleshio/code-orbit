@@ -26,6 +26,8 @@ import 'package:codeorbit/features/integrations/presentation/controllers/github_
 import 'package:codeorbit/features/integrations/presentation/leetcode_login_webview.dart';
 import 'package:codeorbit/features/legal/domain/legal_documents.dart';
 import 'package:codeorbit/features/legal/services/consent_service.dart';
+import 'package:codeorbit/features/reminders/data/reminder_preferences_repository.dart';
+import 'package:codeorbit/features/reminders/data/reminder_scheduler.dart';
 import 'package:codeorbit/features/reminders/data/reminder_service.dart';
 import 'package:codeorbit/features/settings/presentation/controllers/settings_controller.dart';
 import 'package:codeorbit/main.dart';
@@ -150,6 +152,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             minute: _reminderTime.minute,
             weekdays: const [1, 2, 3, 4, 5, 6, 7],
           );
+          await ref.read(reminderSchedulerProvider).updateAndReschedule(
+                ReminderPreferencesModel(
+                  dailyFocusEnabled: true,
+                  dailyFocusHour: _reminderTime.hour,
+                  dailyFocusMinute: _reminderTime.minute,
+                ),
+              );
         } catch (_) {}
       }
 

@@ -1,4 +1,5 @@
-import 'package:codeorbit/core/database/app_database.dart';
+import 'dart:async';
+
 import 'package:codeorbit/core/services/notification_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
@@ -9,9 +10,21 @@ import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
-import 'package:codeorbit/features/reminders/data/reminder_service.dart';
+import 'package:codeorbit/features/reminders/data/reminder_preferences_repository.dart';
+import 'package:codeorbit/features/reminders/data/reminder_scheduler.dart';
+import 'package:codeorbit/features/reminders/data/sms_delivery_service.dart';
+import 'package:codeorbit/features/reminders/domain/daily_focus_reminder_service.dart';
+import 'package:codeorbit/features/reminders/domain/motivation_notification_service.dart';
+import 'package:codeorbit/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+class _TimePreset {
+  const _TimePreset(this.label, this.hour, this.minute);
+  final String label;
+  final int hour;
+  final int minute;
+}
 
 class RemindersScreen extends ConsumerStatefulWidget {
   const RemindersScreen({super.key});
@@ -20,60 +33,66 @@ class RemindersScreen extends ConsumerStatefulWidget {
   ConsumerState<RemindersScreen> createState() => _RemindersScreenState();
 }
 
-class _RemindersScreenState extends ConsumerState<RemindersScreen> {
-  bool _permissionGranted = false;
-  bool _checkingPermission = true;
+class _RemindersScreenState extends ConsumerState<RemindersScreen>
+    with WidgetsBindingObserver {
+  static const List<_TimePreset> _presets = [
+    _TimePreset('7:00 AM', 7, 0),
+    _TimePreset('8:00 AM', 8, 0),
+    _TimePreset('9:30 AM', 9, 30),
+    _TimePreset('12:00 PM', 12, 0),
+    _TimePreset('6:00 PM', 18, 0),
+  ];
+
+  bool _notificationsAllowed = true;
   String _timezoneName = 'UTC';
-
-  static const _weekdayLabels = <(int, String)>[
-    (1, 'M'),
-    (2, 'T'),
-    (3, 'W'),
-    (4, 'T'),
-    (5, 'F'),
-    (6, 'S'),
-    (7, 'S'),
-  ];
-
-  static const _reminderTypes = <(String, String, String)>[
-    (
-      'daily_practice',
-      'Daily Practice',
-      'Solve one coding problem today to keep your rhythm steady.',
-    ),
-    (
-      'streak_protection',
-      'Streak Protection',
-      'Quick check-in: log an accepted solve before midnight to protect your streak.',
-    ),
-    (
-      'weekly_goal',
-      'Weekly Goal Check',
-      'Review your weekly target progress and close out remaining solves.',
-    ),
-  ];
+  DailyFocusReminderMessage? _dailyPreview;
+  bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    _refreshEnvironment();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_refreshEnvironment());
   }
 
-  Future<void> _refreshEnvironment() async {
-    setState(() => _checkingPermission = true);
-    final notifService = ref.read(notificationServiceProvider);
-    final granted = await notifService.areNotificationsEnabled();
-    final tzName = notifService.currentTimezoneName;
-    if (mounted) {
-      setState(() {
-        _permissionGranted = granted;
-        _timezoneName = tzName;
-        _checkingPermission = false;
-      });
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshEnvironment());
     }
   }
 
-  Future<bool> _requestPermissionWithRationale() async {
+  Future<void> _refreshEnvironment() async {
+    final notif = ref.read(notificationServiceProvider);
+    final allowed = await notif.areNotificationsEnabled();
+    final tz = await notif.refreshLocalTimezone();
+    final db = ref.read(databaseProvider);
+    final prefs =
+        await ref.read(reminderPreferencesRepositoryProvider).getPreferences();
+    final preview =
+        await const DailyFocusReminderService().buildPersonalizedMessage(
+      db: db,
+      prefs: prefs,
+    );
+    if (!mounted) return;
+    setState(() {
+      _notificationsAllowed = allowed;
+      _timezoneName = tz;
+      _dailyPreview = preview;
+    });
+  }
+
+  Future<bool> _ensureNotificationPermission() async {
+    final notif = ref.read(notificationServiceProvider);
+    if (await notif.areNotificationsEnabled()) return true;
+    if (!mounted) return false;
+
     final proceed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -84,28 +103,13 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
         ),
         title: Text(
           'Allow Practice Reminders?',
-          style: AppTypography.headingSmall.copyWith(
-            color: AppColors.darkTextPrimary,
-          ),
+          style: AppTypography.headingMedium
+              .copyWith(color: AppColors.darkTextPrimary),
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Why it is needed: Android requires your permission before posting local study reminder notifications.',
-              style: AppTypography.bodySmall.copyWith(
-                color: AppColors.darkTextSecondary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'What uses it: Only the practice, streak, or weekly goal reminders you schedule here on your device. You can continue using CodeOrbit fully without allowing notifications, and change this anytime in Android Settings.',
-              style: AppTypography.bodySmall.copyWith(
-                color: AppColors.darkTextSecondary,
-              ),
-            ),
-          ],
+        content: Text(
+          'CodeOrbit uses local on-device notifications only to alert you for your Daily Focus problem and optional motivation check-ins. No telemetry or server push is used.',
+          style: AppTypography.bodyMedium
+              .copyWith(color: AppColors.darkTextSecondary),
         ),
         actions: [
           AppButton(
@@ -116,64 +120,140 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
             onPressed: () => Navigator.of(ctx).pop(false),
           ),
           AppButton(
-            text: 'Continue',
+            text: 'Allow Notifications',
             isFullWidth: false,
             onPressed: () => Navigator.of(ctx).pop(true),
           ),
         ],
       ),
     );
+    if (proceed != true) return false;
 
-    if (proceed != true || !mounted) return false;
-
-    final notifService = ref.read(notificationServiceProvider);
-    final granted = await notifService.requestPermission();
-    if (mounted) {
-      setState(() => _permissionGranted = granted);
-      if (granted) {
-        await ref.read(reminderServiceProvider).rescheduleAllEnabledReminders();
-        if (mounted) {
-          AppSnackbar.showSuccess(context, 'Notification permissions granted.');
-        }
-      } else {
-        AppSnackbar.showError(
-          context,
-          'Notifications remain off. You can enable them anytime in system settings.',
-          actionLabel: 'Settings',
-          onAction: notifService.openSystemNotificationSettings,
-        );
-      }
+    var granted = false;
+    try {
+      granted = await notif.requestPermission();
+    } catch (_) {}
+    await _refreshEnvironment();
+    if (!granted && mounted) {
+      AppSnackbar.showError(
+        context,
+        'Notifications are blocked in Android settings.',
+        actionLabel: 'Settings',
+        onAction: notif.openSystemNotificationSettings,
+      );
     }
     return granted;
   }
 
-  Future<void> _openEditor({ReminderEntry? existing}) async {
-    final titleCtrl = TextEditingController(
-      text: existing?.title ?? 'Daily coding practice',
-    );
-    final messageCtrl = TextEditingController(
-      text: existing?.customMessage ?? _reminderTypes.first.$3,
-    );
-    var selectedType = existing?.reminderType ?? 'daily_practice';
-    var time = TimeOfDay(
-      hour: existing?.hour ?? 20,
-      minute: existing?.minute ?? 0,
-    );
-    var weekdays = existing != null
-        ? NotificationService.parseWeekdaysJson(existing.weekdaysJson)
-        : <int>[1, 2, 3, 4, 5, 6, 7];
-    var enabled = existing?.isEnabled ?? true;
-    var quietEnabled = existing?.quietHoursEnabled ?? false;
-    var quietStart = TimeOfDay(
-      hour: existing?.quietStartHour ?? 22,
-      minute: existing?.quietStartMinute ?? 0,
-    );
-    var quietEnd = TimeOfDay(
-      hour: existing?.quietEndHour ?? 7,
-      minute: existing?.quietEndMinute ?? 0,
-    );
+  Future<void> _updatePreferences(ReminderPreferencesModel next) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      if (next.dailyFocusEnabled || next.motivationEnabled) {
+        await _ensureNotificationPermission();
+      }
+      final scheduler = ref.read(reminderSchedulerProvider);
+      final result = await scheduler.updateAndReschedule(next);
+      final db = ref.read(databaseProvider);
+      final preview =
+          await const DailyFocusReminderService().buildPersonalizedMessage(
+        db: db,
+        prefs: result.preferences,
+      );
+      if (!mounted) return;
+      setState(() {
+        _notificationsAllowed = result.permissionGranted;
+        _timezoneName = result.timezoneName;
+        _dailyPreview = preview;
+      });
+    } catch (_) {
+      if (mounted) {
+        AppSnackbar.showError(
+          context,
+          'Could not update reminder schedule. Please try again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
-    final saved = await showModalBottomSheet<bool>(
+  Future<void> _pickDailyTime(ReminderPreferencesModel prefs) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: prefs.dailyFocusHour,
+        minute: prefs.dailyFocusMinute,
+      ),
+    );
+    if (picked == null || !mounted) return;
+    await _updatePreferences(
+      prefs.copyWith(
+        dailyFocusEnabled: true,
+        dailyFocusHour: picked.hour,
+        dailyFocusMinute: picked.minute,
+      ),
+    );
+  }
+
+  Future<void> _pickQuietTime(
+    ReminderPreferencesModel prefs, {
+    required bool isStart,
+  }) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: isStart ? prefs.quietStartHour : prefs.quietEndHour,
+        minute: isStart ? prefs.quietStartMinute : prefs.quietEndMinute,
+      ),
+    );
+    if (picked == null || !mounted) return;
+    await _updatePreferences(
+      isStart
+          ? prefs.copyWith(
+              quietHoursEnabled: true,
+              quietStartHour: picked.hour,
+              quietStartMinute: picked.minute,
+            )
+          : prefs.copyWith(
+              quietHoursEnabled: true,
+              quietEndHour: picked.hour,
+              quietEndMinute: picked.minute,
+            ),
+    );
+  }
+
+  Future<void> _sendPreview({required bool dailyFocus}) async {
+    final granted = await _ensureNotificationPermission();
+    if (!granted) return;
+    try {
+      await ref
+          .read(reminderSchedulerProvider)
+          .sendPreviewNotification(dailyFocus: dailyFocus);
+      if (mounted) {
+        AppSnackbar.showSuccess(
+          context,
+          dailyFocus
+              ? 'Daily Focus preview notification sent.'
+              : 'Motivation preview notification sent.',
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        AppSnackbar.showError(context, 'Failed to send preview notification.');
+      }
+    }
+  }
+
+  Future<void> _openSmsConfiguration(ReminderPreferencesModel prefs) async {
+    final phoneController = TextEditingController(
+      text: prefs.smsPhoneNumber ?? '',
+    );
+    var consent = prefs.smsConsentGranted;
+    var enabled = prefs.smsEnabled;
+    final smsService = SmsDeliveryService(db: ref.read(databaseProvider));
+
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.darkSurface,
@@ -181,23 +261,13 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) {
-          final isQuietCollision = enabled &&
-              NotificationService.isTimeWithinQuietHours(
-                hour: time.hour,
-                minute: time.minute,
-                quietHoursEnabled: quietEnabled,
-                quietStartHour: quietStart.hour,
-                quietStartMinute: quietStart.minute,
-                quietEndHour: quietEnd.hour,
-                quietEndMinute: quietEnd.minute,
-              );
+        builder: (ctx, setSheetState) {
           return Padding(
-            padding: EdgeInsets.only(
-              left: AppSpacing.lg20,
-              right: AppSpacing.lg20,
-              top: AppSpacing.md16,
-              bottom: MediaQuery.of(ctx).viewInsets.bottom + AppSpacing.lg20,
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.lg20,
+              AppSpacing.lg20,
+              AppSpacing.lg20,
+              MediaQuery.of(ctx).viewInsets.bottom + AppSpacing.lg20,
             ),
             child: SingleChildScrollView(
               child: Column(
@@ -205,259 +275,138 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    existing == null
-                        ? 'New Practice Reminder'
-                        : 'Edit Reminder',
-                    style: AppTypography.headingSmall.copyWith(
-                      color: AppColors.darkTextPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md12),
-                  DropdownButtonFormField<String>(
-                    value: _reminderTypes.any((t) => t.$1 == selectedType)
-                        ? selectedType
-                        : 'daily_practice',
-                    dropdownColor: AppColors.darkSurfaceHigh,
-                    decoration: const InputDecoration(
-                      labelText: 'Reminder Purpose',
-                    ),
-                    items: _reminderTypes
-                        .map(
-                          (t) => DropdownMenuItem(
-                            value: t.$1,
-                            child: Text(t.$2),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (val) {
-                      if (val == null) return;
-                      final match =
-                          _reminderTypes.firstWhere((t) => t.$1 == val);
-                      setModalState(() {
-                        selectedType = val;
-                        if (existing == null) {
-                          titleCtrl.text = match.$2;
-                          messageCtrl.text = match.$3;
-                        }
-                      });
-                    },
-                  ),
-                  const SizedBox(height: AppSpacing.md12),
-                  TextField(
-                    controller: titleCtrl,
-                    maxLength: 50,
-                    onChanged: (_) => setModalState(() {}),
-                    decoration: const InputDecoration(
-                      labelText: 'Title',
-                      counterText: '',
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md12),
-                  TextField(
-                    controller: messageCtrl,
-                    maxLength: 140,
-                    maxLines: 2,
-                    onChanged: (_) => setModalState(() {}),
-                    decoration: const InputDecoration(
-                      labelText: 'Notification Message',
-                      counterText: '',
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md12),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Schedule Time'),
-                    subtitle: Text('Timezone: $_timezoneName'),
-                    trailing: Text(
-                      _formatTime(time.hour, time.minute),
-                      style: AppTypography.labelLarge.copyWith(
-                        color: AppColors.primary,
-                      ),
-                    ),
-                    onTap: () async {
-                      final picked = await showTimePicker(
-                        context: ctx,
-                        initialTime: time,
-                      );
-                      if (picked != null) {
-                        setModalState(() => time = picked);
-                      }
-                    },
+                    'SMS Delivery (Optional)',
+                    style: AppTypography.headingMedium
+                        .copyWith(color: AppColors.darkTextPrimary),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    weekdays.length == 7
-                        ? 'Frequency: Daily'
-                        : 'Frequency: Custom Weekdays',
-                    style: AppTypography.labelMedium.copyWith(
+                    smsService.isProviderConfigured
+                        ? 'Authorized HTTPS SMS provider configured. Explicit opt-in consent is required before dispatching reminder messages.'
+                        : 'SMS delivery is currently unavailable because no authorized SMS provider endpoint is configured in this local-first build. Local notifications remain active without carrier fees.',
+                    style: AppTypography.bodySmall.copyWith(
                       color: AppColors.darkTextSecondary,
+                      height: 1.4,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    children: _weekdayLabels.map((entry) {
-                      final active = weekdays.contains(entry.$1);
-                      return FilterChip(
-                        label: Text(entry.$2),
-                        selected: active,
-                        selectedColor:
-                            AppColors.primary.withValues(alpha: 0.25),
-                        checkmarkColor: AppColors.primary,
-                        onSelected: (sel) {
-                          setModalState(() {
-                            if (sel) {
-                              weekdays = [...weekdays, entry.$1]..sort();
-                            } else if (weekdays.length > 1) {
-                              weekdays =
-                                  weekdays.where((d) => d != entry.$1).toList();
-                            }
-                          });
-                        },
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: AppSpacing.md12),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    activeColor: AppColors.primary,
-                    title: const Text('Respect Quiet Hours'),
-                    subtitle: Text(
-                      quietEnabled
-                          ? 'Paused between ${_formatTime(quietStart.hour, quietStart.minute)} and ${_formatTime(quietEnd.hour, quietEnd.minute)}'
-                          : 'Do not suppress during late hours',
-                    ),
-                    value: quietEnabled,
-                    onChanged: (v) => setModalState(() => quietEnabled = v),
-                  ),
-                  if (quietEnabled)
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () async {
-                              final p = await showTimePicker(
-                                context: ctx,
-                                initialTime: quietStart,
-                              );
-                              if (p != null) {
-                                setModalState(() => quietStart = p);
-                              }
-                            },
-                            child: Text(
-                              'Start: ${_formatTime(quietStart.hour, quietStart.minute)}',
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () async {
-                              final p = await showTimePicker(
-                                context: ctx,
-                                initialTime: quietEnd,
-                              );
-                              if (p != null) setModalState(() => quietEnd = p);
-                            },
-                            child: Text(
-                              'End: ${_formatTime(quietEnd.hour, quietEnd.minute)}',
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  if (isQuietCollision) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      'Selected reminder time falls inside Quiet Hours, so it will be suppressed until moved outside that window.',
-                      style: AppTypography.bodySmall.copyWith(
-                        color: AppColors.warning,
-                      ),
-                    ),
-                  ],
                   const SizedBox(height: AppSpacing.md12),
                   Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(AppSpacing.md12),
                     decoration: BoxDecoration(
-                      color: AppColors.darkBackground,
-                      borderRadius: AppRadii.mdBorder,
-                      border: Border.all(color: AppColors.darkBorder),
+                      color: AppColors.darkSurfaceHigh,
+                      borderRadius: AppRadii.inputRadius,
+                      border: Border.all(color: AppColors.darkBorderSubtle),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'NOTIFICATION PREVIEW',
-                          style: AppTypography.codeSmall.copyWith(
-                            fontSize: 10,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          titleCtrl.text.trim().isEmpty
-                              ? 'Daily coding practice'
-                              : titleCtrl.text.trim(),
-                          style: AppTypography.labelLarge.copyWith(
-                            color: AppColors.darkTextPrimary,
-                          ),
-                        ),
-                        Text(
-                          messageCtrl.text.trim().isEmpty
-                              ? _reminderTypes.first.$3
-                              : messageCtrl.text.trim(),
-                          style: AppTypography.bodySmall.copyWith(
-                            color: AppColors.darkTextSecondary,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      'Privacy & Consent Notice: CodeOrbit never requests Android SEND_SMS permission and never sends silent messages. Standard carrier rates may apply when an authorized external provider is configured. You may opt out at any time.',
+                      style: AppTypography.bodySmall.copyWith(
+                        fontSize: 11.5,
+                        color: AppColors.darkTextSecondary,
+                        height: 1.35,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.md16),
-                  AppButton(
-                    text:
-                        existing == null ? 'Save Reminder' : 'Update Reminder',
-                    onPressed: () async {
-                      if (enabled && !_permissionGranted) {
-                        await _requestPermissionWithRationale();
-                      }
-                      final result =
-                          await ref.read(reminderServiceProvider).saveReminder(
-                                id: existing?.id,
-                                title: titleCtrl.text,
-                                reminderType: selectedType,
-                                customMessage: messageCtrl.text,
-                                isEnabled: enabled,
-                                hour: time.hour,
-                                minute: time.minute,
-                                weekdays: weekdays,
-                                quietHoursEnabled: quietEnabled,
-                                quietStartHour: quietStart.hour,
-                                quietStartMinute: quietStart.minute,
-                                quietEndHour: quietEnd.hour,
-                                quietEndMinute: quietEnd.minute,
-                              );
-                      if (ctx.mounted) Navigator.of(ctx).pop(true);
-                      if (mounted) {
-                        if (!result.permissionGranted && enabled) {
-                          AppSnackbar.showError(
-                            context,
-                            'Saved reminder as paused because notification permission is disabled.',
-                          );
-                        } else if (result.suppressedByQuietHours) {
-                          AppSnackbar.showInfo(
-                            context,
-                            'Reminder saved, paused during quiet hours.',
-                          );
-                        } else {
-                          AppSnackbar.showSuccess(
-                            context,
-                            'Reminder scheduled for ${_formatTime(time.hour, time.minute)}.',
-                          );
-                        }
-                      }
+                  const SizedBox(height: AppSpacing.md12),
+                  TextField(
+                    controller: phoneController,
+                    keyboardType: TextInputType.phone,
+                    style: AppTypography.bodyMedium
+                        .copyWith(color: AppColors.darkTextPrimary),
+                    decoration: const InputDecoration(
+                      labelText: 'Destination Phone Number (E.164)',
+                      hintText: '+15551234567',
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm8),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    activeColor: AppColors.primary,
+                    checkColor: Colors.black,
+                    value: consent,
+                    title: Text(
+                      'I consent to receive optional coding reminder SMS messages when a provider is configured.',
+                      style: AppTypography.bodySmall.copyWith(
+                        color: AppColors.darkTextPrimary,
+                      ),
+                    ),
+                    onChanged: (v) {
+                      setSheetState(() {
+                        consent = v ?? false;
+                        if (!consent) enabled = false;
+                      });
                     },
+                  ),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    activeColor: AppColors.primary,
+                    value: enabled,
+                    title: Text(
+                      'Enable SMS backup delivery',
+                      style: AppTypography.bodyMedium.copyWith(
+                        color: AppColors.darkTextPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(
+                      smsService.isProviderConfigured
+                          ? 'Provider ready'
+                          : 'Unavailable until provider configured',
+                      style: AppTypography.bodySmall
+                          .copyWith(color: AppColors.darkTextTertiary),
+                    ),
+                    onChanged: consent
+                        ? (v) => setSheetState(() => enabled = v)
+                        : null,
+                  ),
+                  const SizedBox(height: AppSpacing.md12),
+                  Row(
+                    children: [
+                      if (prefs.smsConsentGranted ||
+                          (prefs.smsPhoneNumber?.isNotEmpty ?? false))
+                        TextButton(
+                          onPressed: () async {
+                            Navigator.of(ctx).pop();
+                            await _updatePreferences(
+                              prefs.copyWith(
+                                smsEnabled: false,
+                                smsConsentGranted: false,
+                                clearSmsPhoneNumber: true,
+                              ),
+                            );
+                            if (mounted) {
+                              AppSnackbar.showInfo(
+                                  context, 'Opted out of SMS reminders.');
+                            }
+                          },
+                          child: const Text('Opt Out'),
+                        ),
+                      const Spacer(),
+                      AppButton(
+                        text: 'Save',
+                        isFullWidth: false,
+                        onPressed: () async {
+                          final rawPhone = phoneController.text.trim();
+                          if (enabled &&
+                              !SmsDeliveryService.isValidE164Phone(rawPhone)) {
+                            AppSnackbar.showError(
+                              context,
+                              'Enter a valid E.164 number such as +15551234567.',
+                            );
+                            return;
+                          }
+                          Navigator.of(ctx).pop();
+                          await _updatePreferences(
+                            prefs.copyWith(
+                              smsEnabled: enabled && consent,
+                              smsConsentGranted: consent,
+                              smsPhoneNumber:
+                                  rawPhone.isEmpty ? null : rawPhone,
+                              clearSmsPhoneNumber: rawPhone.isEmpty,
+                            ),
+                          );
+                        },
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -466,333 +415,611 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
         },
       ),
     );
-    titleCtrl.dispose();
-    messageCtrl.dispose();
-    if ((saved ?? false) && mounted) {
-      await _refreshEnvironment();
-    }
+    phoneController.dispose();
   }
 
-  Future<void> _sendTestNotification() async {
-    final notifService = ref.read(notificationServiceProvider);
-    if (!_permissionGranted) {
-      final granted = await _requestPermissionWithRationale();
-      if (!granted) return;
-    }
-
-    await notifService.showInstantNotification(
-      id: 9999,
-      title: 'Orbit Practice Reminder',
-      body: 'Time to keep your streak in orbit! Solve a problem today.',
+  String _formatNextDaily(ReminderPreferencesModel prefs) {
+    if (!prefs.dailyFocusEnabled) return 'Paused';
+    final now = DateTime.now();
+    final next = const DailyFocusReminderService().nextOccurrence(
+      now: now,
+      hour: prefs.dailyFocusHour,
+      minute: prefs.dailyFocusMinute,
     );
-    if (mounted) {
-      AppSnackbar.showSuccess(context, 'Test notification sent.');
-    }
+    final isToday =
+        next.day == now.day && next.month == now.month && next.year == now.year;
+    final dayLabel = isToday ? 'Today' : 'Tomorrow';
+    return '$dayLabel at ${prefs.formattedDailyTime}';
   }
 
-  String _formatTime(int hour, int minute) {
-    final period = hour >= 12 ? 'PM' : 'AM';
-    final displayHour = hour == 0 ? 12 : (hour > 12 ? hour - 12 : hour);
-    final displayMin = minute.toString().padLeft(2, '0');
-    return '$displayHour:$displayMin $period';
+  String _formatNextMotivation(ReminderPreferencesModel prefs) {
+    if (!prefs.motivationEnabled ||
+        prefs.motivationFrequency == MotivationFrequency.disabled) {
+      return 'Disabled';
+    }
+    final slots = const MotivationNotificationService().computeUpcomingSlots(
+      now: DateTime.now(),
+      prefs: prefs,
+      horizonHours: 24,
+      maxSlots: 1,
+    );
+    if (slots.isEmpty) return 'Next slot after quiet hours';
+    final next = slots.first.scheduledAt;
+    final now = DateTime.now();
+    final isToday =
+        next.day == now.day && next.month == now.month && next.year == now.year;
+    final dayLabel = isToday ? 'Today' : 'Tomorrow';
+    return '$dayLabel at ${ReminderPreferencesModel.formatTime(next.hour, next.minute)}';
   }
 
   @override
   Widget build(BuildContext context) {
-    final remindersAsync = ref.watch(remindersStreamProvider);
-    final reminders = remindersAsync.valueOrNull ?? const <ReminderEntry>[];
+    final prefsAsync = ref.watch(reminderPreferencesStreamProvider);
+    final prefs = prefsAsync.valueOrNull ?? const ReminderPreferencesModel();
+    final dailyPreview = _dailyPreview ??
+        const DailyFocusReminderService().composeMessage(
+          hour: prefs.dailyFocusHour,
+        );
+    final smsService = SmsDeliveryService(db: ref.read(databaseProvider));
+    const motivationSvc = MotivationNotificationService();
+    final nextMotIdx =
+        motivationSvc.nextMessageIndex(prefs.lastMotivationIndex);
+    final motivationPreviewBody =
+        MotivationNotificationService.messages[nextMotIdx];
 
     return Scaffold(
       backgroundColor: AppColors.darkBackground,
       appBar: AppBar(
-        title: const Text('Practice Reminders'),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: AppColors.primary,
-        foregroundColor: AppColors.black,
-        onPressed: _openEditor,
-        icon: const Icon(Icons.add_alarm_rounded),
-        label: const Text('Add Reminder'),
+        backgroundColor: AppColors.darkBackground,
+        elevation: 0,
+        title: Text(
+          'Reminders & Daily Focus',
+          style: AppTypography.headingMedium
+              .copyWith(color: AppColors.darkTextPrimary),
+        ),
+        actions: [
+          if (_saving)
+            const Padding(
+              padding: EdgeInsets.only(right: 16),
+              child: Center(child: OrbitLoader(size: 18)),
+            )
+          else
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded, size: 20),
+              color: AppColors.darkTextSecondary,
+              tooltip: 'Refresh reminder status',
+              onPressed: _refreshEnvironment,
+            ),
+        ],
       ),
       body: SafeArea(
         child: ResponsiveContainer(
-          child: OrbitPullRefreshView(
-            onRefresh: () async {
-              await _refreshEnvironment();
-              ref.invalidate(remindersStreamProvider);
-            },
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.pageMargin,
-                AppSpacing.md16,
-                AppSpacing.pageMargin,
-                96,
-              ),
-              children: [
-                // Permission Health Card with contextual rationale + settings fallback
+          child: ListView(
+            padding: AppSpacing.pagePadding,
+            children: [
+              if (!_notificationsAllowed) ...[
                 AppCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(AppSpacing.sm8),
-                            decoration: BoxDecoration(
-                              color: _permissionGranted
-                                  ? AppColors.success.withValues(alpha: 0.15)
-                                  : AppColors.warning.withValues(alpha: 0.15),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              _permissionGranted
-                                  ? Icons.check_circle_rounded
-                                  : Icons.notifications_off_rounded,
-                              color: _permissionGranted
-                                  ? AppColors.success
-                                  : AppColors.warning,
-                              size: 22,
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.md12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _checkingPermission
-                                      ? 'Checking permission status...'
-                                      : (_permissionGranted
-                                          ? 'Notifications Enabled'
-                                          : 'Notification Permission Off'),
-                                  style: AppTypography.labelLarge.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                Text(
-                                  _permissionGranted
-                                      ? 'Local timezone: $_timezoneName (battery-friendly inexact schedule)'
-                                      : 'Optional. Allow notifications to receive your custom study reminders.',
-                                  style: AppTypography.bodySmall.copyWith(
-                                    color: AppColors.darkTextSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (!_permissionGranted) ...[
-                        const SizedBox(height: AppSpacing.md12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            AppButton(
-                              text: 'Enable Notifications',
-                              isFullWidth: false,
-                              onPressed: _requestPermissionWithRationale,
-                            ),
-                            AppButton(
-                              text: 'Open System Settings',
-                              variant: AppButtonVariant.outlined,
-                              isFullWidth: false,
-                              onPressed: () => ref
-                                  .read(notificationServiceProvider)
-                                  .openSystemNotificationSettings(),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg20),
-
-                Text(
-                  'Configured Reminders (${reminders.length})',
-                  style: AppTypography.headingSmall.copyWith(
-                    color: AppColors.darkTextPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm8),
-
-                if (reminders.isEmpty)
-                  AppCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'No reminders scheduled yet',
-                          style: AppTypography.labelLarge.copyWith(
-                            color: AppColors.darkTextPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Create daily practice reminders, streak protection alerts before midnight, or weekly goal reviews.',
-                          style: AppTypography.bodySmall.copyWith(
-                            color: AppColors.darkTextSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.md12),
-                        AppButton(
-                          text: 'Create First Reminder',
-                          icon: Icons.add_rounded,
-                          onPressed: _openEditor,
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  ...reminders.map(_buildReminderCard),
-
-                const SizedBox(height: AppSpacing.lg20),
-                AppCard(
+                  borderColor: AppColors.warning,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
                           const Icon(
-                            Icons.battery_saver_rounded,
-                            color: AppColors.primary,
+                            Icons.notifications_off_outlined,
+                            color: AppColors.warning,
                             size: 20,
                           ),
                           const SizedBox(width: AppSpacing.sm8),
                           Expanded(
                             child: Text(
-                              'Battery-Friendly Delivery & Quiet Hours',
+                              'Notifications Disabled in Android Settings',
                               style: AppTypography.labelLarge.copyWith(
-                                fontWeight: FontWeight.w600,
+                                color: AppColors.darkTextPrimary,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: AppSpacing.sm8),
+                      const SizedBox(height: 6),
                       Text(
-                        'CodeOrbit schedules local reminders using battery-efficient inexact Android alarms without requesting intrusive exact-alarm permissions. Device manufacturers may group reminders by a few minutes during Doze mode.',
-                        style: AppTypography.bodySmall.copyWith(
-                          color: AppColors.darkTextSecondary,
-                          height: 1.4,
-                        ),
+                        'Enable notification permission so Daily Focus and Motivation reminders can alert you on schedule.',
+                        style: AppTypography.bodySmall
+                            .copyWith(color: AppColors.darkTextSecondary),
+                      ),
+                      const SizedBox(height: AppSpacing.sm8),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          AppButton(
+                            text: 'Enable Notifications',
+                            isFullWidth: false,
+                            onPressed: _ensureNotificationPermission,
+                          ),
+                          AppButton(
+                            text: 'System Settings',
+                            variant: AppButtonVariant.text,
+                            isFullWidth: false,
+                            onPressed: () => ref
+                                .read(notificationServiceProvider)
+                                .openSystemNotificationSettings(),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md16),
-                AppButton(
-                  text: 'Send Test Notification',
-                  icon: Icons.notifications_active_outlined,
-                  variant: AppButtonVariant.outlined,
-                  onPressed: _sendTestNotification,
-                ),
               ],
-            ),
+
+              // 1. DAILY FOCUS REMINDER
+              AppCard(
+                borderColor: prefs.dailyFocusEnabled
+                    ? AppColors.primary.withValues(alpha: 0.4)
+                    : AppColors.darkBorderSubtle,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.14),
+                            borderRadius: AppRadii.inputRadius,
+                          ),
+                          child: const Icon(
+                            Icons.bolt_rounded,
+                            color: AppColors.primary,
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Daily Focus Reminder',
+                                style: AppTypography.headingSmall.copyWith(
+                                  color: AppColors.darkTextPrimary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                'Next: ${_formatNextDaily(prefs)}',
+                                style: AppTypography.bodySmall.copyWith(
+                                  color: AppColors.darkTextSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Switch.adaptive(
+                          value: prefs.dailyFocusEnabled,
+                          activeColor: AppColors.primary,
+                          onChanged: (val) => _updatePreferences(
+                            prefs.copyWith(dailyFocusEnabled: val),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md12),
+                    Text(
+                      'Preferred reminder time',
+                      style: AppTypography.labelMedium
+                          .copyWith(color: AppColors.darkTextSecondary),
+                    ),
+                    const SizedBox(height: AppSpacing.sm8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final preset in _presets)
+                          ChoiceChip(
+                            label: Text(preset.label),
+                            selected: prefs.dailyFocusHour == preset.hour &&
+                                prefs.dailyFocusMinute == preset.minute,
+                            selectedColor: AppColors.primary,
+                            backgroundColor: AppColors.darkSurfaceHigh,
+                            labelStyle: AppTypography.labelSmall.copyWith(
+                              color: (prefs.dailyFocusHour == preset.hour &&
+                                      prefs.dailyFocusMinute == preset.minute)
+                                  ? Colors.black
+                                  : AppColors.darkTextPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            onSelected: (_) => _updatePreferences(
+                              prefs.copyWith(
+                                dailyFocusEnabled: true,
+                                dailyFocusHour: preset.hour,
+                                dailyFocusMinute: preset.minute,
+                              ),
+                            ),
+                          ),
+                        ActionChip(
+                          avatar: const Icon(
+                            Icons.schedule_rounded,
+                            size: 16,
+                            color: AppColors.primary,
+                          ),
+                          label: Text(
+                            _presets.any(
+                              (p) =>
+                                  p.hour == prefs.dailyFocusHour &&
+                                  p.minute == prefs.dailyFocusMinute,
+                            )
+                                ? 'Custom'
+                                : 'Custom (${prefs.formattedDailyTime})',
+                          ),
+                          backgroundColor: AppColors.darkSurfaceHigh,
+                          labelStyle: AppTypography.labelSmall.copyWith(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          onPressed: () => _pickDailyTime(prefs),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md12),
+                    _NotificationPreviewBox(
+                      title: dailyPreview.title,
+                      body: dailyPreview.body,
+                    ),
+                    const SizedBox(height: AppSpacing.sm8),
+                    AppButton(
+                      text: 'Send Daily Preview',
+                      variant: AppButtonVariant.secondary,
+                      icon: Icons.notifications_active_outlined,
+                      onPressed: () => _sendPreview(dailyFocus: true),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md16),
+
+              // 2. MOTIVATION REMINDERS
+              AppCard(
+                borderColor: prefs.motivationEnabled
+                    ? AppColors.primary.withValues(alpha: 0.3)
+                    : AppColors.darkBorderSubtle,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.14),
+                            borderRadius: AppRadii.inputRadius,
+                          ),
+                          child: const Icon(
+                            Icons.auto_awesome_rounded,
+                            color: AppColors.primary,
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Motivation Reminders',
+                                style: AppTypography.headingSmall.copyWith(
+                                  color: AppColors.darkTextPrimary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                'Next: ${_formatNextMotivation(prefs)}',
+                                style: AppTypography.bodySmall.copyWith(
+                                  color: AppColors.darkTextSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Switch.adaptive(
+                          value: prefs.motivationEnabled,
+                          activeColor: AppColors.primary,
+                          onChanged: (val) => _updatePreferences(
+                            prefs.copyWith(
+                              motivationEnabled: val,
+                              motivationFrequency: val &&
+                                      prefs.motivationFrequency ==
+                                          MotivationFrequency.disabled
+                                  ? MotivationFrequency.every2Hours
+                                  : prefs.motivationFrequency,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md12),
+                    Text(
+                      'Cadence',
+                      style: AppTypography.labelMedium
+                          .copyWith(color: AppColors.darkTextSecondary),
+                    ),
+                    const SizedBox(height: AppSpacing.sm8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final freq in MotivationFrequency.values)
+                          ChoiceChip(
+                            label: Text(freq.label),
+                            selected:
+                                prefs.effectiveMotivationFrequency == freq,
+                            selectedColor: AppColors.primary,
+                            backgroundColor: AppColors.darkSurfaceHigh,
+                            labelStyle: AppTypography.labelSmall.copyWith(
+                              color: prefs.effectiveMotivationFrequency == freq
+                                  ? Colors.black
+                                  : AppColors.darkTextPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            onSelected: (_) => _updatePreferences(
+                              prefs.copyWith(
+                                motivationEnabled:
+                                    freq != MotivationFrequency.disabled,
+                                motivationFrequency: freq,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const Divider(height: AppSpacing.lg24),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Quiet Hours (${prefs.formattedQuietWindow})',
+                                style: AppTypography.bodyMedium.copyWith(
+                                  color: AppColors.darkTextPrimary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                'Never send motivation alerts during quiet hours or emit missed backlogs.',
+                                style: AppTypography.bodySmall.copyWith(
+                                  color: AppColors.darkTextSecondary,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Switch.adaptive(
+                          value: prefs.quietHoursEnabled,
+                          activeColor: AppColors.primary,
+                          onChanged: (v) => _updatePreferences(
+                            prefs.copyWith(quietHoursEnabled: v),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (prefs.quietHoursEnabled) ...[
+                      const SizedBox(height: AppSpacing.sm8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () =>
+                                  _pickQuietTime(prefs, isStart: true),
+                              child: Text(
+                                'Start: ${ReminderPreferencesModel.formatTime(prefs.quietStartHour, prefs.quietStartMinute)}',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm8),
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () =>
+                                  _pickQuietTime(prefs, isStart: false),
+                              child: Text(
+                                'End: ${ReminderPreferencesModel.formatTime(prefs.quietEndHour, prefs.quietEndMinute)}',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.md12),
+                    _NotificationPreviewBox(
+                      title: MotivationNotificationService.notificationTitle,
+                      body: motivationPreviewBody,
+                    ),
+                    const SizedBox(height: AppSpacing.sm8),
+                    AppButton(
+                      text: 'Send Motivation Preview',
+                      variant: AppButtonVariant.text,
+                      icon: Icons.bolt_outlined,
+                      onPressed: () => _sendPreview(dailyFocus: false),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md16),
+
+              // 3. DELIVERY METHOD
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Delivery Method',
+                      style: AppTypography.headingSmall.copyWith(
+                        color: AppColors.darkTextPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md12),
+                    _DeliveryStatusRow(
+                      icon: Icons.notifications_outlined,
+                      title: 'Local Notifications',
+                      subtitle:
+                          'Timezone: $_timezoneName · Battery-friendly inexact scheduling',
+                      statusLabel: _notificationsAllowed
+                          ? 'Allowed'
+                          : 'Permission Needed',
+                      statusColor: _notificationsAllowed
+                          ? AppColors.easy
+                          : AppColors.warning,
+                    ),
+                    const Divider(height: AppSpacing.lg20),
+                    InkWell(
+                      onTap: () => _openSmsConfiguration(prefs),
+                      borderRadius: AppRadii.inputRadius,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: _DeliveryStatusRow(
+                          icon: Icons.sms_outlined,
+                          title: 'Optional SMS Delivery',
+                          subtitle: smsService.isProviderConfigured
+                              ? (prefs.smsEnabled && prefs.smsConsentGranted
+                                  ? 'Opted in (${SmsDeliveryService.maskPhone(prefs.smsPhoneNumber)})'
+                                  : 'Provider ready · Tap to configure opt-in')
+                              : 'Unavailable until provider configured · No SEND_SMS permission',
+                          statusLabel: smsService.isProviderConfigured
+                              ? (prefs.smsEnabled ? 'Opted In' : 'Off')
+                              : 'Unconfigured',
+                          statusColor: smsService.isProviderConfigured &&
+                                  prefs.smsEnabled
+                              ? AppColors.easy
+                              : AppColors.darkTextTertiary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
+}
 
-  Widget _buildReminderCard(ReminderEntry r) {
-    final days = NotificationService.parseWeekdaysJson(r.weekdaysJson);
-    final dayNames = days
-        .map((d) =>
-            const ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d])
-        .join(', ');
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.md12),
-      child: AppCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _formatTime(r.hour, r.minute),
-                        style: AppTypography.headingMedium.copyWith(
-                          color: r.isEnabled
-                              ? AppColors.primary
-                              : AppColors.darkTextSecondary,
-                        ),
-                      ),
-                      Text(
-                        r.title,
-                        style: AppTypography.labelLarge.copyWith(
-                          color: AppColors.darkTextPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Switch(
-                  activeColor: AppColors.primary,
-                  value: r.isEnabled,
-                  onChanged: (val) async {
-                    if (val && !_permissionGranted) {
-                      final ok = await _requestPermissionWithRationale();
-                      if (!ok) return;
-                    }
-                    await ref
-                        .read(reminderServiceProvider)
-                        .toggleReminder(r.id, enabled: val);
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              r.customMessage,
-              style: AppTypography.bodySmall.copyWith(
-                color: AppColors.darkTextSecondary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '${days.length == 7 ? 'Every day' : dayNames} · ${r.timezoneName}'
-              '${r.quietHoursEnabled ? ' · Quiet hours ${_formatTime(r.quietStartHour, r.quietStartMinute)}-${_formatTime(r.quietEndHour, r.quietEndMinute)}' : ''}',
-              style: AppTypography.codeSmall.copyWith(
-                color: AppColors.darkTextTertiary,
-                fontSize: 11,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                AppButton(
-                  text: 'Edit',
-                  variant: AppButtonVariant.text,
-                  isFullWidth: false,
-                  onPressed: () => _openEditor(existing: r),
-                ),
-                AppButton(
-                  text: 'Delete',
-                  variant: AppButtonVariant.text,
-                  isFullWidth: false,
-                  foregroundColor: AppColors.error,
-                  onPressed: () async {
-                    await ref
-                        .read(reminderServiceProvider)
-                        .deleteReminder(r.id);
-                    if (mounted) {
-                      AppSnackbar.showInfo(context, 'Reminder deleted.');
-                    }
-                  },
-                ),
-              ],
-            ),
-          ],
-        ),
+class _NotificationPreviewBox extends StatelessWidget {
+  const _NotificationPreviewBox({
+    required this.title,
+    required this.body,
+  });
+
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.md12),
+      decoration: BoxDecoration(
+        color: AppColors.darkSurfaceHigh,
+        borderRadius: AppRadii.inputRadius,
+        border: Border.all(color: AppColors.darkBorderSubtle),
       ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'NOTIFICATION PREVIEW',
+            style: AppTypography.labelSmall.copyWith(
+              fontSize: 10,
+              letterSpacing: 1.0,
+              color: AppColors.primary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            title,
+            style: AppTypography.labelMedium.copyWith(
+              color: AppColors.darkTextPrimary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            body,
+            style: AppTypography.bodySmall.copyWith(
+              color: AppColors.darkTextSecondary,
+              height: 1.35,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DeliveryStatusRow extends StatelessWidget {
+  const _DeliveryStatusRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.statusLabel,
+    required this.statusColor,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String statusLabel;
+  final Color statusColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 20, color: AppColors.primary),
+        const SizedBox(width: AppSpacing.md12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: AppTypography.bodyMedium.copyWith(
+                  color: AppColors.darkTextPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Text(
+                subtitle,
+                style: AppTypography.bodySmall.copyWith(
+                  color: AppColors.darkTextSecondary,
+                  fontSize: 11.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: statusColor.withValues(alpha: 0.14),
+            borderRadius: AppRadii.pillRadius,
+            border: Border.all(color: statusColor.withValues(alpha: 0.45)),
+          ),
+          child: Text(
+            statusLabel,
+            style: AppTypography.labelSmall.copyWith(
+              color: statusColor,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

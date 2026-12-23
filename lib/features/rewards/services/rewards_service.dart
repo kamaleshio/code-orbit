@@ -19,8 +19,6 @@ class UserRewardsState {
     required this.unlockedTitleIds,
     required this.equippedTitleId,
     required this.unlockedFleetTierIds,
-    required this.unlockedCompanionIds,
-    required this.equippedCompanionId,
     required this.topicCounts,
     required this.nextRewardSummary,
   });
@@ -32,8 +30,6 @@ class UserRewardsState {
   final Set<String> unlockedTitleIds;
   final String? equippedTitleId;
   final Set<String> unlockedFleetTierIds;
-  final Set<String> unlockedCompanionIds;
-  final String? equippedCompanionId;
   final Map<String, int> topicCounts;
   final String nextRewardSummary;
 
@@ -47,8 +43,6 @@ class UserRewardsState {
 
   bool isFleetUnlocked(String id) => unlockedFleetTierIds.contains(id);
 
-  bool isCompanionUnlocked(String id) => unlockedCompanionIds.contains(id);
-
   UserRewardsState copyWith({
     int? totalStardustEarned,
     int? stardustSpent,
@@ -57,8 +51,6 @@ class UserRewardsState {
     Set<String>? unlockedTitleIds,
     String? equippedTitleId,
     Set<String>? unlockedFleetTierIds,
-    Set<String>? unlockedCompanionIds,
-    String? equippedCompanionId,
     Map<String, int>? topicCounts,
     String? nextRewardSummary,
   }) {
@@ -70,8 +62,6 @@ class UserRewardsState {
       unlockedTitleIds: unlockedTitleIds ?? this.unlockedTitleIds,
       equippedTitleId: equippedTitleId ?? this.equippedTitleId,
       unlockedFleetTierIds: unlockedFleetTierIds ?? this.unlockedFleetTierIds,
-      unlockedCompanionIds: unlockedCompanionIds ?? this.unlockedCompanionIds,
-      equippedCompanionId: equippedCompanionId ?? this.equippedCompanionId,
       topicCounts: topicCounts ?? this.topicCounts,
       nextRewardSummary: nextRewardSummary ?? this.nextRewardSummary,
     );
@@ -85,8 +75,6 @@ class UserRewardsState {
     unlockedTitleIds: {},
     equippedTitleId: null,
     unlockedFleetTierIds: {},
-    unlockedCompanionIds: {},
-    equippedCompanionId: null,
     topicCounts: {},
     nextRewardSummary: 'Log your first problem to ignite your orbit',
   );
@@ -104,7 +92,6 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
   static const _prefSkinsKey = 'unlocked_ring_skins';
   static const _prefEquippedSkinKey = 'equipped_ring_skin';
   static const _prefEquippedTitleKey = 'equipped_title_id';
-  static const _prefEquippedCompanionKey = 'equipped_companion_id';
 
   Future<void> _loadPersistedPrefs() async {
     try {
@@ -116,14 +103,12 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
       final equippedSkin =
           prefs.getString(_prefEquippedSkinKey) ?? 'classic_orbit';
       final equippedTitle = prefs.getString(_prefEquippedTitleKey);
-      final equippedCompanion = prefs.getString(_prefEquippedCompanionKey);
 
       state = state.copyWith(
         stardustSpent: spent,
         unlockedSkinIds: skins,
         equippedSkinId: equippedSkin,
         equippedTitleId: equippedTitle,
-        equippedCompanionId: equippedCompanion,
       );
     } catch (_) {}
   }
@@ -155,7 +140,6 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
         totalStardustEarned: 0,
         unlockedTitleIds: {},
         unlockedFleetTierIds: {},
-        unlockedCompanionIds: {},
         topicCounts: {},
         nextRewardSummary: 'Log your first problem to ignite your orbit',
       );
@@ -266,21 +250,6 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
       }
     }
 
-    final unlockedCompanions = <String>{};
-    final effectiveTotal = stats.displayTotalSolved;
-    final hasPerfectWeek = stats.solvedThisWeek >= weeklyGoal && weeklyGoal > 0;
-
-    for (final companion in RewardsCatalog.companions) {
-      if (companion.checkUnlocked(
-        totalSolved: effectiveTotal,
-        bestStreak: effectiveBestStreak,
-        topicCounts: topicCounts,
-        hasPerfectWeek: hasPerfectWeek,
-      )) {
-        unlockedCompanions.add(companion.id);
-      }
-    }
-
     final nextReward = _formatNextMilestoneSummary(
       currentStreak: streak.currentStreak,
       unlockedFleet: unlockedFleet,
@@ -291,7 +260,6 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
       totalStardustEarned: totalStardust,
       unlockedTitleIds: unlockedTitles,
       unlockedFleetTierIds: unlockedFleet,
-      unlockedCompanionIds: unlockedCompanions,
       topicCounts: topicCounts,
       nextRewardSummary: nextReward,
     );
@@ -397,18 +365,6 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
         await prefs.setString(_prefEquippedTitleKey, titleId);
       } else {
         await prefs.remove(_prefEquippedTitleKey);
-      }
-    } catch (_) {}
-  }
-
-  Future<void> equipCompanion(String? companionId) async {
-    state = state.copyWith(equippedCompanionId: companionId);
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (companionId != null) {
-        await prefs.setString(_prefEquippedCompanionKey, companionId);
-      } else {
-        await prefs.remove(_prefEquippedCompanionKey);
       }
     } catch (_) {}
   }

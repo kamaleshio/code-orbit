@@ -11,6 +11,7 @@ import 'package:codeorbit/core/constants/figma_assets.dart';
 import 'package:codeorbit/core/services/background_sync_service.dart';
 import 'package:codeorbit/core/services/cloud_sync_service.dart';
 import 'package:codeorbit/core/services/export_service.dart';
+import 'package:codeorbit/core/services/notification_service.dart';
 import 'package:codeorbit/core/services/undo_service.dart';
 import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
@@ -31,7 +32,13 @@ import 'package:codeorbit/features/integrations/data/github/github_repo_link_par
 import 'package:codeorbit/features/integrations/data/secure_store/session_wipe_service.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
+import 'package:codeorbit/features/reminders/data/reminder_preferences_repository.dart';
 import 'package:codeorbit/features/settings/presentation/controllers/settings_controller.dart';
+
+final _settingsNotificationPermissionProvider =
+    FutureProvider.autoDispose<bool>((ref) {
+  return ref.watch(notificationServiceProvider).areNotificationsEnabled();
+});
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -525,17 +532,15 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
-  String _formatTime(int hour, int minute) {
-    final period = hour >= 12 ? 'PM' : 'AM';
-    final displayHour = hour == 0 ? 12 : (hour > 12 ? hour - 12 : hour);
-    final displayMin = minute.toString().padLeft(2, '0');
-    return '$displayHour:$displayMin $period';
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(userProfileProvider);
     final weeklyGoal = ref.watch(weeklyGoalProvider);
+    final reminderPrefs =
+        ref.watch(reminderPreferencesStreamProvider).valueOrNull ??
+            const ReminderPreferencesModel();
+    final notificationsAllowed =
+        ref.watch(_settingsNotificationPermissionProvider).valueOrNull ?? true;
     final connectedAccounts =
         ref.watch(connectedAccountsStreamProvider).valueOrNull ?? [];
     final cloudAccount = ref.watch(cloudSyncProvider);
@@ -652,7 +657,10 @@ class SettingsScreen extends ConsumerWidget {
                       32,
                     ),
                     children: [
-                      // HERO PROFILE HEADER (79x79 avatar with 4px #534727 ring)
+                      // ==========================================
+                      // A. PROFILE HEADER
+                      // ==========================================
+                      _buildSectionHeader('Profile'),
                       Row(
                         children: [
                           SingularityAvatarFrame(
@@ -672,7 +680,7 @@ class SettingsScreen extends ConsumerWidget {
                               child: Center(
                                 child: Text(
                                   profile.initials,
-                                  style: TextStyle(
+                                  style: const TextStyle(
                                     fontFamily: 'Inter',
                                     fontSize: 32,
                                     fontWeight: FontWeight.w700,
@@ -704,13 +712,12 @@ class SettingsScreen extends ConsumerWidget {
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 const SizedBox(height: 4),
-                                Text(
-                                  l10n?.profileSubtitle ?? 'Profile',
-                                  style: const TextStyle(
+                                const Text(
+                                  'Tap Edit profile to personalize greetings',
+                                  style: TextStyle(
                                     fontFamily: 'Inter',
-                                    fontFamilyFallback: ['NotoSansTamil'],
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
                                     color: Color(0xFFA3A7AB),
                                   ),
                                 ),
@@ -722,266 +729,132 @@ class SettingsScreen extends ConsumerWidget {
                       const SizedBox(height: 22),
 
                       // ==========================================
-                      // 2. PRACTICE 2-COLUMN BORDERLESS CARDS
+                      // B. PREFERENCES (Weekly Goal + Integrations)
                       // ==========================================
-                      _buildSectionHeader(l10n?.practiceSection ?? 'Practice'),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Container(
-                              constraints: const BoxConstraints(minHeight: 118),
-                              padding: EdgeInsets.all(isNarrow ? 11 : 14),
+                      _buildSectionHeader('Preferences'),
+                      Container(
+                        padding: EdgeInsets.all(isNarrow ? 12 : 14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF191C22),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 36,
+                              height: 36,
                               decoration: BoxDecoration(
-                                color: const Color(0xFF191C22),
-                                borderRadius: BorderRadius.circular(20),
+                                color: const Color(0xFF22262E),
+                                borderRadius: BorderRadius.circular(10),
                               ),
+                              alignment: Alignment.center,
+                              child: SvgPicture.asset(
+                                FigmaAssets.weeklyGoalIcon,
+                                width: 18,
+                                height: 18,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            const Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              l10n?.weeklyGoal ?? 'Weekly goal',
-                                              style: const TextStyle(
-                                                fontFamily: 'Inter',
-                                                fontFamilyFallback: [
-                                                  'NotoSansTamil'
-                                                ],
-                                                fontSize: 15,
-                                                fontWeight: FontWeight.w700,
-                                                color:
-                                                    AppColors.darkTextPrimary,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              l10n?.problemsPerWeek ??
-                                                  'Problems per week',
-                                              style: const TextStyle(
-                                                fontFamily: 'Inter',
-                                                fontFamilyFallback: [
-                                                  'NotoSansTamil'
-                                                ],
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w500,
-                                                color: Color(0xFFA3A7AB),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      SvgPicture.asset(
-                                        FigmaAssets.weeklyGoalIcon,
-                                        width: 18,
-                                        height: 18,
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Container(
-                                    padding: const EdgeInsets.all(3),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF22262A),
-                                      borderRadius: BorderRadius.circular(14),
+                                  Text(
+                                    'Weekly goal',
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.darkTextPrimary,
                                     ),
-                                    child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        _buildStepperBox(
-                                          svgPath:
-                                              FigmaAssets.decreaseWeeklyGoal,
-                                          isIncrement: false,
-                                          size: isNarrow ? 34.0 : 44.0,
-                                          enabled: weeklyGoal > 1,
-                                          semanticLabel: 'Decrease weekly goal',
-                                          onTap: weeklyGoal > 1
-                                              ? () {
-                                                  ref
-                                                      .read(weeklyGoalProvider
-                                                          .notifier)
-                                                      .setGoal(weeklyGoal - 1);
-                                                  ref
-                                                      .read(userProfileProvider
-                                                          .notifier)
-                                                      .updateWeeklyGoal(
-                                                          weeklyGoal - 1);
-                                                }
-                                              : null,
-                                        ),
-                                        Flexible(
-                                          child: FittedBox(
-                                            fit: BoxFit.scaleDown,
-                                            child: Text(
-                                              '$weeklyGoal',
-                                              style: const TextStyle(
-                                                fontFamily: 'Inter',
-                                                fontSize: 21,
-                                                fontWeight: FontWeight.w700,
-                                                color:
-                                                    AppColors.darkTextPrimary,
-                                                fontFeatures: [
-                                                  FontFeature.tabularFigures()
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        _buildStepperBox(
-                                          svgPath:
-                                              FigmaAssets.increaseWeeklyGoal,
-                                          isIncrement: true,
-                                          size: isNarrow ? 34.0 : 44.0,
-                                          enabled: weeklyGoal < 14,
-                                          semanticLabel: 'Increase weekly goal',
-                                          onTap: weeklyGoal < 14
-                                              ? () {
-                                                  ref
-                                                      .read(weeklyGoalProvider
-                                                          .notifier)
-                                                      .setGoal(weeklyGoal + 1);
-                                                  ref
-                                                      .read(userProfileProvider
-                                                          .notifier)
-                                                      .updateWeeklyGoal(
-                                                          weeklyGoal + 1);
-                                                }
-                                              : null,
-                                        ),
-                                      ],
+                                  ),
+                                  SizedBox(height: 2),
+                                  Text(
+                                    'Problems per week',
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                      color: Color(0xFFA3A7AB),
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: InkWell(
-                              onTap: () => context.push('/settings/reminders'),
-                              borderRadius: BorderRadius.circular(20),
-                              child: Container(
-                                constraints:
-                                    const BoxConstraints(minHeight: 118),
-                                padding: EdgeInsets.all(isNarrow ? 11 : 14),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF191C22),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                l10n?.dailyReminders ??
-                                                    'Daily reminders',
-                                                style: const TextStyle(
-                                                  fontFamily: 'Inter',
-                                                  fontFamilyFallback: [
-                                                    'NotoSansTamil'
-                                                  ],
-                                                  fontSize: 15,
-                                                  fontWeight: FontWeight.w700,
-                                                  color:
-                                                      AppColors.darkTextPrimary,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 2),
-                                              Text(
-                                                l10n?.scheduledFor ??
-                                                    'Scheduled for',
-                                                style: const TextStyle(
-                                                  fontFamily: 'Inter',
-                                                  fontFamilyFallback: [
-                                                    'NotoSansTamil'
-                                                  ],
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w500,
-                                                  color: Color(0xFFA3A7AB),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        SvgPicture.asset(
-                                          FigmaAssets.dailyRemindersIcon,
-                                          width: 18,
-                                          height: 18,
-                                        ),
-                                      ],
+                            const SizedBox(width: 10),
+                            Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF22262A),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _buildStepperBox(
+                                    svgPath: FigmaAssets.decreaseWeeklyGoal,
+                                    isIncrement: false,
+                                    size: isNarrow ? 34.0 : 40.0,
+                                    enabled: weeklyGoal > 1,
+                                    semanticLabel: 'Decrease weekly goal',
+                                    onTap: weeklyGoal > 1
+                                        ? () {
+                                            ref
+                                                .read(
+                                                    weeklyGoalProvider.notifier)
+                                                .setGoal(weeklyGoal - 1);
+                                            ref
+                                                .read(userProfileProvider
+                                                    .notifier)
+                                                .updateWeeklyGoal(
+                                                    weeklyGoal - 1);
+                                          }
+                                        : null,
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
                                     ),
-                                    const SizedBox(height: 14),
-                                    Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.center,
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            profile.reminderEnabled
-                                                ? _formatTime(
-                                                    profile.reminderHour,
-                                                    profile.reminderMinute,
-                                                  )
-                                                : 'Disabled',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontFamily: 'Inter',
-                                              fontSize: profile.reminderEnabled
-                                                  ? 24
-                                                  : 18,
-                                              letterSpacing:
-                                                  profile.reminderEnabled
-                                                      ? -0.5
-                                                      : 0,
-                                              fontWeight: FontWeight.w700,
-                                              color: profile.reminderEnabled
-                                                  ? AppColors.darkTextPrimary
-                                                  : const Color(0xFFA3A7AB),
-                                            ),
-                                          ),
-                                        ),
-                                        SvgPicture.asset(
-                                          FigmaAssets.openSettingChevron,
-                                          width: 16,
-                                          height: 16,
-                                        ),
-                                      ],
+                                    child: Text(
+                                      '$weeklyGoal',
+                                      style: const TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.darkTextPrimary,
+                                        fontFeatures: [
+                                          FontFeature.tabularFigures()
+                                        ],
+                                      ),
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                  _buildStepperBox(
+                                    svgPath: FigmaAssets.increaseWeeklyGoal,
+                                    isIncrement: true,
+                                    size: isNarrow ? 34.0 : 40.0,
+                                    enabled: weeklyGoal < 14,
+                                    semanticLabel: 'Increase weekly goal',
+                                    onTap: weeklyGoal < 14
+                                        ? () {
+                                            ref
+                                                .read(
+                                                    weeklyGoalProvider.notifier)
+                                                .setGoal(weeklyGoal + 1);
+                                            ref
+                                                .read(userProfileProvider
+                                                    .notifier)
+                                                .updateWeeklyGoal(
+                                                    weeklyGoal + 1);
+                                          }
+                                        : null,
+                                  ),
+                                ],
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 22),
-
-                      // ==========================================
-                      // 3. ACCOUNTS & SYNC GROUP
-                      // ==========================================
-                      _buildSectionHeader(
-                          l10n?.accountsAndSync ?? 'Accounts & sync'),
+                      const SizedBox(height: 12),
                       _buildGroupedCard([
                         _buildSettingsRow(
                           svgPath: FigmaAssets.platformAccountsIcon,
@@ -1049,97 +922,21 @@ class SettingsScreen extends ConsumerWidget {
                       const SizedBox(height: 22),
 
                       // ==========================================
-                      // 4. APPEARANCE & FEEDBACK GROUP
+                      // C. REMINDERS & DAILY FOCUS
                       // ==========================================
-                      _buildSectionHeader(
-                        l10n?.appearanceAndFeedback ?? 'Appearance & feedback',
-                      ),
+                      _buildSectionHeader('Reminders & Daily Focus'),
                       _buildGroupedCard([
                         _buildSettingsRow(
-                          icon: Icons.palette_outlined,
-                          iconColor: AppColors.primary,
-                          title: 'Theme',
-                          trailing: DropdownButtonHideUnderline(
-                            child: DropdownButton<String>(
-                              isDense: true,
-                              value: profile.themeMode,
-                              dropdownColor: const Color(0xFF191C22),
-                              items: const [
-                                DropdownMenuItem(
-                                    value: 'dark', child: Text('Dark')),
-                                DropdownMenuItem(
-                                    value: 'system', child: Text('System')),
-                                DropdownMenuItem(
-                                    value: 'light', child: Text('Light')),
-                              ],
-                              onChanged: (val) {
-                                if (val != null) {
-                                  ref
-                                      .read(userProfileProvider.notifier)
-                                      .updateThemeMode(val);
-                                }
-                              },
-                            ),
-                          ),
-                        ),
-                        const Divider(height: 1, color: Color(0xFF2C3033)),
-                        _buildSettingsRow(
-                          icon: Icons.language_rounded,
-                          iconColor: AppColors.primary,
-                          title: l10n?.languageSettingTitle ?? 'Language',
-                          trailing: SizedBox(
-                            width: 112,
-                            child: DropdownButtonHideUnderline(
-                              child: DropdownButton<String>(
-                                isDense: true,
-                                isExpanded: true,
-                                value:
-                                    profile.languageCode == 'ta' ? 'ta' : 'en',
-                                dropdownColor: const Color(0xFF191C22),
-                                items: [
-                                  DropdownMenuItem(
-                                    value: 'en',
-                                    child: Text(
-                                      l10n?.languageEnglish ?? 'English',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style:
-                                          const TextStyle(fontFamily: 'Inter'),
-                                    ),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'ta',
-                                    child: Text(
-                                      l10n?.languageTamil ?? 'தமிழ்',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontFamily: 'NotoSansTamil',
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                                onChanged: (val) {
-                                  if (val != null) {
-                                    ref
-                                        .read(userProfileProvider.notifier)
-                                        .updateLanguageCode(val);
-                                  }
-                                },
-                              ),
-                            ),
-                          ),
-                        ),
-                        const Divider(height: 1, color: Color(0xFF2C3033)),
-                        _buildSettingsSwitchRow(
-                          svgPath: FigmaAssets.reduceMotionIcon,
-                          title: l10n?.reduceMotionTitle ?? 'Reduce motion',
-                          subtitle: 'Disable continuous orbital rotations',
-                          value: profile.reduceMotion,
-                          onChanged: (val) {
-                            ref
-                                .read(userProfileProvider.notifier)
-                                .updateReduceMotion(value: val);
+                          svgPath: FigmaAssets.dailyRemindersIcon,
+                          title: 'Configure Reminders & Daily Focus',
+                          subtitle:
+                              'Daily Focus: ${reminderPrefs.dailyFocusEnabled ? 'Enabled' : 'Disabled'} · Time: ${reminderPrefs.dailyFocusEnabled ? reminderPrefs.formattedDailyTime : 'Off'}\n'
+                              'Motivation: ${reminderPrefs.motivationSummary} · Permission: ${notificationsAllowed ? 'Allowed' : 'Denied'}',
+                          onTap: () async {
+                            await context.push('/settings/reminders');
+                            ref.invalidate(
+                              _settingsNotificationPermissionProvider,
+                            );
                           },
                         ),
                       ]),
@@ -1196,20 +993,12 @@ class SettingsScreen extends ConsumerWidget {
                       const SizedBox(height: 22),
 
                       // ==========================================
-                      // 6. HELP & ABOUT + HIDDEN DEVELOPER GROUP
+                      // E. ABOUT + HIDDEN DEVELOPER GROUP
                       // ==========================================
                       _AboutAndDeveloperSection(
                         sectionTitle: l10n?.aboutSection ?? 'About',
                         onShowPrivacyPolicy: () =>
                             context.push('/legal/privacy'),
-                        onReplaySetup: () async {
-                          await ref
-                              .read(userProfileProvider.notifier)
-                              .replaySetup();
-                          if (context.mounted) {
-                            await context.push('/onboarding');
-                          }
-                        },
                         buildSectionHeader: _buildSectionHeader,
                         buildGroupedCard: _buildGroupedCard,
                         buildSettingsRow: _buildSettingsRow,
@@ -1455,45 +1244,12 @@ class SettingsScreen extends ConsumerWidget {
       child: rowContent,
     );
   }
-
-  Widget _buildSettingsSwitchRow({
-    required String svgPath,
-    required String title,
-    String? subtitle,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) {
-    return _buildSettingsRow(
-      svgPath: svgPath,
-      title: title,
-      subtitle: subtitle,
-      onTap: () => onChanged(!value),
-      trailing: Semantics(
-        toggled: value,
-        label: title,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => onChanged(!value),
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 180),
-            child: SvgPicture.asset(
-              value ? FigmaAssets.switchOn : FigmaAssets.switchOff,
-              key: ValueKey(value),
-              width: 46,
-              height: 26,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _AboutAndDeveloperSection extends StatefulWidget {
   const _AboutAndDeveloperSection({
     required this.sectionTitle,
     required this.onShowPrivacyPolicy,
-    required this.onReplaySetup,
     required this.buildSectionHeader,
     required this.buildGroupedCard,
     required this.buildSettingsRow,
@@ -1501,7 +1257,6 @@ class _AboutAndDeveloperSection extends StatefulWidget {
 
   final String sectionTitle;
   final VoidCallback onShowPrivacyPolicy;
-  final VoidCallback onReplaySetup;
   final Widget Function(String title) buildSectionHeader;
   final Widget Function(List<Widget> children) buildGroupedCard;
   final Widget Function({
@@ -1559,13 +1314,6 @@ class _AboutAndDeveloperSectionState extends State<_AboutAndDeveloperSection> {
             title: 'Privacy Policy',
             subtitle: 'Zero ads, zero telemetry, local storage',
             onTap: widget.onShowPrivacyPolicy,
-          ),
-          const Divider(height: 1, color: Color(0xFF2C3033)),
-          widget.buildSettingsRow(
-            svgPath: FigmaAssets.replaySetupIcon,
-            title: 'Replay Setup',
-            subtitle: 'Review first-run onboarding steps',
-            onTap: widget.onReplaySetup,
           ),
         ]),
         if (_developerMenuUnlocked) ...[

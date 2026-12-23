@@ -183,30 +183,6 @@ class TopicConstellation {
   }
 }
 
-/// Definition of companion creatures living in the orbital habitat
-class OrbitCompanion {
-  const OrbitCompanion({
-    required this.id,
-    required this.name,
-    required this.species,
-    required this.tagline,
-    required this.unlockCriteria,
-    required this.checkUnlocked,
-  });
-
-  final String id;
-  final String name;
-  final String species;
-  final String tagline;
-  final String unlockCriteria;
-  final bool Function({
-    required int totalSolved,
-    required int bestStreak,
-    required Map<String, int> topicCounts,
-    required bool hasPerfectWeek,
-  }) checkUnlocked;
-}
-
 /// Title badges earned through specific accomplishments
 class OrbitTitle {
   const OrbitTitle({

@@ -8,6 +8,7 @@ import 'package:codeorbit/features/recommendations/domain/daily_recommendation_e
 import 'package:codeorbit/features/recommendations/presentation/widgets/daily_recommendation_card.dart';
 import 'package:codeorbit/main.dart';
 import 'package:dio/dio.dart';
+import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -375,9 +376,13 @@ void main() {
           reason: 'Texts rendered: $renderedTexts');
       expect(find.text('1. Two Sum'), findsOneWidget,
           reason: 'Texts rendered: $renderedTexts');
+      expect(find.text('LeetCode'), findsOneWidget);
+      expect(find.text('Pending'), findsOneWidget);
+      expect(find.textContaining('Target:'), findsOneWidget);
+      expect(find.textContaining('Reminder:'), findsOneWidget);
       expect(find.textContaining('Why:'), findsOneWidget);
       expect(find.text('Start Practicing'), findsOneWidget);
-      expect(find.text('Mark as Solved'), findsOneWidget);
+      expect(find.text('Mark as Solved'), findsNothing);
       expect(find.text('Skip'), findsOneWidget);
       expect(find.text('View Problem'), findsOneWidget);
 
@@ -390,20 +395,30 @@ void main() {
 
       expect(find.text('200. Number of Islands'), findsOneWidget);
 
-      // Mark as Solved logs solve to DB and advances cleanly
-      await tester.tap(find.text('Mark as Solved'));
+      // Inserting a legitimate verified solve in DB transitions Daily Focus
+      // to Completed automatically without any manual Mark as Solved button.
       await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 60)),
+        () => db.activityDao.insertActivity(
+          ActivitiesCompanion.insert(
+            id: 'verified-islands-1',
+            title: 'Number of Islands',
+            platform: 'LeetCode',
+            topic: 'Graph',
+            difficulty: 'Medium',
+            completionDate: DateTime.now(),
+            slug: const drift.Value('number-of-islands'),
+            source: const drift.Value('synced'),
+            externalId: const drift.Value('num-islands-acc-1'),
+          ),
+        ),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 80)),
       );
       await tester.pump();
 
-      final activities = await tester.runAsync(
-        () => db.activityDao.getAllActivities(),
-      );
-      expect(
-        activities!.any((a) => a.slug == 'number-of-islands'),
-        isTrue,
-      );
+      expect(find.text('200. Number of Islands'), findsOneWidget);
+      expect(find.text('Completed'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());

@@ -7,9 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('DashboardHeader matches Figma 46:142 specs in English and Tamil',
+  testWidgets('DashboardHeader matches Figma 46:142 specs in English',
       (tester) async {
-    for (final locale in const [Locale('en'), Locale('ta')]) {
+    for (final locale in const [Locale('en')]) {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       await tester.pumpWidget(
         MaterialApp(
@@ -61,7 +61,7 @@ void main() {
           textScaler: TextScaler.linear(1.3),
         ),
         child: MaterialApp(
-          locale: const Locale('ta'),
+          locale: const Locale('en'),
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           home: const Scaffold(
@@ -79,14 +79,14 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('UserProfileNotifier persists language code in SharedPreferences',
+  test('UserProfileNotifier enforces English-only locale in SharedPreferences',
       () async {
     SharedPreferences.setMockInitialValues({});
     final notifier = UserProfileNotifier();
     await notifier.updateLanguageCode('ta');
-    expect(notifier.state.languageCode, 'ta');
+    expect(notifier.state.languageCode, 'en');
 
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('settings_language_code'), 'ta');
+    expect(prefs.getString('settings_language_code'), 'en');
   });
 }

@@ -24,6 +24,7 @@ part 'foundation_dao.g.dart';
     PolicyVersions,
     ConsentRecords,
     Reminders,
+    ReminderPreferences,
     SecurityAuditLogs,
   ],
 )
@@ -462,6 +463,26 @@ class FoundationDao extends DatabaseAccessor<AppDatabase>
 
   Future<int> deleteReminder(String id) {
     return (delete(reminders)..where((t) => t.id.equals(id))).go();
+  }
+
+  // --- Reminder Preferences (v10) ---
+
+  Future<ReminderPreferenceEntry?> getReminderPreferences({
+    String id = 'default',
+  }) {
+    return (select(reminderPreferences)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+  }
+
+  Stream<ReminderPreferenceEntry?> watchReminderPreferences({
+    String id = 'default',
+  }) {
+    return (select(reminderPreferences)..where((t) => t.id.equals(id)))
+        .watchSingleOrNull();
+  }
+
+  Future<void> upsertReminderPreferences(ReminderPreferencesCompanion entry) {
+    return into(reminderPreferences).insertOnConflictUpdate(entry);
   }
 
   // --- Security Audit Logs (v9) ---

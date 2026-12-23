@@ -349,6 +349,42 @@ class Reminders extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Singleton persistent reminder & motivation preferences (v10).
+@DataClassName('ReminderPreferenceEntry')
+class ReminderPreferences extends Table {
+  @override
+  String get tableName => 'reminder_preferences';
+
+  TextColumn get id => text().withDefault(const Constant('default'))();
+  BoolColumn get dailyFocusEnabled =>
+      boolean().withDefault(const Constant(true))();
+  IntColumn get dailyFocusHour => integer().withDefault(const Constant(9))();
+  IntColumn get dailyFocusMinute => integer().withDefault(const Constant(0))();
+  BoolColumn get motivationEnabled =>
+      boolean().withDefault(const Constant(true))();
+  TextColumn get motivationFrequency =>
+      text().withDefault(const Constant('every_2_hours'))();
+  BoolColumn get quietHoursEnabled =>
+      boolean().withDefault(const Constant(true))();
+  IntColumn get quietStartHour => integer().withDefault(const Constant(22))();
+  IntColumn get quietStartMinute => integer().withDefault(const Constant(0))();
+  IntColumn get quietEndHour => integer().withDefault(const Constant(7))();
+  IntColumn get quietEndMinute => integer().withDefault(const Constant(0))();
+  BoolColumn get smsEnabled => boolean().withDefault(const Constant(false))();
+  BoolColumn get smsConsentGranted =>
+      boolean().withDefault(const Constant(false))();
+  TextColumn get smsPhoneNumber => text().nullable()();
+  TextColumn get timezoneName => text().withDefault(const Constant('UTC'))();
+  IntColumn get lastMotivationIndex =>
+      integer().withDefault(const Constant(0))();
+  DateTimeColumn get lastDailyScheduledAt => dateTime().nullable()();
+  DateTimeColumn get lastMotivationScheduledAt => dateTime().nullable()();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// Redacted local security & privacy audit trail (auth failures, consent
 /// updates, account disconnects, exports, and data deletion events).
 @DataClassName('SecurityAuditLogEntry')

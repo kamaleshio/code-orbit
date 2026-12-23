@@ -184,64 +184,6 @@ void main() {
       expect(constellation.problemsUntilNextTier(50), 0);
     });
 
-    test('Companions unlock criteria evaluate correctly', () {
-      final fox =
-          RewardsCatalog.companions.firstWhere((c) => c.id == 'companion_fox');
-      final owl =
-          RewardsCatalog.companions.firstWhere((c) => c.id == 'companion_owl');
-      final dragon = RewardsCatalog.companions
-          .firstWhere((c) => c.id == 'companion_dragon');
-
-      expect(
-        fox.checkUnlocked(
-          totalSolved: 20,
-          bestStreak: 3,
-          topicCounts: {'Array': 8},
-          hasPerfectWeek: false,
-        ),
-        false,
-      );
-
-      expect(
-        fox.checkUnlocked(
-          totalSolved: 25,
-          bestStreak: 5,
-          topicCounts: {'Array': 9},
-          hasPerfectWeek: false,
-        ),
-        true,
-      );
-
-      expect(
-        owl.checkUnlocked(
-          totalSolved: 25,
-          bestStreak: 5,
-          topicCounts: {'Array': 10},
-          hasPerfectWeek: false,
-        ),
-        true,
-      );
-
-      expect(
-        dragon.checkUnlocked(
-          totalSolved: 99,
-          bestStreak: 10,
-          topicCounts: {'Array': 50},
-          hasPerfectWeek: true,
-        ),
-        false,
-      );
-      expect(
-        dragon.checkUnlocked(
-          totalSolved: 100,
-          bestStreak: 10,
-          topicCounts: {'Array': 50},
-          hasPerfectWeek: true,
-        ),
-        true,
-      );
-    });
-
     test('Cosmetic Shop purchase and equip deduction works', () async {
       final container = ProviderContainer(
         overrides: [
@@ -404,7 +346,7 @@ void main() {
       expect(find.text('Constellations'), findsOneWidget);
       expect(find.text('Stones'), findsOneWidget);
       expect(find.text('Titles'), findsOneWidget);
-      expect(find.text('Companions'), findsOneWidget);
+      expect(find.text('Companions'), findsNothing);
 
       expect(find.text('Algorithmic Star Map'), findsOneWidget);
       expect(find.text('Array'), findsOneWidget);

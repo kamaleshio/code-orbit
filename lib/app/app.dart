@@ -2,11 +2,12 @@ import 'dart:async';
 
 import 'package:codeorbit/app/router.dart';
 import 'package:codeorbit/core/constants/app_strings.dart';
-import 'package:codeorbit/core/services/user_profile_service.dart';
+import 'package:codeorbit/core/services/notification_service.dart';
 import 'package:codeorbit/core/theme/app_theme.dart';
 import 'package:codeorbit/core/theme/motion_policy.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
+import 'package:codeorbit/features/reminders/data/reminder_scheduler.dart';
 import 'package:codeorbit/main.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -22,13 +23,35 @@ class CodeOrbitApp extends ConsumerStatefulWidget {
 
 class _CodeOrbitAppState extends ConsumerState<CodeOrbitApp> {
   bool _launchSyncTriggered = false;
+  StreamSubscription<String>? _notifTapSub;
 
   @override
   void initState() {
     super.initState();
+    final notifService = ref.read(notificationServiceProvider);
+    _notifTapSub =
+        notifService.notificationTapPayloads.listen(_routeFromPayload);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_runStartupSync());
+      final initialPayload = notifService.takePendingInitialPayload();
+      if (initialPayload != null) {
+        _routeFromPayload(initialPayload);
+      }
     });
+  }
+
+  void _routeFromPayload(String payload) {
+    if (payload == ReminderScheduler.dailyFocusPayload) {
+      appRouter.go('/dashboard?focus=daily');
+    } else if (payload == ReminderScheduler.motivationPayload) {
+      appRouter.go('/dashboard');
+    }
+  }
+
+  @override
+  void dispose() {
+    _notifTapSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _runStartupSync() async {
@@ -65,18 +88,16 @@ class _CodeOrbitAppState extends ConsumerState<CodeOrbitApp> {
 
   @override
   Widget build(BuildContext context) {
-    final languageCode =
-        ref.watch(userProfileProvider.select((p) => p.languageCode));
     final motionPolicy = ref.watch(motionPolicyProvider);
 
     return MaterialApp.router(
       title: AppStrings.appName,
       debugShowCheckedModeBanner: false,
-      locale: Locale(languageCode),
-      supportedLocales: AppLocalizations.supportedLocales,
+      locale: const Locale('en'),
+      supportedLocales: const [Locale('en')],
       localizationsDelegates: AppLocalizations.localizationsDelegates,
-      theme: AppTheme.lightThemeFor(languageCode),
-      darkTheme: AppTheme.darkThemeFor(languageCode),
+      theme: AppTheme.darkTheme,
+      darkTheme: AppTheme.darkTheme,
       themeMode: ThemeMode.dark,
       routerConfig: appRouter,
       builder: (context, child) {

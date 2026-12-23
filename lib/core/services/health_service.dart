@@ -76,7 +76,7 @@ class HealthService {
   final ErrorSpikeTracker? errorTracker;
   final Future<int?> Function()? diskSpaceProvider;
 
-  static const int currentExpectedSchemaVersion = 9;
+  static const int currentExpectedSchemaVersion = 10;
 
   Future<HealthCheckResult> performHealthCheck() async {
     final now = DateTime.now();

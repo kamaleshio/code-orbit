@@ -3,7 +3,7 @@ class AppStrings {
 
   static const String appName = 'Code Orbit';
   static const String appTagline = 'Keep your coding practice in orbit';
-  static const String appVersion = '1.0.0';
+  static const String appVersion = '1.2.0';
 
   static String copyrightText() =>
       '© ${DateTime.now().year} Code Orbit. All rights reserved.';

@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:codeorbit/core/database/app_database.dart';
+import 'package:codeorbit/core/services/notification_service.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
 import 'package:codeorbit/features/integrations/data/github/git_data_client.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
 import 'package:codeorbit/features/integrations/sync/github_sync_pipeline.dart';
 import 'package:codeorbit/features/integrations/sync/sync_engine.dart';
+import 'package:codeorbit/features/reminders/data/reminder_scheduler.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:uuid/uuid.dart';
@@ -50,6 +52,13 @@ void callbackDispatcher() {
         secureStore: secureStore,
       );
       await gitHubPipeline.pushAllPending(operationId: opId);
+
+      // Reconcile rolling 24h Daily Focus & Motivation schedules cleanly
+      try {
+        final notifService = NotificationService();
+        await notifService.initialize();
+        await ReminderScheduler(db, notifService).syncSchedules();
+      } catch (_) {}
 
       AppLogger.instance.info(
         'background_sync_task_completed',

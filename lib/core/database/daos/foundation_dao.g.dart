@@ -23,6 +23,8 @@ mixin _$FoundationDaoMixin on DatabaseAccessor<AppDatabase> {
   $PolicyVersionsTable get policyVersions => attachedDatabase.policyVersions;
   $ConsentRecordsTable get consentRecords => attachedDatabase.consentRecords;
   $RemindersTable get reminders => attachedDatabase.reminders;
+  $ReminderPreferencesTable get reminderPreferences =>
+      attachedDatabase.reminderPreferences;
   $SecurityAuditLogsTable get securityAuditLogs =>
       attachedDatabase.securityAuditLogs;
 }
