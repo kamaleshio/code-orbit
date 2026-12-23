@@ -127,6 +127,10 @@ void main() {
           ),
         );
         await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump();
 
         final bytesA = await _captureBoundary(tester, keyA);
         final bytesB = await _captureBoundary(tester, keyB);
@@ -176,6 +180,10 @@ void main() {
             ),
           ),
         ),
+      );
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
       await tester.pump();
 
@@ -268,6 +276,10 @@ void main() {
               ),
             ),
           ),
+        );
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
         );
         await tester.pump();
 
@@ -378,6 +390,10 @@ void main() {
             ),
           ),
         ),
+      );
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
       await tester.pump();
 

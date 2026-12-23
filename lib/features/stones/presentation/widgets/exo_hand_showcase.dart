@@ -1,3 +1,4 @@
+import 'package:codeorbit/core/constants/figma_assets.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/motion_policy.dart';
@@ -5,19 +6,24 @@ import 'package:codeorbit/features/stones/domain/stone_models.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/exo_hand_widget.dart';
 import 'package:codeorbit/features/stones/services/stone_reconciliation_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 export 'exo_hand_painter.dart';
 export 'exo_hand_widget.dart';
 
-/// Collection > Stones Exo-Hand container wrapping the canonical [ExoHandWidget],
-/// deploy CTA slot, equipped count, and PNG share action.
+/// Collection > Stones Orbit Gauntlet hero card matching Figma `46:860` (`Gauntlet showcase`),
+/// wrapping [ExoHandWidget], interactive socket taps, slot telemetry footer, preview CTA,
+/// deploy CTA slot, and PNG share action.
 class ExoHandShowcase extends StatefulWidget {
   const ExoHandShowcase({
     required this.snapshot,
     required this.onSocketTap,
     this.showDeployButton = false,
     this.deployActionWidget,
+    this.onPreviewTap,
     this.onShareTap,
+    this.reduceMotion = false,
     super.key,
   });
 
@@ -25,7 +31,9 @@ class ExoHandShowcase extends StatefulWidget {
   final void Function(ReconciledStoneState stone) onSocketTap;
   final bool showDeployButton;
   final Widget? deployActionWidget;
+  final VoidCallback? onPreviewTap;
   final VoidCallback? onShareTap;
+  final bool reduceMotion;
 
   @override
   State<ExoHandShowcase> createState() => _ExoHandShowcaseState();
@@ -52,7 +60,9 @@ class _ExoHandShowcaseState extends State<ExoHandShowcase>
   }
 
   void _syncAnimationState() {
-    _motionPolicy = MotionPolicy.resolve(context);
+    final scoped = MotionPolicy.resolve(context);
+    _motionPolicy =
+        MotionPolicy(reduced: scoped.reduced || widget.reduceMotion);
     if (_motionPolicy.allowContinuousAnimation) {
       if (!_ambientController.isAnimating) {
         _ambientController.repeat();
@@ -80,13 +90,13 @@ class _ExoHandShowcaseState extends State<ExoHandShowcase>
 
     return Semantics(
       label:
-          'Exo-Hand showcase with ${equippedIds.length} of 6 stones equipped',
+          'Orbit Gauntlet showcase with ${equippedIds.length} of 6 stones equipped',
       child: Container(
         decoration: BoxDecoration(
           color: const Color(0xFF18191D),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isFullActive
+            color: (isFullActive || equippedIds.isNotEmpty)
                 ? const Color(0xFF5F4A45)
                 : AppColors.darkBorderSubtle,
           ),
@@ -96,7 +106,7 @@ class _ExoHandShowcaseState extends State<ExoHandShowcase>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(15, 12, 15, 8),
+              padding: const EdgeInsets.fromLTRB(15, 12, 15, 4),
               child: Row(
                 children: [
                   const Expanded(
@@ -137,7 +147,7 @@ class _ExoHandShowcaseState extends State<ExoHandShowcase>
                           fontSize: 9,
                           height: 12 / 9,
                           fontWeight: FontWeight.w600,
-                          letterSpacing: 1.2,
+                          letterSpacing: 1.25,
                           color: isFullActive
                               ? AppColors.primary
                               : AppColors.darkTextTertiary,
@@ -149,7 +159,7 @@ class _ExoHandShowcaseState extends State<ExoHandShowcase>
               ),
             ),
             SizedBox(
-              height: 210,
+              height: 204,
               child: AnimatedBuilder(
                 animation: _ambientController,
                 builder: (context, _) {
@@ -211,23 +221,78 @@ class _ExoHandShowcaseState extends State<ExoHandShowcase>
                       ],
                     ),
                   ),
-                  if (widget.onShareTap != null)
-                    Semantics(
-                      button: true,
-                      label: 'Share Exo-Hand card',
-                      child: IconButton(
-                        onPressed: widget.onShareTap,
-                        tooltip: 'Share Exo-Hand',
-                        visualDensity: VisualDensity.compact,
-                        constraints: const BoxConstraints(
-                          minWidth: 40,
-                          minHeight: 40,
-                        ),
-                        padding: EdgeInsets.zero,
-                        icon: const Icon(
-                          Icons.ios_share_rounded,
-                          size: 20,
-                          color: AppColors.primary,
+                  if (widget.onShareTap != null || widget.onPreviewTap != null)
+                    Flexible(
+                      flex: 0,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (widget.onShareTap != null)
+                              Semantics(
+                                button: true,
+                                label: 'Share Exo-Hand card',
+                                child: IconButton(
+                                  onPressed: widget.onShareTap,
+                                  tooltip: 'Share Exo-Hand',
+                                  visualDensity: VisualDensity.compact,
+                                  constraints: const BoxConstraints(
+                                    minWidth: 36,
+                                    minHeight: 36,
+                                  ),
+                                  padding: EdgeInsets.zero,
+                                  icon: const Icon(
+                                    Icons.ios_share_rounded,
+                                    size: 18,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              ),
+                            if (widget.onPreviewTap != null) ...[
+                              const SizedBox(width: 6),
+                              InkWell(
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  widget.onPreviewTap!();
+                                },
+                                borderRadius: BorderRadius.circular(10),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFE9D590),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      SvgPicture.asset(
+                                        FigmaAssets.previewEyeIcon,
+                                        width: 14,
+                                        height: 14,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      const Text(
+                                        'Preview',
+                                        maxLines: 1,
+                                        style: TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontSize: 12,
+                                          height: 16 / 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF1B190E),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     ),

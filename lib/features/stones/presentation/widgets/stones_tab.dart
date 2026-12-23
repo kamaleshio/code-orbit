@@ -5,6 +5,7 @@ import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_motion.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
+import 'package:codeorbit/core/theme/motion_policy.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/app_state_view.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
@@ -13,18 +14,20 @@ import 'package:codeorbit/features/integrations/presentation/controllers/connect
 import 'package:codeorbit/features/stones/domain/stone_models.dart';
 import 'package:codeorbit/features/stones/presentation/controllers/stones_controller.dart';
 import 'package:codeorbit/features/stones/presentation/services/stone_animation_coordinator.dart';
+import 'package:codeorbit/features/stones/presentation/widgets/collection_preview_screen.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/deploy_finale_overlay.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/deploy_hold_button.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/exo_hand_showcase.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/production_trial_card.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/rarity_badge_emblem.dart';
-import 'package:codeorbit/features/stones/presentation/widgets/stone_detail_sheet.dart';
+import 'package:codeorbit/features/stones/presentation/widgets/stone_detail_screen.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_share_card.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_unlock_overlay.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/stone_widget.dart';
 import 'package:codeorbit/features/stones/services/stone_reconciliation_service.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -112,28 +115,34 @@ class _StonesTabState extends ConsumerState<StonesTab> {
             .toList();
 
         void openDetail(ReconciledStoneState stoneState) {
-          StoneDetailSheet.show(
-            context,
-            state: stoneState,
-            onToggleEquip: stoneState.evaluation.unlocked
-                ? ({required equip}) =>
-                    ref.read(stonesActionControllerProvider).setStoneEquipped(
-                          stoneState.evaluation.stoneId,
-                          equipped: equip,
-                        )
-                : null,
-            onReplayAnimation: () {
-              Navigator.of(context).pop();
-              StoneUnlockOverlay.show(
-                context,
-                evaluation: stoneState.evaluation,
-                onShare: () => openShare(
-                  title: stoneState.evaluation.definition.name,
-                  achievedAt: stoneState.unlockedAt,
-                  accentColor: stoneState.evaluation.definition.color,
-                ),
-              );
-            },
+          unawaited(
+            StoneDetailScreen.show(
+              context,
+              stoneId: stoneState.evaluation.stoneId,
+              snapshot: snapshot,
+              onToggleEquip: (stoneId, {required bool equip}) =>
+                  ref.read(stonesActionControllerProvider).setStoneEquipped(
+                        stoneId,
+                        equipped: equip,
+                      ),
+              onReplayAnimation: (selected) {
+                Navigator.of(context).pop();
+                StoneUnlockOverlay.show(
+                  context,
+                  evaluation: selected.evaluation,
+                  onShare: () => openShare(
+                    title: selected.evaluation.definition.name,
+                    achievedAt: selected.unlockedAt,
+                    accentColor: selected.evaluation.definition.color,
+                  ),
+                );
+              },
+              onShareStone: (selected) => openShare(
+                title: selected.evaluation.definition.name,
+                achievedAt: selected.unlockedAt,
+                accentColor: selected.evaluation.definition.color,
+              ),
+            ),
           );
         }
 
@@ -149,6 +158,19 @@ class _StonesTabState extends ConsumerState<StonesTab> {
         } else {
           defaultShareTitle = 'Exo-Hand Showcase';
           defaultShareDate = null;
+        }
+
+        void openPreviewFinale() {
+          unawaited(
+            CollectionPreviewScreen.show(
+              context,
+              snapshot: snapshot,
+              onShare: (liveSnap) => openShare(
+                title: defaultShareTitle,
+                achievedAt: defaultShareDate,
+              ),
+            ),
+          );
         }
 
         final l10n = AppLocalizations.of(context);
@@ -182,7 +204,9 @@ class _StonesTabState extends ConsumerState<StonesTab> {
             children: [
               ExoHandShowcase(
                 snapshot: snapshot,
+                reduceMotion: reduceMotion,
                 onSocketTap: openDetail,
+                onPreviewTap: openPreviewFinale,
                 onShareTap: () => openShare(
                   title: defaultShareTitle,
                   achievedAt: defaultShareDate,
@@ -339,13 +363,7 @@ class _StonesTabState extends ConsumerState<StonesTab> {
                   const SizedBox(width: 8),
                   Flexible(
                     child: InkWell(
-                      onTap: () => DeployFinaleOverlay.show(
-                        context,
-                        onShare: () => openShare(
-                          title: defaultShareTitle,
-                          achievedAt: defaultShareDate,
-                        ),
-                      ),
+                      onTap: openPreviewFinale,
                       borderRadius: BorderRadius.circular(8),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
@@ -394,7 +412,7 @@ class _StonesTabState extends ConsumerState<StonesTab> {
   }
 }
 
-class _StoneGridCard extends StatelessWidget {
+class _StoneGridCard extends StatefulWidget {
   const _StoneGridCard({
     required this.state,
     required this.onTap,
@@ -404,139 +422,218 @@ class _StoneGridCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_StoneGridCard> createState() => _StoneGridCardState();
+}
+
+class _StoneGridCardState extends State<_StoneGridCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pressController;
+  late final Animation<double> _scale;
+  bool _pressed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _pressController = AnimationController(
+      vsync: this,
+      duration: AppMotion.fast,
+    );
+    _scale = Tween<double>(begin: 1.0, end: 0.98).animate(
+      CurvedAnimation(parent: _pressController, curve: Curves.easeOutCubic),
+    );
+  }
+
+  @override
+  void dispose() {
+    _pressController.dispose();
+    super.dispose();
+  }
+
+  void _setPressed(bool value) {
+    if (_pressed != value) {
+      setState(() => _pressed = value);
+    }
+    if (value && !MotionPolicy.resolve(context).reduced) {
+      _pressController.forward();
+    } else {
+      _pressController.reverse();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final state = widget.state;
     final eval = state.evaluation;
     final def = eval.definition;
     final stage = state.displayStage;
     final isLocked = stage == StoneStage.locked;
-    final accent = isLocked ? const Color(0xFFF5D869) : def.color;
+    final isEquipped = state.isEquipped;
+    final barColor = eval.unlocked ? def.color : const Color(0xFFF5D869);
     final visualState = isLocked
         ? StoneVisualState.locked
-        : (state.isEquipped
-            ? StoneVisualState.equipped
-            : StoneVisualState.unlocked);
+        : (isEquipped ? StoneVisualState.equipped : StoneVisualState.unlocked);
+    final baseBorder = eval.unlocked
+        ? def.color.withValues(alpha: isEquipped ? 0.85 : 0.55)
+        : AppColors.darkBorderSubtle;
+    final effectiveBorder = _pressed
+        ? Color.lerp(
+            baseBorder, eval.unlocked ? def.color : AppColors.primary, 0.4)!
+        : baseBorder;
 
     return Semantics(
       button: true,
-      label: '${def.name}, ${stage.label}, ${eval.progressLabel}',
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(13, 11, 13, 13),
-          decoration: BoxDecoration(
-            color: AppColors.darkSurface,
+      label:
+          '${def.name}, ${stage.label}${isEquipped ? ', equipped' : ''}, ${eval.progressLabel}',
+      child: AnimatedBuilder(
+        animation: _scale,
+        builder: (_, child) =>
+            Transform.scale(scale: _scale.value, child: child),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTapDown: (_) => _setPressed(true),
+            onTapUp: (_) => _setPressed(false),
+            onTapCancel: () => _setPressed(false),
+            onTap: () {
+              unawaited(HapticFeedback.selectionClick());
+              widget.onTap();
+            },
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: eval.unlocked
-                  ? def.color.withValues(alpha: 0.7)
-                  : AppColors.darkBorderSubtle,
-              width: eval.unlocked ? 1.4 : 1.0,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            splashColor: def.color.withValues(alpha: 0.12),
+            child: AnimatedContainer(
+              duration: MotionPolicy.resolve(context).reduced
+                  ? Duration.zero
+                  : AppMotion.fast,
+              padding: const EdgeInsets.fromLTRB(13, 11, 13, 13),
+              decoration: BoxDecoration(
+                color: AppColors.darkSurface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: effectiveBorder,
+                  width: eval.unlocked ? 1.4 : 1.0,
+                ),
+                boxShadow: isEquipped
+                    ? [
+                        BoxShadow(
+                          color: def.glowColor.withValues(alpha: 0.12),
+                          blurRadius: 12,
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  StoneWidget(
-                    definition: def,
-                    stage: stage,
-                    visualState: visualState,
-                    size: 32,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: isLocked
-                            ? Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  SvgPicture.asset(
-                                    FigmaAssets.stoneLock,
-                                    width: 13,
-                                    height: 13,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  const Text(
-                                    'Locked',
-                                    maxLines: 1,
-                                    style: TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 10,
-                                      height: 13 / 10,
-                                      fontWeight: FontWeight.w500,
-                                      color: AppColors.darkTextTertiary,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      StoneWidget(
+                        definition: def,
+                        stage: stage,
+                        visualState: visualState,
+                        size: 30,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: isLocked
+                                ? Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      SvgPicture.asset(
+                                        FigmaAssets.stoneLock,
+                                        width: 13,
+                                        height: 13,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      const Text(
+                                        'Locked',
+                                        maxLines: 1,
+                                        style: TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontSize: 10,
+                                          height: 13 / 10,
+                                          fontWeight: FontWeight.w500,
+                                          color: AppColors.darkTextTertiary,
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                : Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 7, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: isEquipped
+                                          ? const Color(0xFF332A17)
+                                          : def.color.withValues(alpha: 0.16),
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
+                                        color: isEquipped
+                                            ? AppColors.primary
+                                                .withValues(alpha: 0.65)
+                                            : def.color.withValues(alpha: 0.45),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      isEquipped ? 'Equipped' : stage.label,
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w600,
+                                        color: isEquipped
+                                            ? AppColors.primary
+                                            : def.color,
+                                      ),
                                     ),
                                   ),
-                                ],
-                              )
-                            : Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 7, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: def.color.withValues(alpha: 0.16),
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(
-                                      color: def.color.withValues(alpha: 0.45)),
-                                ),
-                                child: Text(
-                                  stage.label,
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,
-                                    color: def.color,
-                                  ),
-                                ),
-                              ),
+                          ),
+                        ),
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    def.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 14,
+                      height: 19 / 14,
+                      color: AppColors.darkTextPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    eval.progressLabel,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 12,
+                      height: 16 / 12,
+                      color: AppColors.darkTextTertiary,
+                    ),
+                  ),
+                  const Spacer(),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: LinearProgressIndicator(
+                      value: eval.progress,
+                      minHeight: 4,
+                      backgroundColor: const Color(0xFF303640),
+                      valueColor: AlwaysStoppedAnimation<Color>(barColor),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              Text(
-                def.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 14,
-                  height: 19 / 14,
-                  color: AppColors.darkTextPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                eval.progressLabel,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 12,
-                  height: 16 / 12,
-                  color: AppColors.darkTextTertiary,
-                ),
-              ),
-              const Spacer(),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(3),
-                child: LinearProgressIndicator(
-                  value: eval.progress,
-                  minHeight: 4,
-                  backgroundColor: const Color(0xFF303640),
-                  valueColor: AlwaysStoppedAnimation<Color>(accent),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

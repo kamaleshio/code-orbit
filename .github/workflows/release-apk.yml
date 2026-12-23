@@ -90,7 +90,7 @@ jobs:
           if [[ "$IS_PRERELEASE" == "true" ]]; then
             RELEASE_TITLE="CodeOrbit ${TAG_NAME} Pre-Release"
           else
-            RELEASE_TITLE="CodeOrbit ${TAG_NAME} — Premium UI & Interaction Upgrade"
+            RELEASE_TITLE="CodeOrbit ${TAG_NAME} — Stellar Collection & Orbit Gauntlet"
           fi
 
           {
@@ -352,17 +352,16 @@ jobs:
             printf -- '- **APK File:** `CodeOrbit-%s.apk` (%s / %s bytes)\n' "$TAG_NAME" "$APK_SIZE_MB" "$APK_BYTES"
             printf -- '- **AAB Bundle:** `CodeOrbit-%s.aab` (%s / %s bytes)\n\n' "$TAG_NAME" "$AAB_SIZE_MB" "$AAB_BYTES"
             printf '### Highlights\n'
-            printf -- '- Horizontal swipe navigation across five primary screens.\n'
-            printf -- '- Synchronized bottom navigation with animated active indicator and back-to-dashboard handling.\n'
-            printf -- '- Pull-to-refresh improvements across data and settings screens.\n'
-            printf -- '- Consistent dark-theme skeleton loading system.\n'
-            printf -- '- Professional error, empty, and success states (`AppStateView`).\n'
-            printf -- '- Motion-aware micro-interactions and reduced-motion accessibility improvements.\n\n'
+            printf -- '- Figma-matched Stellar Collection redesign with dark orbital hierarchy and refined 4-tab bar.\n'
+            printf -- '- Interactive 3D Orbit Gauntlet with 6 independently clickable stone sockets and layered glow rings.\n'
+            printf -- '- Six beveled gemstone SVG designs across Locked, Draft, Beta, Release, and Equipped states.\n'
+            printf -- '- Dedicated Stone Detail experience with stone switcher, lore, stage ladder, unlock conditions, and SQLite-persisted Equip/Unequip.\n'
+            printf -- '- Real-data Orbit Finale Preview reflecting actual equipped stones, rarity tier, and unlock counts.\n'
+            printf -- '- Responsive 320px/360px/412px layouts with reduced-motion accessibility support.\n\n'
             printf '### Technical Improvements\n'
-            printf -- '- Refresh request deduplication (`OrbitPullRefreshView` single-flight guard).\n'
-            printf -- '- Shared-ticker skeleton loading (`SkeletonPulseScope`) and gesture-locked Scratchpad canvas.\n'
-            printf -- '- Improved error recovery without exposing raw exception strings.\n'
-            printf -- '- Expanded widget test coverage (`premium_ui_interactions_test.dart`).\n\n'
+            printf -- '- Single authoritative `StoneWidget` & `HandSlotLayout` shared across Collection, Preview, and 1080x1350 Share PNG export.\n'
+            printf -- '- Reactive Drift/SQLite `stones_equipped` persistence with `StoneReconciliationService` unlock invariants.\n'
+            printf -- '- Expanded golden & widget integration test coverage (`stellar_collection_figma_test.dart`, `phase7_stones_exohand_png_test.dart`).\n\n'
             printf '### Verification\n'
             printf -- '- Flutter analyzer: Clean (`flutter analyze --no-pub`)\n'
             printf -- '- Dart formatting: Clean (`dart format --output=none --set-exit-if-changed .`)\n'

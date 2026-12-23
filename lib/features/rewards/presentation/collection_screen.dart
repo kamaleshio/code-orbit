@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:codeorbit/core/constants/figma_assets.dart';
@@ -20,7 +21,12 @@ import 'package:codeorbit/features/stones/presentation/widgets/stones_tab.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 
 class CollectionScreen extends ConsumerStatefulWidget {
-  const CollectionScreen({super.key});
+  const CollectionScreen({
+    this.initialTabIndex = 0,
+    super.key,
+  });
+
+  final int initialTabIndex;
 
   @override
   ConsumerState<CollectionScreen> createState() => _CollectionScreenState();
@@ -34,7 +40,13 @@ class _CollectionScreenState extends ConsumerState<CollectionScreen> {
     'Companions',
   ];
 
-  int _selectedIndex = 0;
+  late int _selectedIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedIndex = widget.initialTabIndex.clamp(0, _tabs.length - 1);
+  }
 
   final Map<String, CompanionAnimState> _companionStates = {
     'companion_fox': CompanionAnimState.idle,
@@ -115,23 +127,24 @@ class _CollectionScreenState extends ConsumerState<CollectionScreen> {
                 ),
               ),
 
-              // 4-Tab Underline Strip matching Figma (200ms easeOut dissolve)
+              // 4-Tab Underline Strip matching Figma 46:831 (200ms easeOut dissolve)
               Container(
+                margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg20),
                 decoration: const BoxDecoration(
                   border: Border(
                     bottom: BorderSide(color: AppColors.darkBorderSubtle),
                   ),
                 ),
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: List.generate(_tabs.length, (i) {
-                      final isSelected = _selectedIndex == i;
-                      return GestureDetector(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: List.generate(_tabs.length, (i) {
+                    final isSelected = _selectedIndex == i;
+                    return Flexible(
+                      child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: () {
                           if (_selectedIndex != i) {
+                            HapticFeedback.selectionClick();
                             setState(() => _selectedIndex = i);
                           }
                         },
@@ -141,36 +154,41 @@ class _CollectionScreenState extends ConsumerState<CollectionScreen> {
                               : AppMotion.subTabDissolve,
                           curve: AppMotion.figmaEaseOut,
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 11,
+                            horizontal: 3,
+                            vertical: 12,
                           ),
                           decoration: BoxDecoration(
                             border: Border(
                               bottom: BorderSide(
                                 color: isSelected
-                                    ? AppColors.primaryVariant
+                                    ? const Color(0xFFF8D754)
                                     : Colors.transparent,
                                 width: 2,
                               ),
                             ),
                           ),
-                          child: Text(
-                            _tabs[i],
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 13,
-                              fontWeight: isSelected
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                              color: isSelected
-                                  ? AppColors.primaryVariant
-                                  : AppColors.darkTextTertiary,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              _tabs[i],
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 12,
+                                height: 18 / 12,
+                                fontWeight: isSelected
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                color: isSelected
+                                    ? AppColors.primary
+                                    : AppColors.darkTextTertiary,
+                              ),
                             ),
                           ),
                         ),
-                      );
-                    }),
-                  ),
+                      ),
+                    );
+                  }),
                 ),
               ),
 
