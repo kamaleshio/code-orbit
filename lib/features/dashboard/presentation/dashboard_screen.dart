@@ -1226,7 +1226,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
             ),
             tooltip: 'Dismiss',
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             onPressed: () {
               ref.read(userProfileProvider.notifier).dismissProfileBanner();
             },
@@ -1437,6 +1437,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
               if (isError)
                 IconButton(
                   icon: const Icon(Icons.close_rounded, size: 18),
+                  tooltip: 'Dismiss',
                   color: AppColors.darkTextSecondary,
                   onPressed: () =>
                       ref.read(backgroundImportProvider.notifier).clearStatus(),

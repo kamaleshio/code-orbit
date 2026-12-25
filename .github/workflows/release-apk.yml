@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version tag for manual dry-run build (must match pubspec.yaml, e.g. v1.2.0; never publishes a Release)'
+        description: 'Version tag for manual dry-run build (must match pubspec.yaml, e.g. v1.2.1; never publishes a Release)'
         required: true
-        default: 'v1.2.0'
+        default: 'v1.2.1'
 
 permissions:
   contents: read
@@ -90,7 +90,7 @@ jobs:
           if [[ "$IS_PRERELEASE" == "true" ]]; then
             RELEASE_TITLE="CodeOrbit ${TAG_NAME} Pre-Release"
           else
-            RELEASE_TITLE="CodeOrbit ${TAG_NAME} — Daily Focus, Reminders & Simplified Settings"
+            RELEASE_TITLE="CodeOrbit ${TAG_NAME} — UI/UX Polish, Accessibility & Security Hardening"
           fi
 
           {
@@ -352,14 +352,12 @@ jobs:
             printf -- '- **APK File:** `CodeOrbit-%s.apk` (%s / %s bytes)\n' "$TAG_NAME" "$APK_SIZE_MB" "$APK_BYTES"
             printf -- '- **AAB Bundle:** `CodeOrbit-%s.aab` (%s / %s bytes)\n\n' "$TAG_NAME" "$AAB_SIZE_MB" "$AAB_BYTES"
             printf '### Highlights\n'
-            printf -- '- **Daily Focus at Top of Dashboard:** Moved Daily Focus above practice stats with live platform/target/reminder badges and verified completion detection (removed manual Mark as Solved).\n'
-            printf -- '- **Daily Focus & Motivation Reminders:** Configurable reminder presets, custom time picker, hourly/2-hour/daily Motivation cadence, quiet hours (10:00 PM – 7:00 AM), notification tap routing, and WorkManager reconciliation.\n'
-            printf -- '- **Simplified Settings & Focused Collection:** English-only dark UI reorganized into 6 clean sections; removed Companions from Stellar Collection (`Constellations`, `Stones`, `Titles`).\n'
-            printf -- '- **Optional Opt-In SMS Webhook Support:** Explicit consent toggle with E.164 phone validation and zero bundled credentials or `SEND_SMS` permission.\n\n'
+            printf -- '- **Accessibility & Motion Polish:** Enforced 48×48 dp minimum interactive tap targets across Dashboard, Daily Focus, Exo-Hand Showcase, and Stellar Collection Titles; honored `MotionPolicy` / Reduce Motion across `EmptyState` and `CodeViewer`.\n'
+            printf -- '- **Design System & Vector Consistency:** Unified Quiet Hours & SMS Opt-Out controls onto `AppButton`, upgraded Collection Preview loading to `OrbitLoader`, replaced raw emojis with native Canvas vectors on Onboarding illustrations, and added missing action tooltips.\n'
+            printf -- '- **Security Hardening (MobSF Remediation):** Tightened `minSdk` to 24, blocked cleartext traffic via `network_security_config.xml`, restricted WebView `onLeetCodeCheck` bridge origins, redacted sensitive logs and exports, and switched to AES-GCM + EncryptedSharedPreferences.\n\n'
             printf '### Technical Improvements\n'
-            printf -- '- Drift schema upgraded cleanly to v10 (`reminder_preferences`) with tested idempotent v9→v10 migration.\n'
-            printf -- '- Added `ReminderPreferencesRepository`, `DailyFocusReminderService`, `MotivationNotificationService`, `ReminderScheduler`, and `SmsDeliveryService`.\n'
-            printf -- '- Verified 485 unit, security, migration, and widget tests plus `flutter analyze --no-pub` and `dart format`.\n\n'
+            printf -- '- Added regression suite `test/widget/ui_refinement_accessibility_test.dart` covering reduced motion, 48×48 dp touch targets, `OrbitLoader`, and unified `AppButton` usage.\n'
+            printf -- '- Verified 494 unit, security, migration, benchmark, and widget tests plus `flutter analyze --no-pub` and `dart format`.\n\n'
             printf '### Verification\n'
             printf -- '- Flutter analyzer: Clean (`flutter analyze --no-pub`)\n'
             printf -- '- Dart formatting: Clean (`dart format --output=none --set-exit-if-changed .`)\n'

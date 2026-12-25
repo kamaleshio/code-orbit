@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
+import 'package:codeorbit/core/theme/motion_policy.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 
 class EmptyState extends StatefulWidget {
@@ -39,6 +40,17 @@ class _EmptyStateState extends State<EmptyState>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MotionPolicy.resolve(context).reduced) {
+      _controller.stop();
+      _controller.value = 0.0;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();
@@ -59,9 +71,11 @@ class _EmptyStateState extends State<EmptyState>
               child: AnimatedBuilder(
                 animation: _controller,
                 builder: (context, child) {
+                  final reduceMotion = MotionPolicy.resolve(context).reduced;
                   return CustomPaint(
                     painter: _EmptyOrbitPainter(
-                      angle: _controller.value * 2 * math.pi,
+                      angle:
+                          reduceMotion ? 0.0 : _controller.value * 2 * math.pi,
                     ),
                   );
                 },

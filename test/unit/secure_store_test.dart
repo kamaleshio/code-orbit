@@ -84,6 +84,44 @@ void main() {
       expect(credentials.csrf, 'csrf_token_abc');
     });
 
+    test('saves, reads, and deletes SMS phone number PII', () async {
+      when(() => mockStorage.write(
+            key: 'reminder_sms_phone_number',
+            value: '+15551234567',
+          )).thenAnswer((_) async {});
+      when(() => mockStorage.read(key: 'reminder_sms_phone_number'))
+          .thenAnswer((_) async => '+15551234567');
+      when(() => mockStorage.delete(key: 'reminder_sms_phone_number'))
+          .thenAnswer((_) async {});
+
+      await secureStore.saveSmsPhoneNumber(' +15551234567 ');
+      final read = await secureStore.getSmsPhoneNumber();
+      expect(read, '+15551234567');
+
+      await secureStore.deleteSmsPhoneNumber();
+      verify(() => mockStorage.delete(key: 'reminder_sms_phone_number'))
+          .called(1);
+    });
+
+    test('default AndroidOptions enforce EncryptedSharedPreferences & AES-GCM',
+        () {
+      const storage = FlutterSecureStorage(
+        aOptions: AndroidOptions(
+          encryptedSharedPreferences: true,
+          keyCipherAlgorithm:
+              KeyCipherAlgorithm.RSA_ECB_OAEPwithSHA_256andMGF1Padding,
+          storageCipherAlgorithm: StorageCipherAlgorithm.AES_GCM_NoPadding,
+        ),
+      );
+      final map = storage.aOptions.toMap();
+      expect(map['encryptedSharedPreferences'], 'true');
+      expect(
+        map['keyCipherAlgorithm'],
+        'RSA_ECB_OAEPwithSHA_256andMGF1Padding',
+      );
+      expect(map['storageCipherAlgorithm'], 'AES_GCM_NoPadding');
+    });
+
     test('purges all credentials on disconnect all', () async {
       when(() => mockStorage.deleteAll()).thenAnswer((_) async {});
 

@@ -811,5 +811,62 @@ void main() {
       expect(nginx, contains('X-Content-Type-Options'));
       expect(nginx, contains('X-Frame-Options'));
     });
+
+    test(
+        'MobSF remediation: Android network security, v3/v4 signing, WebView & DAO hardening',
+        () {
+      final manifest = File('android/app/src/main/AndroidManifest.xml')
+          .readAsStringSync()
+          .replaceAll('\r\n', '\n');
+      expect(manifest, contains('android:usesCleartextTraffic="false"'));
+      expect(
+        manifest,
+        contains(
+            'android:networkSecurityConfig="@xml/network_security_config"'),
+      );
+      expect(manifest, contains('android:allowBackup="false"'));
+      expect(
+        manifest,
+        contains('androidx.work.impl.diagnostics.DiagnosticsReceiver'),
+      );
+      expect(manifest, contains('tools:node="remove"'));
+
+      final nsc =
+          File('android/app/src/main/res/xml/network_security_config.xml')
+              .readAsStringSync()
+              .replaceAll('\r\n', '\n');
+      expect(nsc, contains('<base-config cleartextTrafficPermitted="false">'));
+
+      final buildGradle = File('android/app/build.gradle')
+          .readAsStringSync()
+          .replaceAll('\r\n', '\n');
+      expect(buildGradle, contains('enableV3Signing true'));
+      expect(buildGradle, contains('enableV4Signing true'));
+
+      final secureStore =
+          File('lib/features/integrations/data/secure_store/secure_store.dart')
+              .readAsStringSync()
+              .replaceAll('\r\n', '\n');
+      expect(secureStore, contains('encryptedSharedPreferences: true'));
+      expect(secureStore, contains('RSA_ECB_OAEPwithSHA_256andMGF1Padding'));
+      expect(secureStore, contains('AES_GCM_NoPadding'));
+
+      final loginWv = File(
+              'lib/features/integrations/presentation/leetcode_login_webview.dart')
+          .readAsStringSync();
+      final solveWv = File(
+              'lib/features/integrations/presentation/solve_on_leetcode_screen.dart')
+          .readAsStringSync();
+      for (final wv in [loginWv, solveWv]) {
+        expect(wv, contains('MIXED_CONTENT_NEVER_ALLOW'));
+        expect(wv, contains('safeBrowsingEnabled: true'));
+        expect(wv, contains('isInspectable: kDebugMode'));
+      }
+
+      final activityDao =
+          File('lib/core/database/daos/activity_dao.dart').readAsStringSync();
+      expect(activityDao, contains('LIMIT ?;'));
+      expect(activityDao, contains('Variable.withInt(safeLimit)'));
+    });
   });
 }

@@ -20,6 +20,7 @@ import 'package:codeorbit/features/integrations/presentation/controllers/connect
 import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
 import 'package:codeorbit/features/rewards/presentation/success_moment_sheet.dart';
 import 'package:codeorbit/main.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -653,6 +654,9 @@ class _SolveOnLeetCodeScreenState extends ConsumerState<SolveOnLeetCodeScreen> {
                   allowUniversalAccessFromFileURLs: false,
                   javaScriptCanOpenWindowsAutomatically: false,
                   supportMultipleWindows: false,
+                  mixedContentMode: MixedContentMode.MIXED_CONTENT_NEVER_ALLOW,
+                  safeBrowsingEnabled: true,
+                  isInspectable: kDebugMode,
                 ),
                 shouldOverrideUrlLoading: (controller, navigationAction) async {
                   final uri = navigationAction.request.url?.uriValue;

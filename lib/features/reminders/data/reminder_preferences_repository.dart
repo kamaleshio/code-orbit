@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:codeorbit/core/database/app_database.dart';
+import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
 import 'package:codeorbit/features/legal/services/consent_service.dart';
 import 'package:codeorbit/main.dart';
 import 'package:drift/drift.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -159,23 +163,128 @@ class ReminderPreferencesModel {
   }
 }
 
-/// Drift-backed repository persisting Daily Focus & Motivation reminder preferences.
+/// Drift-backed repository persisting Daily Focus & Motivation reminder preferences,
+/// while storing phone-number PII exclusively in [SecureStore] (never plaintext SQLite).
 class ReminderPreferencesRepository {
-  ReminderPreferencesRepository(this._db);
+  ReminderPreferencesRepository(this._db, {SecureStore? secureStore})
+      : _secureStore = secureStore ?? SecureStore();
 
   final AppDatabase _db;
+  final SecureStore _secureStore;
   static const _uuid = Uuid();
   static const String defaultId = 'default';
+  String? _inMemoryPhoneFallback;
+  bool _hasLoadedSecurePhone = false;
+
+  Future<String?> _readStoredPhone(ReminderPreferenceEntry? row) async {
+    final legacyPhone = row?.smsPhoneNumber?.trim();
+    if (_hasLoadedSecurePhone && (legacyPhone == null || legacyPhone.isEmpty)) {
+      return _inMemoryPhoneFallback;
+    }
+    final shouldProbeSecureStore = (row?.smsEnabled ?? false) ||
+        (row?.smsConsentGranted ?? false) ||
+        (legacyPhone != null && legacyPhone.isNotEmpty);
+    if (!shouldProbeSecureStore) {
+      _hasLoadedSecurePhone = true;
+      return _inMemoryPhoneFallback;
+    }
+
+    try {
+      var securePhone = await _secureStore
+          .getSmsPhoneNumber()
+          .timeout(const Duration(milliseconds: 500));
+      if ((securePhone == null || securePhone.trim().isEmpty) &&
+          legacyPhone != null &&
+          legacyPhone.isNotEmpty) {
+        await _secureStore
+            .saveSmsPhoneNumber(legacyPhone)
+            .timeout(const Duration(milliseconds: 500));
+        securePhone = legacyPhone;
+      }
+      if (legacyPhone != null && legacyPhone.isNotEmpty && row != null) {
+        await _db.foundationDao.upsertReminderPreferences(
+          ReminderPreferencesCompanion(
+            id: Value(row.id),
+            smsPhoneNumber: const Value(null),
+          ),
+        );
+      }
+      _hasLoadedSecurePhone = true;
+      if (securePhone != null && securePhone.trim().isNotEmpty) {
+        return _inMemoryPhoneFallback = securePhone.trim();
+      }
+      return _inMemoryPhoneFallback = null;
+    } on TimeoutException {
+      return _inMemoryPhoneFallback ??
+          ((legacyPhone != null && legacyPhone.isNotEmpty)
+              ? legacyPhone
+              : null);
+    } on MissingPluginException {
+      _hasLoadedSecurePhone = true;
+      return _inMemoryPhoneFallback ??
+          ((legacyPhone != null && legacyPhone.isNotEmpty)
+              ? legacyPhone
+              : null);
+    } on PlatformException {
+      _hasLoadedSecurePhone = true;
+      return _inMemoryPhoneFallback ??
+          ((legacyPhone != null && legacyPhone.isNotEmpty)
+              ? legacyPhone
+              : null);
+    }
+  }
+
+  Future<void> _writeStoredPhone(String? phoneNumber) async {
+    final cleaned = phoneNumber?.trim();
+    final nextPhone = (cleaned == null || cleaned.isEmpty) ? null : cleaned;
+    final hadPhone = _inMemoryPhoneFallback != null;
+    _inMemoryPhoneFallback = nextPhone;
+    _hasLoadedSecurePhone = true;
+
+    if (nextPhone == null && !hadPhone) {
+      return;
+    }
+    try {
+      if (nextPhone == null) {
+        await _secureStore
+            .deleteSmsPhoneNumber()
+            .timeout(const Duration(milliseconds: 500));
+      } else {
+        await _secureStore
+            .saveSmsPhoneNumber(nextPhone)
+            .timeout(const Duration(milliseconds: 500));
+      }
+    } on TimeoutException {
+      // Never block UI or persist phone PII back into plaintext SQLite.
+    } on MissingPluginException {
+      // Headless VM tests without platform channels keep the phone number
+      // solely in memory and never persist it plaintext to SQLite.
+    } on PlatformException {
+      // Avoid writing sensitive phone numbers back to plaintext SQLite.
+    }
+  }
 
   Future<ReminderPreferencesModel> getPreferences() async {
     final row = await _db.foundationDao.getReminderPreferences(id: defaultId);
-    return ReminderPreferencesModel.fromEntry(row);
+    final base = ReminderPreferencesModel.fromEntry(row);
+    final storedPhone = await _readStoredPhone(row);
+    return base.copyWith(
+      smsPhoneNumber: storedPhone,
+      clearSmsPhoneNumber: storedPhone == null,
+    );
   }
 
   Stream<ReminderPreferencesModel> watchPreferences() {
     return _db.foundationDao
         .watchReminderPreferences(id: defaultId)
-        .map(ReminderPreferencesModel.fromEntry);
+        .asyncMap((row) async {
+      final base = ReminderPreferencesModel.fromEntry(row);
+      final storedPhone = await _readStoredPhone(row);
+      return base.copyWith(
+        smsPhoneNumber: storedPhone,
+        clearSmsPhoneNumber: storedPhone == null,
+      );
+    });
   }
 
   Future<ReminderPreferencesModel> savePreferences(
@@ -186,6 +295,8 @@ class ReminderPreferencesRepository {
     final effectiveFreq = model.motivationFrequency;
     final effectiveMotivationEnabled = model.motivationEnabled &&
         effectiveFreq != MotivationFrequency.disabled;
+
+    await _writeStoredPhone(model.smsPhoneNumber);
 
     await _db.foundationDao.upsertReminderPreferences(
       ReminderPreferencesCompanion(
@@ -202,7 +313,8 @@ class ReminderPreferencesRepository {
         quietEndMinute: Value(model.quietEndMinute.clamp(0, 59)),
         smsEnabled: Value(model.smsEnabled),
         smsConsentGranted: Value(model.smsConsentGranted),
-        smsPhoneNumber: Value(model.smsPhoneNumber),
+        // Always scrub/keep plaintext phone PII out of SQLite.
+        smsPhoneNumber: const Value(null),
         timezoneName: Value(
           model.timezoneName.trim().isEmpty ? 'UTC' : model.timezoneName.trim(),
         ),

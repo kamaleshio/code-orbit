@@ -5,6 +5,7 @@ import 'package:codeorbit/core/theme/app_motion.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
+import 'package:codeorbit/core/theme/motion_policy.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/features/study_workspace/domain/syntax_highlighter.dart';
 import 'package:flutter/material.dart';
@@ -106,7 +107,8 @@ class _CodeViewerState extends State<CodeViewer> {
                   ),
                 IconButton(
                   icon: AnimatedSwitcher(
-                    duration: AppMotion.fast,
+                    duration: MotionPolicy.resolve(context)
+                        .resolveDuration(AppMotion.fast),
                     child: Icon(
                       _copied ? Icons.check_rounded : Icons.copy_rounded,
                       key: ValueKey(_copied),

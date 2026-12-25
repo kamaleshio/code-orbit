@@ -237,10 +237,9 @@ class _ExoHandShowcaseState extends State<ExoHandShowcase>
                                 child: IconButton(
                                   onPressed: widget.onShareTap,
                                   tooltip: 'Share Exo-Hand',
-                                  visualDensity: VisualDensity.compact,
                                   constraints: const BoxConstraints(
-                                    minWidth: 36,
-                                    minHeight: 36,
+                                    minWidth: 48,
+                                    minHeight: 48,
                                   ),
                                   padding: EdgeInsets.zero,
                                   icon: const Icon(
@@ -252,42 +251,56 @@ class _ExoHandShowcaseState extends State<ExoHandShowcase>
                               ),
                             if (widget.onPreviewTap != null) ...[
                               const SizedBox(width: 6),
-                              InkWell(
-                                onTap: () {
-                                  HapticFeedback.selectionClick();
-                                  widget.onPreviewTap!();
-                                },
-                                borderRadius: BorderRadius.circular(10),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFE9D590),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      SvgPicture.asset(
-                                        FigmaAssets.previewEyeIcon,
-                                        width: 14,
-                                        height: 14,
-                                      ),
-                                      const SizedBox(width: 5),
-                                      const Text(
-                                        'Preview',
-                                        maxLines: 1,
-                                        style: TextStyle(
-                                          fontFamily: 'Inter',
-                                          fontSize: 12,
-                                          height: 16 / 12,
-                                          fontWeight: FontWeight.w700,
-                                          color: Color(0xFF1B190E),
+                              Semantics(
+                                button: true,
+                                label: 'Preview Finale',
+                                child: InkWell(
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    widget.onPreviewTap!();
+                                  },
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      minWidth: 48,
+                                      minHeight: 48,
+                                    ),
+                                    child: Center(
+                                      widthFactor: 1,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 6,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFE9D590),
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            SvgPicture.asset(
+                                              FigmaAssets.previewEyeIcon,
+                                              width: 14,
+                                              height: 14,
+                                            ),
+                                            const SizedBox(width: 5),
+                                            const Text(
+                                              'Preview',
+                                              maxLines: 1,
+                                              style: TextStyle(
+                                                fontFamily: 'Inter',
+                                                fontSize: 12,
+                                                height: 16 / 12,
+                                                fontWeight: FontWeight.w700,
+                                                color: Color(0xFF1B190E),
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
-                                    ],
+                                    ),
                                   ),
                                 ),
                               ),

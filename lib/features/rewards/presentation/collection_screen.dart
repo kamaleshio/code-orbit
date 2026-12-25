@@ -863,30 +863,37 @@ class _TitlesTab extends ConsumerWidget {
             InkWell(
               onTap: onEquipTap,
               borderRadius: BorderRadius.circular(9),
-              child: Container(
-                height: 38,
-                constraints: const BoxConstraints(minWidth: 64),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color:
-                      isEquipped ? AppColors.primary : const Color(0xFF2B281A),
-                  borderRadius: BorderRadius.circular(9),
-                  border: Border.all(
-                    color: isEquipped
-                        ? AppColors.primary
-                        : const Color(0xFF534727),
-                  ),
-                ),
-                child: Text(
-                  isEquipped ? 'Equipped' : 'Equip',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: isEquipped
-                        ? const Color(0xFF19170E)
-                        : AppColors.primary,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 64, minHeight: 48),
+                child: Center(
+                  widthFactor: 1,
+                  child: Container(
+                    height: 38,
+                    constraints: const BoxConstraints(minWidth: 64),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: isEquipped
+                          ? AppColors.primary
+                          : const Color(0xFF2B281A),
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(
+                        color: isEquipped
+                            ? AppColors.primary
+                            : const Color(0xFF534727),
+                      ),
+                    ),
+                    child: Text(
+                      isEquipped ? 'Equipped' : 'Equip',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: isEquipped
+                            ? const Color(0xFF19170E)
+                            : AppColors.primary,
+                      ),
+                    ),
                   ),
                 ),
               ),

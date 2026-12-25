@@ -99,8 +99,8 @@ class DailyRecommendationCard extends ConsumerWidget {
                 icon: const Icon(Icons.tune_rounded, size: 18),
                 tooltip: 'Recommendation preferences',
                 color: AppColors.darkTextSecondary,
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 onPressed: () => _showPreferencesSheet(
                   context,
                   recState.prefs,
@@ -113,8 +113,8 @@ class DailyRecommendationCard extends ConsumerWidget {
                     : const Icon(Icons.sync_rounded, size: 18),
                 tooltip: 'Sync problem catalog',
                 color: AppColors.primary,
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 onPressed:
                     recState.isSyncingCatalog ? null : controller.syncCatalog,
               ),
