@@ -1024,6 +1024,7 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
             color: AppColors.darkTextPrimary,
             size: 20,
           ),
+          tooltip: 'Back',
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),

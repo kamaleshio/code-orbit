@@ -123,6 +123,7 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
+            tooltip: 'Run diagnostics',
             onPressed: _isLoading ? null : _runCheck,
           ),
         ],

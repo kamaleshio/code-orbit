@@ -200,25 +200,62 @@ class _StreakRingsPainter extends CustomPainter {
       );
     }
 
-    // Central flame/streak icon indicator
+    // Central flame/streak vector emblem
     final centerCorePaint = Paint()
       ..color = AppColors.darkSurfaceHigh
       ..style = PaintingStyle.fill;
     canvas.drawCircle(center, 24, centerCorePaint);
 
-    final streakTextPainter = TextPainter(
-      text: const TextSpan(
-        text: '🔥',
-        style: TextStyle(fontSize: 22),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    streakTextPainter.paint(
-      canvas,
-      Offset(
-        center.dx - streakTextPainter.width / 2,
-        center.dy - streakTextPainter.height / 2,
-      ),
+    final outerFlame = Path()
+      ..moveTo(center.dx, center.dy - 14)
+      ..cubicTo(
+        center.dx + 10,
+        center.dy - 4,
+        center.dx + 11,
+        center.dy + 9,
+        center.dx,
+        center.dy + 13,
+      )
+      ..cubicTo(
+        center.dx - 11,
+        center.dy + 9,
+        center.dx - 10,
+        center.dy - 4,
+        center.dx,
+        center.dy - 14,
+      )
+      ..close();
+    canvas.drawPath(
+      outerFlame,
+      Paint()
+        ..color = AppColors.primary
+        ..style = PaintingStyle.fill,
+    );
+
+    final innerFlame = Path()
+      ..moveTo(center.dx, center.dy - 4)
+      ..cubicTo(
+        center.dx + 5,
+        center.dy + 1,
+        center.dx + 5,
+        center.dy + 8,
+        center.dx,
+        center.dy + 10,
+      )
+      ..cubicTo(
+        center.dx - 5,
+        center.dy + 8,
+        center.dx - 5,
+        center.dy + 1,
+        center.dx,
+        center.dy - 4,
+      )
+      ..close();
+    canvas.drawPath(
+      innerFlame,
+      Paint()
+        ..color = const Color(0xFFFF9800)
+        ..style = PaintingStyle.fill,
     );
   }
 
@@ -281,20 +318,39 @@ class _ReminderIllustrationPainter extends CustomPainter {
       ..strokeWidth = 2.0;
     canvas.drawCircle(center, 36, podBorder);
 
-    // Draw Bell icon
-    final bellIconPainter = TextPainter(
-      text: const TextSpan(
-        text: '🔔',
-        style: TextStyle(fontSize: 26),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    bellIconPainter.paint(
-      canvas,
-      Offset(
-        center.dx - bellIconPainter.width / 2,
-        center.dy - bellIconPainter.height / 2,
-      ),
+    // Draw geometric vector Bell icon
+    final bellBody = Path()
+      ..moveTo(center.dx, center.dy - 14)
+      ..cubicTo(
+        center.dx + 9,
+        center.dy - 14,
+        center.dx + 11,
+        center.dy - 4,
+        center.dx + 13,
+        center.dy + 7,
+      )
+      ..lineTo(center.dx - 13, center.dy + 7)
+      ..cubicTo(
+        center.dx - 11,
+        center.dy - 4,
+        center.dx - 9,
+        center.dy - 14,
+        center.dx,
+        center.dy - 14,
+      )
+      ..close();
+    canvas.drawPath(
+      bellBody,
+      Paint()
+        ..color = AppColors.primary
+        ..style = PaintingStyle.fill,
+    );
+    canvas.drawCircle(
+      Offset(center.dx, center.dy + 11),
+      3.5,
+      Paint()
+        ..color = AppColors.primary
+        ..style = PaintingStyle.fill,
     );
 
     // Orbiting mini reminder badge

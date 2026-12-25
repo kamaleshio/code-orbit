@@ -363,7 +363,11 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen>
                     children: [
                       if (prefs.smsConsentGranted ||
                           (prefs.smsPhoneNumber?.isNotEmpty ?? false))
-                        TextButton(
+                        AppButton(
+                          text: 'Opt Out',
+                          variant: AppButtonVariant.text,
+                          isFullWidth: false,
+                          foregroundColor: AppColors.error,
                           onPressed: () async {
                             Navigator.of(ctx).pop();
                             await _updatePreferences(
@@ -378,7 +382,6 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen>
                                   context, 'Opted out of SMS reminders.');
                             }
                           },
-                          child: const Text('Opt Out'),
                         ),
                       const Spacer(),
                       AppButton(
@@ -810,22 +813,22 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen>
                       Row(
                         children: [
                           Expanded(
-                            child: OutlinedButton(
+                            child: AppButton(
+                              text:
+                                  'Start: ${ReminderPreferencesModel.formatTime(prefs.quietStartHour, prefs.quietStartMinute)}',
+                              variant: AppButtonVariant.outlined,
                               onPressed: () =>
                                   _pickQuietTime(prefs, isStart: true),
-                              child: Text(
-                                'Start: ${ReminderPreferencesModel.formatTime(prefs.quietStartHour, prefs.quietStartMinute)}',
-                              ),
                             ),
                           ),
                           const SizedBox(width: AppSpacing.sm8),
                           Expanded(
-                            child: OutlinedButton(
+                            child: AppButton(
+                              text:
+                                  'End: ${ReminderPreferencesModel.formatTime(prefs.quietEndHour, prefs.quietEndMinute)}',
+                              variant: AppButtonVariant.outlined,
                               onPressed: () =>
                                   _pickQuietTime(prefs, isStart: false),
-                              child: Text(
-                                'End: ${ReminderPreferencesModel.formatTime(prefs.quietEndHour, prefs.quietEndMinute)}',
-                              ),
                             ),
                           ),
                         ],

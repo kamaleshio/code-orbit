@@ -9,6 +9,7 @@ import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/theme/motion_policy.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
+import 'package:codeorbit/core/widgets/orbit_loader.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
 import 'package:codeorbit/features/stones/domain/stone_models.dart';
 import 'package:codeorbit/features/stones/presentation/controllers/stones_controller.dart';
@@ -143,7 +144,10 @@ class _CollectionPreviewScreenState
           title: const Text('Collection Preview'),
         ),
         body: const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
+          child: OrbitLoader(
+            size: 48,
+            message: 'Loading collection preview...',
+          ),
         ),
       );
     }

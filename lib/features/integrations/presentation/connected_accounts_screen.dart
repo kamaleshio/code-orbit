@@ -348,6 +348,7 @@ class _ConnectedAccountsScreenState
             color: AppColors.darkTextPrimary,
             size: 20,
           ),
+          tooltip: 'Back',
           onPressed: () => Navigator.of(context).pop(),
         ),
         actions: [
