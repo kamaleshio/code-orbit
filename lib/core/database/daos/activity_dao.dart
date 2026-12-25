@@ -498,13 +498,17 @@ class ActivityDao extends DatabaseAccessor<AppDatabase>
 
   /// Single GROUP BY query for topic distribution.
   Future<Map<String, int>> getTopicDistribution({int limit = 10}) async {
-    final rows = await customSelect('''
+    final safeLimit = limit.clamp(1, 200);
+    final rows = await customSelect(
+      '''
       SELECT topic, COUNT(*) AS count
       FROM activities
       GROUP BY topic
       ORDER BY count DESC
-      LIMIT $limit;
-    ''').get();
+      LIMIT ?;
+      ''',
+      variables: [Variable.withInt(safeLimit)],
+    ).get();
 
     return {
       for (final row in rows) row.read<String>('topic'): row.read<int>('count'),

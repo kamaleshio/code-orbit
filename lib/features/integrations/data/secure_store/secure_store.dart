@@ -10,6 +10,10 @@ class SecureStore {
             const FlutterSecureStorage(
               aOptions: AndroidOptions(
                 encryptedSharedPreferences: true,
+                keyCipherAlgorithm:
+                    KeyCipherAlgorithm.RSA_ECB_OAEPwithSHA_256andMGF1Padding,
+                storageCipherAlgorithm:
+                    StorageCipherAlgorithm.AES_GCM_NoPadding,
               ),
             );
 
@@ -21,6 +25,7 @@ class SecureStore {
   static const String _keyLeetCodeCsrf = 'auth_leetcode_csrf';
   static const String _keyCloudSyncEmail = 'cloud_sync_email';
   static const String _keyCloudSyncAccountId = 'cloud_sync_account_id';
+  static const String _keySmsPhoneNumber = 'reminder_sms_phone_number';
 
   // --- Cloud Sync Account Identity ---
 
@@ -85,6 +90,25 @@ class SecureStore {
   Future<void> deleteLeetCodeSession() async {
     await _storage.delete(key: _keyLeetCodeSession);
     await _storage.delete(key: _keyLeetCodeCsrf);
+  }
+
+  // --- Opt-In SMS Phone Number PII ---
+
+  Future<void> saveSmsPhoneNumber(String phoneNumber) async {
+    final trimmed = phoneNumber.trim();
+    if (trimmed.isEmpty) {
+      await _storage.delete(key: _keySmsPhoneNumber);
+      return;
+    }
+    await _storage.write(key: _keySmsPhoneNumber, value: trimmed);
+  }
+
+  Future<String?> getSmsPhoneNumber() async {
+    return _storage.read(key: _keySmsPhoneNumber);
+  }
+
+  Future<void> deleteSmsPhoneNumber() async {
+    await _storage.delete(key: _keySmsPhoneNumber);
   }
 
   // --- Purge All ---

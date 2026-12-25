@@ -14,6 +14,7 @@ import 'package:codeorbit/features/integrations/data/secure_store/secure_store.d
 import 'package:codeorbit/features/integrations/domain/webview_security_policy.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/leetcode_manual_cookie_dialog.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -249,6 +250,10 @@ class _LeetCodeLoginWebViewState extends ConsumerState<LeetCodeLoginWebView> {
                     allowUniversalAccessFromFileURLs: false,
                     javaScriptCanOpenWindowsAutomatically: false,
                     supportMultipleWindows: false,
+                    mixedContentMode:
+                        MixedContentMode.MIXED_CONTENT_NEVER_ALLOW,
+                    safeBrowsingEnabled: true,
+                    isInspectable: kDebugMode,
                     userAgent:
                         'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
                   ),

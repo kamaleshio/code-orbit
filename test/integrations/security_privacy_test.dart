@@ -27,8 +27,14 @@ void main() {
             'Cookie LEETCODE_SESSION=eyJhbGciOiJIUzI1NiJ9; csrftoken=csrfSecret123456; token=ghp_abc123456789xyz',
       );
 
+      AppLogger.instance.warning(
+        'sms_debug',
+        feature: 'reminders',
+        message: 'Failed dispatch to +15551234567',
+      );
+
       final logs = AppLogger.instance.recentLogs;
-      expect(logs.length, 2);
+      expect(logs.length, 3);
 
       for (final record in logs) {
         final msg = record.message ?? '';
@@ -37,9 +43,11 @@ void main() {
         expect(msg, isNot(contains('eyJhbGciOiJIUzI1NiJ9')));
         expect(msg, isNot(contains('csrfSecret123456')));
         expect(msg, isNot(contains('ghp_abc123456789xyz')));
+        expect(msg, isNot(contains('+15551234567')));
         expect(msg, contains('[REDACTED]'));
         expect(jsonStr, isNot(contains('gho_secretTokenValue1234567890')));
         expect(jsonStr, isNot(contains('eyJhbGciOiJIUzI1NiJ9')));
+        expect(jsonStr, isNot(contains('+15551234567')));
       }
     });
 

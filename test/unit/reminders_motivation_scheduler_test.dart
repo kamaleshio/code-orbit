@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/services/notification_service.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
+import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
 import 'package:codeorbit/features/reminders/data/reminder_preferences_repository.dart';
 import 'package:codeorbit/features/reminders/data/reminder_scheduler.dart';
 import 'package:codeorbit/features/reminders/data/sms_delivery_service.dart';
@@ -421,7 +422,53 @@ void main() {
         deduplicationKey: 'daily-2026-12-24',
       );
       expect(failed.status, SmsDeliveryStatus.failed);
-      expect(LogRecord.sanitize('+15551234567'), isNotEmpty);
+      expect(LogRecord.sanitize('to +15551234567'),
+          isNot(contains('+15551234567')));
+      expect(LogRecord.sanitize('to +15551234567'), contains('[REDACTED]'));
+    });
+
+    test(
+        'ReminderPreferencesRepository stores phone PII in SecureStore and scrubs SQLite',
+        () async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+
+      final storeMap = <String, String>{};
+      final fakeSecureStore = _InMemorySmsSecureStore(storeMap);
+      final repo = ReminderPreferencesRepository(
+        db,
+        secureStore: fakeSecureStore,
+      );
+
+      await repo.savePreferences(
+        const ReminderPreferencesModel(
+          smsEnabled: true,
+          smsConsentGranted: true,
+          smsPhoneNumber: '+15559876543',
+        ),
+      );
+
+      expect(storeMap['phone'], '+15559876543');
+      final rawRow = await db.foundationDao.getReminderPreferences();
+      expect(rawRow, isNotNull);
+      expect(rawRow!.smsPhoneNumber, isNull);
+
+      final loaded = await repo.getPreferences();
+      expect(loaded.smsPhoneNumber, '+15559876543');
+
+      // Legacy plaintext SQLite phone row migrates to SecureStore and clears SQLite.
+      storeMap.clear();
+      await db.foundationDao.upsertReminderPreferences(
+        const ReminderPreferencesCompanion(
+          id: drift.Value(ReminderPreferencesRepository.defaultId),
+          smsPhoneNumber: drift.Value('+15550001111'),
+        ),
+      );
+      final migrated = await repo.getPreferences();
+      expect(migrated.smsPhoneNumber, '+15550001111');
+      expect(storeMap['phone'], '+15550001111');
+      final scrubbedRow = await db.foundationDao.getReminderPreferences();
+      expect(scrubbedRow!.smsPhoneNumber, isNull);
     });
 
     test(
@@ -436,4 +483,23 @@ void main() {
       expect(manifest, isNot(contains('USE_EXACT_ALARM')));
     });
   });
+}
+
+class _InMemorySmsSecureStore extends SecureStore {
+  _InMemorySmsSecureStore(this._store);
+
+  final Map<String, String> _store;
+
+  @override
+  Future<void> saveSmsPhoneNumber(String phoneNumber) async {
+    _store['phone'] = phoneNumber.trim();
+  }
+
+  @override
+  Future<String?> getSmsPhoneNumber() async => _store['phone'];
+
+  @override
+  Future<void> deleteSmsPhoneNumber() async {
+    _store.remove('phone');
+  }
 }
