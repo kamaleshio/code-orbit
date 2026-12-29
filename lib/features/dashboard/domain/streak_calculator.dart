@@ -10,6 +10,7 @@ class StreakStats {
     required this.mediumCount,
     required this.hardCount,
     required this.datesWithSolves,
+    int? totalActiveDays,
     this.headlineTotalSolved,
     this.headlineEasyCount,
     this.headlineMediumCount,
@@ -26,7 +27,7 @@ class StreakStats {
       false,
       false
     ],
-  });
+  }) : _explicitTotalActiveDays = totalActiveDays;
 
   final int currentStreak;
   final int bestStreak;
@@ -39,6 +40,7 @@ class StreakStats {
   final int hardCount;
   final Set<String> datesWithSolves; // Set of 'yyyy-MM-dd'
   final List<bool> weekDaySolves; // 7 booleans for Mon through Sun
+  final int? _explicitTotalActiveDays;
   final int? headlineTotalSolved;
   final int? headlineEasyCount;
   final int? headlineMediumCount;
@@ -46,6 +48,8 @@ class StreakStats {
   final int? platformStreak;
   final Map<String, int> platformCounts;
   final Map<String, int> topicCounts;
+
+  int get totalActiveDays => _explicitTotalActiveDays ?? datesWithSolves.length;
 
   int get displayTotalSolved => headlineTotalSolved ?? totalSolved;
   int get displayEasyCount => headlineEasyCount ?? easyCount;
@@ -67,7 +71,36 @@ class StreakStats {
     mediumCount: 0,
     hardCount: 0,
     datesWithSolves: {},
+    totalActiveDays: 0,
     weekDaySolves: [false, false, false, false, false, false, false],
+  );
+}
+
+/// Persistent coding streak snapshot stored in SQLite (`streak_state`).
+class PersistedStreakState {
+  const PersistedStreakState({
+    required this.currentStreak,
+    required this.longestStreak,
+    required this.totalActiveDays,
+    this.lastActiveDate,
+    required this.solvedToday,
+    required this.updatedAtEpochSec,
+  });
+
+  final int currentStreak;
+  final int longestStreak;
+  final int totalActiveDays;
+  final String? lastActiveDate;
+  final bool solvedToday;
+  final int updatedAtEpochSec;
+
+  static const empty = PersistedStreakState(
+    currentStreak: 0,
+    longestStreak: 0,
+    totalActiveDays: 0,
+    lastActiveDate: null,
+    solvedToday: false,
+    updatedAtEpochSec: 0,
   );
 }
 
@@ -89,9 +122,12 @@ class StreakCalculator {
     return hasKnownDate(candidate) ? candidate : null;
   }
 
+  /// Converts an instant to the user's local calendar day represented at UTC
+  /// midnight so `.difference().inDays` and `.subtract(Duration(days: 1))`
+  /// stay exact across Daylight Saving Time transitions.
   static DateTime _normalize(DateTime dt) {
     final local = dt.isUtc ? dt.toLocal() : dt;
-    return DateTime(local.year, local.month, local.day);
+    return DateTime.utc(local.year, local.month, local.day);
   }
 
   static String toIsoDate(DateTime dt) {
@@ -116,21 +152,30 @@ class StreakCalculator {
   }) =>
       calculateStreak(dates: dates, now: now).bestStreak;
 
-  /// Calculates consecutive day streaks.
+  /// Calculates consecutive day streaks in the user's local timezone.
   /// [now] can be passed explicitly for deterministic testing.
-  static ({int currentStreak, int bestStreak, bool solvedToday})
-      calculateStreak({
+  static ({
+    int currentStreak,
+    int bestStreak,
+    bool solvedToday,
+    int totalActiveDays,
+  }) calculateStreak({
     required Iterable<DateTime> dates,
     DateTime? now,
   }) {
     if (dates.isEmpty) {
-      return (currentStreak: 0, bestStreak: 0, solvedToday: false);
+      return (
+        currentStreak: 0,
+        bestStreak: 0,
+        solvedToday: false,
+        totalActiveDays: 0,
+      );
     }
 
     final referenceToday = _normalize(now ?? DateTime.now());
     final referenceYesterday = referenceToday.subtract(const Duration(days: 1));
 
-    // Normalize and deduplicate days
+    // Normalize and deduplicate calendar days in local timezone
     final uniqueDays = dates.map(_normalize).toSet().toList()
       ..sort((a, b) => b.compareTo(a)); // Descending order (newest first)
 
@@ -183,6 +228,46 @@ class StreakCalculator {
       currentStreak: currentStreak,
       bestStreak: safeBest,
       solvedToday: solvedToday,
+      totalActiveDays: uniqueDays.length,
+    );
+  }
+
+  /// Returns the historical longest streak start/end calendar dates and the
+  /// most recent active coding calendar date from [dates], using the user's
+  /// local timezone.
+  static ({DateTime? longestStart, DateTime? longestEnd, DateTime? lastActive})
+      historicalSummary({required Iterable<DateTime> dates}) {
+    if (dates.isEmpty) {
+      return (longestStart: null, longestEnd: null, lastActive: null);
+    }
+    final ascDays = dates.map(_normalize).toSet().toList()..sort();
+    DateTime? bestStart;
+    DateTime? bestEnd;
+    var bestLen = 0;
+
+    DateTime? curStart;
+    DateTime? prevDay;
+    var curLen = 0;
+
+    for (final day in ascDays) {
+      if (prevDay == null || day.difference(prevDay).inDays != 1) {
+        curStart = day;
+        curLen = 1;
+      } else {
+        curLen++;
+      }
+      if (curLen >= bestLen) {
+        bestLen = curLen;
+        bestStart = curStart;
+        bestEnd = day;
+      }
+      prevDay = day;
+    }
+
+    return (
+      longestStart: bestStart,
+      longestEnd: bestEnd,
+      lastActive: ascDays.last,
     );
   }
 

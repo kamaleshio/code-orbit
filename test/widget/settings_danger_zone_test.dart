@@ -62,13 +62,19 @@ void main() {
 
       final scrollable = find.byType(Scrollable).first;
       await tester.scrollUntilVisible(
-        find.text('Erase All Local Data'),
+        find.text('Reset & disconnect'),
         300,
         scrollable: scrollable,
       );
       await tester.pump();
-
       expect(find.text('Reset & disconnect'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Erase All Local Data'),
+        150,
+        scrollable: scrollable,
+      );
+      await tester.pump();
       expect(find.text('Erase All Local Data'), findsOneWidget);
 
       await tester.tap(find.text('Erase All Local Data'));

@@ -204,6 +204,7 @@ class CodeOrbitRepository {
         );
       }
     });
+    await _db.recalculateAndPersistStreak();
   }
 
   Future<void> recordSyncAttempt({

@@ -7,11 +7,11 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:codeorbit/core/constants/app_strings.dart';
+import 'package:codeorbit/core/constants/developer_config.dart';
 import 'package:codeorbit/core/constants/figma_assets.dart';
 import 'package:codeorbit/core/services/background_sync_service.dart';
 import 'package:codeorbit/core/services/cloud_sync_service.dart';
 import 'package:codeorbit/core/services/export_service.dart';
-import 'package:codeorbit/core/services/notification_service.dart';
 import 'package:codeorbit/core/services/undo_service.dart';
 import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
@@ -32,13 +32,9 @@ import 'package:codeorbit/features/integrations/data/github/github_repo_link_par
 import 'package:codeorbit/features/integrations/data/secure_store/session_wipe_service.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
-import 'package:codeorbit/features/reminders/data/reminder_preferences_repository.dart';
 import 'package:codeorbit/features/settings/presentation/controllers/settings_controller.dart';
-
-final _settingsNotificationPermissionProvider =
-    FutureProvider.autoDispose<bool>((ref) {
-  return ref.watch(notificationServiceProvider).areNotificationsEnabled();
-});
+import 'package:codeorbit/features/settings/presentation/widgets/about_developer_card.dart';
+import 'package:codeorbit/features/settings/presentation/widgets/connected_platforms_section.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -536,11 +532,6 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(userProfileProvider);
     final weeklyGoal = ref.watch(weeklyGoalProvider);
-    final reminderPrefs =
-        ref.watch(reminderPreferencesStreamProvider).valueOrNull ??
-            const ReminderPreferencesModel();
-    final notificationsAllowed =
-        ref.watch(_settingsNotificationPermissionProvider).valueOrNull ?? true;
     final connectedAccounts =
         ref.watch(connectedAccountsStreamProvider).valueOrNull ?? [];
     final cloudAccount = ref.watch(cloudSyncProvider);
@@ -658,7 +649,13 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                     children: [
                       // ==========================================
-                      // A. PROFILE HEADER
+                      // A. CONNECTED PLATFORMS (Prominent, Top)
+                      // ==========================================
+                      ConnectedPlatformsSection(accounts: connectedAccounts),
+                      const SizedBox(height: 22),
+
+                      // ==========================================
+                      // B. PROFILE HEADER
                       // ==========================================
                       _buildSectionHeader('Profile'),
                       Row(
@@ -860,7 +857,7 @@ class SettingsScreen extends ConsumerWidget {
                           svgPath: FigmaAssets.platformAccountsIcon,
                           title: 'Platform Accounts',
                           subtitle: connectedAccounts.isEmpty
-                              ? 'Connect LeetCode or Codeforces'
+                              ? 'Connect LeetCode, CodeChef, HackerRank or Codeforces'
                               : '${connectedAccounts.length} platform(s) connected',
                           onTap: () =>
                               context.push('/settings/connected-accounts'),
@@ -922,27 +919,6 @@ class SettingsScreen extends ConsumerWidget {
                       const SizedBox(height: 22),
 
                       // ==========================================
-                      // C. REMINDERS & DAILY FOCUS
-                      // ==========================================
-                      _buildSectionHeader('Reminders & Daily Focus'),
-                      _buildGroupedCard([
-                        _buildSettingsRow(
-                          svgPath: FigmaAssets.dailyRemindersIcon,
-                          title: 'Configure Reminders & Daily Focus',
-                          subtitle:
-                              'Daily Focus: ${reminderPrefs.dailyFocusEnabled ? 'Enabled' : 'Disabled'} · Time: ${reminderPrefs.dailyFocusEnabled ? reminderPrefs.formattedDailyTime : 'Off'}\n'
-                              'Motivation: ${reminderPrefs.motivationSummary} · Permission: ${notificationsAllowed ? 'Allowed' : 'Denied'}',
-                          onTap: () async {
-                            await context.push('/settings/reminders');
-                            ref.invalidate(
-                              _settingsNotificationPermissionProvider,
-                            );
-                          },
-                        ),
-                      ]),
-                      const SizedBox(height: 22),
-
-                      // ==========================================
                       // 5. DATA & PRIVACY GROUP
                       // ==========================================
                       _buildSectionHeader(
@@ -993,20 +969,7 @@ class SettingsScreen extends ConsumerWidget {
                       const SizedBox(height: 22),
 
                       // ==========================================
-                      // E. ABOUT + HIDDEN DEVELOPER GROUP
-                      // ==========================================
-                      _AboutAndDeveloperSection(
-                        sectionTitle: l10n?.aboutSection ?? 'About',
-                        onShowPrivacyPolicy: () =>
-                            context.push('/legal/privacy'),
-                        buildSectionHeader: _buildSectionHeader,
-                        buildGroupedCard: _buildGroupedCard,
-                        buildSettingsRow: _buildSettingsRow,
-                      ),
-                      const SizedBox(height: 22),
-
-                      // ==========================================
-                      // 7. RESET & DISCONNECT (Figma #251D21 card, r: 20)
+                      // E. RESET & DISCONNECT (Figma #251D21 card, r: 20)
                       // ==========================================
                       Padding(
                         padding: const EdgeInsets.only(left: 2, bottom: 10),
@@ -1071,6 +1034,25 @@ class SettingsScreen extends ConsumerWidget {
                           ),
                         ),
                       ),
+                      const SizedBox(height: 22),
+
+                      // ==========================================
+                      // F. ABOUT, PRIVACY & TRADEMARK DISCLAIMER
+                      // ==========================================
+                      _AboutAndDeveloperSection(
+                        sectionTitle: l10n?.aboutSection ?? 'About',
+                        onShowPrivacyPolicy: () =>
+                            context.push('/legal/privacy'),
+                        buildSectionHeader: _buildSectionHeader,
+                        buildGroupedCard: _buildGroupedCard,
+                        buildSettingsRow: _buildSettingsRow,
+                      ),
+                      const SizedBox(height: 22),
+
+                      // ==========================================
+                      // G. ABOUT THE DEVELOPER (ABSOLUTE BOTTOM)
+                      // ==========================================
+                      const AboutDeveloperCard(),
                       const SizedBox(height: AppSpacing.xl32),
                     ],
                   ),
@@ -1316,9 +1298,28 @@ class _AboutAndDeveloperSectionState extends State<_AboutAndDeveloperSection> {
             onTap: widget.onShowPrivacyPolicy,
           ),
         ]),
+        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(
+            color: const Color(0xFF15181D),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFF252A32)),
+          ),
+          child: const Text(
+            kPlatformTrademarkDisclaimer,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 11,
+              height: 1.4,
+              color: Color(0xFF87919F),
+            ),
+          ),
+        ),
         if (_developerMenuUnlocked) ...[
-          const SizedBox(height: 22),
-          widget.buildSectionHeader('Developer'),
+          const SizedBox(height: 16),
+          widget.buildSectionHeader('Diagnostics'),
           widget.buildGroupedCard([
             widget.buildSettingsRow(
               icon: Icons.monitor_heart_outlined,

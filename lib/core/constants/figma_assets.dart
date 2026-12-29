@@ -5,9 +5,8 @@ class FigmaAssets {
 
   static const String _dir = 'assets/figma';
 
-  // Brand & rewards
+  // Brand
   static const String codeAndOrbit = '$_dir/370fd.svg';
-  static const String rewardStar = '$_dir/fcb59.svg';
 
   // Pull-to-refresh loader (46:2454)
   static const String refreshOrbReady = '$_dir/63e8d.svg';
@@ -119,7 +118,6 @@ class FigmaAssets {
   static const String weeklyGoalIcon = '$_dir/f8c13.svg';
   static const String decreaseWeeklyGoal = '$_dir/5ae48.svg';
   static const String increaseWeeklyGoal = '$_dir/1c7d7.svg';
-  static const String dailyRemindersIcon = '$_dir/87141.svg';
   static const String openSettingChevron = '$_dir/69fae.svg';
   static const String openSettingDangerChevron = '$_dir/a0f72.svg';
   static const String platformAccountsIcon = '$_dir/f839a.svg';

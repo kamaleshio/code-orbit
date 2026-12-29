@@ -339,7 +339,7 @@ class ExportService {
 
   /// Builds a complete personal-data portability JSON bundle (profile settings,
   /// connected account usernames without secrets, practice history, consents,
-  /// reminders, and redacted security audit records).
+  /// and redacted security audit records).
   static String generateCompleteUserDataJsonString({
     required String displayName,
     required int weeklyGoal,
@@ -347,7 +347,6 @@ class ExportService {
     required List<ActivityEntry> activities,
     required List<ConnectedAccountEntry> accounts,
     required List<ConsentRecordEntry> consents,
-    required List<ReminderEntry> reminders,
     required List<SecurityAuditLogEntry> auditLogs,
   }) {
     const encoder = JsonEncoder.withIndent('  ');
@@ -411,22 +410,6 @@ class ExportService {
             },
           )
           .toList(),
-      'reminders': reminders
-          .map(
-            (r) => {
-              'id': r.id,
-              'title': r.title,
-              'reminderType': r.reminderType,
-              'isEnabled': r.isEnabled,
-              'hour': r.hour,
-              'minute': r.minute,
-              'weekdaysJson': r.weekdaysJson,
-              'frequency': r.frequency,
-              'timezoneName': r.timezoneName,
-              'quietHoursEnabled': r.quietHoursEnabled,
-            },
-          )
-          .toList(),
       'securityAuditLogs': auditLogs
           .map(
             (s) => {
@@ -450,7 +433,6 @@ class ExportService {
     required List<ActivityEntry> activities,
     required List<ConnectedAccountEntry> accounts,
     required List<ConsentRecordEntry> consents,
-    required List<ReminderEntry> reminders,
     required List<SecurityAuditLogEntry> auditLogs,
   }) async {
     final jsonContent = generateCompleteUserDataJsonString(
@@ -460,7 +442,6 @@ class ExportService {
       activities: activities,
       accounts: accounts,
       consents: consents,
-      reminders: reminders,
       auditLogs: auditLogs,
     );
 

@@ -29,7 +29,6 @@ import 'package:codeorbit/features/onboarding/presentation/onboarding_screen.dar
 import 'package:codeorbit/features/rewards/presentation/collection_screen.dart';
 import 'package:codeorbit/features/settings/presentation/diagnostics_screen.dart';
 import 'package:codeorbit/features/settings/presentation/recently_deleted_screen.dart';
-import 'package:codeorbit/features/settings/presentation/reminders_screen.dart';
 import 'package:codeorbit/features/settings/presentation/settings_screen.dart';
 import 'package:codeorbit/features/splash/presentation/splash_screen.dart';
 import 'package:codeorbit/features/study_workspace/presentation/study_workspace_screen.dart';
@@ -89,9 +88,7 @@ final GoRouter appRouter = GoRouter(
           pageBuilder: (context, state) => _buildTabTransitionPage(
             context,
             state,
-            DashboardScreen(
-              focusDailyOnOpen: state.uri.queryParameters['focus'] == 'daily',
-            ),
+            const DashboardScreen(),
           ),
         ),
         GoRoute(
@@ -131,12 +128,6 @@ final GoRouter appRouter = GoRouter(
           ),
         ),
       ],
-    ),
-    GoRoute(
-      parentNavigatorKey: _rootNavigatorKey,
-      path: '/settings/reminders',
-      name: 'reminders',
-      builder: (context, state) => const RemindersScreen(),
     ),
     GoRoute(
       parentNavigatorKey: _rootNavigatorKey,

@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version tag for manual dry-run build (must match pubspec.yaml, e.g. v1.2.1; never publishes a Release)'
+        description: 'Version tag for manual dry-run build (must match pubspec.yaml, e.g. v1.3.0; never publishes a Release)'
         required: true
-        default: 'v1.2.1'
+        default: 'v1.3.0'
 
 permissions:
   contents: read
@@ -90,7 +90,7 @@ jobs:
           if [[ "$IS_PRERELEASE" == "true" ]]; then
             RELEASE_TITLE="CodeOrbit ${TAG_NAME} Pre-Release"
           else
-            RELEASE_TITLE="CodeOrbit ${TAG_NAME} — UI/UX Polish, Accessibility & Security Hardening"
+            RELEASE_TITLE="CodeOrbit ${TAG_NAME} — Coding Streak, Connected Platforms & Settings Refresh"
           fi
 
           {
@@ -352,12 +352,13 @@ jobs:
             printf -- '- **APK File:** `CodeOrbit-%s.apk` (%s / %s bytes)\n' "$TAG_NAME" "$APK_SIZE_MB" "$APK_BYTES"
             printf -- '- **AAB Bundle:** `CodeOrbit-%s.aab` (%s / %s bytes)\n\n' "$TAG_NAME" "$AAB_SIZE_MB" "$AAB_BYTES"
             printf '### Highlights\n'
-            printf -- '- **Accessibility & Motion Polish:** Enforced 48×48 dp minimum interactive tap targets across Dashboard, Daily Focus, Exo-Hand Showcase, and Stellar Collection Titles; honored `MotionPolicy` / Reduce Motion across `EmptyState` and `CodeViewer`.\n'
-            printf -- '- **Design System & Vector Consistency:** Unified Quiet Hours & SMS Opt-Out controls onto `AppButton`, upgraded Collection Preview loading to `OrbitLoader`, replaced raw emojis with native Canvas vectors on Onboarding illustrations, and added missing action tooltips.\n'
-            printf -- '- **Security Hardening (MobSF Remediation):** Tightened `minSdk` to 24, blocked cleartext traffic via `network_security_config.xml`, restricted WebView `onLeetCodeCheck` bridge origins, redacted sensitive logs and exports, and switched to AES-GCM + EncryptedSharedPreferences.\n\n'
+            printf -- '- **Coding Streak System & v11 Persistence:** Added persistent local-timezone Coding Streak tracking (`streak_state` SQLite schema v11), replaced the dashboard Stardust pill with the flame streak indicator, and surfaced Current Streak, Longest Streak, Active Days, and historical run details in Insights.\n'
+            printf -- '- **Streamlined Practice Focus:** Completely removed Daily Focus, automated reminder scheduling, and Stardust reward currency while keeping problem logging, practice history, Constellations, Stones, and Titles intact.\n'
+            printf -- '- **Connected Platforms & Brand Assets:** Added prominent Connected Platforms management in Settings featuring LeetCode, CodeChef, and HackerRank with custom SVG vector logos, honest manual-link handling for CodeChef/HackerRank, and platform trademark disclosures.\n'
+            printf -- '- **Collection & Settings Polish:** Refined Stellar Collection header spacing and responsive 2-column grids, reorganized Settings sections, and added the About the Developer section.\n\n'
             printf '### Technical Improvements\n'
-            printf -- '- Added regression suite `test/widget/ui_refinement_accessibility_test.dart` covering reduced motion, 48×48 dp touch targets, `OrbitLoader`, and unified `AppButton` usage.\n'
-            printf -- '- Verified 494 unit, security, migration, benchmark, and widget tests plus `flutter analyze --no-pub` and `dart format`.\n\n'
+            printf -- '- Added Drift schema v11 migration & streak persistence tests (`test/unit/production_upgrade_v11_test.dart`) and UI regression coverage (`test/widget/production_upgrade_ui_test.dart`).\n'
+            printf -- '- Verified formatting, `flutter analyze --no-pub`, and full automated test suite in CI before APK/AAB signing.\n\n'
             printf '### Verification\n'
             printf -- '- Flutter analyzer: Clean (`flutter analyze --no-pub`)\n'
             printf -- '- Dart formatting: Clean (`dart format --output=none --set-exit-if-changed .`)\n'

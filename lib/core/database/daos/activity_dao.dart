@@ -34,6 +34,7 @@ class ActivityDao extends DatabaseAccessor<AppDatabase>
         }
         return into(activities).insert(prepared);
       });
+      await db.recalculateAndPersistStreak();
       sw.stop();
       LatencyTracker.instance.record('db_write', sw.elapsedMilliseconds);
       if (operationId != null) {
@@ -183,6 +184,9 @@ class ActivityDao extends DatabaseAccessor<AppDatabase>
             ..where((tbl) => tbl.id.equals(entry.id.value)))
           .write(entry);
       final ok = rows > 0;
+      if (ok) {
+        await db.recalculateAndPersistStreak();
+      }
       sw.stop();
       LatencyTracker.instance.record('db_write', sw.elapsedMilliseconds);
       if (operationId != null) {
@@ -214,6 +218,9 @@ class ActivityDao extends DatabaseAccessor<AppDatabase>
     try {
       final rows =
           await (delete(activities)..where((tbl) => tbl.id.equals(id))).go();
+      if (rows > 0) {
+        await db.recalculateAndPersistStreak();
+      }
       sw.stop();
       LatencyTracker.instance.record('db_write', sw.elapsedMilliseconds);
       if (operationId != null) {
@@ -244,6 +251,9 @@ class ActivityDao extends DatabaseAccessor<AppDatabase>
     final sw = Stopwatch()..start();
     try {
       final rows = await delete(activities).go();
+      if (rows > 0) {
+        await db.recalculateAndPersistStreak();
+      }
       sw.stop();
       LatencyTracker.instance.record('db_write', sw.elapsedMilliseconds);
       if (operationId != null) {
@@ -537,6 +547,7 @@ class ActivityDao extends DatabaseAccessor<AppDatabase>
           await into(activities).insert(entry);
         }
       });
+      await db.recalculateAndPersistStreak();
       sw.stop();
       LatencyTracker.instance.record('db_write_batch', sw.elapsedMilliseconds);
       if (operationId != null) {

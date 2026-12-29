@@ -8,7 +8,6 @@ import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/orbit_logo.dart';
-import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
 import 'package:codeorbit/features/rewards/presentation/accepted_and_pushed_overlay.dart';
 import 'package:codeorbit/features/rewards/services/rewards_service.dart';
 
@@ -116,16 +115,11 @@ class _SuccessMomentSheetState extends ConsumerState<SuccessMomentSheet>
     super.dispose();
   }
 
-  int get _stardustReward {
-    final diff = widget.difficulty.toLowerCase();
-    if (diff == 'hard') return StardustRules.hardProblem;
-    if (diff == 'medium') return StardustRules.mediumProblem;
-    return StardustRules.easyProblem;
-  }
-
   @override
   Widget build(BuildContext context) {
     final rewards = ref.watch(rewardsProvider);
+    final streak = widget.streakDays ?? 1;
+    final streakLabel = '$streak ${streak == 1 ? 'Day' : 'Days'}';
 
     return Container(
       decoration: const BoxDecoration(
@@ -208,20 +202,20 @@ class _SuccessMomentSheetState extends ConsumerState<SuccessMomentSheet>
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    // Stardust earned
+                    // Coding streak
                     Column(
                       children: [
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             const Icon(
-                              Icons.auto_awesome,
+                              Icons.local_fire_department_rounded,
                               size: 18,
                               color: AppColors.primary,
                             ),
                             const SizedBox(width: AppSpacing.xs4),
                             Text(
-                              '+$_stardustReward',
+                              streakLabel,
                               style: AppTypography.headingMedium.copyWith(
                                 color: AppColors.primary,
                                 fontWeight: FontWeight.w800,
@@ -231,7 +225,7 @@ class _SuccessMomentSheetState extends ConsumerState<SuccessMomentSheet>
                         ),
                         const SizedBox(height: AppSpacing.xs4),
                         Text(
-                          'Stardust',
+                          'Streak',
                           style: AppTypography.labelSmall.copyWith(
                             color: AppColors.darkTextSecondary,
                           ),
@@ -328,7 +322,7 @@ class _SuccessMomentSheetState extends ConsumerState<SuccessMomentSheet>
               const SizedBox(height: AppSpacing.lg24),
               // Next step motivator
               Text(
-                rewards.nextRewardSummary,
+                rewards.nextMilestoneSummary,
                 textAlign: TextAlign.center,
                 style: AppTypography.bodySmall.copyWith(
                   color: AppColors.darkTextTertiary,

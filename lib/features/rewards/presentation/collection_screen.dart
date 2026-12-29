@@ -57,61 +57,30 @@ class _CollectionScreenState extends ConsumerState<CollectionScreen> {
         child: ResponsiveContainer(
           child: Column(
             children: [
-              // Figma Collection Header (46:622: 27px Bold Stellar Collection + Stardust pill)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
+              // Collection Header (compact editorial typography, no reward currency)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(
                   AppSpacing.lg20,
-                  20,
+                  12,
                   AppSpacing.lg20,
-                  10,
+                  6,
                 ),
                 child: Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Stellar Collection',
                         style: TextStyle(
                           fontFamily: 'Inter',
                           fontFamilyFallback: ['NotoSansTamil'],
-                          fontSize: 27,
-                          height: 34 / 27,
+                          fontSize: 22,
+                          height: 28 / 22,
                           fontWeight: FontWeight.w700,
-                          letterSpacing: -1.0,
+                          letterSpacing: -0.5,
                           color: AppColors.darkTextPrimary,
                         ),
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.goldPillBg,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SvgPicture.asset(
-                            FigmaAssets.rewardStar,
-                            width: 13,
-                            height: 13,
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            '${rewards.stardustBalance} Stardust',
-                            style: const TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 12,
-                              height: 16 / 12,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                        ],
                       ),
                     ),
                   ],
@@ -336,111 +305,137 @@ class _ConstellationsTab extends ConsumerWidget {
             ),
             const SizedBox(height: 11),
           ],
-          ...RewardsCatalog.constellations.map((c) {
-            final count = rewards.topicCounts[c.topicKey] ?? 0;
-            final tier = c.currentTier(count);
-            final glyphAsset = switch (c.topicKey) {
-              'Array' => FigmaAssets.arrayGlyph,
-              'String' => FigmaAssets.stringGlyph,
-              'Two Pointers' => FigmaAssets.twoPointersGlyph,
-              _ => null,
-            };
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final twoColumns = constraints.maxWidth >= 600;
+              const spacing = 10.0;
+              final cardWidth = twoColumns
+                  ? (constraints.maxWidth - spacing) / 2
+                  : constraints.maxWidth;
 
-            return Container(
-              margin: const EdgeInsets.only(bottom: 11),
-              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
-              decoration: BoxDecoration(
-                color: AppColors.darkSurface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.darkBorderSubtle),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 35,
-                        height: 35,
-                        decoration: BoxDecoration(
-                          color: c.primaryColor.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(9),
-                        ),
-                        child: Center(
-                          child: glyphAsset != null
-                              ? SvgPicture.asset(
-                                  glyphAsset,
-                                  width: 19,
-                                  height: 19,
-                                )
-                              : Icon(
-                                  Icons.auto_awesome_rounded,
-                                  size: 18,
-                                  color: c.primaryColor,
+              return Wrap(
+                spacing: spacing,
+                runSpacing: spacing,
+                children: RewardsCatalog.constellations.map((c) {
+                  final count = rewards.topicCounts[c.topicKey] ?? 0;
+                  final tier = c.currentTier(count);
+                  final glyphAsset = switch (c.topicKey) {
+                    'Array' => FigmaAssets.arrayGlyph,
+                    'String' => FigmaAssets.stringGlyph,
+                    'Two Pointers' => FigmaAssets.twoPointersGlyph,
+                    _ => null,
+                  };
+
+                  return SizedBox(
+                    width: cardWidth,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.darkSurface,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.darkBorderSubtle),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: c.primaryColor.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(9),
                                 ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              c.topicKey,
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 16,
-                                height: 20 / 16,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.darkTextPrimary,
+                                child: Center(
+                                  child: glyphAsset != null
+                                      ? SvgPicture.asset(
+                                          glyphAsset,
+                                          width: 18,
+                                          height: 18,
+                                        )
+                                      : Icon(
+                                          Icons.auto_awesome_rounded,
+                                          size: 17,
+                                          color: c.primaryColor,
+                                        ),
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              c.displayName,
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 12,
-                                height: 16 / 12,
-                                color: AppColors.darkTextTertiary,
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      c.topicKey,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontSize: 15,
+                                        height: 19 / 15,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.darkTextPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      c.displayName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontSize: 11.5,
+                                        height: 15 / 11.5,
+                                        color: AppColors.darkTextTertiary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: tier != null
-                              ? c.primaryColor.withValues(alpha: 0.18)
-                              : const Color(0xFF22262E),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          tier != null ? tier.displayName : 'Dormant',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 11,
-                            height: 16 / 11,
-                            color: tier != null
-                                ? c.primaryColor
-                                : AppColors.darkTextTertiary,
-                            fontWeight: FontWeight.w500,
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: tier != null
+                                      ? c.primaryColor.withValues(alpha: 0.18)
+                                      : const Color(0xFF22262E),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  tier != null ? tier.displayName : 'Dormant',
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 11,
+                                    height: 15 / 11,
+                                    color: tier != null
+                                        ? c.primaryColor
+                                        : AppColors.darkTextTertiary,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
+                          const SizedBox(height: 10),
+                          _ConstellationProgressDisplay(
+                            constellation: c,
+                            count: count,
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  _ConstellationProgressDisplay(
-                    constellation: c,
-                    count: count,
-                  ),
-                ],
-              ),
-            );
-          }),
+                    ),
+                  );
+                }).toList(),
+              );
+            },
+          ),
         ],
       ),
     );
@@ -674,10 +669,10 @@ class _TitlesTab extends ConsumerWidget {
                         'Honorary Titles',
                         style: TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 21,
-                          height: 25 / 21,
+                          fontSize: 18,
+                          height: 23 / 18,
                           fontWeight: FontWeight.w700,
-                          letterSpacing: -0.32,
+                          letterSpacing: -0.3,
                           color: AppColors.darkTextPrimary,
                         ),
                       ),

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:codeorbit/core/constants/developer_config.dart';
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
@@ -10,6 +11,7 @@ import 'package:codeorbit/core/widgets/app_card.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/app_state_view.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
+import 'package:codeorbit/core/widgets/platform_logo.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
 import 'package:codeorbit/core/widgets/skeleton_system.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
@@ -21,6 +23,7 @@ import 'package:codeorbit/features/integrations/presentation/connect_account_she
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/leetcode_export_import_dialog.dart';
 import 'package:codeorbit/features/integrations/presentation/leetcode_login_webview.dart';
+import 'package:codeorbit/features/integrations/presentation/manual_platform_connect_dialog.dart';
 import 'package:codeorbit/features/integrations/presentation/missing_code_dialog.dart';
 import 'package:codeorbit/features/integrations/presentation/widgets/sync_status_banner.dart';
 import 'package:flutter/material.dart';
@@ -391,11 +394,16 @@ class _ConnectedAccountsScreenState
             data: (accounts) {
               ConnectedAccountEntry? leetCodeAccount;
               ConnectedAccountEntry? codeforcesAccount;
+              ConnectedAccountEntry? codeChefAccount;
+              ConnectedAccountEntry? hackerRankAccount;
               ConnectedAccountEntry? errorAccount;
 
               for (final a in accounts) {
-                if (a.platform == 'leetcode') leetCodeAccount = a;
-                if (a.platform == 'codeforces') codeforcesAccount = a;
+                final plat = a.platform.trim().toLowerCase();
+                if (plat == 'leetcode') leetCodeAccount = a;
+                if (plat == 'codeforces') codeforcesAccount = a;
+                if (plat == 'codechef') codeChefAccount = a;
+                if (plat == 'hackerrank') hackerRankAccount = a;
                 if (a.status == 'needs_attention') errorAccount = a;
               }
 
@@ -616,21 +624,41 @@ class _ConnectedAccountsScreenState
                     const SizedBox(height: AppSpacing.sm8),
 
                     _buildTierBCard(
-                      title: 'HackerRank',
-                      color: AppColors.hackerRank,
-                      subtitle: 'Manual log entry & profile link',
-                    ),
-                    const SizedBox(height: AppSpacing.sm8),
-                    _buildTierBCard(
+                      platform: 'codechef',
                       title: 'CodeChef',
                       color: AppColors.codeChef,
-                      subtitle: 'Manual log entry & profile link',
+                      account: codeChefAccount,
+                      fallbackSubtitle:
+                          'Link profile & log CodeChef solves manually',
+                      onTap: () => ManualPlatformConnectDialog.show(
+                        context,
+                        platform: 'codechef',
+                        displayName: 'CodeChef',
+                        existingAccount: codeChefAccount,
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.sm8),
                     _buildTierBCard(
+                      platform: 'hackerrank',
+                      title: 'HackerRank',
+                      color: AppColors.hackerRank,
+                      account: hackerRankAccount,
+                      fallbackSubtitle:
+                          'Link profile & log HackerRank solves manually',
+                      onTap: () => ManualPlatformConnectDialog.show(
+                        context,
+                        platform: 'hackerrank',
+                        displayName: 'HackerRank',
+                        existingAccount: hackerRankAccount,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm8),
+                    _buildTierBCard(
+                      platform: 'geeksforgeeks',
                       title: 'GeeksforGeeks',
                       color: AppColors.geeksForGeeks,
-                      subtitle: 'Manual log entry & profile link',
+                      fallbackSubtitle: 'Manual log entry & profile link',
+                      onTap: () => context.push('/activity/add'),
                     ),
                     const SizedBox(height: AppSpacing.md12),
                     AppButton(
@@ -641,6 +669,15 @@ class _ConnectedAccountsScreenState
                       borderColor: AppColors.primary,
                       borderRadius: AppRadii.mdBorder,
                       onPressed: () => context.push('/activity/add'),
+                    ),
+                    const SizedBox(height: AppSpacing.md16),
+                    Text(
+                      kPlatformTrademarkDisclaimer,
+                      style: AppTypography.bodySmall.copyWith(
+                        fontSize: 11,
+                        color: AppColors.darkTextTertiary,
+                        height: 1.4,
+                      ),
                     ),
                   ],
                 ),
@@ -672,13 +709,10 @@ class _ConnectedAccountsScreenState
         children: [
           Row(
             children: [
-              Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(
-                  color: color,
-                  shape: BoxShape.circle,
-                ),
+              PlatformLogo(
+                platform: title.toLowerCase(),
+                size: 16,
+                boxSize: 30,
               ),
               const SizedBox(width: AppSpacing.sm8),
               Expanded(
@@ -811,40 +845,69 @@ class _ConnectedAccountsScreenState
   }
 
   Widget _buildTierBCard({
+    required String platform,
     required String title,
     required Color color,
-    required String subtitle,
+    ConnectedAccountEntry? account,
+    required String fallbackSubtitle,
+    required VoidCallback onTap,
   }) {
+    final isLinked = account != null;
+    final subtitle = isLinked
+        ? '@${account.username} · Linked for manual logging'
+        : fallbackSubtitle;
+
     return AppTapSurface(
-      onTap: () => context.push('/activity/add'),
+      onTap: onTap,
       borderRadius: AppRadii.cardRadius,
       child: AppCard(
         child: Row(
           children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-              ),
-            ),
+            PlatformLogo(platform: platform, size: 18, boxSize: 34),
             const SizedBox(width: AppSpacing.md12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    title,
-                    style: AppTypography.labelLarge.copyWith(
-                      color: AppColors.darkTextPrimary,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        title,
+                        style: AppTypography.labelLarge.copyWith(
+                          color: AppColors.darkTextPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (isLinked)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.easy.withValues(alpha: 0.14),
+                            borderRadius: AppRadii.smBorder,
+                          ),
+                          child: Text(
+                            'LINKED',
+                            style: AppTypography.codeSmall.copyWith(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.easy,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                   Text(
                     subtitle,
                     style: AppTypography.bodySmall.copyWith(
-                      color: AppColors.darkTextTertiary,
+                      color: isLinked
+                          ? AppColors.darkTextSecondary
+                          : AppColors.darkTextTertiary,
                     ),
                   ),
                 ],

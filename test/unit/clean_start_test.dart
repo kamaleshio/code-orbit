@@ -178,7 +178,7 @@ void main() {
     });
 
     testWidgets(
-        'new user sees 0 solved, 0 streak on Dashboard, friendly empty History, empty Insights and 0 Stardust',
+        'new user sees 0 solved, 0 streak on Dashboard, friendly empty History, empty Insights and 0 active days',
         (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -191,7 +191,7 @@ void main() {
       );
       addTearDown(container.dispose);
 
-      expect(container.read(rewardsProvider).totalStardustEarned, 0);
+      expect(container.read(rewardsProvider).unlockedTitleIds, isEmpty);
 
       await tester.pumpWidget(
         UncontrolledProviderScope(

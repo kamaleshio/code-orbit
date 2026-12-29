@@ -145,21 +145,7 @@ void main() {
     });
   });
 
-  group('Rewards & Stardust Formulas (WP5)', () {
-    test('Stardust formulas calculate correctly', () {
-      expect(StardustRules.easyProblem, 10);
-      expect(StardustRules.mediumProblem, 25);
-      expect(StardustRules.hardProblem, 50);
-      expect(StardustRules.dailyFirstSolveBonus, 15);
-      expect(StardustRules.weeklyGoalBonus, 50);
-
-      expect(StardustRules.streakBonus(0), 0);
-      expect(StardustRules.streakBonus(1), 5);
-      expect(StardustRules.streakBonus(7), 35);
-      expect(StardustRules.streakBonus(10), 50);
-      expect(StardustRules.streakBonus(20), 50);
-    });
-
+  group('Constellations, Milestones & Offline Rewards Rules', () {
     test('TopicConstellation calculates tiers and remaining accurately', () {
       final constellation = RewardsCatalog.constellations.firstWhere(
         (c) => c.topicKey == 'Array',
@@ -184,7 +170,7 @@ void main() {
       expect(constellation.problemsUntilNextTier(50), 0);
     });
 
-    test('Cosmetic Shop purchase and equip deduction works', () async {
+    test('RewardsNotifier initializes without Stardust currency', () {
       final container = ProviderContainer(
         overrides: [
           databaseProvider.overrideWithValue(db),
@@ -192,20 +178,9 @@ void main() {
       );
       addTearDown(container.dispose);
 
-      final notifier = container.read(rewardsProvider.notifier);
-
-      expect(container.read(rewardsProvider).isSkinUnlocked('classic_orbit'),
-          true);
-      expect(
-          container.read(rewardsProvider).isSkinUnlocked('solar_gold'), false);
-
-      final solarGold =
-          RewardsCatalog.ringSkins.firstWhere((s) => s.id == 'solar_gold');
-      final purchasedWithoutFunds = await notifier.purchaseSkin(solarGold);
-      expect(purchasedWithoutFunds, false);
-
-      await notifier.equipSkin('classic_orbit');
-      expect(container.read(rewardsProvider).equippedSkinId, 'classic_orbit');
+      final rewards = container.read(rewardsProvider);
+      expect(rewards.unlockedTitleIds, isEmpty);
+      expect(rewards.equippedTitleId, isNull);
     });
 
     test(
@@ -397,8 +372,8 @@ void main() {
 
       expect(find.text('Orbit Advance!'), findsOneWidget);
       expect(find.text('Two Sum'), findsOneWidget);
-      expect(find.text('+10'), findsOneWidget);
-      expect(find.text('Stardust'), findsOneWidget);
+      expect(find.text('1 Day'), findsOneWidget);
+      expect(find.text('Streak'), findsOneWidget);
       expect(find.text('Array'), findsOneWidget);
       expect(find.text('Milestone Unlocked: Ascending Orbit!'), findsOneWidget);
       expect(find.text('Return to Orbit'), findsOneWidget);

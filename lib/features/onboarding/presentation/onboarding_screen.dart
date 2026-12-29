@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:codeorbit/core/constants/figma_assets.dart';
-import 'package:codeorbit/core/services/notification_service.dart';
 import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_motion.dart';
@@ -26,9 +25,6 @@ import 'package:codeorbit/features/integrations/presentation/controllers/github_
 import 'package:codeorbit/features/integrations/presentation/leetcode_login_webview.dart';
 import 'package:codeorbit/features/legal/domain/legal_documents.dart';
 import 'package:codeorbit/features/legal/services/consent_service.dart';
-import 'package:codeorbit/features/reminders/data/reminder_preferences_repository.dart';
-import 'package:codeorbit/features/reminders/data/reminder_scheduler.dart';
-import 'package:codeorbit/features/reminders/data/reminder_service.dart';
 import 'package:codeorbit/features/settings/presentation/controllers/settings_controller.dart';
 import 'package:codeorbit/main.dart';
 
@@ -42,18 +38,14 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   int _currentStep = 0;
   int? _leetCodeImportedCount;
-  static const int _totalSteps = 5;
+  static const int _totalSteps = 4;
 
-  // Profile & Reminder state
+  // Profile state
   final _nameController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   int _weeklyGoal = 5;
-  TimeOfDay _reminderTime = const TimeOfDay(hour: 20, minute: 0);
-  bool _enableOnboardingReminder = false;
-  bool _notificationGranted = false;
-  bool _notificationDeniedExplicitly = false;
 
-  // Step 5 mandatory legal consent (NEVER preselected)
+  // Step 4 mandatory legal consent (NEVER preselected)
   bool _acceptedTermsAndPrivacy = false;
 
   // Step B controllers
@@ -89,10 +81,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
     _nameController.text = profile.displayName;
     _weeklyGoal = profile.weeklyGoal;
-    _reminderTime = TimeOfDay(
-      hour: profile.reminderHour,
-      minute: profile.reminderMinute,
-    );
   }
 
   @override
@@ -128,10 +116,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       }
       await profileNotifier.updateWeeklyGoal(_weeklyGoal);
       await ref.read(weeklyGoalProvider.notifier).setGoal(_weeklyGoal);
-      await profileNotifier.updateReminderTime(
-        _reminderTime.hour,
-        _reminderTime.minute,
-      );
 
       // Critical legal requirement: record acceptance transactionally BEFORE
       // marking onboarding completed or navigating to dashboard.
@@ -139,28 +123,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             userLabel: cleanName.isNotEmpty ? cleanName : null,
             acceptanceMethod: 'onboarding_explicit_checkbox',
           );
-
-      if (_enableOnboardingReminder && _notificationGranted) {
-        try {
-          await ref.read(reminderServiceProvider).saveReminder(
-            title: 'Daily coding practice',
-            reminderType: 'daily_practice',
-            customMessage:
-                'Time to keep your streak in orbit! Solve one problem today.',
-            isEnabled: true,
-            hour: _reminderTime.hour,
-            minute: _reminderTime.minute,
-            weekdays: const [1, 2, 3, 4, 5, 6, 7],
-          );
-          await ref.read(reminderSchedulerProvider).updateAndReschedule(
-                ReminderPreferencesModel(
-                  dailyFocusEnabled: true,
-                  dailyFocusHour: _reminderTime.hour,
-                  dailyFocusMinute: _reminderTime.minute,
-                ),
-              );
-        } catch (_) {}
-      }
 
       await profileNotifier.completeOnboarding();
 
@@ -179,108 +141,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         setState(() => _finishingOnboarding = false);
       }
     }
-  }
-
-  // --- Reminder Setup Actions (Contextual Permission Flow) ---
-  Future<void> _configureReminderWithRationale() async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: _reminderTime,
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.dark(
-              primary: AppColors.primary,
-              onPrimary: AppColors.black,
-              surface: AppColors.darkSurface,
-              onSurface: AppColors.darkTextPrimary,
-            ),
-          ),
-          child: child!,
-        );
-      },
-    );
-
-    if (picked == null || !mounted) return;
-    setState(() => _reminderTime = picked);
-
-    final alreadyEnabled =
-        await ref.read(notificationServiceProvider).areNotificationsEnabled();
-    if (alreadyEnabled) {
-      setState(() {
-        _notificationGranted = true;
-        _enableOnboardingReminder = true;
-        _notificationDeniedExplicitly = false;
-      });
-      if (mounted) {
-        AppSnackbar.showSuccess(
-          context,
-          'Reminder planned for ${_formatTime(picked.hour, picked.minute)}.',
-        );
-      }
-      return;
-    }
-
-    if (!mounted) return;
-    final proceed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.darkSurface,
-        title: const Text('Why CodeOrbit Asks for Notifications'),
-        content: const Text(
-          '• Why needed: Android requires permission to deliver local study reminders.\n'
-          '• What uses it: Only your scheduled coding practice reminders.\n'
-          '• Optional: You can continue using all CodeOrbit features without allowing notifications.\n'
-          '• Change anytime: Manage permissions in Settings -> Practice Reminders or Android Settings.',
-        ),
-        actions: [
-          AppButton(
-            text: 'Continue Without',
-            variant: AppButtonVariant.text,
-            isFullWidth: false,
-            foregroundColor: AppColors.darkTextSecondary,
-            onPressed: () => Navigator.of(ctx).pop(false),
-          ),
-          AppButton(
-            text: 'Allow Notifications',
-            isFullWidth: false,
-            onPressed: () => Navigator.of(ctx).pop(true),
-          ),
-        ],
-      ),
-    );
-
-    if (proceed != true || !mounted) {
-      setState(() => _enableOnboardingReminder = false);
-      return;
-    }
-
-    final granted =
-        await ref.read(notificationServiceProvider).requestPermission();
-    if (!mounted) return;
-    setState(() {
-      _notificationGranted = granted;
-      _enableOnboardingReminder = granted;
-      _notificationDeniedExplicitly = !granted;
-    });
-    if (granted) {
-      AppSnackbar.showSuccess(
-        context,
-        'Daily reminder set for ${_formatTime(picked.hour, picked.minute)}.',
-      );
-    } else {
-      AppSnackbar.showInfo(
-        context,
-        'Notifications remain off. You can enable them anytime in Settings.',
-      );
-    }
-  }
-
-  String _formatTime(int hour, int minute) {
-    final period = hour >= 12 ? 'PM' : 'AM';
-    final displayHour = hour == 0 ? 12 : (hour > 12 ? hour - 12 : hour);
-    final displayMin = minute.toString().padLeft(2, '0');
-    return '$displayHour:$displayMin $period';
   }
 
   void _submitProfileStep() {
@@ -576,7 +436,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           : null,
                     ),
 
-                    // Segmented 5-bar progress + STEP X OF 5
+                    // Segmented 4-bar progress + STEP X OF 4
                     Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -617,7 +477,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ],
                     ),
 
-                    // Skip optional steps -> lands on Step 5 Legal Acceptance (never bypasses Terms!)
+                    // Skip optional steps -> lands on Step 4 Legal Acceptance (never bypasses Terms!)
                     SizedBox(
                       width: 72,
                       height: 48,
@@ -671,7 +531,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       0 => _buildStep0Welcome(),
                       1 => _buildStep1ProfileSetup(),
                       2 => _buildStepBAccounts(),
-                      3 => _buildStep3Reminders(),
                       _ => _buildStep4LegalAcceptance(),
                     },
                   ),
@@ -1748,7 +1607,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
           // Continue Button
           AppButton(
-            text: 'Continue to Reminders',
+            text: 'Continue to Terms & Privacy',
             borderRadius: BorderRadius.circular(14),
             backgroundColor: AppColors.primary,
             foregroundColor: const Color(0xFF191404),
@@ -1800,133 +1659,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   // ==========================================
-  // STEP 4: PRACTICE REMINDERS (OPTIONAL)
-  // ==========================================
-  Widget _buildStep3Reminders() {
-    return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(22, 16, 22, 24),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: constraints.maxHeight - 40),
-          child: IntrinsicHeight(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Practice reminders (Optional)',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontFamilyFallback: ['NotoSansTamil'],
-                    fontSize: 28,
-                    height: 38 / 28,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFFF5F6F8),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Only enable notifications if you want local coding study reminders. You can skip now or manage multiple custom schedules anytime in Settings.',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontFamilyFallback: ['NotoSansTamil'],
-                    fontSize: 13,
-                    height: 18 / 13,
-                    color: Color(0xFFAAB2BF),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                InkWell(
-                  onTap: _configureReminderWithRationale,
-                  borderRadius: BorderRadius.circular(14),
-                  child: Container(
-                    padding: const EdgeInsets.all(15),
-                    decoration: BoxDecoration(
-                      color: AppColors.darkSurface,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: _enableOnboardingReminder
-                            ? AppColors.primary
-                            : const Color(0xFF303640),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.notifications_active_outlined,
-                          color: AppColors.primary,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _enableOnboardingReminder
-                                    ? 'Daily Reminder: ${_formatTime(_reminderTime.hour, _reminderTime.minute)}'
-                                    : 'Set a daily reminder (${_formatTime(_reminderTime.hour, _reminderTime.minute)})',
-                                style: const TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                _enableOnboardingReminder
-                                    ? 'Notification permission granted · Tap to change time'
-                                    : (_notificationDeniedExplicitly
-                                        ? 'Notification permission denied — app still works fully'
-                                        : 'Tap to choose time (explains permission before requesting)'),
-                                style: const TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 12,
-                                  color: Color(0xFFAAB2BF),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Text(
-                          '›',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 22,
-                            color: Color(0xFF87919F),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                if (_notificationDeniedExplicitly)
-                  AppButton(
-                    text: 'Open Notification Settings',
-                    variant: AppButtonVariant.outlined,
-                    onPressed: () => ref
-                        .read(notificationServiceProvider)
-                        .openSystemNotificationSettings(),
-                  ),
-                const Spacer(),
-                const SizedBox(height: 24),
-                AppButton(
-                  text: 'Continue to Terms & Privacy',
-                  borderRadius: BorderRadius.circular(14),
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: const Color(0xFF191404),
-                  onPressed: () => _goToStep(4),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ==========================================
-  // STEP 5: TERMS & PRIVACY EXPLICIT ACCEPTANCE
+  // STEP 4: TERMS & PRIVACY EXPLICIT ACCEPTANCE
   // ==========================================
   Widget _buildStep4LegalAcceptance() {
     return LayoutBuilder(
@@ -1978,36 +1711,39 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ),
                 const Spacer(),
                 const SizedBox(height: 16),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: AppColors.darkSurface,
+                Material(
+                  color: AppColors.darkSurface,
+                  shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
+                    side: BorderSide(
                       color: _acceptedTermsAndPrivacy
                           ? AppColors.primary
                           : const Color(0xFF303640),
                     ),
                   ),
-                  child: CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    activeColor: AppColors.primary,
-                    checkColor: AppColors.black,
-                    value: _acceptedTermsAndPrivacy,
-                    onChanged: _finishingOnboarding
-                        ? null
-                        : (v) => setState(
-                              () => _acceptedTermsAndPrivacy = v ?? false,
-                            ),
-                    title: const Text(
-                      'I have read and accept the CodeOrbit Terms & Conditions (v${LegalDocumentsRegistry.currentTermsVersion}) and Privacy Policy (v${LegalDocumentsRegistry.currentPrivacyVersion}).',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 12.5,
-                        height: 17 / 12.5,
-                        color: Color(0xFFF5F6F8),
+                  clipBehavior: Clip.antiAlias,
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    child: CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      activeColor: AppColors.primary,
+                      checkColor: AppColors.black,
+                      value: _acceptedTermsAndPrivacy,
+                      onChanged: _finishingOnboarding
+                          ? null
+                          : (v) => setState(
+                                () => _acceptedTermsAndPrivacy = v ?? false,
+                              ),
+                      title: const Text(
+                        'I have read and accept the CodeOrbit Terms & Conditions (v${LegalDocumentsRegistry.currentTermsVersion}) and Privacy Policy (v${LegalDocumentsRegistry.currentPrivacyVersion}).',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12.5,
+                          height: 17 / 12.5,
+                          color: Color(0xFFF5F6F8),
+                        ),
                       ),
                     ),
                   ),

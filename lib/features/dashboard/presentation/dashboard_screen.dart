@@ -40,7 +40,6 @@ import 'package:codeorbit/features/integrations/presentation/controllers/github_
 import 'package:codeorbit/features/integrations/presentation/leetcode_export_import_dialog.dart';
 import 'package:codeorbit/features/integrations/presentation/leetcode_login_webview.dart';
 import 'package:codeorbit/features/integrations/presentation/missing_code_dialog.dart';
-import 'package:codeorbit/features/recommendations/presentation/widgets/daily_recommendation_card.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
 import 'package:codeorbit/features/rewards/services/rewards_service.dart';
 import 'package:codeorbit/features/settings/presentation/controllers/settings_controller.dart';
@@ -50,11 +49,8 @@ import 'package:codeorbit/main.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({
-    this.focusDailyOnOpen = false,
     super.key,
   });
-
-  final bool focusDailyOnOpen;
 
   @override
   ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
@@ -63,7 +59,6 @@ class DashboardScreen extends ConsumerStatefulWidget {
 class _DashboardScreenState extends ConsumerState<DashboardScreen>
     with WidgetsBindingObserver {
   late final ConfettiController _confettiController;
-  final GlobalKey _dailyFocusKey = GlobalKey();
   bool _milestoneTriggered = false;
   bool _isSyncing = false;
   bool _isPushing = false;
@@ -77,21 +72,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.read(syncCoordinatorProvider).syncIfDue();
-      if (widget.focusDailyOnOpen) {
-        _scrollToDailyFocus();
-      }
     });
-  }
-
-  void _scrollToDailyFocus() {
-    final targetContext = _dailyFocusKey.currentContext;
-    if (targetContext != null) {
-      Scrollable.ensureVisible(
-        targetContext,
-        duration: AppMotion.normal,
-        curve: AppMotion.figmaEaseOut,
-      );
-    }
   }
 
   @override
@@ -252,8 +233,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
             child: Column(
               children: [
                 DashboardHeader(
-                  stardustBalance: rewards.stardustBalance,
-                  onTapRewards: () => context.go('/collection'),
+                  currentStreak: stats.currentStreak,
+                  onTapStreak: () => context.go('/insights'),
                   singularityActive: hasSingularity,
                   reduceMotion: userProfile.reduceMotion,
                 ),
@@ -391,14 +372,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                 const SizedBox(height: 16),
                               ],
 
-                              // 2. Daily Focus Hero Card (prominent top section)
-                              KeyedSubtree(
-                                key: _dailyFocusKey,
-                                child: const DailyRecommendationCard(),
-                              ),
-                              const SizedBox(height: 16),
-
-                              // 3. Full-width Figma "+ Log a solve" CTA Button (no FAB)
+                              // 2. Full-width Figma "+ Log a solve" CTA Button (no FAB)
                               AppButton(
                                 text: AppLocalizations.of(context)?.logASolve ??
                                     'Log a solve',
@@ -723,7 +697,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                                 ),
                                                 const SizedBox(height: 2),
                                                 Text(
-                                                  rewards.nextRewardSummary,
+                                                  rewards.nextMilestoneSummary,
                                                   style: const TextStyle(
                                                     fontFamily: 'Inter',
                                                     fontSize: 13,

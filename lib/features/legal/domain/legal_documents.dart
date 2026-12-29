@@ -81,7 +81,7 @@ class LegalDocumentsRegistry {
       LegalSection(
         heading: '1. Application Purpose',
         body:
-            'CodeOrbit is a local-first Android coding practice tracker designed to help you log solved coding problems, organize notes and visual sketches, set optional study reminders, and optionally synchronize practice records with third-party platforms you connect.',
+            'CodeOrbit is a local-first Android coding practice tracker designed to help you log solved coding problems, organize notes and visual sketches, track your coding streaks, and optionally synchronize practice records with third-party platforms you connect.',
       ),
       LegalSection(
         heading: '2. Operator Identity & Placeholder Information',
@@ -182,10 +182,9 @@ class LegalDocumentsRegistry {
             '• Network Requests: When enabled by you, requests go strictly over HTTPS directly from your device to leetcode.com, codeforces.com, or api.github.com / github.com.',
       ),
       LegalSection(
-        heading: '4. Optional Permissions & Controls',
+        heading: '4. Optional Controls & Storage',
         body:
-            '• Notifications (POST_NOTIFICATIONS): Requested only when you choose to configure practice reminders. You can skip onboarding reminders or revoke notification permissions anytime in Android System Settings.\n'
-            '• Optional Consents: Diagnostic logging enhancement and local reminder scheduling are stored independently from mandatory Terms acceptance and can be toggled on or withdrawn at any time from Settings -> Privacy & Consent.',
+            '• Optional Consents: Local diagnostic logging enhancement is stored independently from mandatory Terms acceptance and can be toggled on or withdrawn at any time from Settings -> Privacy & Consent.',
       ),
       LegalSection(
         heading: '5. Diagnostics & Log Redaction',
@@ -196,7 +195,7 @@ class LegalDocumentsRegistry {
         heading: '6. Data Retention & Deletion Rights',
         body:
             '• Soft Delete & Purge: Deleted problems are retained in Recently Deleted for up to 30 days unless purged sooner.\n'
-            '• Full Local Erasure: Settings -> Reset & Disconnect -> "Erase All Local Data" deletes local SQLite tables (including practice data, reminders, consent records, and logs), wipes Secure Storage credentials, clears WebView cookies/storage, and cancels scheduled notifications.\n'
+            '• Full Local Erasure: Settings -> Reset & Disconnect -> "Erase All Local Data" deletes local SQLite tables (including practice data, consent records, and logs), wipes Secure Storage credentials, and clears WebView cookies/storage.\n'
             '• Disconnection & Export: Settings -> Privacy & Consent allows you to export all personal/practice/consent data (JSON/CSV), withdraw optional consents, or disconnect accounts.',
       ),
       LegalSection(

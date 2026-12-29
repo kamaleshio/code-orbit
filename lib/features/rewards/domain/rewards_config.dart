@@ -1,24 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Values and formulas for Stardust currency rewards.
-class StardustRules {
-  const StardustRules._();
-
-  static const int easyProblem = 10;
-  static const int mediumProblem = 25;
-  static const int hardProblem = 50;
-  static const int dailyFirstSolveBonus = 15;
-  static const int weeklyGoalBonus = 50;
-  static const int githubPushBonus = 30;
-
-  /// Streak bonus: 5 * streak, capped at 50 per day
-  static int streakBonus(int streak) {
-    if (streak <= 0) return 0;
-    final bonus = streak * 5;
-    return bonus > 50 ? 50 : bonus;
-  }
-}
-
 /// Streak milestone tiers for the Orbital Fleet
 enum StreakFleetTier {
   scoutProbe(
@@ -196,21 +177,4 @@ class OrbitTitle {
   final String title;
   final String criteria;
   final IconData icon;
-}
-
-/// Cosmetic skins for the dashboard orbital ring
-class RingSkinItem {
-  const RingSkinItem({
-    required this.id,
-    required this.name,
-    required this.description,
-    required this.price,
-    required this.gradientColors,
-  });
-
-  final String id;
-  final String name;
-  final String description;
-  final int price;
-  final List<Color> gradientColors;
 }

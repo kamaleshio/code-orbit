@@ -236,6 +236,11 @@ class SyncEngine {
     if (account == null) {
       return (success: false, importedCount: 0, error: 'Account not connected');
     }
+    if (account.mode.toLowerCase() == 'manual_only' ||
+        (normalizedPlatform != 'leetcode' &&
+            normalizedPlatform != 'codeforces')) {
+      return (success: true, importedCount: 0, error: null);
+    }
 
     try {
       await _db.connectedAccountDao.updateSyncStatus(
@@ -1091,6 +1096,51 @@ class SyncEngine {
         metadata: {'mode_after': 'public'},
       );
     } catch (_) {}
+  }
+
+  /// Links a manual-tracking platform handle (e.g. CodeChef, HackerRank)
+  /// without faking unsupported remote sync APIs.
+  Future<({bool success, String? error})> connectManualProfile({
+    required String platform,
+    required String username,
+    String? operationId,
+  }) async {
+    final normalized = platform.trim().toLowerCase();
+    final cleanHandle = username.trim();
+    final opId = operationId ?? _uuid.v4();
+
+    if (!RegExp(r'^[a-zA-Z0-9_.\-]{2,40}$').hasMatch(cleanHandle)) {
+      return (
+        success: false,
+        error:
+            'Enter a valid handle (2–40 characters: letters, numbers, _, ., -).',
+      );
+    }
+
+    await _db.connectedAccountDao.upsertAccount(
+      ConnectedAccountsCompanion(
+        id: Value('acct_$normalized'),
+        platform: Value(normalized),
+        username: Value(cleanHandle),
+        mode: const Value('manual_only'),
+        status: const Value('linked'),
+        lastErrorCode: const Value(null),
+        lastErrorMessage: const Value(null),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+
+    try {
+      await _db.foundationDao.insertSecurityAuditEvent(
+        id: opId,
+        eventType: 'manual_profile_linked',
+        feature: 'sync_engine',
+        status: 'success',
+        metadata: {'platform': normalized},
+      );
+    } catch (_) {}
+
+    return (success: true, error: null);
   }
 
   /// Disconnects account and optionally deletes all data imported from that platform.

@@ -14,7 +14,6 @@ class ConsentStatusSnapshot {
     required this.termsVersionAccepted,
     required this.privacyVersionAccepted,
     required this.diagnosticsConsent,
-    required this.remindersConsent,
     required this.history,
     required this.policyVersions,
   });
@@ -25,7 +24,6 @@ class ConsentStatusSnapshot {
   final String? termsVersionAccepted;
   final String? privacyVersionAccepted;
   final bool diagnosticsConsent;
-  final bool remindersConsent;
   final List<ConsentRecordEntry> history;
   final List<PolicyVersionEntry> policyVersions;
 
@@ -110,8 +108,6 @@ class ConsentService {
         await _db.foundationDao.getLatestConsentForDocument('privacy');
     final latestDiag =
         await _db.foundationDao.getLatestConsentForDocument('diagnostics');
-    final latestRem =
-        await _db.foundationDao.getLatestConsentForDocument('reminders');
     final history = await _db.foundationDao.getConsentRecords();
     final policyVersions = await _db.foundationDao.getPolicyVersions();
 
@@ -132,7 +128,6 @@ class ConsentService {
           ? latestPrivacy?.documentVersion
           : null,
       diagnosticsConsent: latestDiag?.consentStatus == 'accepted',
-      remindersConsent: latestRem?.consentStatus == 'accepted',
       history: history,
       policyVersions: policyVersions,
     );
@@ -260,7 +255,7 @@ class ConsentService {
     );
   }
 
-  /// Stores independent optional consents (`diagnostics`, `reminders`) without
+  /// Stores independent optional consents (`diagnostics`) without
   /// bundling them into mandatory Terms acceptance.
   Future<void> setOptionalConsent({
     required String documentType,
@@ -269,10 +264,8 @@ class ConsentService {
     String? userLabel,
   }) async {
     assert(
-      documentType == 'diagnostics' ||
-          documentType == 'reminders' ||
-          documentType == 'analytics',
-      'Optional consent documentType must be diagnostics, reminders, or analytics',
+      documentType == 'diagnostics' || documentType == 'analytics',
+      'Optional consent documentType must be diagnostics or analytics',
     );
     final status = granted ? 'accepted' : 'withdrawn';
     final nowUtc = DateTime.now().toUtc();

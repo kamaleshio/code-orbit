@@ -20,7 +20,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 /// Displays active legal policy versions, auditable consent history, independent
-/// optional consent toggles (Diagnostics, Reminders), and data export controls.
+/// optional consent toggles (Diagnostics), and data export controls.
 class ConsentManagementScreen extends ConsumerStatefulWidget {
   const ConsentManagementScreen({super.key});
 
@@ -95,7 +95,6 @@ class _ConsentManagementScreenState
       final activities = await db.activityDao.getAllActivities();
       final accounts = await db.connectedAccountDao.getAllAccounts();
       final consents = await db.foundationDao.getConsentRecords();
-      final reminders = await db.foundationDao.getReminders();
       final auditLogs = await db.foundationDao.getSecurityAuditLogs(limit: 200);
 
       await ExportService.exportCompleteUserDataJson(
@@ -105,7 +104,6 @@ class _ConsentManagementScreenState
         activities: activities,
         accounts: accounts,
         consents: consents,
-        reminders: reminders,
         auditLogs: auditLogs,
       );
       await db.foundationDao.insertSecurityAuditEvent(
@@ -116,7 +114,6 @@ class _ConsentManagementScreenState
         metadata: {
           'activities_count': activities.length,
           'consents_count': consents.length,
-          'reminders_count': reminders.length,
         },
       );
     } catch (_) {
@@ -246,28 +243,6 @@ class _ConsentManagementScreenState
                                         : (val) =>
                                             _toggleOptional('diagnostics', val),
                                   ),
-                                  const Divider(height: 8),
-                                  SwitchListTile(
-                                    contentPadding: EdgeInsets.zero,
-                                    activeColor: AppColors.primary,
-                                    title: Text(
-                                      'Practice Reminder Notifications',
-                                      style: AppTypography.labelLarge.copyWith(
-                                        color: AppColors.darkTextPrimary,
-                                      ),
-                                    ),
-                                    subtitle: Text(
-                                      'Enables local Android notification schedules when you configure reminders.',
-                                      style: AppTypography.bodySmall.copyWith(
-                                        color: AppColors.darkTextSecondary,
-                                      ),
-                                    ),
-                                    value: snap.remindersConsent,
-                                    onChanged: _updating
-                                        ? null
-                                        : (val) =>
-                                            _toggleOptional('reminders', val),
-                                  ),
                                 ],
                               ),
                             ),
@@ -285,7 +260,7 @@ class _ConsentManagementScreenState
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    'Export a portable JSON bundle containing your profile preferences, practice history, consents, reminders, and redacted audit events (never tokens or cookies).',
+                                    'Export a portable JSON bundle containing your profile preferences, practice history, consents, and redacted audit events (never tokens or cookies).',
                                     style: AppTypography.bodySmall.copyWith(
                                       color: AppColors.darkTextSecondary,
                                     ),

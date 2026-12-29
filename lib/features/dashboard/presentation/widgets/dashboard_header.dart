@@ -3,34 +3,35 @@ import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/singularity_avatar_frame.dart';
 
-/// Pixel-accurate implementation of Figma node `46:142` (`Brand and rewards`)
-/// inside [SafeArea] so the host device status bar is preserved without
-/// duplicating the mocked Figma `Device status` bar (`46:133`).
+/// Top header bar featuring the Code Orbit brand wordmark and coding streak indicator.
 class DashboardHeader extends StatelessWidget {
   const DashboardHeader({
     super.key,
-    required this.stardustBalance,
-    this.onTapRewards,
+    required this.currentStreak,
+    this.onTapStreak,
     this.singularityActive = false,
     this.reduceMotion = false,
   });
 
-  final int stardustBalance;
-  final VoidCallback? onTapRewards;
+  final int currentStreak;
+  final VoidCallback? onTapStreak;
   final bool singularityActive;
   final bool reduceMotion;
 
   static const Color _orbitSymbolBg = Color(0xFF2B2818);
-  static const Color _rewardPillBg = Color(0xFF252318);
+  static const Color _streakPillBg = Color(0xFF252318);
+  static const Color _streakPillBorder = Color(0xFF423A1E);
   static const Color _wordmarkColor = Color(0xFFF6F6F3);
-  static const Color _rewardTextColor = Color(0xFFFFD75F);
+  static const Color _streakTextColor = Color(0xFFFFD75F);
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final brandText = l10n?.appTitle ?? 'Code Orbit';
-    final rewardsSemantic = l10n?.stardustBalanceLabel(stardustBalance) ??
-        '$stardustBalance Stardust. Open Collection';
+    final dayLabel = currentStreak == 1 ? 'Day' : 'Days';
+    final streakText = '$currentStreak $dayLabel';
+    final streakSemantic = l10n?.streakIndicatorLabel(currentStreak) ??
+        '$currentStreak Day Coding Streak. Open Insights';
 
     return SafeArea(
       bottom: false,
@@ -87,37 +88,35 @@ class DashboardHeader extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            // Figma 46:148: Reward balance (bg-[#252318], px-[9px] py-[5px], gap-[5px], rounded-[20px])
+            // Coding streak pill indicator
             Semantics(
-              button: onTapRewards != null,
-              label: rewardsSemantic,
+              button: onTapStreak != null,
+              label: streakSemantic,
               child: GestureDetector(
-                onTap: onTapRewards,
+                onTap: onTapStreak,
                 behavior: HitTestBehavior.opaque,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
+                    horizontal: 10,
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: _rewardPillBg,
+                    color: _streakPillBg,
                     borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: _streakPillBorder),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      // Figma 46:149: Reward star (size-[13px])
-                      SvgPicture.asset(
-                        'assets/icons/reward_star.svg',
-                        width: 13,
-                        height: 13,
-                        excludeFromSemantics: true,
+                      const Icon(
+                        Icons.local_fire_department_rounded,
+                        size: 15,
+                        color: _streakTextColor,
                       ),
-                      const SizedBox(width: 5),
-                      // Figma 46:151: Balance (Inter SemiBold 12px, leading 16px, #FFD75F)
+                      const SizedBox(width: 4),
                       Text(
-                        '$stardustBalance',
+                        streakText,
                         maxLines: 1,
                         softWrap: false,
                         style: const TextStyle(
@@ -126,7 +125,7 @@ class DashboardHeader extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                           fontVariations: [FontVariation('wght', 600)],
                           height: 16 / 12,
-                          color: _rewardTextColor,
+                          color: _streakTextColor,
                         ),
                       ),
                     ],

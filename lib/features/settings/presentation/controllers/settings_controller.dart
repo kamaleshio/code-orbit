@@ -1,16 +1,9 @@
-import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/services/notification_service.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/session_wipe_service.dart';
 import 'package:codeorbit/main.dart';
-
-final reminderSettingsStreamProvider =
-    StreamProvider<ReminderSettingsEntry?>((ref) {
-  final db = ref.watch(databaseProvider);
-  return db.reminderSettingsDao.watchSettings();
-});
 
 class WeeklyGoalNotifier extends StateNotifier<int> {
   WeeklyGoalNotifier() : super(5) {
@@ -46,41 +39,6 @@ class SettingsRepository {
   final AppDatabase _db;
   final NotificationService _notificationService;
 
-  Future<void> updateReminder({
-    required bool isEnabled,
-    required int hour,
-    required int minute,
-  }) async {
-    if (isEnabled) {
-      final granted = await _notificationService.requestPermission();
-      if (!granted) {
-        // Permission denied by user
-        await _db.reminderSettingsDao.saveSettings(
-          ReminderSettingsCompanion(
-            isEnabled: const Value(false),
-            hour: Value(hour),
-            minute: Value(minute),
-          ),
-        );
-        return;
-      }
-      await _notificationService.scheduleDailyReminder(
-        hour: hour,
-        minute: minute,
-      );
-    } else {
-      await _notificationService.cancelAll();
-    }
-
-    await _db.reminderSettingsDao.saveSettings(
-      ReminderSettingsCompanion(
-        isEnabled: Value(isEnabled),
-        hour: Value(hour),
-        minute: Value(minute),
-      ),
-    );
-  }
-
   Future<SessionWipeResult> clearAllData() async {
     await _db.transaction(() async {
       await _db.delete(_db.activities).go();
@@ -112,7 +70,11 @@ class SettingsRepository {
       await _db.delete(_db.securityAuditLogs).go();
     });
 
-    for (final rawTable in const ['tombstones', 'deleted_entities']) {
+    for (final rawTable in const [
+      'tombstones',
+      'deleted_entities',
+      'streak_state'
+    ]) {
       try {
         await _db.customStatement('DELETE FROM $rawTable;');
       } catch (_) {}

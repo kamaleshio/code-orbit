@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/services/export_service.dart';
-import 'package:codeorbit/core/services/notification_service.dart';
 import 'package:codeorbit/core/services/undo_service.dart';
 import 'package:codeorbit/core/theme/app_theme.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
@@ -12,7 +11,6 @@ import 'package:codeorbit/features/rewards/domain/rewards_catalog.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
 import 'package:codeorbit/features/rewards/presentation/collection_screen.dart';
 import 'package:codeorbit/features/settings/presentation/recently_deleted_screen.dart';
-import 'package:codeorbit/features/settings/presentation/reminders_screen.dart';
 import 'package:codeorbit/features/settings/presentation/settings_screen.dart';
 import 'package:codeorbit/main.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
@@ -25,48 +23,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class MockFlutterSecureStorage extends Mock implements FlutterSecureStorage {}
-
-class _StubNotificationService extends NotificationService {
-  @override
-  Future<void> initialize() async {}
-
-  @override
-  Future<String> refreshLocalTimezone() async => 'UTC';
-
-  @override
-  Future<bool> areNotificationsEnabled() async => true;
-
-  @override
-  Future<void> cancelNotificationId(int id) async {}
-
-  @override
-  Future<void> cancelNotificationRange(int startId, int count) async {}
-
-  @override
-  Future<void> scheduleDailySlot({
-    required int id,
-    required int hour,
-    required int minute,
-    required String title,
-    required String body,
-    required String payload,
-    String channelId = 'daily_focus_channel',
-    String channelName = 'Daily Focus Reminders',
-    String channelDescription = '',
-  }) async {}
-
-  @override
-  Future<void> scheduleOneShotSlot({
-    required int id,
-    required DateTime scheduledLocalTime,
-    required String title,
-    required String body,
-    required String payload,
-    String channelId = 'motivation_channel',
-    String channelName = 'Motivation Reminders',
-    String channelDescription = '',
-  }) async {}
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -157,43 +113,6 @@ void main() {
       });
 
       testWidgets(
-          'RemindersScreen renders at ${width}px @ 1.3x scale without overflow',
-          (tester) async {
-        tester.view.physicalSize = Size(width, 900);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(() {
-          tester.view.resetPhysicalSize();
-          tester.view.resetDevicePixelRatio();
-        });
-
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              databaseProvider.overrideWithValue(db),
-              notificationServiceProvider
-                  .overrideWithValue(_StubNotificationService()),
-            ],
-            child: MaterialApp(
-              theme: AppTheme.darkTheme,
-              home: const MediaQuery(
-                data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
-                child: RemindersScreen(),
-              ),
-            ),
-          ),
-        );
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 100));
-
-        expect(find.text('Reminders & Daily Focus'), findsOneWidget);
-        expect(find.text('Daily Focus Reminder'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-
-        await tester.pumpWidget(const SizedBox());
-        await tester.pump(Duration.zero);
-      });
-
-      testWidgets(
           'CollectionScreen renders at ${width}px @ 1.3x scale without overflow',
           (tester) async {
         tester.view.physicalSize = Size(width, 1000);
@@ -230,7 +149,7 @@ void main() {
       testWidgets(
           'SettingsScreen renders at ${width}px @ 1.3x scale without overflow',
           (tester) async {
-        tester.view.physicalSize = Size(width, 3600);
+        tester.view.physicalSize = Size(width, 5600);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(() => tester.view.resetPhysicalSize());
 
@@ -258,9 +177,10 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
+        expect(find.text('Connected Platforms'), findsOneWidget);
         expect(find.text('Preferences'), findsOneWidget);
-        expect(find.text('Reminders & Daily Focus'), findsOneWidget);
         expect(find.text('Data & privacy'), findsOneWidget);
+        expect(find.text('About the Developer'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         await tester.pumpWidget(const SizedBox());
@@ -350,14 +270,13 @@ void main() {
       'Phase 6 Pre-Launch: Local-First Offline Guarantees (WP10 & Standing Rules)',
       () {
     test(
-        'Stardust rules and constellation calculations operate offline without network',
+        'constellation and streak milestone calculations operate offline without network',
         () {
-      // Offline calculation tests
-      expect(StardustRules.easyProblem, 10);
-      expect(StardustRules.mediumProblem, 25);
-      expect(StardustRules.hardProblem, 50);
-      expect(StardustRules.streakBonus(5), 25);
-      expect(StardustRules.weeklyGoalBonus, 50);
+      expect(StreakFleetTier.sharedMilestones, isNotEmpty);
+      expect(
+        StreakFleetTier.milestoneDays,
+        containsAll(const [3, 7, 14, 30, 60, 100]),
+      );
 
       final arrayConstellation = RewardsCatalog.constellations.firstWhere(
         (c) => c.topicKey == 'Array',

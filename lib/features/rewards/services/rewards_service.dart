@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:codeorbit/core/database/app_database.dart';
-import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/dashboard/domain/streak_calculator.dart';
 import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
@@ -12,71 +11,45 @@ import 'package:codeorbit/features/stones/presentation/controllers/stones_contro
 
 class UserRewardsState {
   const UserRewardsState({
-    required this.totalStardustEarned,
-    required this.stardustSpent,
-    required this.unlockedSkinIds,
-    required this.equippedSkinId,
     required this.unlockedTitleIds,
     required this.equippedTitleId,
     required this.unlockedFleetTierIds,
     required this.topicCounts,
-    required this.nextRewardSummary,
+    required this.nextMilestoneSummary,
   });
 
-  final int totalStardustEarned;
-  final int stardustSpent;
-  final Set<String> unlockedSkinIds;
-  final String equippedSkinId;
   final Set<String> unlockedTitleIds;
   final String? equippedTitleId;
   final Set<String> unlockedFleetTierIds;
   final Map<String, int> topicCounts;
-  final String nextRewardSummary;
-
-  int get stardustBalance =>
-      (totalStardustEarned - stardustSpent).clamp(0, 9999999);
-
-  bool isSkinUnlocked(String id) =>
-      id == 'classic_orbit' || unlockedSkinIds.contains(id);
+  final String nextMilestoneSummary;
 
   bool isTitleUnlocked(String id) => unlockedTitleIds.contains(id);
 
   bool isFleetUnlocked(String id) => unlockedFleetTierIds.contains(id);
 
   UserRewardsState copyWith({
-    int? totalStardustEarned,
-    int? stardustSpent,
-    Set<String>? unlockedSkinIds,
-    String? equippedSkinId,
     Set<String>? unlockedTitleIds,
     String? equippedTitleId,
     Set<String>? unlockedFleetTierIds,
     Map<String, int>? topicCounts,
-    String? nextRewardSummary,
+    String? nextMilestoneSummary,
   }) {
     return UserRewardsState(
-      totalStardustEarned: totalStardustEarned ?? this.totalStardustEarned,
-      stardustSpent: stardustSpent ?? this.stardustSpent,
-      unlockedSkinIds: unlockedSkinIds ?? this.unlockedSkinIds,
-      equippedSkinId: equippedSkinId ?? this.equippedSkinId,
       unlockedTitleIds: unlockedTitleIds ?? this.unlockedTitleIds,
       equippedTitleId: equippedTitleId ?? this.equippedTitleId,
       unlockedFleetTierIds: unlockedFleetTierIds ?? this.unlockedFleetTierIds,
       topicCounts: topicCounts ?? this.topicCounts,
-      nextRewardSummary: nextRewardSummary ?? this.nextRewardSummary,
+      nextMilestoneSummary: nextMilestoneSummary ?? this.nextMilestoneSummary,
     );
   }
 
   static const initial = UserRewardsState(
-    totalStardustEarned: 0,
-    stardustSpent: 0,
-    unlockedSkinIds: {'classic_orbit'},
-    equippedSkinId: 'classic_orbit',
     unlockedTitleIds: {},
     equippedTitleId: null,
     unlockedFleetTierIds: {},
     topicCounts: {},
-    nextRewardSummary: 'Log your first problem to ignite your orbit',
+    nextMilestoneSummary: 'Log your first problem to ignite your orbit',
   );
 }
 
@@ -88,26 +61,14 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
 
   final Ref _ref;
 
-  static const _prefSpentKey = 'stardust_spent_amount';
-  static const _prefSkinsKey = 'unlocked_ring_skins';
-  static const _prefEquippedSkinKey = 'equipped_ring_skin';
   static const _prefEquippedTitleKey = 'equipped_title_id';
 
   Future<void> _loadPersistedPrefs() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final spent = prefs.getInt(_prefSpentKey) ?? 0;
-      final skins =
-          prefs.getStringList(_prefSkinsKey)?.toSet() ?? {'classic_orbit'};
-      skins.add('classic_orbit');
-      final equippedSkin =
-          prefs.getString(_prefEquippedSkinKey) ?? 'classic_orbit';
       final equippedTitle = prefs.getString(_prefEquippedTitleKey);
 
       state = state.copyWith(
-        stardustSpent: spent,
-        unlockedSkinIds: skins,
-        equippedSkinId: equippedSkin,
         equippedTitleId: equippedTitle,
       );
     } catch (_) {}
@@ -120,9 +81,6 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
     _ref.listen(dashboardStatsProvider, (prev, next) {
       _recompute();
     });
-    _ref.listen(userProfileProvider, (prev, next) {
-      _recompute();
-    });
     _ref.listen(stonesSnapshotProvider, (prev, next) {
       _recompute();
     });
@@ -132,34 +90,26 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
   void _recompute() {
     final activitiesAsync = _ref.read(allActivitiesStreamProvider);
     final stats = _ref.read(dashboardStatsProvider);
-    final profile = _ref.read(userProfileProvider);
 
     final activities = activitiesAsync.value ?? <ActivityEntry>[];
     if (activities.isEmpty && stats.totalSolved == 0) {
       state = state.copyWith(
-        totalStardustEarned: 0,
         unlockedTitleIds: {},
         unlockedFleetTierIds: {},
         topicCounts: {},
-        nextRewardSummary: 'Log your first problem to ignite your orbit',
+        nextMilestoneSummary: 'Log your first problem to ignite your orbit',
       );
       return;
     }
 
     final topicCounts = <String, int>{};
-    int totalStardust = 0;
     final unlockedTitles = <String>{};
     bool hasMedium = false;
     bool hasHard = false;
     bool hasNightOwl = false;
     bool hasEarlyBird = false;
 
-    // Group activities by date (yyyy-MM-dd)
-    final dateSolves = <String, List<ActivityEntry>>{};
     for (final act in activities) {
-      final dateKey = StreakCalculator.toIsoDate(act.completionDate);
-      dateSolves.putIfAbsent(dateKey, () => []).add(act);
-
       final topic = act.topic.trim();
       if (topic.isNotEmpty) {
         topicCounts[topic] = (topicCounts[topic] ?? 0) + 1;
@@ -172,48 +122,6 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
       final localHour = act.completionDate.toLocal().hour;
       if (localHour >= 23 || localHour < 4) hasNightOwl = true;
       if (localHour >= 5 && localHour < 7) hasEarlyBird = true;
-    }
-
-    // Sort dates ascending to simulate daily accrual
-    final sortedDates = dateSolves.keys.toList()..sort();
-    int runningStreak = 0;
-    DateTime? prevDate;
-
-    for (final dStr in sortedDates) {
-      final parts = dStr.split('-').map(int.parse).toList();
-      final dt = DateTime(parts[0], parts[1], parts[2]);
-
-      if (prevDate == null) {
-        runningStreak = 1;
-      } else {
-        final diff = dt.difference(prevDate).inDays;
-        if (diff == 1) {
-          runningStreak++;
-        } else {
-          runningStreak = 1;
-        }
-      }
-      prevDate = dt;
-
-      final dayActs = dateSolves[dStr]!;
-      totalStardust += StardustRules.dailyFirstSolveBonus;
-      totalStardust += StardustRules.streakBonus(runningStreak);
-
-      for (final act in dayActs) {
-        final diff = act.difficulty.toLowerCase();
-        if (diff.contains('hard')) {
-          totalStardust += StardustRules.hardProblem;
-        } else if (diff.contains('medium')) {
-          totalStardust += StardustRules.mediumProblem;
-        } else {
-          totalStardust += StardustRules.easyProblem;
-        }
-      }
-    }
-
-    final weeklyGoal = profile.weeklyGoal;
-    if (stats.solvedThisWeek >= weeklyGoal && weeklyGoal > 0) {
-      totalStardust += StardustRules.weeklyGoalBonus;
     }
 
     if (activities.isNotEmpty) unlockedTitles.add('title_pioneer');
@@ -257,11 +165,10 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
     );
 
     state = state.copyWith(
-      totalStardustEarned: totalStardust,
       unlockedTitleIds: unlockedTitles,
       unlockedFleetTierIds: unlockedFleet,
       topicCounts: topicCounts,
-      nextRewardSummary: nextReward,
+      nextMilestoneSummary: nextReward,
     );
   }
 
@@ -320,41 +227,6 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
     }
 
     return 'All current stellar milestones achieved!';
-  }
-
-  Future<bool> purchaseSkin(RingSkinItem skin) async {
-    if (state.isSkinUnlocked(skin.id)) {
-      await equipSkin(skin.id);
-      return true;
-    }
-    if (state.stardustBalance < skin.price) {
-      return false;
-    }
-    final newSpent = state.stardustSpent + skin.price;
-    final newSkins = Set<String>.from(state.unlockedSkinIds)..add(skin.id);
-
-    state = state.copyWith(
-      stardustSpent: newSpent,
-      unlockedSkinIds: newSkins,
-      equippedSkinId: skin.id,
-    );
-
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt(_prefSpentKey, newSpent);
-      await prefs.setStringList(_prefSkinsKey, newSkins.toList());
-      await prefs.setString(_prefEquippedSkinKey, skin.id);
-    } catch (_) {}
-    return true;
-  }
-
-  Future<void> equipSkin(String skinId) async {
-    if (!state.isSkinUnlocked(skinId)) return;
-    state = state.copyWith(equippedSkinId: skinId);
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_prefEquippedSkinKey, skinId);
-    } catch (_) {}
   }
 
   Future<void> equipTitle(String? titleId) async {

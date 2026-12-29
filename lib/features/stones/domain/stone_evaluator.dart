@@ -409,7 +409,7 @@ StoneStage _stageFrom(double progress, bool unlocked) {
   return StoneStage.locked;
 }
 
-({int currentStreak, int bestStreak, bool solvedToday})
+({int currentStreak, int bestStreak, bool solvedToday, int totalActiveDays})
     _calculateCosmicShieldStreak({
   required Iterable<DateTime> dates,
   required DateTime now,
@@ -417,7 +417,12 @@ StoneStage _stageFrom(double progress, bool unlocked) {
   final uniqueDays = dates.map(_localDay).toSet().toList()
     ..sort((a, b) => a.compareTo(b));
   if (uniqueDays.isEmpty) {
-    return (currentStreak: 0, bestStreak: 0, solvedToday: false);
+    return (
+      currentStreak: 0,
+      bestStreak: 0,
+      solvedToday: false,
+      totalActiveDays: 0,
+    );
   }
 
   final today = _localDay(now);
@@ -463,5 +468,6 @@ StoneStage _stageFrom(double progress, bool unlocked) {
     currentStreak: current,
     bestStreak: math.max(best, current),
     solvedToday: solvedToday,
+    totalActiveDays: uniqueDays.length,
   );
 }

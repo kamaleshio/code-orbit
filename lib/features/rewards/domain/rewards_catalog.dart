@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
 
 class RewardsCatalog {
@@ -201,55 +200,6 @@ class RewardsCatalog {
       title: 'Singularity Architect',
       criteria: 'Complete Full Stack and the 7-day Production Trial',
       icon: Icons.blur_circular_rounded,
-    ),
-  ];
-
-  static const List<RingSkinItem> ringSkins = [
-    RingSkinItem(
-      id: 'classic_orbit',
-      name: 'Classic Orbit',
-      description:
-          'The signature radiant yellow-gold ring that sparked Code Orbit.',
-      price: 0,
-      gradientColors: [AppColors.primary, Color(0xFFFBBF24)],
-    ),
-    RingSkinItem(
-      id: 'solar_gold',
-      name: 'Solar Flare Gold',
-      description: 'Intense thermonuclear radiance forged in stellar coronas.',
-      price: 150,
-      gradientColors: [Color(0xFFF59E0B), Color(0xFFEF4444)],
-    ),
-    RingSkinItem(
-      id: 'cyan_aurora',
-      name: 'Cyan Aurora',
-      description:
-          'Atmospheric ionization glowing across polar magnetospheres.',
-      price: 250,
-      gradientColors: [Color(0xFF06B6D4), Color(0xFF10B981)],
-    ),
-    RingSkinItem(
-      id: 'obsidian_minimal',
-      name: 'Obsidian Minimal',
-      description:
-          'Matte titanium and stealth composites for focused night coders.',
-      price: 400,
-      gradientColors: [Color(0xFF94A3B8), Color(0xFF475569)],
-    ),
-    RingSkinItem(
-      id: 'neon_pulse',
-      name: 'Neon Pulse',
-      description: 'Cyberpunk synthwave glow pulsing in sync with keystrokes.',
-      price: 600,
-      gradientColors: [Color(0xFFEC4899), Color(0xFF8B5CF6)],
-    ),
-    RingSkinItem(
-      id: 'cosmic_violet',
-      name: 'Cosmic Violet',
-      description:
-          'Nebular deep space ultraviolet visible only to true stargazers.',
-      price: 800,
-      gradientColors: [Color(0xFF8B5CF6), Color(0xFF3B82F6)],
     ),
   ];
 }

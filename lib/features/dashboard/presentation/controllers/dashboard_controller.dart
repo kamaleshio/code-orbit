@@ -107,6 +107,7 @@ StreakStats computeStatsFromActivities(
     mediumCount: mediumCount,
     hardCount: hardCount,
     datesWithSolves: datesSet,
+    totalActiveDays: streakRes.totalActiveDays,
     weekDaySolves: weekDays,
     platformCounts: platformCounts,
     topicCounts: topicCounts,
@@ -151,4 +152,8 @@ final dashboardStatsProvider = Provider<StreakStats>((ref) {
 final practiceEventsStreamProvider =
     StreamProvider<List<PracticeEventEntry>>((ref) {
   return ref.watch(databaseProvider).foundationDao.watchPracticeEvents();
+});
+
+final persistedStreakProvider = StreamProvider<PersistedStreakState>((ref) {
+  return ref.watch(databaseProvider).watchPersistedStreakState();
 });

@@ -10,9 +10,6 @@ class UserProfile {
     this.languageCode = 'en',
     this.reduceMotion = false,
     this.soundEnabled = false,
-    this.reminderHour = 20,
-    this.reminderMinute = 0,
-    this.reminderEnabled = true,
     this.hasSeenOnboarding = false,
     this.onboardingStep = 0,
     this.profileBannerDismissed = false,
@@ -26,9 +23,6 @@ class UserProfile {
   final String languageCode; // 'en', 'ta'
   final bool reduceMotion;
   final bool soundEnabled;
-  final int reminderHour;
-  final int reminderMinute;
-  final bool reminderEnabled;
   final bool hasSeenOnboarding;
   final int onboardingStep;
   final bool profileBannerDismissed;
@@ -86,9 +80,6 @@ class UserProfile {
     String? languageCode,
     bool? reduceMotion,
     bool? soundEnabled,
-    int? reminderHour,
-    int? reminderMinute,
-    bool? reminderEnabled,
     bool? hasSeenOnboarding,
     int? onboardingStep,
     bool? profileBannerDismissed,
@@ -102,9 +93,6 @@ class UserProfile {
       languageCode: languageCode ?? this.languageCode,
       reduceMotion: reduceMotion ?? this.reduceMotion,
       soundEnabled: soundEnabled ?? this.soundEnabled,
-      reminderHour: reminderHour ?? this.reminderHour,
-      reminderMinute: reminderMinute ?? this.reminderMinute,
-      reminderEnabled: reminderEnabled ?? this.reminderEnabled,
       hasSeenOnboarding: hasSeenOnboarding ?? this.hasSeenOnboarding,
       onboardingStep: onboardingStep ?? this.onboardingStep,
       profileBannerDismissed:
@@ -129,9 +117,6 @@ class UserProfileNotifier extends StateNotifier<UserProfile> {
   static const _kLanguageCode = 'settings_language_code';
   static const _kReduceMotion = 'settings_reduce_motion';
   static const _kSoundEnabled = 'settings_sound_enabled';
-  static const _kReminderHour = 'reminder_hour';
-  static const _kReminderMinute = 'reminder_minute';
-  static const _kReminderEnabled = 'reminder_enabled';
   static const _kHasSeenOnboarding = 'has_seen_onboarding';
   static const _kOnboardingStep = 'onboarding_step';
   static const _kProfileBannerDismissed = 'profile_banner_dismissed';
@@ -152,9 +137,6 @@ class UserProfileNotifier extends StateNotifier<UserProfile> {
         languageCode: 'en',
         reduceMotion: prefs.getBool(_kReduceMotion) ?? false,
         soundEnabled: prefs.getBool(_kSoundEnabled) ?? false,
-        reminderHour: prefs.getInt(_kReminderHour) ?? 20,
-        reminderMinute: prefs.getInt(_kReminderMinute) ?? 0,
-        reminderEnabled: prefs.getBool(_kReminderEnabled) ?? true,
         hasSeenOnboarding: prefs.getBool(_kHasSeenOnboarding) ?? false,
         onboardingStep: prefs.getInt(_kOnboardingStep) ?? 0,
         profileBannerDismissed:
@@ -222,23 +204,6 @@ class UserProfileNotifier extends StateNotifier<UserProfile> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_kSoundEnabled, value);
-    } catch (_) {}
-  }
-
-  Future<void> updateReminderTime(int hour, int minute) async {
-    state = state.copyWith(reminderHour: hour, reminderMinute: minute);
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt(_kReminderHour, hour);
-      await prefs.setInt(_kReminderMinute, minute);
-    } catch (_) {}
-  }
-
-  Future<void> updateReminderEnabled({required bool value}) async {
-    state = state.copyWith(reminderEnabled: value);
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_kReminderEnabled, value);
     } catch (_) {}
   }
 

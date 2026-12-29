@@ -1272,39 +1272,43 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
                 ),
               ),
               const SizedBox(height: AppSpacing.md12),
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.md12),
-                decoration: BoxDecoration(
-                  color: AppColors.darkSurfaceHigh,
+              Material(
+                color: AppColors.darkSurfaceHigh,
+                shape: RoundedRectangleBorder(
                   borderRadius: AppRadii.smBorder,
-                  border: Border.all(color: AppColors.darkBorderSubtle),
+                  side: const BorderSide(color: AppColors.darkBorderSubtle),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      title: Text(
-                        l10n?.allowPrivateRepos ?? 'Allow private repositories',
-                        style: AppTypography.labelLarge.copyWith(
-                          color: AppColors.darkTextPrimary,
+                clipBehavior: Clip.antiAlias,
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        title: Text(
+                          l10n?.allowPrivateRepos ??
+                              'Allow private repositories',
+                          style: AppTypography.labelLarge.copyWith(
+                            color: AppColors.darkTextPrimary,
+                          ),
                         ),
-                      ),
-                      subtitle: Text(
-                        l10n?.scopeDifferenceHint ??
-                            'Default requests public_repo (public repos only). Turn on to request repo scope (required for private repositories).',
-                        style: AppTypography.bodySmall.copyWith(
-                          fontSize: 12,
-                          color: AppColors.darkTextSecondary,
+                        subtitle: Text(
+                          l10n?.scopeDifferenceHint ??
+                              'Default requests public_repo (public repos only). Turn on to request repo scope (required for private repositories).',
+                          style: AppTypography.bodySmall.copyWith(
+                            fontSize: 12,
+                            color: AppColors.darkTextSecondary,
+                          ),
                         ),
+                        value: _allowPrivateRepos,
+                        activeColor: AppColors.primary,
+                        onChanged: (val) =>
+                            setState(() => _allowPrivateRepos = val),
                       ),
-                      value: _allowPrivateRepos,
-                      activeColor: AppColors.primary,
-                      onChanged: (val) =>
-                          setState(() => _allowPrivateRepos = val),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               if (flowState.errorMessage != null) ...[

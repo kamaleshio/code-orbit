@@ -37,15 +37,6 @@ class AppTheme {
         centerTitle: false,
         titleTextStyle: AppTypography.headingLarge,
       ),
-      cardTheme: const CardTheme(
-        color: AppColors.darkSurface,
-        elevation: 0,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadii.cardBorder,
-          side: BorderSide(color: AppColors.darkBorder),
-        ),
-      ),
       inputDecorationTheme: const InputDecorationTheme(
         filled: true,
         fillColor: AppColors.darkSurfaceHigh,
@@ -121,15 +112,6 @@ class AppTheme {
         elevation: 0,
         centerTitle: false,
         titleTextStyle: AppTypography.headingLarge,
-      ),
-      cardTheme: const CardTheme(
-        color: AppColors.lightSurface,
-        elevation: 0,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadii.cardBorder,
-          side: BorderSide(color: AppColors.lightBorder),
-        ),
       ),
       inputDecorationTheme: const InputDecorationTheme(
         filled: true,

@@ -283,11 +283,24 @@ class InsightsScreen extends ConsumerWidget {
                         );
                       }
 
-                      // Derived from the shared single-query stats provider
                       final sortedTopics = stats.topicCounts.entries.toList()
                         ..sort((a, b) => b.value.compareTo(a.value));
                       final coachSummary =
                           InsightsCoachSummary.fromActivities(activities);
+                      final knownDates = <DateTime>[
+                        for (final act in activities)
+                          if (StreakCalculator.effectiveSolveDate(
+                                solvedAt: act.solvedAt,
+                                completionDate: act.completionDate,
+                              ) !=
+                              null)
+                            StreakCalculator.effectiveSolveDate(
+                              solvedAt: act.solvedAt,
+                              completionDate: act.completionDate,
+                            )!,
+                      ];
+                      final streakHistory =
+                          StreakCalculator.historicalSummary(dates: knownDates);
 
                       return ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
@@ -298,9 +311,19 @@ class InsightsScreen extends ConsumerWidget {
                           28,
                         ),
                         children: [
-                          // 1. Combined Weekly Activity + Solve Volume card
+                          // 1. Coding Streak Summary (Current, Longest, Active Days + History)
                           StaggeredEntrance(
                             index: 0,
+                            child: _buildCodingStreakSummaryCard(
+                              stats: stats,
+                              history: streakHistory,
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+
+                          // 2. Combined Weekly Activity + Solve Volume card
+                          StaggeredEntrance(
+                            index: 1,
                             child: _buildWeeklyActivityAndTrendCard(
                               l10n,
                               coachSummary,
@@ -368,6 +391,157 @@ class InsightsScreen extends ConsumerWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildCodingStreakSummaryCard({
+    required StreakStats stats,
+    required ({
+      DateTime? longestStart,
+      DateTime? longestEnd,
+      DateTime? lastActive,
+    }) history,
+  }) {
+    final currentUnit = stats.currentStreak == 1 ? 'Day' : 'Days';
+    final longestUnit = stats.bestStreak == 1 ? 'Day' : 'Days';
+    final activeUnit = stats.totalActiveDays == 1 ? 'Day' : 'Days';
+
+    String? historyCaption;
+    if (history.longestStart != null &&
+        history.longestEnd != null &&
+        stats.bestStreak > 0) {
+      final startLocal = DateTime(
+        history.longestStart!.year,
+        history.longestStart!.month,
+        history.longestStart!.day,
+      );
+      final endLocal = DateTime(
+        history.longestEnd!.year,
+        history.longestEnd!.month,
+        history.longestEnd!.day,
+      );
+      final startText = DateFormatter.formatShort(startLocal);
+      final endText = DateFormatter.formatShort(endLocal);
+      final range = startText == endText ? startText : '$startText - $endText';
+      final lastLocal = history.lastActive != null
+          ? DateTime(
+              history.lastActive!.year,
+              history.lastActive!.month,
+              history.lastActive!.day,
+            )
+          : null;
+      final lastText = lastLocal != null
+          ? ' · Last active ${DateFormatter.formatShort(lastLocal)}'
+          : '';
+      historyCaption = 'Best run: $range$lastText';
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: const Color(0xFF191C22),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFF2C3033)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: AppColors.goldPillBg,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                alignment: Alignment.center,
+                child: const Icon(
+                  Icons.local_fire_department_rounded,
+                  size: 17,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'Coding streak',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.3,
+                    color: AppColors.darkTextPrimary,
+                  ),
+                ),
+              ),
+              if (stats.solvedToday)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF20342D),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: const Text(
+                    'Solved today',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF80DDAD),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _StreakMetricTile(
+                  value: '${stats.currentStreak}',
+                  unit: currentUnit,
+                  label: 'Current',
+                  valueColor: AppColors.primary,
+                  highlight: true,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _StreakMetricTile(
+                  value: '${stats.bestStreak}',
+                  unit: longestUnit,
+                  label: 'Longest',
+                  valueColor: AppColors.darkTextPrimary,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _StreakMetricTile(
+                  value: '${stats.totalActiveDays}',
+                  unit: activeUnit,
+                  label: 'Active days',
+                  valueColor: AppColors.easy,
+                ),
+              ),
+            ],
+          ),
+          if (historyCaption != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              historyCaption,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 11.5,
+                color: AppColors.darkTextTertiary,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -1138,6 +1312,86 @@ class InsightsScreen extends ConsumerWidget {
               ),
             );
           }),
+        ],
+      ),
+    );
+  }
+}
+
+class _StreakMetricTile extends StatelessWidget {
+  const _StreakMetricTile({
+    required this.value,
+    required this.unit,
+    required this.label,
+    required this.valueColor,
+    this.highlight = false,
+  });
+
+  final String value;
+  final String unit;
+  final String label;
+  final Color valueColor;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      decoration: BoxDecoration(
+        color: highlight ? const Color(0xFF2A271B) : const Color(0xFF22262E),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: highlight ? const Color(0xFF403820) : const Color(0xFF2C3033),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: Color(0xFFA3A7AB),
+            ),
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 22,
+                    height: 1.05,
+                    fontWeight: FontWeight.w700,
+                    color: valueColor,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  unit,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: highlight
+                        ? const Color(0xFFC8B87E)
+                        : AppColors.darkTextTertiary,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );

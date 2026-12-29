@@ -18,6 +18,7 @@ import 'package:codeorbit/core/database/tables/stone_tables.dart';
 import 'package:codeorbit/core/database/tables/topic_notes_table.dart';
 import 'package:codeorbit/core/database/tables/user_templates_table.dart';
 import 'package:codeorbit/core/utils/canonical_problem_identity.dart';
+import 'package:codeorbit/features/dashboard/domain/streak_calculator.dart';
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
@@ -89,13 +90,15 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) async {
           await m.createAll();
           await _ensureV9UniqueIndexes();
+          await _ensureV11StreakStateTable();
+          await recalculateAndPersistStreak();
         },
         onUpgrade: (m, from, to) async {
           await MigrationManager.migrateWithRollback(
@@ -295,6 +298,9 @@ class AppDatabase extends _$AppDatabase {
               }
               if (from < 10 && to >= 10) {
                 await _upgradeToV10(m);
+              }
+              if (from < 11 && to >= 11) {
+                await _upgradeToV11();
               }
             },
           );
@@ -1186,6 +1192,144 @@ class AppDatabase extends _$AppDatabase {
   }
 
   static int _toEpochSeconds(int raw) => raw > 10000000000 ? raw ~/ 1000 : raw;
+
+  Future<void> _ensureV11StreakStateTable() async {
+    await customStatement(
+      '''
+      CREATE TABLE IF NOT EXISTS streak_state (
+        id TEXT PRIMARY KEY NOT NULL DEFAULT 'default',
+        current_streak INTEGER NOT NULL DEFAULT 0,
+        longest_streak INTEGER NOT NULL DEFAULT 0,
+        total_active_days INTEGER NOT NULL DEFAULT 0,
+        last_active_date TEXT,
+        solved_today INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL DEFAULT 0
+      );
+      ''',
+    );
+  }
+
+  Future<void> _upgradeToV11() async {
+    await _ensureV11StreakStateTable();
+    await recalculateAndPersistStreak();
+  }
+
+  /// Recalculates streak metrics deterministically from stored completed solves
+  /// and persists the snapshot into `streak_state` inside a transaction.
+  Future<PersistedStreakState> recalculateAndPersistStreak({
+    DateTime? now,
+  }) async {
+    await _ensureV11StreakStateTable();
+    final knownDates = <DateTime>[];
+    if (await _tableExists('activities')) {
+      final rows = await customSelect(
+        'SELECT completion_date, solved_at FROM activities;',
+      ).get();
+
+      for (final row in rows) {
+        final rawCompletion = row.data['completion_date'];
+        final rawSolved = row.data['solved_at'];
+        final completionDt = _parseSqliteDate(rawCompletion);
+        final solvedDt = _parseSqliteDate(rawSolved);
+        if (completionDt == null && solvedDt == null) continue;
+        final effective = StreakCalculator.effectiveSolveDate(
+          solvedAt: solvedDt,
+          completionDate: completionDt ??
+              DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+        );
+        if (effective != null) {
+          knownDates.add(effective);
+        }
+      }
+    }
+
+    final result =
+        StreakCalculator.calculateStreak(dates: knownDates, now: now);
+    final summary = StreakCalculator.historicalSummary(dates: knownDates);
+    final lastActiveIso = summary.lastActive != null
+        ? '${summary.lastActive!.year.toString().padLeft(4, '0')}-'
+            '${summary.lastActive!.month.toString().padLeft(2, '0')}-'
+            '${summary.lastActive!.day.toString().padLeft(2, '0')}'
+        : null;
+    final updatedSec = (now ?? DateTime.now()).millisecondsSinceEpoch ~/ 1000;
+    final solvedTodayInt = result.solvedToday ? 1 : 0;
+
+    await customStatement(
+      '''
+      INSERT OR REPLACE INTO streak_state (
+        id, current_streak, longest_streak, total_active_days,
+        last_active_date, solved_today, updated_at
+      ) VALUES ('default', ?, ?, ?, ?, ?, ?);
+      ''',
+      [
+        result.currentStreak,
+        result.bestStreak,
+        result.totalActiveDays,
+        lastActiveIso,
+        solvedTodayInt,
+        updatedSec,
+      ],
+    );
+
+    return PersistedStreakState(
+      currentStreak: result.currentStreak,
+      longestStreak: result.bestStreak,
+      totalActiveDays: result.totalActiveDays,
+      lastActiveDate: lastActiveIso,
+      solvedToday: result.solvedToday,
+      updatedAtEpochSec: updatedSec,
+    );
+  }
+
+  /// Reads the latest persisted coding streak state from SQLite.
+  Future<PersistedStreakState> getPersistedStreakState() async {
+    await _ensureV11StreakStateTable();
+    final rows = await customSelect(
+      "SELECT * FROM streak_state WHERE id = 'default' LIMIT 1;",
+    ).get();
+    if (rows.isEmpty) {
+      return PersistedStreakState.empty;
+    }
+    return _mapStreakStateRow(rows.first.data);
+  }
+
+  /// Watches the persisted coding streak snapshot, re-emitting on activity writes.
+  Stream<PersistedStreakState> watchPersistedStreakState() {
+    return customSelect(
+      "SELECT * FROM streak_state WHERE id = 'default' LIMIT 1;",
+      readsFrom: {activities},
+    ).watchSingleOrNull().map((row) {
+      if (row == null) return PersistedStreakState.empty;
+      return _mapStreakStateRow(row.data);
+    });
+  }
+
+  static PersistedStreakState _mapStreakStateRow(Map<String, Object?> data) {
+    return PersistedStreakState(
+      currentStreak: (data['current_streak'] as int?) ?? 0,
+      longestStreak: (data['longest_streak'] as int?) ?? 0,
+      totalActiveDays: (data['total_active_days'] as int?) ?? 0,
+      lastActiveDate: data['last_active_date'] as String?,
+      solvedToday: ((data['solved_today'] as int?) ?? 0) == 1,
+      updatedAtEpochSec: (data['updated_at'] as int?) ?? 0,
+    );
+  }
+
+  static DateTime? _parseSqliteDate(Object? raw) {
+    if (raw == null) return null;
+    if (raw is int) {
+      // Drift stores DateTime columns as Unix seconds by default when using integer timestamps.
+      final isMillis = raw.abs() > 100000000000;
+      return DateTime.fromMillisecondsSinceEpoch(
+        isMillis ? raw : raw * 1000,
+        isUtc: true,
+      );
+    }
+    if (raw is String) {
+      return DateTime.tryParse(raw);
+    }
+    return null;
+  }
 
   Future<void> _addColumnIfMissing(
     String table,

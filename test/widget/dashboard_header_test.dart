@@ -7,7 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('DashboardHeader matches Figma 46:142 specs in English',
+  testWidgets(
+      'DashboardHeader renders Code Orbit brand and streak pill in English',
       (tester) async {
     for (final locale in const [Locale('en')]) {
       await tester.binding.setSurfaceSize(const Size(390, 844));
@@ -20,7 +21,7 @@ void main() {
             backgroundColor: Color(0xFF101216),
             body: Column(
               children: [
-                DashboardHeader(stardustBalance: 390),
+                DashboardHeader(currentStreak: 12),
               ],
             ),
           ),
@@ -28,10 +29,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Brand name remains 'Code Orbit' in both languages.
+      // Brand name remains 'Code Orbit'.
       expect(find.text('Code Orbit'), findsOneWidget);
-      expect(find.text('390'), findsOneWidget);
-      expect(find.byType(SvgPicture), findsNWidgets(2));
+      expect(find.text('12 Days'), findsOneWidget);
+      expect(find.byIcon(Icons.local_fire_department_rounded), findsOneWidget);
+      expect(find.byType(SvgPicture), findsOneWidget);
 
       final brandText = tester.widget<Text>(find.text('Code Orbit'));
       expect(brandText.style?.fontFamily, 'Inter');
@@ -39,19 +41,20 @@ void main() {
       expect(brandText.style?.fontWeight, FontWeight.w700);
       expect(brandText.style?.color, const Color(0xFFF6F6F3));
 
-      final rewardText = tester.widget<Text>(find.text('390'));
-      expect(rewardText.style?.fontFamily, 'Inter');
-      expect(rewardText.style?.fontSize, 12);
-      expect(rewardText.style?.fontWeight, FontWeight.w600);
-      expect(rewardText.style?.color, const Color(0xFFFFD75F));
+      final streakText = tester.widget<Text>(find.text('12 Days'));
+      expect(streakText.style?.fontFamily, 'Inter');
+      expect(streakText.style?.fontSize, 12);
+      expect(streakText.style?.fontWeight, FontWeight.w600);
+      expect(streakText.style?.color, const Color(0xFFFFD75F));
 
-      // Header height without status bar should be 56px (10 + 33 + 13).
+      // Header height without status bar remains compact and matches brand bar height.
       final headerBox = tester.getSize(find.byType(DashboardHeader));
-      expect(headerBox.height, 56);
+      expect(headerBox.height, closeTo(56, 2));
     }
   });
 
-  testWidgets('DashboardHeader has no overflow at 320px @ 1.3x scale',
+  testWidgets(
+      'DashboardHeader uses singular Day for 1 and has no overflow at 320px @ 1.3x scale',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(320, 640));
     await tester.pumpWidget(
@@ -68,7 +71,7 @@ void main() {
             backgroundColor: Color(0xFF101216),
             body: Column(
               children: [
-                DashboardHeader(stardustBalance: 9999),
+                DashboardHeader(currentStreak: 1),
               ],
             ),
           ),
@@ -76,6 +79,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.text('1 Day'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

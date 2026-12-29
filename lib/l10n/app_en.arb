@@ -1,8 +1,8 @@
 {
   "@@locale": "en",
   "appTitle": "Code Orbit",
-  "stardustBalanceLabel": "{count} Stardust. Open Collection",
-  "@stardustBalanceLabel": {
+  "streakIndicatorLabel": "{count} Day Coding Streak. Open Insights",
+  "@streakIndicatorLabel": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -88,7 +88,6 @@
   "profileSubtitle": "Profile",
   "practiceSection": "Practice",
   "problemsPerWeek": "Problems per week",
-  "dailyReminders": "Daily reminders",
   "scheduledFor": "Scheduled for",
   "accountsAndSync": "Accounts & sync",
   "appearanceAndFeedback": "Appearance & feedback",
