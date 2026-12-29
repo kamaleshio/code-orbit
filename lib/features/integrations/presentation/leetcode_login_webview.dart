@@ -276,6 +276,32 @@ class _LeetCodeLoginWebViewState extends ConsumerState<LeetCodeLoginWebView> {
                     }
                     return NavigationActionPolicy.ALLOW;
                   },
+                  onReceivedServerTrustAuthRequest:
+                      (controller, challenge) async {
+                    AppLogger.instance.warning(
+                      'leetcode_login_webview_tls_rejected',
+                      feature: 'integrations',
+                      message:
+                          'Rejected untrusted TLS certificate for host=${challenge.protectionSpace.host}',
+                    );
+                    return ServerTrustAuthResponse(
+                      action: ServerTrustAuthResponseAction.CANCEL,
+                    );
+                  },
+                  onCreateWindow: (controller, createWindowAction) async =>
+                      false,
+                  onGeolocationPermissionsShowPrompt:
+                      (controller, origin) async =>
+                          GeolocationPermissionShowPromptResponse(
+                    origin: origin,
+                    allow: false,
+                    retain: false,
+                  ),
+                  onPermissionRequest: (controller, request) async =>
+                      PermissionResponse(
+                    resources: request.resources,
+                    action: PermissionResponseAction.DENY,
+                  ),
                   onProgressChanged: (controller, progress) {
                     setState(() {
                       _progress = progress / 100;

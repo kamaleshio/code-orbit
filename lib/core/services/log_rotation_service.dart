@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:codeorbit/core/utils/app_logger.dart';
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// Rotates log files when size exceeds maxFileSize across up to maxFiles.
@@ -38,6 +39,10 @@ class LogRotationService {
   }
 
   Future<void> writeRecord(LogRecord record) async {
+    if (kReleaseMode && record.level == LogLevel.debug) {
+      return;
+    }
+    final safeRecord = record.redactedCopy();
     final previous = _writeQueue?.future;
     final completer = Completer<void>();
     _writeQueue = completer;
@@ -58,7 +63,7 @@ class LogRotationService {
         await _rotateFiles(dir);
       }
 
-      final line = '${record.toJsonString()}\n';
+      final line = '${safeRecord.toJsonString()}\n';
       await activeFile.writeAsString(
         line,
         mode: FileMode.append,

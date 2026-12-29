@@ -242,6 +242,10 @@ class _SolveOnLeetCodeScreenState extends ConsumerState<SolveOnLeetCodeScreen> {
       // Also check WebView logged-in user if no synced username is stored.
       if ((username == null || username.isEmpty) &&
           _webViewController != null) {
+        final currentUri = (await _webViewController!.getUrl())?.uriValue;
+        if (!WebViewSecurityPolicy.isTrustedLeetCodeUri(currentUri)) {
+          return;
+        }
         final res = await _webViewController!.evaluateJavascript(
           source: '''
             (async function() {
@@ -308,6 +312,10 @@ class _SolveOnLeetCodeScreenState extends ConsumerState<SolveOnLeetCodeScreen> {
   Future<({String? code, String? lang})> _readCodeFromWebView() async {
     if (_webViewController == null) return (code: null, lang: null);
     try {
+      final currentUri = (await _webViewController!.getUrl())?.uriValue;
+      if (!WebViewSecurityPolicy.isTrustedLeetCodeUri(currentUri)) {
+        return (code: null, lang: null);
+      }
       final raw = await _webViewController!.evaluateJavascript(
         source: '''
           (function() {
@@ -676,6 +684,31 @@ class _SolveOnLeetCodeScreenState extends ConsumerState<SolveOnLeetCodeScreen> {
                   }
                   return NavigationActionPolicy.ALLOW;
                 },
+                onReceivedServerTrustAuthRequest:
+                    (controller, challenge) async {
+                  AppLogger.instance.warning(
+                    'solve_webview_tls_rejected',
+                    feature: 'integrations',
+                    message:
+                        'Rejected untrusted TLS certificate for host=${challenge.protectionSpace.host}',
+                  );
+                  return ServerTrustAuthResponse(
+                    action: ServerTrustAuthResponseAction.CANCEL,
+                  );
+                },
+                onCreateWindow: (controller, createWindowAction) async => false,
+                onGeolocationPermissionsShowPrompt:
+                    (controller, origin) async =>
+                        GeolocationPermissionShowPromptResponse(
+                  origin: origin,
+                  allow: false,
+                  retain: false,
+                ),
+                onPermissionRequest: (controller, request) async =>
+                    PermissionResponse(
+                  resources: request.resources,
+                  action: PermissionResponseAction.DENY,
+                ),
                 onWebViewCreated: (controller) {
                   _webViewController = controller;
                   controller.addJavaScriptHandler(

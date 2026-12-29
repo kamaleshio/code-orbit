@@ -36,6 +36,7 @@ import 'package:codeorbit/features/history/presentation/widgets/activity_list_ti
 import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_sync_summary.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
+import 'package:codeorbit/features/integrations/data/secure_store/secure_envelope.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/leetcode_export_import_dialog.dart';
 import 'package:codeorbit/features/integrations/presentation/leetcode_login_webview.dart';
@@ -129,7 +130,22 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     final repoSettings =
         await ref.read(databaseProvider).repoSettingsDao.getSettings();
     final store = ref.read(secureStoreProvider);
-    final token = await store.getGitHubToken();
+    String? token;
+    try {
+      token = await store.getGitHubToken();
+    } on SecureStorageCorruptionException {
+      if (!context.mounted) return;
+      AppSnackbar.showError(
+        context,
+        'Stored GitHub credentials could not be verified. Please reconnect GitHub.',
+      );
+      await ref
+          .read(gitHubReconnectRequiredProvider.notifier)
+          .setRequired(required: true);
+      if (!context.mounted) return;
+      await context.push('/settings/github-repo');
+      return;
+    }
     final reconnectRequired = ref.read(gitHubReconnectRequiredProvider);
     if (!context.mounted) return;
     if (token == null ||

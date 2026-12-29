@@ -16,6 +16,21 @@ class ExportService {
   static const _uuid = Uuid();
 
   static final RegExp _csvFormulaTrigger = RegExp(r'^[\s]*[=+\-@\t\r]');
+  static final RegExp _unsafePathSegment = RegExp(r'[\\/\x00-\x1f]');
+
+  /// Validates and scopes an export filename strictly within [dir] to prevent
+  /// path traversal (`..`, path separators, control bytes).
+  static File resolveSafeTempExportFile(Directory dir, String filename) {
+    final trimmed = filename.trim();
+    if (trimmed.isEmpty ||
+        trimmed == '.' ||
+        trimmed == '..' ||
+        trimmed.contains('..') ||
+        _unsafePathSegment.hasMatch(trimmed)) {
+      throw const FormatException('Unsafe export filename.');
+    }
+    return File('${dir.path}${Platform.pathSeparator}$trimmed');
+  }
 
   /// Standards-compliant RFC-4180 quoting with spreadsheet formula injection guard (CWE-1236).
   static String _escapeCsv(String? value) {
@@ -183,7 +198,7 @@ class ExportService {
       final month = now.month.toString().padLeft(2, '0');
       final day = now.day.toString().padLeft(2, '0');
       final filename = 'code_orbit_backup_${now.year}$month$day.json';
-      final file = File('${dir.path}/$filename');
+      final file = resolveSafeTempExportFile(dir, filename);
 
       await StorageGuard.guardWrite(
         () => file.writeAsString(jsonContent, flush: true),
@@ -320,7 +335,7 @@ class ExportService {
         throw const StorageFullException();
       }
 
-      final file = File('${dir.path}/$filename');
+      final file = resolveSafeTempExportFile(dir, filename);
 
       await StorageGuard.guardWrite(
         () => file.writeAsBytes(utf8.encode(csvContent), flush: true),
@@ -460,7 +475,7 @@ class ExportService {
       final month = now.month.toString().padLeft(2, '0');
       final day = now.day.toString().padLeft(2, '0');
       final filename = 'code_orbit_personal_data_${now.year}$month$day.json';
-      final file = File('${dir.path}/$filename');
+      final file = resolveSafeTempExportFile(dir, filename);
 
       await StorageGuard.guardWrite(
         () => file.writeAsString(jsonContent, flush: true),

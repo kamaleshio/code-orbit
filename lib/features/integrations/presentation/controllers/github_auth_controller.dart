@@ -6,6 +6,8 @@ import 'package:codeorbit/features/integrations/data/github/git_data_client.dart
 import 'package:codeorbit/features/integrations/data/github/github_auth_client.dart';
 import 'package:codeorbit/features/integrations/data/github/github_repo_importer.dart';
 import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
+import 'package:codeorbit/core/utils/app_logger.dart';
+import 'package:codeorbit/features/integrations/data/secure_store/secure_envelope.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
 import 'package:codeorbit/features/integrations/sync/github_sync_pipeline.dart';
 import 'package:codeorbit/main.dart';
@@ -143,7 +145,22 @@ final gitHubRepoSkippedProvider =
 /// revoked (HTTP 401), deletes it from secure storage and flags reconnect.
 Future<GitHubUser?> validateStoredGitHubToken(Ref ref) async {
   final store = ref.read(secureStoreProvider);
-  final token = await store.getGitHubToken();
+  final String? token;
+  try {
+    token = await store.getGitHubToken();
+  } on SecureStorageCorruptionException catch (e) {
+    AppLogger.instance.warning(
+      'github_token_corrupted',
+      feature: 'github_auth',
+      error: e,
+      message:
+          'Stored GitHub token failed integrity check; reconnect required.',
+    );
+    await ref
+        .read(gitHubReconnectRequiredProvider.notifier)
+        .setRequired(required: true);
+    return null;
+  }
   if (token == null || token.isEmpty) return null;
 
   try {

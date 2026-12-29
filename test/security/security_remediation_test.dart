@@ -840,6 +840,9 @@ void main() {
       final buildGradle = File('android/app/build.gradle')
           .readAsStringSync()
           .replaceAll('\r\n', '\n');
+      expect(buildGradle, contains('minSdk 29'));
+      expect(buildGradle, contains('enableV1Signing false'));
+      expect(buildGradle, contains('enableV2Signing true'));
       expect(buildGradle, contains('enableV3Signing true'));
       expect(buildGradle, contains('enableV4Signing true'));
 
@@ -850,6 +853,7 @@ void main() {
       expect(secureStore, contains('encryptedSharedPreferences: true'));
       expect(secureStore, contains('RSA_ECB_OAEPwithSHA_256andMGF1Padding'));
       expect(secureStore, contains('AES_GCM_NoPadding'));
+      expect(secureStore, contains('SecureCipherBridge'));
 
       final loginWv = File(
               'lib/features/integrations/presentation/leetcode_login_webview.dart')

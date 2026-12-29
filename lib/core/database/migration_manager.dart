@@ -24,10 +24,13 @@ class MigrationManager {
   }) async {
     if (backupDirectory != null) {
       try {
-        final safeDir = backupDirectory.path.replaceAll("'", "''");
+        final rawPath = backupDirectory.path;
+        if (rawPath.contains('\x00') || rawPath.contains(';')) {
+          throw const FormatException('Unsafe backup directory path.');
+        }
         final backupFile =
-            '$safeDir${Platform.pathSeparator}code_orbit_backup_v$fromVersion.db';
-        await db.customStatement("VACUUM INTO '$backupFile';");
+            '$rawPath${Platform.pathSeparator}code_orbit_backup_v$fromVersion.db';
+        await db.customStatement('VACUUM INTO ?;', [backupFile]);
         AppLogger.instance.info(
           'migration_backup_created',
           feature: 'database_migration',

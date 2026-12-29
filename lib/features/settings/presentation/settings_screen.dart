@@ -29,6 +29,7 @@ import 'package:codeorbit/features/stones/presentation/controllers/stones_contro
 import 'package:codeorbit/features/stones/presentation/widgets/singularity_avatar_frame.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
+import 'package:codeorbit/features/integrations/data/secure_store/secure_envelope.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/session_wipe_service.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
@@ -250,7 +251,22 @@ class SettingsScreen extends ConsumerWidget {
 
   Future<void> _pushAllToGitHub(BuildContext context, WidgetRef ref) async {
     final repoSettings = ref.read(repoSettingsStreamProvider).valueOrNull;
-    final token = await ref.read(secureStoreProvider).getGitHubToken();
+    String? token;
+    try {
+      token = await ref.read(secureStoreProvider).getGitHubToken();
+    } on SecureStorageCorruptionException {
+      if (!context.mounted) return;
+      AppSnackbar.showError(
+        context,
+        'Stored GitHub credentials could not be verified. Please reconnect GitHub.',
+      );
+      await ref
+          .read(gitHubReconnectRequiredProvider.notifier)
+          .setRequired(required: true);
+      if (!context.mounted) return;
+      await context.push('/settings/github-repo');
+      return;
+    }
     final reconnectRequired = ref.read(gitHubReconnectRequiredProvider);
     if (!context.mounted) return;
     if (token == null ||

@@ -1,6 +1,8 @@
 import 'dart:collection';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 /// Supported log levels for structured JSON logging.
 enum LogLevel {
   debug('DEBUG'),
@@ -53,7 +55,7 @@ class LogRecord {
   String toJsonString() => jsonEncode(toJson());
 
   static final RegExp _secretPattern = RegExp(
-    r'''(Bearer\s+[^\s"';]+|Authorization\s*[:=]\s*[^\s"';,\r\n]+|(?:Set-)?Cookie\s*[:=]\s*[^\r\n]+|gh[opurs]_[a-zA-Z0-9_]{10,}|github_pat_[a-zA-Z0-9_]{10,}|(?:access_token|device_code|user_code|refresh_token|client_secret|LEETCODE_SESSION|x-csrftoken|csrftoken|password|api_key)\s*[:=]\s*"?[^\s;,"'&]+"?|[?&](?:token|code|secret|auth|session|csrftoken)=[^\s&#]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|\+[1-9]\d{6,14})''',
+    r'''(Authorization\s*[:=]\s*(?:(?:Bearer|Basic|Token)\s+)?[^\s"';,\r\n]+|(?:Bearer|Basic|Token)\s+[^\s"';,\r\n]+|(?:Set-)?Cookie\s*[:=]\s*[^\r\n]+|gh[opurs]_[a-zA-Z0-9_]{10,}|github_pat_[a-zA-Z0-9_]{10,}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]*)?|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)|(?:access_token|device_code|user_code|refresh_token|client_secret|LEETCODE_SESSION|x-csrftoken|csrftoken|x-api-key|github_token|password|passphrase|private_key|api_key|secret)\s*[:=]\s*"?[^\s;,"'&]+"?|[?&](?:token|code|secret|auth|session|csrftoken)=[^\s&#]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|\+[1-9]\d{6,14})''',
     caseSensitive: false,
   );
 
@@ -94,6 +96,12 @@ class AppLogger {
   final DoubleLinkedQueue<LogRecord> _buffer = DoubleLinkedQueue<LogRecord>();
   final List<void Function(LogRecord)> _listeners = [];
 
+  /// Allows tests to simulate release-mode log suppression deterministically.
+  @visibleForTesting
+  bool? releaseModeOverride;
+
+  bool get _isReleaseLoggingPolicy => releaseModeOverride ?? kReleaseMode;
+
   List<LogRecord> get recentLogs => List.unmodifiable(_buffer);
 
   void addListener(void Function(LogRecord) listener) {
@@ -109,7 +117,22 @@ class AppLogger {
   }
 
   void log(LogRecord record) {
-    final safeRecord = record.redactedCopy();
+    if (_isReleaseLoggingPolicy && record.level == LogLevel.debug) {
+      return;
+    }
+    final sanitized = record.redactedCopy();
+    final safeRecord = _isReleaseLoggingPolicy && sanitized.stackTrace != null
+        ? LogRecord(
+            timestamp: sanitized.timestamp,
+            level: sanitized.level,
+            event: sanitized.event,
+            operationId: sanitized.operationId,
+            feature: sanitized.feature,
+            message: sanitized.message,
+            durationMs: sanitized.durationMs,
+            errorType: sanitized.errorType,
+          )
+        : sanitized;
     if (_buffer.length >= maxBufferedRecords) {
       _buffer.removeFirst();
     }

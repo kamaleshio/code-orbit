@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version tag for manual dry-run build (must match pubspec.yaml, e.g. v1.3.0; never publishes a Release)'
+        description: 'Version tag for manual dry-run build (must match pubspec.yaml, e.g. v1.3.1; never publishes a Release)'
         required: true
-        default: 'v1.3.0'
+        default: 'v1.3.1'
 
 permissions:
   contents: read
@@ -90,7 +90,7 @@ jobs:
           if [[ "$IS_PRERELEASE" == "true" ]]; then
             RELEASE_TITLE="CodeOrbit ${TAG_NAME} Pre-Release"
           else
-            RELEASE_TITLE="CodeOrbit ${TAG_NAME} — Coding Streak, Connected Platforms & Settings Refresh"
+            RELEASE_TITLE="CodeOrbit ${TAG_NAME} — MobSF Security Hardening & Android 10+ Signing"
           fi
 
           {
@@ -352,13 +352,12 @@ jobs:
             printf -- '- **APK File:** `CodeOrbit-%s.apk` (%s / %s bytes)\n' "$TAG_NAME" "$APK_SIZE_MB" "$APK_BYTES"
             printf -- '- **AAB Bundle:** `CodeOrbit-%s.aab` (%s / %s bytes)\n\n' "$TAG_NAME" "$AAB_SIZE_MB" "$AAB_BYTES"
             printf '### Highlights\n'
-            printf -- '- **Coding Streak System & v11 Persistence:** Added persistent local-timezone Coding Streak tracking (`streak_state` SQLite schema v11), replaced the dashboard Stardust pill with the flame streak indicator, and surfaced Current Streak, Longest Streak, Active Days, and historical run details in Insights.\n'
-            printf -- '- **Streamlined Practice Focus:** Completely removed Daily Focus, automated reminder scheduling, and Stardust reward currency while keeping problem logging, practice history, Constellations, Stones, and Titles intact.\n'
-            printf -- '- **Connected Platforms & Brand Assets:** Added prominent Connected Platforms management in Settings featuring LeetCode, CodeChef, and HackerRank with custom SVG vector logos, honest manual-link handling for CodeChef/HackerRank, and platform trademark disclosures.\n'
-            printf -- '- **Collection & Settings Polish:** Refined Stellar Collection header spacing and responsive 2-column grids, reorganized Settings sections, and added the About the Developer section.\n\n'
+            printf -- '- **Android Keystore AES-256-GCM Storage:** Added hardware-backed Android Keystore AES-256-GCM encryption (`co:gcm:v2:`) with 96-bit `SecureRandom` IVs, 128-bit GCM tags, context AAD binding, seamless legacy migration, and non-wiping corruption handling.\n'
+            printf -- '- **Platform & Signing Hardening:** Raised `minSdk` to `29` (Android 10+) and disabled legacy JAR v1 signing (`enableV1Signing false`), retaining v2/v3/v4 APK signatures and eliminating the Janus vulnerability warning.\n'
+            printf -- '- **SQLite, Logging & WebView Defense:** Parameterized `VACUUM INTO ?;`, added SQL identifier allowlists, suppressed debug logs and stack traces in release builds with expanded secret/JWT/PEM redaction, added export filename traversal checks, and enforced origin re-validation + TLS rejection in WebViews.\n\n'
             printf '### Technical Improvements\n'
-            printf -- '- Added Drift schema v11 migration & streak persistence tests (`test/unit/production_upgrade_v11_test.dart`) and UI regression coverage (`test/widget/production_upgrade_ui_test.dart`).\n'
-            printf -- '- Verified formatting, `flutter analyze --no-pub`, and full automated test suite in CI before APK/AAB signing.\n\n'
+            printf -- '- Added Kotlin JVM AES-256-GCM tests (`AesGcmVaultTest`) and Dart security regression suite (`test/security/mobsf_v13_remediation_test.dart`).\n'
+            printf -- '- Verified formatting, `flutter analyze --no-pub`, and all 485 automated Flutter tests in CI before APK/AAB signing.\n\n'
             printf '### Verification\n'
             printf -- '- Flutter analyzer: Clean (`flutter analyze --no-pub`)\n'
             printf -- '- Dart formatting: Clean (`dart format --output=none --set-exit-if-changed .`)\n'

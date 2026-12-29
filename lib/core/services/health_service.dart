@@ -89,7 +89,7 @@ class HealthService {
         }
         return 'empty_result';
       } catch (e) {
-        return 'error: $e';
+        return 'error: ${e.runtimeType}';
       }
     }();
 

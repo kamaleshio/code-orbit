@@ -1331,11 +1331,19 @@ class AppDatabase extends _$AppDatabase {
     return null;
   }
 
+  static final RegExp _sqlIdentifierRegex = RegExp(r'^[a-zA-Z_][a-zA-Z0-9_]*$');
+
   Future<void> _addColumnIfMissing(
     String table,
     String column,
     String definition,
   ) async {
+    if (!_sqlIdentifierRegex.hasMatch(table) ||
+        !_sqlIdentifierRegex.hasMatch(column) ||
+        definition.contains(';') ||
+        definition.contains('--')) {
+      throw ArgumentError('Unsafe SQL identifier or column definition.');
+    }
     final rows = await customSelect('PRAGMA table_info($table);').get();
     final exists = rows.any(
       (r) => (r.data['name'] as String?)?.toLowerCase() == column.toLowerCase(),

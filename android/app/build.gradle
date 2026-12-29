@@ -70,7 +70,7 @@ android {
 
     defaultConfig {
         applicationId "com.codeorbit.app"
-        minSdk 23
+        minSdk 29
         targetSdk 34
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
@@ -79,7 +79,7 @@ android {
 
     signingConfigs {
         release {
-            enableV1Signing true
+            enableV1Signing false
             enableV2Signing true
             enableV3Signing true
             enableV4Signing true
@@ -129,4 +129,5 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
+    testImplementation 'junit:junit:4.13.2'
 }

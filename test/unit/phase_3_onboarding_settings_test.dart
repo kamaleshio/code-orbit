@@ -197,7 +197,7 @@ void main() {
       expect(find.text('Privacy Policy'), findsOneWidget);
 
       // Tapping version 7 times reveals Diagnostics -> App Health & Diagnostics
-      final versionTile = find.text('v1.3.0 · Local-first practice orbit');
+      final versionTile = find.text('v1.3.1 · Local-first practice orbit');
       await tester.ensureVisible(versionTile);
       for (int i = 0; i < 7; i++) {
         await tester.tap(versionTile);

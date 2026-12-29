@@ -70,11 +70,12 @@ class SettingsRepository {
       await _db.delete(_db.securityAuditLogs).go();
     });
 
-    for (final rawTable in const [
+    const allowedExtraTables = <String>{
       'tombstones',
       'deleted_entities',
-      'streak_state'
-    ]) {
+      'streak_state',
+    };
+    for (final rawTable in allowedExtraTables) {
       try {
         await _db.customStatement('DELETE FROM $rawTable;');
       } catch (_) {}
