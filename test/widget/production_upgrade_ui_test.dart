@@ -190,7 +190,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final platformsTop = tester.getTopLeft(find.text('Connected Platforms')).dy;
+    final platformsTop =
+        tester.getTopLeft(find.text('Platforms & Accounts')).dy;
     final profileTop = tester.getTopLeft(find.text('Profile')).dy;
     final resetTop = tester.getTopLeft(find.text('Reset & disconnect')).dy;
     final privacyTop = tester.getTopLeft(find.text('Privacy Policy')).dy;

@@ -164,6 +164,22 @@ class TopicConstellation {
   }
 }
 
+/// Progression difficulty tiers for honorary titles.
+enum TitleTier {
+  beginner('Beginner', 0xFF22C55E),
+  intermediate('Intermediate', 0xFF38BDF8),
+  advanced('Advanced', 0xFFA855F7),
+  expert('Expert', 0xFFF59E0B),
+  elite('Elite', 0xFFEC4899),
+  legendary('Legendary', 0xFFFFD75F);
+
+  const TitleTier(this.label, this.colorHex);
+  final String label;
+  final int colorHex;
+
+  Color get color => Color(colorHex);
+}
+
 /// Title badges earned through specific accomplishments
 class OrbitTitle {
   const OrbitTitle({
@@ -171,10 +187,14 @@ class OrbitTitle {
     required this.title,
     required this.criteria,
     required this.icon,
+    this.tier = TitleTier.beginner,
+    this.targetCount = 1,
   });
 
   final String id;
   final String title;
   final String criteria;
   final IconData icon;
+  final TitleTier tier;
+  final int targetCount;
 }

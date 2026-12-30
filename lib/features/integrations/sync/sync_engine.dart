@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/database/repositories/codeorbit_repository.dart';
@@ -6,8 +7,10 @@ import 'package:codeorbit/core/network/api_client.dart';
 import 'package:codeorbit/core/services/undo_service.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
 import 'package:codeorbit/core/utils/canonical_problem_identity.dart';
+import 'package:codeorbit/features/integrations/data/codechef/codechef_client.dart';
 import 'package:codeorbit/features/integrations/data/codeforces/codeforces_client.dart';
 import 'package:codeorbit/features/integrations/data/codeforces/codeforces_mapper.dart';
+import 'package:codeorbit/features/integrations/data/hackerrank/hackerrank_client.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_auth_client.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_error_mapper.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_mapper.dart';
@@ -45,6 +48,8 @@ class SyncEngine {
     PlatformProvider? leetCodeClient,
     PlatformProvider? leetCodeAuthClient,
     PlatformProvider? codeforcesClient,
+    PlatformProvider? codeChefClient,
+    PlatformProvider? hackerRankClient,
     SecureStore? secureStore,
     UndoService? undoService,
     CodeOrbitRepository? repository,
@@ -52,6 +57,8 @@ class SyncEngine {
         _leetCodeClient = leetCodeClient ?? LeetCodePublicClient(),
         _leetCodeAuthClient = leetCodeAuthClient ?? LeetCodeAuthClient(),
         _codeforcesClient = codeforcesClient ?? CodeforcesClient(),
+        _codeChefClient = codeChefClient ?? CodeChefClient(),
+        _hackerRankClient = hackerRankClient ?? HackerRankClient(),
         _secureStore = secureStore ?? SecureStore(),
         _undoService = undoService ?? UndoService(db),
         _repo = repository ?? CodeOrbitRepository(db);
@@ -60,6 +67,8 @@ class SyncEngine {
   final PlatformProvider _leetCodeClient;
   final PlatformProvider _leetCodeAuthClient;
   final PlatformProvider _codeforcesClient;
+  final PlatformProvider _codeChefClient;
+  final PlatformProvider _hackerRankClient;
   final SecureStore _secureStore;
   final UndoService _undoService;
   final CodeOrbitRepository _repo;
@@ -76,6 +85,10 @@ class SyncEngine {
         return _leetCodeClient;
       case 'codeforces':
         return _codeforcesClient;
+      case 'codechef':
+        return _codeChefClient;
+      case 'hackerrank':
+        return _hackerRankClient;
       default:
         throw ArgumentError('Unsupported platform: $platform');
     }
@@ -141,6 +154,8 @@ class SyncEngine {
           username: username,
           mode: Value(mode),
           status: const Value('syncing'),
+          lastErrorCode: const Value(null),
+          lastErrorMessage: const Value(null),
           lastSyncAt:
               usernameChanged ? const Value(null) : const Value.absent(),
           lastSyncedSubmissionId:
@@ -153,6 +168,9 @@ class SyncEngine {
           platformActiveDays: Value(userStats?.totalActiveDays),
         ),
       );
+      if (userStats != null) {
+        await _persistPlatformMeta(normalizedPlatform, userStats);
+      }
 
       final syncResult = await syncAccount(
         platform: platform,
@@ -236,9 +254,7 @@ class SyncEngine {
     if (account == null) {
       return (success: false, importedCount: 0, error: 'Account not connected');
     }
-    if (account.mode.toLowerCase() == 'manual_only' ||
-        (normalizedPlatform != 'leetcode' &&
-            normalizedPlatform != 'codeforces')) {
+    if (account.mode.toLowerCase() == 'manual_only') {
       return (success: true, importedCount: 0, error: null);
     }
 
@@ -246,6 +262,8 @@ class SyncEngine {
       await _db.connectedAccountDao.updateSyncStatus(
         platform: normalizedPlatform,
         status: 'syncing',
+        errorCode: null,
+        errorMessage: null,
       );
       await _repo.recordSyncAttempt(
         source: normalizedPlatform,
@@ -260,7 +278,7 @@ class SyncEngine {
           stage: 'fetching',
           itemsProcessed: 0,
           totalItems: 0,
-          message: 'Fetching accepted solves...',
+          message: 'Fetching $platform profile & solves...',
         ),
       );
 
@@ -268,8 +286,12 @@ class SyncEngine {
       try {
         userStats =
             await provider.fetchUserStats(account.username, operationId: opId);
+        await _persistPlatformMeta(normalizedPlatform, userStats);
       } catch (e) {
-        if (normalizedPlatform == 'leetcode' && e is! FormatException) {
+        if ((normalizedPlatform == 'leetcode' ||
+                normalizedPlatform == 'codechef' ||
+                normalizedPlatform == 'hackerrank') &&
+            e is! FormatException) {
           rethrow;
         }
       }
@@ -295,12 +317,19 @@ class SyncEngine {
 
       final List<PlatformSubmission> remoteSubs;
       if (provider is LeetCodeAuthClient) {
-        final isAuthed = await provider.checkSession(operationId: opId);
-        if (!isAuthed) {
+        final validation = await provider.validateSession(operationId: opId);
+        if (!validation.isValid) {
           provider.lastFetchWasCompleteHistory = false;
-          throw const LeetCodeSyncException(
-            'Your LeetCode session expired. Sign in to LeetCode again — your imported solves are safe.',
-            code: 'SESSION_EXPIRED',
+          if (validation.errorCode == 'SESSION_EXPIRED') {
+            throw const LeetCodeSyncException(
+              'Your LeetCode session expired. Sign in to LeetCode again — your imported solves are safe.',
+              code: 'SESSION_EXPIRED',
+            );
+          }
+          throw LeetCodeSyncException(
+            validation.message ??
+                'Could not reach LeetCode right now. Your session remains saved.',
+            code: validation.errorCode ?? 'NETWORK_ERROR',
           );
         }
 
@@ -586,12 +615,23 @@ class SyncEngine {
         await _db.foundationDao.setPreference(fullDoneKey, 'true');
       }
 
+      final isPartialPlatform = normalizedPlatform == 'codechef' ||
+          normalizedPlatform == 'hackerrank';
+      final partialNotice = isPartialPlatform
+          ? (normalizedPlatform == 'codechef'
+              ? 'CodeChef profile stats synced. Full historical solve list & code require manual logging.'
+              : 'HackerRank profile, badges & recent public challenges synced. Older solves & code require manual logging.')
+          : null;
+      final effectiveNotice = privateNotice ?? partialNotice;
+      final completedStatus =
+          isPartialPlatform ? 'partially_supported' : 'connected';
+
       final completedAt = DateTime.now();
       await (_db.update(_db.connectedAccounts)
             ..where((t) => t.platform.equals(normalizedPlatform)))
           .write(
         ConnectedAccountsCompanion(
-          status: const Value('connected'),
+          status: Value(completedStatus),
           lastSyncAt: Value(completedAt),
           lastSyncedSubmissionId: newestSubmissionId != null
               ? Value(newestSubmissionId)
@@ -600,7 +640,7 @@ class SyncEngine {
           importedCount: Value(actualPlatformSyncedCount),
           lastErrorCode:
               Value(privateNotice != null ? 'PRIVATE_PROFILE' : null),
-          lastErrorMessage: Value(privateNotice),
+          lastErrorMessage: Value(effectiveNotice),
           platformTotalSolved: userStats != null
               ? Value(userStats.totalSolved)
               : const Value.absent(),
@@ -634,13 +674,17 @@ class SyncEngine {
       return (
         success: true,
         importedCount: importedDelta,
-        error: privateNotice
+        error: effectiveNotice
       );
     } catch (e, stack) {
       final classified = ApiClient.classifyError(e);
-      final isSessionExpired = normalizedPlatform == 'leetcode' &&
-          e is LeetCodeSyncException &&
-          e.code == 'SESSION_EXPIRED';
+      final lcSyncCode = e is LeetCodeSyncException ? e.code : null;
+      final isSessionExpired =
+          normalizedPlatform == 'leetcode' && lcSyncCode == 'SESSION_EXPIRED';
+      final isRateLimited = lcSyncCode == 'RATE_LIMITED' ||
+          classified.errorClassName == 'RateLimitError';
+      final isNetworkErr = lcSyncCode == 'NETWORK_ERROR' ||
+          classified.errorClassName == 'NetworkFailure';
       if (isSessionExpired) {
         try {
           await _secureStore.deleteLeetCodeSession();
@@ -666,11 +710,21 @@ class SyncEngine {
         stackTrace: stack,
       );
 
+      final failureStatus = isSessionExpired
+          ? 'session_expired'
+          : (isRateLimited
+              ? 'rate_limited'
+              : (isNetworkErr ? 'network_error' : 'sync_failed'));
+      final failureCode = isSessionExpired
+          ? 'SESSION_EXPIRED'
+          : (isRateLimited
+              ? 'RATE_LIMITED'
+              : (isNetworkErr ? 'NETWORK_ERROR' : classified.errorClassName));
+
       await _db.connectedAccountDao.updateSyncStatus(
         platform: normalizedPlatform,
-        status: 'needs_attention',
-        errorCode:
-            isSessionExpired ? 'SESSION_EXPIRED' : classified.errorClassName,
+        status: failureStatus,
+        errorCode: failureCode,
         errorMessage: friendly,
       );
       await _repo.recordSyncAttempt(
@@ -684,6 +738,25 @@ class SyncEngine {
 
       return (success: false, importedCount: 0, error: friendly);
     }
+  }
+
+  Future<void> _persistPlatformMeta(
+    String normalizedPlatform,
+    PlatformUserStats stats,
+  ) async {
+    try {
+      final payload = jsonEncode({
+        'rating': stats.rating,
+        'rank': stats.rank,
+        'totalSolved': stats.totalSolved,
+        'topics': stats.topicCounts,
+        'updatedAt': DateTime.now().toIso8601String(),
+      });
+      await _db.foundationDao.setPreference(
+        'platform_meta_$normalizedPlatform',
+        payload,
+      );
+    } catch (_) {}
   }
 
   int _countPlatformSyncedActivities(
@@ -1103,6 +1176,8 @@ class SyncEngine {
   Future<({bool success, String? error})> connectManualProfile({
     required String platform,
     required String username,
+    String status = 'linked',
+    String? statusNote,
     String? operationId,
   }) async {
     final normalized = platform.trim().toLowerCase();
@@ -1119,13 +1194,13 @@ class SyncEngine {
 
     await _db.connectedAccountDao.upsertAccount(
       ConnectedAccountsCompanion(
-        id: Value('acct_$normalized'),
+        id: Value(normalized),
         platform: Value(normalized),
         username: Value(cleanHandle),
         mode: const Value('manual_only'),
-        status: const Value('linked'),
+        status: Value(status),
         lastErrorCode: const Value(null),
-        lastErrorMessage: const Value(null),
+        lastErrorMessage: Value(statusNote),
         updatedAt: Value(DateTime.now()),
       ),
     );

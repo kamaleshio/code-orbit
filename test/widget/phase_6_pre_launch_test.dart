@@ -177,7 +177,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        expect(find.text('Connected Platforms'), findsOneWidget);
+        expect(find.text('Platforms & Accounts'), findsOneWidget);
         expect(find.text('Preferences'), findsOneWidget);
         expect(find.text('Data & privacy'), findsOneWidget);
         expect(find.text('About the Developer'), findsOneWidget);

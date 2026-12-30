@@ -1,5 +1,4 @@
 import 'package:codeorbit/core/database/app_database.dart';
-import 'package:codeorbit/core/services/export_service.dart';
 import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
@@ -14,6 +13,7 @@ import 'package:codeorbit/core/widgets/responsive_container.dart';
 import 'package:codeorbit/core/widgets/shimmer.dart';
 import 'package:codeorbit/features/legal/domain/legal_documents.dart';
 import 'package:codeorbit/features/legal/services/consent_service.dart';
+import 'package:codeorbit/features/settings/presentation/widgets/pdf_report_export_sheet.dart';
 import 'package:codeorbit/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -91,20 +91,14 @@ class _ConsentManagementScreenState
   Future<void> _exportPersonalDataBundle() async {
     try {
       final db = ref.read(databaseProvider);
-      final profile = ref.read(userProfileProvider);
       final activities = await db.activityDao.getAllActivities();
       final accounts = await db.connectedAccountDao.getAllAccounts();
       final consents = await db.foundationDao.getConsentRecords();
-      final auditLogs = await db.foundationDao.getSecurityAuditLogs(limit: 200);
-
-      await ExportService.exportCompleteUserDataJson(
-        displayName: profile.displayName,
-        weeklyGoal: profile.weeklyGoal,
-        languageCode: profile.languageCode,
-        activities: activities,
+      if (!mounted) return;
+      await PdfReportExportSheet.show(
+        context,
+        allActivities: activities,
         accounts: accounts,
-        consents: consents,
-        auditLogs: auditLogs,
       );
       await db.foundationDao.insertSecurityAuditEvent(
         id: 'exp_${DateTime.now().millisecondsSinceEpoch}',
@@ -260,7 +254,7 @@ class _ConsentManagementScreenState
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    'Export a portable JSON bundle containing your profile preferences, practice history, consents, and redacted audit events (never tokens or cookies).',
+                                    'Export a branded offline PDF report containing your profile summary, platform handles (never tokens or cookies), and practice history.',
                                     style: AppTypography.bodySmall.copyWith(
                                       color: AppColors.darkTextSecondary,
                                     ),
@@ -268,8 +262,8 @@ class _ConsentManagementScreenState
                                   const SizedBox(height: AppSpacing.md12),
                                   AppButton(
                                     text:
-                                        'Export Personal & Consent Data (JSON)',
-                                    icon: Icons.download_rounded,
+                                        'Export Personal Practice Report (PDF)',
+                                    icon: Icons.picture_as_pdf_rounded,
                                     onPressed: _exportPersonalDataBundle,
                                   ),
                                 ],

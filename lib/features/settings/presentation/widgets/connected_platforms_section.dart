@@ -1,17 +1,14 @@
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
-import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/platform_logo.dart';
-import 'package:codeorbit/features/integrations/presentation/connect_account_sheet.dart';
+import 'package:codeorbit/features/integrations/domain/platform_sync_state.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
-import 'package:codeorbit/features/integrations/presentation/leetcode_login_webview.dart';
-import 'package:codeorbit/features/integrations/presentation/manual_platform_connect_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-/// Prominent "Connected Platforms" section placed near the top of Settings,
-/// highlighting LeetCode, CodeChef, and HackerRank with honest API behavior.
+/// Consolidated "Platforms & Accounts" section at the top of Settings covering
+/// all 4 supported coding platforms (`LeetCode`, `Codeforces`, `CodeChef`, `HackerRank`).
 class ConnectedPlatformsSection extends ConsumerWidget {
   const ConnectedPlatformsSection({
     super.key,
@@ -19,6 +16,13 @@ class ConnectedPlatformsSection extends ConsumerWidget {
   });
 
   final List<ConnectedAccountEntry> accounts;
+
+  static const List<String> _platformOrder = [
+    'leetcode',
+    'codeforces',
+    'codechef',
+    'hackerrank',
+  ];
 
   ConnectedAccountEntry? _findAccount(String platform) {
     final target = platform.toLowerCase();
@@ -30,171 +34,54 @@ class ConnectedPlatformsSection extends ConsumerWidget {
     return null;
   }
 
-  Future<void> _openLeetCodeManage(
-    BuildContext context,
-    WidgetRef ref,
-    ConnectedAccountEntry account,
-  ) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.darkSurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        side: BorderSide(color: AppColors.darkBorder),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const PlatformLogo(platform: 'leetcode'),
-              title: Text(
-                'LeetCode (@${account.username})',
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.darkTextPrimary,
-                ),
-              ),
-              subtitle: Text(
-                account.mode == 'authenticated'
-                    ? 'Full WebView session sync active'
-                    : 'Public profile sync active',
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 12,
-                  color: AppColors.darkTextSecondary,
-                ),
-              ),
-            ),
-            const Divider(height: 1, color: AppColors.darkBorderSubtle),
-            ListTile(
-              leading: const Icon(Icons.sync_rounded, color: AppColors.primary),
-              title: const Text('Sync Now'),
-              onTap: () async {
-                Navigator.of(ctx).pop();
-                final res = await ref
-                    .read(syncEngineProvider)
-                    .syncAccount(platform: 'leetcode');
-                if (!context.mounted) return;
-                if (res.success) {
-                  AppSnackbar.showSuccess(
-                    context,
-                    'Synced LeetCode (+${res.importedCount} new solves).',
-                  );
-                } else {
-                  AppSnackbar.showError(
-                    context,
-                    res.error ?? 'Could not sync LeetCode.',
-                  );
-                }
-              },
-            ),
-            if (account.mode != 'authenticated' ||
-                account.lastErrorCode == 'SESSION_EXPIRED')
-              ListTile(
-                leading:
-                    const Icon(Icons.login_rounded, color: AppColors.primary),
-                title: const Text('Sign in via LeetCode WebView'),
-                subtitle: const Text(
-                  'Import complete solve history & source code',
-                  style: TextStyle(fontSize: 12),
-                ),
-                onTap: () async {
-                  Navigator.of(ctx).pop();
-                  await Navigator.of(context).push<bool>(
-                    MaterialPageRoute(
-                      builder: (_) => const LeetCodeLoginWebView(),
-                    ),
-                  );
-                  ref.invalidate(connectedAccountsStreamProvider);
-                },
-              ),
-            ListTile(
-              leading: const Icon(
-                Icons.settings_ethernet_rounded,
-                color: AppColors.darkTextSecondary,
-              ),
-              title: const Text('Open All Integrations'),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                context.push('/settings/connected-accounts');
-              },
-            ),
-            ListTile(
-              leading: const Icon(
-                Icons.link_off_rounded,
-                color: AppColors.error,
-              ),
-              title: const Text(
-                'Disconnect LeetCode',
-                style: TextStyle(color: AppColors.error),
-              ),
-              onTap: () async {
-                Navigator.of(ctx).pop();
-                await ref.read(syncEngineProvider).disconnectAccount(
-                      platform: 'leetcode',
-                      deleteImportedData: false,
-                    );
-                ref.invalidate(connectedAccountsStreamProvider);
-                if (context.mounted) {
-                  AppSnackbar.showInfo(
-                    context,
-                    'Disconnected LeetCode. Local history preserved.',
-                  );
-                }
-              },
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
+  String _subtitleFor(PlatformAccountEntity entity) {
+    if (!entity.isConnected) {
+      return switch (entity.platform) {
+        'leetcode' => 'Full WebView history or public stats sync',
+        'codeforces' => 'Rating, rank & solved submissions via REST API',
+        'codechef' => 'Public rating, stars & solved count check',
+        'hackerrank' => 'Public badges & recent challenges check',
+        _ => 'Tap to configure platform',
+      };
+    }
+
+    final handle = '@${entity.username}';
+    return switch (entity.platform) {
+      'leetcode' =>
+        '$handle · ${entity.mode == 'authenticated' ? 'Full WebView sync' : 'Public stats'} (${entity.importedCount} solves)',
+      'codeforces' => '$handle · Official API (${entity.importedCount} solves)',
+      'codechef' => '$handle · Public profile & manual log',
+      'hackerrank' => '$handle · Badges & manual log',
+      _ => handle,
+    };
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final lc = _findAccount('leetcode');
-    final cc = _findAccount('codechef');
-    final hr = _findAccount('hackerrank');
-    final noneLinked = lc == null && cc == null && hr == null;
+    final activeSyncs = ref.watch(activeSyncPlatformsProvider);
+    final entities = _platformOrder.map((p) {
+      return PlatformAccountEntity.fromDb(
+        p,
+        _findAccount(p),
+        isActivelySyncing: activeSyncs.contains(p),
+      );
+    }).toList();
+    final noneLinked = entities.every((e) => !e.isConnected);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 2, bottom: 10),
-          child: Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Connected Platforms',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontFamilyFallback: ['NotoSansTamil'],
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFFA3A7AB),
-                  ),
-                ),
-              ),
-              InkWell(
-                onTap: () => context.push('/settings/connected-accounts'),
-                borderRadius: BorderRadius.circular(8),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  child: Text(
-                    'All platforms',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ),
-              ),
-            ],
+        const Padding(
+          padding: EdgeInsets.only(left: 2, bottom: 10),
+          child: Text(
+            'Platforms & Accounts',
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontFamilyFallback: ['NotoSansTamil'],
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFFA3A7AB),
+            ),
           ),
         ),
         if (noneLinked)
@@ -216,7 +103,7 @@ class ConnectedPlatformsSection extends ConsumerWidget {
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Connect LeetCode for automatic sync, or link CodeChef and HackerRank handles for quick logging.',
+                    'Connect LeetCode, Codeforces, CodeChef, or HackerRank here to view status, sync history, and manage credentials.',
                     style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 12,
@@ -238,75 +125,21 @@ class ConnectedPlatformsSection extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
             child: Column(
               children: [
-                _PlatformTile(
-                  platform: 'leetcode',
-                  name: 'LeetCode',
-                  description: lc != null
-                      ? '@${lc.username} · ${lc.mode == 'authenticated' ? 'Full history sync' : 'Public stats sync'}'
-                      : 'Sync accepted solves, problems & streaks',
-                  statusLabel: lc == null
-                      ? 'Not connected'
-                      : (lc.lastErrorCode == 'SESSION_EXPIRED'
-                          ? 'Needs login'
-                          : 'Connected'),
-                  statusColor: lc == null
-                      ? AppColors.darkTextTertiary
-                      : (lc.lastErrorCode == 'SESSION_EXPIRED'
-                          ? AppColors.warning
-                          : AppColors.easy),
-                  actionLabel: lc == null ? 'Connect' : 'Manage',
-                  onTapAction: () {
-                    if (lc == null) {
-                      showModalBottomSheet<void>(
-                        context: context,
-                        isScrollControlled: true,
-                        backgroundColor: Colors.transparent,
-                        builder: (_) => const ConnectAccountSheet(
-                          platform: 'leetcode',
-                          displayName: 'LeetCode',
-                        ),
-                      );
-                    } else {
-                      _openLeetCodeManage(context, ref, lc);
-                    }
-                  },
-                ),
-                const Divider(height: 1, color: Color(0xFF2C3033)),
-                _PlatformTile(
-                  platform: 'codechef',
-                  name: 'CodeChef',
-                  description: cc != null
-                      ? '@${cc.username} · Manual log & profile link'
-                      : 'Link handle & log CodeChef solves manually',
-                  statusLabel: cc != null ? 'Linked' : 'Manual only',
-                  statusColor:
-                      cc != null ? AppColors.easy : AppColors.darkTextTertiary,
-                  actionLabel: cc != null ? 'Manage' : 'Connect',
-                  onTapAction: () => ManualPlatformConnectDialog.show(
-                    context,
-                    platform: 'codechef',
-                    displayName: 'CodeChef',
-                    existingAccount: cc,
+                for (var i = 0; i < entities.length; i++) ...[
+                  if (i > 0) const Divider(height: 1, color: Color(0xFF2C3033)),
+                  _PlatformTile(
+                    platform: entities[i].platform,
+                    name: entities[i].displayName,
+                    description: _subtitleFor(entities[i]),
+                    statusLabel: entities[i].statusLabel,
+                    statusColor: entities[i].statusColor,
+                    actionLabel: entities[i].needsReauth
+                        ? 'Reconnect'
+                        : (entities[i].isConnected ? 'Manage' : 'Connect'),
+                    onTapAction: () => context
+                        .push('/settings/platform/${entities[i].platform}'),
                   ),
-                ),
-                const Divider(height: 1, color: Color(0xFF2C3033)),
-                _PlatformTile(
-                  platform: 'hackerrank',
-                  name: 'HackerRank',
-                  description: hr != null
-                      ? '@${hr.username} · Manual log & profile link'
-                      : 'Link handle & log HackerRank solves manually',
-                  statusLabel: hr != null ? 'Linked' : 'Manual only',
-                  statusColor:
-                      hr != null ? AppColors.easy : AppColors.darkTextTertiary,
-                  actionLabel: hr != null ? 'Manage' : 'Connect',
-                  onTapAction: () => ManualPlatformConnectDialog.show(
-                    context,
-                    platform: 'hackerrank',
-                    displayName: 'HackerRank',
-                    existingAccount: hr,
-                  ),
-                ),
+                ],
               ],
             ),
           ),

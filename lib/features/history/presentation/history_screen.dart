@@ -10,6 +10,7 @@ import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/date_formatter.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
+import 'package:codeorbit/core/widgets/app_loaders.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/empty_state.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
@@ -428,11 +429,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         itemCount: sectionCount + (pagedState.hasMore ? 1 : 0),
                         itemBuilder: (context, sectionIndex) {
                           if (sectionIndex == sectionCount) {
-                            return const Padding(
-                              padding: EdgeInsets.symmetric(
-                                vertical: AppSpacing.md16,
-                              ),
-                              child: Center(child: OrbitLoader(size: 24)),
+                            return OrbitPaginationFooter(
+                              isLoading: true,
+                              hasMore: pagedState.hasMore,
                             );
                           }
 

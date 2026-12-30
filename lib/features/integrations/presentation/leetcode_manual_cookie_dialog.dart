@@ -7,6 +7,7 @@ import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
+import 'package:codeorbit/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -52,34 +53,24 @@ class _LeetCodeManualCookieDialogState
 
     try {
       final authClient = ref.read(leetCodeAuthClientProvider);
-      final isValid = await authClient.checkSession(
+      final validation = await authClient.validateSession(
         sessionCookie: session,
         csrfToken: csrf.isNotEmpty ? csrf : null,
       );
 
-      if (!isValid) {
+      if (!validation.isValid ||
+          validation.username == null ||
+          validation.username!.isEmpty) {
         if (!mounted) return;
         setState(() {
           _isLoading = false;
-          _errorMessage =
+          _errorMessage = validation.message ??
               'Invalid or expired session. Please verify you copied the full LEETCODE_SESSION cookie.';
         });
         return;
       }
 
-      final username = await authClient.getAuthenticatedUsername(
-        sessionCookie: session,
-        csrfToken: csrf.isNotEmpty ? csrf : null,
-      );
-
-      if (username == null || username.isEmpty) {
-        if (!mounted) return;
-        setState(() {
-          _isLoading = false;
-          _errorMessage = 'Could not resolve username from session.';
-        });
-        return;
-      }
+      final username = validation.username!;
 
       // Securely store credentials in SecureStore (hardware-backed enclave)
       final secureStore = SecureStore();
@@ -87,6 +78,18 @@ class _LeetCodeManualCookieDialogState
         session: session,
         csrf: csrf,
       );
+
+      // Persist validated connected state and clear any prior SESSION_EXPIRED error immediately.
+      await ref
+          .read(databaseProvider)
+          .connectedAccountDao
+          .markValidatedConnected(
+            platform: 'leetcode',
+            username: username,
+            mode: 'authenticated',
+            status: 'connected',
+          );
+      ref.invalidate(connectedAccountsStreamProvider);
 
       // Perform initial import via SyncEngine
       final engine = ref.read(syncEngineProvider);

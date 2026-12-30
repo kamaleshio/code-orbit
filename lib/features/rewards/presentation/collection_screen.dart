@@ -771,6 +771,7 @@ class _TitlesTab extends ConsumerWidget {
                       title: lockedTitles[i],
                       isUnlocked: false,
                       isEquipped: false,
+                      progress: rewards.titleProgress[lockedTitles[i].id],
                       onEquipTap: null,
                     ),
                   ],
@@ -788,6 +789,7 @@ class _TitlesTab extends ConsumerWidget {
     required bool isUnlocked,
     required bool isEquipped,
     required VoidCallback? onEquipTap,
+    ({int current, int target})? progress,
   }) {
     final svgGlyph = switch (title.id) {
       'title_pioneer' => FigmaAssets.titleOrbitalPioneer,
@@ -830,15 +832,41 @@ class _TitlesTab extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title.title,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 14,
-                    height: 18 / 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.darkTextPrimary,
-                  ),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      title.title,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 14,
+                        height: 18 / 14,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.darkTextPrimary,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: title.tier.color.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        title.tier.label,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          color: title.tier.color,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 3),
                 Text(
@@ -850,6 +878,37 @@ class _TitlesTab extends ConsumerWidget {
                     color: AppColors.darkTextTertiary,
                   ),
                 ),
+                if (!isUnlocked && progress != null && progress.target > 1) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(
+                            value: (progress.current / progress.target)
+                                .clamp(0.0, 1.0),
+                            minHeight: 4,
+                            backgroundColor: AppColors.darkBorderSubtle,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              title.tier.color,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '${progress.current}/${progress.target}',
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.darkTextSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

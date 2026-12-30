@@ -22,9 +22,11 @@ import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/empty_state.dart';
 import 'package:codeorbit/core/widgets/error_view.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
+import 'package:codeorbit/core/widgets/platform_logo.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
 import 'package:codeorbit/core/widgets/shimmer.dart';
 import 'package:codeorbit/core/widgets/staggered_entrance.dart';
+import 'package:codeorbit/core/widgets/thinking_orb.dart';
 import 'package:codeorbit/features/activity/presentation/add_problem_chooser.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
@@ -41,6 +43,7 @@ import 'package:codeorbit/features/integrations/presentation/controllers/github_
 import 'package:codeorbit/features/integrations/presentation/leetcode_export_import_dialog.dart';
 import 'package:codeorbit/features/integrations/presentation/leetcode_login_webview.dart';
 import 'package:codeorbit/features/integrations/presentation/missing_code_dialog.dart';
+import 'package:codeorbit/features/rewards/domain/rewards_catalog.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
 import 'package:codeorbit/features/rewards/services/rewards_service.dart';
 import 'package:codeorbit/features/settings/presentation/controllers/settings_controller.dart';
@@ -79,6 +82,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
+      ref.invalidate(connectedAccountsStreamProvider);
       ref.read(syncCoordinatorProvider).syncIfDue();
     }
   }
@@ -334,9 +338,61 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // 1. Two-line Figma Greeting
+                              // 1. Two-line Figma Greeting + Equipped Title
                               _buildGreetingHeader(
                                 _localizedGreeting(l10n, userProfile),
+                              ),
+                              Builder(
+                                builder: (context) {
+                                  final equipped = RewardsCatalog.titleById(
+                                    rewards.equippedTitleId,
+                                  );
+                                  if (equipped == null) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  return Padding(
+                                    padding: const EdgeInsets.only(top: 6),
+                                    child: GestureDetector(
+                                      onTap: () => context.go('/collection'),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF2B281A),
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                          border: Border.all(
+                                            color: const Color(0xFF534727),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              equipped.icon,
+                                              size: 13,
+                                              color: AppColors.primary,
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              equipped.title,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontFamily: 'Inter',
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.primary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
                               ),
                               if (lastSyncedAt != null) ...[
                                 const SizedBox(height: 4),
@@ -873,6 +929,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     return switch (filter.toLowerCase()) {
       'leetcode' => 'Sync LeetCode',
       'codeforces' => 'Sync Codeforces',
+      'codechef' => 'Sync CodeChef',
+      'hackerrank' => 'Sync HackerRank',
       'manual' => 'Sync manual',
       _ => l10n?.syncAll ?? 'Sync all',
     };
@@ -1231,16 +1289,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     required Map<String, int> allPlatformCounts,
     AppLocalizations? l10n,
   }) {
-    final hasMultiplePlatforms = allPlatformCounts.length > 1;
-    final singlePlatform = allPlatformCounts.keys.firstOrNull?.toLowerCase();
+    final totalAll = allPlatformCounts.values.fold<int>(0, (a, b) => a + b);
+    int countFor(String displayName) => allPlatformCounts[displayName] ?? 0;
 
-    final filters = <(String, String, double)>[
-      ('all', l10n?.filterAll ?? 'All', 52),
-      if (hasMultiplePlatforms || singlePlatform == 'leetcode')
-        ('leetcode', 'LeetCode', 86),
-      if (hasMultiplePlatforms || singlePlatform == 'codeforces')
-        ('codeforces', 'Codeforces', 94),
-      if (hasMultiplePlatforms) ('manual', 'Manual', 80),
+    final filters = <(String id, String label, String? logo, int? count)>[
+      ('all', l10n?.filterAll ?? 'All', null, totalAll),
+      ('leetcode', 'LeetCode', 'leetcode', countFor('LeetCode')),
+      ('codechef', 'CodeChef', 'codechef', countFor('CodeChef')),
+      ('hackerrank', 'HackerRank', 'hackerrank', countFor('HackerRank')),
+      ('codeforces', 'Codeforces', 'codeforces', countFor('Codeforces')),
     ];
 
     return SingleChildScrollView(
@@ -1248,6 +1305,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       child: Row(
         children: filters.map((f) {
           final isSelected = selectedFilter == f.$1;
+          final badgeCount = f.$4;
           return Padding(
             padding: const EdgeInsets.only(right: 8),
             child: InkWell(
@@ -1258,8 +1316,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
               child: AnimatedContainer(
                 duration: AppMotion.fast,
                 height: 44,
-                constraints: BoxConstraints(minWidth: f.$3),
-                padding: const EdgeInsets.symmetric(horizontal: 14),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
                   color: isSelected
                       ? AppColors.primaryVariant
@@ -1267,23 +1324,60 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: isSelected
-                        ? const Color(0xFF3A3D41)
+                        ? AppColors.primary
                         : const Color(0xFF3A3D41),
                   ),
                 ),
-                child: Center(
-                  child: Text(
-                    f.$2,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontFamilyFallback: const ['NotoSansTamil'],
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: isSelected
-                          ? const Color(0xFF19170E)
-                          : const Color(0xFFE1E3E7),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (f.$3 != null) ...[
+                      PlatformLogo(
+                        platform: f.$3!,
+                        size: 16,
+                        showContainer: false,
+                      ),
+                      const SizedBox(width: 7),
+                    ],
+                    Text(
+                      f.$2,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontFamilyFallback: const ['NotoSansTamil'],
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: isSelected
+                            ? const Color(0xFF19170E)
+                            : const Color(0xFFE1E3E7),
+                      ),
                     ),
-                  ),
+                    if (badgeCount != null) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? const Color(0xFF19170E).withValues(alpha: 0.14)
+                              : const Color(0xFF23272D),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '$badgeCount',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: isSelected
+                                ? const Color(0xFF19170E)
+                                : const Color(0xFFAAB2BF),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ),
@@ -1296,6 +1390,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   Widget _buildActiveFilterLabel(String selectedFilter) {
     final label = switch (selectedFilter.toLowerCase()) {
       'leetcode' => 'LeetCode',
+      'codechef' => 'CodeChef',
+      'hackerrank' => 'HackerRank',
       'codeforces' => 'Codeforces',
       'manual' => 'Manual',
       _ => selectedFilter,
@@ -1402,7 +1498,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
           Row(
             children: [
               if (bgImport.isRunning)
-                const OrbitLoader(size: 18)
+                const ThinkingOrb(state: ThinkingOrbState.searching, size: 22)
               else
                 const Icon(
                   Icons.error_outline_rounded,

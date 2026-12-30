@@ -179,7 +179,7 @@ void main() {
     });
 
     testWidgets(
-        'hides Codeforces, Manual, and single-platform History tag until multiple platforms have data',
+        'shows All, LeetCode, CodeChef, HackerRank, and Codeforces filters with dynamic counts',
         (tester) async {
       await tester.pumpWidget(
         ProviderScope(
@@ -196,10 +196,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.text('All'), findsOneWidget);
-      expect(find.text('Codeforces'), findsNothing);
-      expect(find.text('Manual'), findsNothing);
-      // Recent Activity tile also hides redundant single-platform LeetCode tag
-      expect(find.text('LeetCode'), findsOneWidget); // only the filter chip
+      expect(find.text('CodeChef'), findsOneWidget);
+      expect(find.text('HackerRank'), findsOneWidget);
+      expect(find.text('Codeforces'), findsOneWidget);
+      expect(find.text('LeetCode'),
+          findsOneWidget); // only filter chip when single platform
 
       await db.activityDao.insertActivity(
         ActivitiesCompanion.insert(
@@ -215,8 +216,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
-      expect(find.text('Codeforces'), findsAtLeastNWidgets(1));
-      expect(find.text('Manual'), findsOneWidget);
+      expect(find.text('Codeforces'), findsOneWidget);
+      expect(find.text('1'), findsAtLeastNWidgets(1));
+      await tester.tap(find.text('Codeforces'));
+      await tester.pump();
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());

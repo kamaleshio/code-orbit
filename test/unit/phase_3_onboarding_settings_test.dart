@@ -158,9 +158,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Connected Platforms near top
-      expect(find.text('Connected Platforms'), findsOneWidget);
+      // Consolidated Platforms & Accounts near top
+      expect(find.text('Platforms & Accounts'), findsOneWidget);
       expect(find.text('LeetCode'), findsOneWidget);
+      expect(find.text('Codeforces'), findsOneWidget);
       expect(find.text('CodeChef'), findsOneWidget);
       expect(find.text('HackerRank'), findsOneWidget);
 
@@ -197,7 +198,7 @@ void main() {
       expect(find.text('Privacy Policy'), findsOneWidget);
 
       // Tapping version 7 times reveals Diagnostics -> App Health & Diagnostics
-      final versionTile = find.text('v1.3.1 · Local-first practice orbit');
+      final versionTile = find.text('v1.3.2 · Local-first practice orbit');
       await tester.ensureVisible(versionTile);
       for (int i = 0; i < 7; i++) {
         await tester.tap(versionTile);

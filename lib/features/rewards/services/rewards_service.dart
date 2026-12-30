@@ -8,6 +8,7 @@ import 'package:codeorbit/features/rewards/domain/rewards_catalog.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
 import 'package:codeorbit/features/stones/domain/stone_models.dart';
 import 'package:codeorbit/features/stones/presentation/controllers/stones_controller.dart';
+import 'package:codeorbit/main.dart';
 
 class UserRewardsState {
   const UserRewardsState({
@@ -16,6 +17,7 @@ class UserRewardsState {
     required this.unlockedFleetTierIds,
     required this.topicCounts,
     required this.nextMilestoneSummary,
+    this.titleProgress = const {},
   });
 
   final Set<String> unlockedTitleIds;
@@ -23,6 +25,7 @@ class UserRewardsState {
   final Set<String> unlockedFleetTierIds;
   final Map<String, int> topicCounts;
   final String nextMilestoneSummary;
+  final Map<String, ({int current, int target})> titleProgress;
 
   bool isTitleUnlocked(String id) => unlockedTitleIds.contains(id);
 
@@ -31,16 +34,20 @@ class UserRewardsState {
   UserRewardsState copyWith({
     Set<String>? unlockedTitleIds,
     String? equippedTitleId,
+    bool clearEquippedTitle = false,
     Set<String>? unlockedFleetTierIds,
     Map<String, int>? topicCounts,
     String? nextMilestoneSummary,
+    Map<String, ({int current, int target})>? titleProgress,
   }) {
     return UserRewardsState(
       unlockedTitleIds: unlockedTitleIds ?? this.unlockedTitleIds,
-      equippedTitleId: equippedTitleId ?? this.equippedTitleId,
+      equippedTitleId:
+          clearEquippedTitle ? null : (equippedTitleId ?? this.equippedTitleId),
       unlockedFleetTierIds: unlockedFleetTierIds ?? this.unlockedFleetTierIds,
       topicCounts: topicCounts ?? this.topicCounts,
       nextMilestoneSummary: nextMilestoneSummary ?? this.nextMilestoneSummary,
+      titleProgress: titleProgress ?? this.titleProgress,
     );
   }
 
@@ -65,12 +72,20 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
 
   Future<void> _loadPersistedPrefs() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final equippedTitle = prefs.getString(_prefEquippedTitleKey);
+      String? equippedTitle;
+      try {
+        equippedTitle = await _ref
+            .read(databaseProvider)
+            .foundationDao
+            .getPreference(_prefEquippedTitleKey);
+      } catch (_) {}
 
-      state = state.copyWith(
-        equippedTitleId: equippedTitle,
-      );
+      final prefs = await SharedPreferences.getInstance();
+      equippedTitle ??= prefs.getString(_prefEquippedTitleKey);
+
+      if (equippedTitle != null && equippedTitle.trim().isNotEmpty) {
+        state = state.copyWith(equippedTitleId: equippedTitle.trim());
+      }
     } catch (_) {}
   }
 
@@ -104,10 +119,11 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
 
     final topicCounts = <String, int>{};
     final unlockedTitles = <String>{};
-    bool hasMedium = false;
-    bool hasHard = false;
-    bool hasNightOwl = false;
-    bool hasEarlyBird = false;
+    var mediumCount = 0;
+    var hardCount = 0;
+    var hasNightOwl = false;
+    var hasEarlyBird = false;
+    final languages = <String>{};
 
     for (final act in activities) {
       final topic = act.topic.trim();
@@ -116,41 +132,81 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
       }
 
       final diff = act.difficulty.toLowerCase();
-      if (diff.contains('medium')) hasMedium = true;
-      if (diff.contains('hard')) hasHard = true;
+      if (diff.contains('medium')) mediumCount++;
+      if (diff.contains('hard')) hardCount++;
+
+      final lang = act.language?.trim().toLowerCase() ?? '';
+      if (lang.isNotEmpty) languages.add(lang);
 
       final localHour = act.completionDate.toLocal().hour;
       if (localHour >= 23 || localHour < 4) hasNightOwl = true;
       if (localHour >= 5 && localHour < 7) hasEarlyBird = true;
     }
 
-    if (activities.isNotEmpty) unlockedTitles.add('title_pioneer');
-    if (hasMedium) unlockedTitles.add('title_ascending');
-    if (hasHard) unlockedTitles.add('title_gravity');
+    final uniqueSolvedCount =
+        stats.totalSolved > 0 ? stats.totalSolved : activities.length;
+    final maxTopicCount = topicCounts.values.isEmpty
+        ? 0
+        : topicCounts.values.reduce((a, b) => a > b ? a : b);
+
     final streak = StreakCalculator.calculateStreak(
       dates: activities.map((a) => a.completionDate),
     );
-    if (streak.bestStreak >= StreakFleetTier.orbitalShuttle.requiredStreak ||
-        streak.currentStreak >= StreakFleetTier.orbitalShuttle.requiredStreak) {
-      unlockedTitles.add('title_solar_flare');
-    }
-    if (hasNightOwl) unlockedTitles.add('title_night_owl');
-    if (hasEarlyBird) unlockedTitles.add('title_early_bird');
+    final effectiveBestStreak = streak.bestStreak;
+    final effectiveStreak = streak.currentStreak > effectiveBestStreak
+        ? streak.currentStreak
+        : effectiveBestStreak;
 
-    for (final count in topicCounts.values) {
-      if (count >= 10) {
-        unlockedTitles.add('title_weaver');
-        break;
+    final stonesSnap = _ref.read(stonesSnapshotProvider).valueOrNull;
+    final hasSingularity =
+        stonesSnap?.badges[RarityBadgeId.singularityArchitect]?.earned ?? false;
+
+    final progress = <String, ({int current, int target})>{
+      'title_pioneer': (current: uniqueSolvedCount.clamp(0, 1), target: 1),
+      'title_ascending': (current: mediumCount.clamp(0, 5), target: 5),
+      'title_night_owl': (current: hasNightOwl ? 1 : 0, target: 1),
+      'title_early_bird': (current: hasEarlyBird ? 1 : 0, target: 1),
+      'title_solar_flare': (
+        current: effectiveStreak.clamp(
+            0, StreakFleetTier.orbitalShuttle.requiredStreak),
+        target: StreakFleetTier.orbitalShuttle.requiredStreak,
+      ),
+      'title_weaver': (current: maxTopicCount.clamp(0, 10), target: 10),
+      'title_regular_25': (current: uniqueSolvedCount.clamp(0, 25), target: 25),
+      'title_gravity': (current: hardCount.clamp(0, 10), target: 10),
+      'title_half_century': (
+        current: uniqueSolvedCount.clamp(0, 50),
+        target: 50,
+      ),
+      'title_polyglot': (current: languages.length.clamp(0, 2), target: 2),
+      'title_station_commander': (
+        current: effectiveStreak.clamp(0, 30),
+        target: 30,
+      ),
+      'title_centurion_100': (
+        current: uniqueSolvedCount.clamp(0, 100),
+        target: 100,
+      ),
+      'title_singularity_architect': (
+        current: hasSingularity ? 1 : 0,
+        target: 1,
+      ),
+      'title_grandmaster_250': (
+        current: uniqueSolvedCount.clamp(0, 250),
+        target: 250,
+      ),
+      'title_century_streak': (
+        current: effectiveStreak.clamp(0, 100),
+        target: 100,
+      ),
+    };
+
+    for (final entry in progress.entries) {
+      if (entry.value.current >= entry.value.target) {
+        unlockedTitles.add(entry.key);
       }
     }
 
-    final stonesSnap = _ref.read(stonesSnapshotProvider).valueOrNull;
-    if (stonesSnap?.badges[RarityBadgeId.singularityArchitect]?.earned ??
-        false) {
-      unlockedTitles.add('title_singularity_architect');
-    }
-
-    final effectiveBestStreak = streak.bestStreak;
     final unlockedFleet = <String>{};
     for (final tier in StreakFleetTier.sharedMilestones) {
       if (effectiveBestStreak >= tier.requiredStreak) {
@@ -169,6 +225,7 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
       unlockedFleetTierIds: unlockedFleet,
       topicCounts: topicCounts,
       nextMilestoneSummary: nextReward,
+      titleProgress: progress,
     );
   }
 
@@ -230,7 +287,16 @@ class RewardsNotifier extends StateNotifier<UserRewardsState> {
   }
 
   Future<void> equipTitle(String? titleId) async {
-    state = state.copyWith(equippedTitleId: titleId);
+    state = state.copyWith(
+      equippedTitleId: titleId,
+      clearEquippedTitle: titleId == null,
+    );
+    try {
+      await _ref
+          .read(databaseProvider)
+          .foundationDao
+          .setPreference(_prefEquippedTitleKey, titleId ?? '');
+    } catch (_) {}
     try {
       final prefs = await SharedPreferences.getInstance();
       if (titleId != null) {

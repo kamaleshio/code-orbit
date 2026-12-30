@@ -8,12 +8,13 @@ import 'package:codeorbit/core/utils/app_logger.dart';
 import 'package:codeorbit/core/utils/async_timeout.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
-import 'package:codeorbit/core/widgets/orbit_loader.dart';
+import 'package:codeorbit/core/widgets/thinking_orb.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_error_mapper.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
 import 'package:codeorbit/features/integrations/domain/webview_security_policy.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/leetcode_manual_cookie_dialog.dart';
+import 'package:codeorbit/main.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
@@ -36,11 +37,47 @@ class _LeetCodeLoginWebViewState extends ConsumerState<LeetCodeLoginWebView> {
   bool _isVerifying = false;
   String? _statusMessage;
   bool _hasCaptured = false;
+  bool _didPrepareWebView = false;
+  InAppWebViewController? _webViewController;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_prepareFreshCookieJar());
+  }
+
+  Future<void> _prepareFreshCookieJar() async {
+    try {
+      final cookieManager = CookieManager.instance();
+      await cookieManager.deleteCookies(url: WebUri('https://leetcode.com'));
+      await cookieManager.deleteCookies(
+        url: WebUri('https://www.leetcode.com'),
+      );
+    } catch (_) {
+      // Best-effort clear; platform WebView continues cleanly either way.
+    } finally {
+      if (mounted) {
+        setState(() => _didPrepareWebView = true);
+        unawaited(
+          _webViewController?.loadUrl(
+            urlRequest: URLRequest(
+              url: WebUri('https://leetcode.com/accounts/login/'),
+            ),
+          ),
+        );
+      }
+    }
+  }
 
   Future<void> _checkCookies() async {
-    if (_hasCaptured || _isVerifying) return;
+    if (!_didPrepareWebView || _hasCaptured || _isVerifying) return;
 
     try {
+      final currentUrl = await _webViewController?.getUrl();
+      final currentPath = currentUrl?.path ?? '';
+      final isStillOnLoginForm =
+          currentPath == '/accounts/login' || currentPath == '/accounts/login/';
+
       final cookieManager = CookieManager.instance();
       final cookies = <Cookie>[
         ...await cookieManager.getCookies(url: WebUri('https://leetcode.com')),
@@ -65,48 +102,37 @@ class _LeetCodeLoginWebViewState extends ConsumerState<LeetCodeLoginWebView> {
         _hasCaptured = true;
         setState(() {
           _isVerifying = true;
-          _statusMessage = 'Session detected! Verifying credentials...';
+          _statusMessage = 'Session detected — validating credentials...';
         });
 
         final authClient = ref.read(leetCodeAuthClientProvider);
-        final isValid = await authClient
-            .checkSession(
+        final validation = await authClient
+            .validateSession(
               sessionCookie: session,
               csrfToken: csrf,
             )
             .timeout(AsyncTimeout.networkTimeout);
 
-        if (!isValid) {
+        if (!validation.isValid ||
+            validation.username == null ||
+            validation.username!.isEmpty) {
           if (!mounted) return;
+          final isAuthReject = validation.errorCode == 'SESSION_EXPIRED';
           setState(() {
             _hasCaptured = false;
             _isVerifying = false;
-            _statusMessage =
-                'Session verification failed. Please try logging in again.';
+            _statusMessage = isStillOnLoginForm && isAuthReject
+                ? null
+                : (validation.message ??
+                    'Session verification failed. Please sign in again.');
           });
           return;
         }
 
-        final username = await authClient
-            .getAuthenticatedUsername(
-              sessionCookie: session,
-              csrfToken: csrf,
-            )
-            .timeout(AsyncTimeout.networkTimeout);
-
-        if (username == null || username.isEmpty) {
-          if (!mounted) return;
-          setState(() {
-            _hasCaptured = false;
-            _isVerifying = false;
-            _statusMessage = 'Could not retrieve username.';
-          });
-          return;
-        }
-
+        final username = validation.username!;
         setState(() {
           _statusMessage =
-              'Verified @$username! Starting full history import...';
+              'Connected as @$username! Securing session & starting sync...';
         });
 
         // Store credentials ONLY in hardware-backed secure storage; never log them.
@@ -116,17 +142,31 @@ class _LeetCodeLoginWebViewState extends ConsumerState<LeetCodeLoginWebView> {
           csrf: csrf ?? '',
         );
 
+        // Immediately persist verified Connected state and clear any prior
+        // SESSION_EXPIRED error BEFORE popping so Dashboard updates at once.
+        final db = ref.read(databaseProvider);
+        await db.connectedAccountDao.markValidatedConnected(
+          platform: 'leetcode',
+          username: username,
+          mode: 'authenticated',
+          status: 'connected',
+        );
+        ref.invalidate(connectedAccountsStreamProvider);
+
         unawaited(
           ref
               .read(backgroundImportProvider.notifier)
-              .startAuthenticatedLeetCodeImport(username: username),
+              .startAuthenticatedLeetCodeImport(
+                username: username,
+                forceRestart: true,
+              ),
         );
 
         if (!mounted) return;
         Navigator.of(context).pop(true);
         AppSnackbar.showSuccess(
           context,
-          'Signed in as @$username! Importing your full LeetCode history...',
+          'Signed in as @$username! Syncing your LeetCode history...',
         );
       }
     } on TimeoutException {
@@ -235,9 +275,18 @@ class _LeetCodeLoginWebViewState extends ConsumerState<LeetCodeLoginWebView> {
               ),
               Expanded(
                 child: InAppWebView(
-                  initialUrlRequest: URLRequest(
-                    url: WebUri('https://leetcode.com/accounts/login/'),
-                  ),
+                  onWebViewCreated: (controller) {
+                    _webViewController = controller;
+                    if (_didPrepareWebView) {
+                      unawaited(
+                        controller.loadUrl(
+                          urlRequest: URLRequest(
+                            url: WebUri('https://leetcode.com/accounts/login/'),
+                          ),
+                        ),
+                      );
+                    }
+                  },
                   initialSettings: InAppWebViewSettings(
                     useShouldOverrideUrlLoading: true,
                     mediaPlaybackRequiresUserGesture: false,
@@ -338,7 +387,10 @@ class _LeetCodeLoginWebViewState extends ConsumerState<LeetCodeLoginWebView> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const OrbitLoader(size: 56),
+                      const ThinkingOrb(
+                        state: ThinkingOrbState.connecting,
+                        size: 56,
+                      ),
                       const SizedBox(height: AppSpacing.md16),
                       Text(
                         _statusMessage ?? 'Authenticating...',

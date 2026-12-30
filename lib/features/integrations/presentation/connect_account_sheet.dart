@@ -5,7 +5,8 @@ import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
-import 'package:codeorbit/core/widgets/orbit_loader.dart';
+import 'package:codeorbit/core/widgets/app_loaders.dart';
+import 'package:codeorbit/core/widgets/thinking_orb.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_error_mapper.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/leetcode_login_webview.dart';
@@ -279,30 +280,18 @@ class _ConnectAccountSheetState extends ConsumerState<ConnectAccountSheet> {
                 onPressed: () => Navigator.of(context).pop(),
               ),
             ] else if (_isLoading) ...[
-              Center(
-                child: Column(
-                  children: [
-                    const OrbitLoader(size: 64),
-                    const SizedBox(height: AppSpacing.md16),
-                    Text(
-                      _progress?.message ??
-                          'Connecting to ${widget.displayName}...',
-                      style: AppTypography.bodyMedium.copyWith(
-                        color: AppColors.darkTextPrimary,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    if (_progress != null && _progress!.totalItems > 0) ...[
-                      const SizedBox(height: AppSpacing.xs4),
-                      Text(
-                        '${_progress!.itemsProcessed} / ${_progress!.totalItems}',
-                        style: AppTypography.labelMedium.copyWith(
-                          color: AppColors.primary,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+              OrbitProgressLoader(
+                message: _progress?.message ??
+                    'Connecting to ${widget.displayName}...',
+                processed: (_progress != null && _progress!.totalItems > 0)
+                    ? _progress!.itemsProcessed
+                    : null,
+                total: (_progress != null && _progress!.totalItems > 0)
+                    ? _progress!.totalItems
+                    : null,
+                orbState: (_progress?.stage == 'validating')
+                    ? ThinkingOrbState.connecting
+                    : ThinkingOrbState.searching,
               ),
             ] else if (isLeetCode && _selectedMode == 'authenticated') ...[
               Container(

@@ -11,7 +11,6 @@ import 'package:codeorbit/core/constants/developer_config.dart';
 import 'package:codeorbit/core/constants/figma_assets.dart';
 import 'package:codeorbit/core/services/background_sync_service.dart';
 import 'package:codeorbit/core/services/cloud_sync_service.dart';
-import 'package:codeorbit/core/services/export_service.dart';
 import 'package:codeorbit/core/services/undo_service.dart';
 import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
@@ -33,9 +32,12 @@ import 'package:codeorbit/features/integrations/data/secure_store/secure_envelop
 import 'package:codeorbit/features/integrations/data/secure_store/session_wipe_service.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
+import 'package:codeorbit/features/rewards/domain/rewards_catalog.dart';
+import 'package:codeorbit/features/rewards/services/rewards_service.dart';
 import 'package:codeorbit/features/settings/presentation/controllers/settings_controller.dart';
 import 'package:codeorbit/features/settings/presentation/widgets/about_developer_card.dart';
 import 'package:codeorbit/features/settings/presentation/widgets/connected_platforms_section.dart';
+import 'package:codeorbit/features/settings/presentation/widgets/pdf_report_export_sheet.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -352,103 +354,13 @@ class SettingsScreen extends ConsumerWidget {
         return;
       }
 
+      final accounts = await ref.read(connectedAccountsStreamProvider.future);
       if (!context.mounted) return;
-      final choice = await showDialog<String>(
-        context: context,
-        builder: (ctx) => SimpleDialog(
-          backgroundColor: AppColors.darkSurface,
-          shape: const RoundedRectangleBorder(
-            borderRadius: AppRadii.cardRadius,
-            side: BorderSide(color: AppColors.darkBorder),
-          ),
-          title: Text(
-            'Export Practice History',
-            style: AppTypography.headingSmall
-                .copyWith(color: AppColors.darkTextPrimary),
-          ),
-          children: [
-            SimpleDialogOption(
-              onPressed: () => Navigator.of(ctx).pop('json'),
-              child: Row(
-                children: [
-                  const Icon(Icons.code_rounded, color: AppColors.primary),
-                  const SizedBox(width: AppSpacing.md12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Complete Backup (JSON)',
-                        style: AppTypography.labelLarge.copyWith(
-                          color: AppColors.darkTextPrimary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        'Full metadata, solutions, tags, and notes',
-                        style: AppTypography.bodySmall
-                            .copyWith(color: AppColors.darkTextSecondary),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 16),
-            SimpleDialogOption(
-              onPressed: () => Navigator.of(ctx).pop('csv'),
-              child: Row(
-                children: [
-                  const Icon(Icons.table_chart_rounded,
-                      color: AppColors.primary),
-                  const SizedBox(width: AppSpacing.md12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Spreadsheet Archive (CSV)',
-                        style: AppTypography.labelLarge.copyWith(
-                          color: AppColors.darkTextPrimary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        'Tabular view for Excel / Google Sheets',
-                        style: AppTypography.bodySmall
-                            .copyWith(color: AppColors.darkTextSecondary),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+      await PdfReportExportSheet.show(
+        context,
+        allActivities: activities,
+        accounts: accounts,
       );
-
-      if (choice == null || !context.mounted) return;
-
-      try {
-        if (choice == 'json') {
-          await ExportService.exportActivitiesToJson(activities);
-        } else {
-          await ExportService.exportActivitiesToCsv(activities);
-        }
-        if (context.mounted) {
-          AppSnackbar.showSuccess(
-            context,
-            choice == 'csv'
-                ? 'Practice history CSV (${activities.length} solves) exported cleanly.'
-                : 'Practice history JSON (${activities.length} solves) exported cleanly.',
-          );
-        }
-      } catch (_) {
-        if (context.mounted) {
-          AppSnackbar.showError(
-            context,
-            'Export failed. Please check device storage and retry.',
-          );
-        }
-      }
     });
   }
 
@@ -725,14 +637,62 @@ class SettingsScreen extends ConsumerWidget {
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 const SizedBox(height: 4),
-                                const Text(
-                                  'Tap Edit profile to personalize greetings',
-                                  style: TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w500,
-                                    color: Color(0xFFA3A7AB),
-                                  ),
+                                Builder(
+                                  builder: (context) {
+                                    final rewards = ref.watch(rewardsProvider);
+                                    final equippedTitle =
+                                        RewardsCatalog.titleById(
+                                      rewards.equippedTitleId,
+                                    );
+                                    if (equippedTitle == null) {
+                                      return const Text(
+                                        'Tap Edit profile to personalize greetings',
+                                        style: TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w500,
+                                          color: Color(0xFFA3A7AB),
+                                        ),
+                                      );
+                                    }
+                                    return Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF2B281A),
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: const Color(0xFF534727),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            equippedTitle.icon,
+                                            size: 13,
+                                            color: AppColors.primary,
+                                          ),
+                                          const SizedBox(width: 5),
+                                          Flexible(
+                                            child: Text(
+                                              equippedTitle.title,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontFamily: 'Inter',
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.primary,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  },
                                 ),
                               ],
                             ),
@@ -870,16 +830,6 @@ class SettingsScreen extends ConsumerWidget {
                       const SizedBox(height: 12),
                       _buildGroupedCard([
                         _buildSettingsRow(
-                          svgPath: FigmaAssets.platformAccountsIcon,
-                          title: 'Platform Accounts',
-                          subtitle: connectedAccounts.isEmpty
-                              ? 'Connect LeetCode, CodeChef, HackerRank or Codeforces'
-                              : '${connectedAccounts.length} platform(s) connected',
-                          onTap: () =>
-                              context.push('/settings/connected-accounts'),
-                        ),
-                        const Divider(height: 1, color: Color(0xFF2C3033)),
-                        _buildSettingsRow(
                           svgPath: FigmaAssets.gitHubRepositoryIcon,
                           title: 'GitHub Repository Target',
                           subtitle: 'Auto-push solutions to GitHub',
@@ -960,8 +910,7 @@ class SettingsScreen extends ConsumerWidget {
                         _buildSettingsRow(
                           svgPath: FigmaAssets.exportPracticeHistoryIcon,
                           title: 'Export Practice History',
-                          subtitle:
-                              'Save your solutions as JSON or CSV archive',
+                          subtitle: 'Branded offline PDF report with filters',
                           onTap: () => _exportData(context, ref),
                         ),
                         const Divider(height: 1, color: Color(0xFF2C3033)),
@@ -1300,7 +1249,7 @@ class _AboutAndDeveloperSectionState extends State<_AboutAndDeveloperSection> {
         widget.buildSectionHeader(widget.sectionTitle),
         widget.buildGroupedCard([
           widget.buildSettingsRow(
-            customLeading: const OrbitLogo(size: 20),
+            customLeading: const CodeOrbitBrandLogo(size: 26),
             title: AppStrings.appName,
             subtitle: 'v${AppStrings.appVersion} · Local-first practice orbit',
             trailing: const SizedBox.shrink(),

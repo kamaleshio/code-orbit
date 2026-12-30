@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
@@ -12,8 +14,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-/// Dialog for linking or managing platforms without public submission sync APIs
-/// (CodeChef, HackerRank) transparently with manual solve logging.
+/// Dialog for connecting and verifying CodeChef or HackerRank handles,
+/// fetching real public profile stats/recent solves when reachable, and falling back
+/// honestly to `Verification pending` when offline.
 class ManualPlatformConnectDialog extends ConsumerStatefulWidget {
   const ManualPlatformConnectDialog({
     super.key,
@@ -62,6 +65,7 @@ class _ManualPlatformConnectDialogState
   late final TextEditingController _controller;
   bool _saving = false;
   String? _error;
+  bool _allowOfflineSave = false;
 
   @override
   void initState() {
@@ -76,7 +80,69 @@ class _ManualPlatformConnectDialogState
     super.dispose();
   }
 
-  Future<void> _saveHandle() async {
+  Future<void> _verifyAndConnect() async {
+    if (_saving) return;
+    final cleanHandle = _controller.text.trim();
+    if (!RegExp(r'^[a-zA-Z0-9_.\-]{2,40}$').hasMatch(cleanHandle)) {
+      setState(() {
+        _error =
+            'Enter a valid handle (2–40 characters: letters, numbers, _, ., -).';
+        _allowOfflineSave = false;
+      });
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _error = null;
+      _allowOfflineSave = false;
+    });
+
+    try {
+      final res = await ref
+          .read(syncEngineProvider)
+          .connectAndInitialImport(
+            platform: widget.platform,
+            username: cleanHandle,
+            mode: 'partial',
+          )
+          .timeout(const Duration(seconds: 20));
+
+      if (!mounted) return;
+      if (res.success) {
+        ref.invalidate(connectedAccountsStreamProvider);
+        ref.invalidate(platformMetadataProvider(widget.platform));
+        Navigator.of(context).pop();
+        AppSnackbar.showSuccess(
+          context,
+          '${widget.displayName} verified (@$cleanHandle).${res.importedCount > 0 ? ' +${res.importedCount} recent solves synced.' : ''}',
+        );
+      } else {
+        setState(() {
+          _saving = false;
+          _error = res.error ?? 'Could not verify profile right now.';
+          _allowOfflineSave =
+              !(res.error ?? '').toLowerCase().contains('not found');
+        });
+      }
+    } on TimeoutException {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = 'Request timed out. Check your connection or save pending.';
+        _allowOfflineSave = true;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = 'Network error while verifying ${widget.displayName} profile.';
+        _allowOfflineSave = true;
+      });
+    }
+  }
+
+  Future<void> _savePendingOffline() async {
     if (_saving) return;
     setState(() {
       _saving = true;
@@ -85,14 +151,17 @@ class _ManualPlatformConnectDialogState
     final res = await ref.read(syncEngineProvider).connectManualProfile(
           platform: widget.platform,
           username: _controller.text,
+          status: 'verification_pending',
+          statusNote:
+              'Handle saved offline; verify when connected to the internet.',
         );
     if (!mounted) return;
     if (res.success) {
       ref.invalidate(connectedAccountsStreamProvider);
       Navigator.of(context).pop();
-      AppSnackbar.showSuccess(
+      AppSnackbar.showInfo(
         context,
-        '${widget.displayName} profile linked (@${_controller.text.trim()}).',
+        '${widget.displayName} handle saved (Verification pending).',
       );
     } else {
       setState(() {
@@ -120,7 +189,10 @@ class _ManualPlatformConnectDialogState
     final isLinked = widget.existingAccount != null;
     final currentHandle = widget.existingAccount?.username ?? '';
     final profileUrl = ManualPlatformConnectDialog.profileUrlFor(
-        widget.platform, currentHandle);
+      widget.platform,
+      currentHandle,
+    );
+    final isCodeChef = widget.platform.toLowerCase() == 'codechef';
 
     return AlertDialog(
       backgroundColor: AppColors.darkSurface,
@@ -130,7 +202,7 @@ class _ManualPlatformConnectDialogState
       ),
       title: Row(
         children: [
-          PlatformLogo(platform: widget.platform, size: 18, boxSize: 32),
+          PlatformLogo(platform: widget.platform, size: 22, boxSize: 36),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -157,7 +229,9 @@ class _ManualPlatformConnectDialogState
                 border: Border.all(color: AppColors.darkBorderSubtle),
               ),
               child: Text(
-                '${widget.displayName} does not provide a free public submission sync API. Linking your handle saves your profile link for quick access and keeps manual solve tracking organized.',
+                isCodeChef
+                    ? 'Verifies your public CodeChef profile, rating/stars & total solved count. Because CodeChef restricts full submission history APIs, log individual problem solves manually.'
+                    : 'Verifies your public HackerRank profile, badges & recent public challenges. Full lifetime submissions and code require manual logging.',
                 style: AppTypography.bodySmall.copyWith(
                   color: AppColors.darkTextSecondary,
                   height: 1.4,
@@ -182,9 +256,23 @@ class _ManualPlatformConnectDialogState
                 ),
               ),
               onChanged: (_) {
-                if (_error != null) setState(() => _error = null);
+                if (_error != null || _allowOfflineSave) {
+                  setState(() {
+                    _error = null;
+                    _allowOfflineSave = false;
+                  });
+                }
               },
             ),
+            if (_allowOfflineSave) ...[
+              const SizedBox(height: AppSpacing.sm8),
+              AppButton(
+                text: 'Save offline (Verification pending)',
+                variant: AppButtonVariant.outlined,
+                isLoading: _saving,
+                onPressed: _saving ? null : _savePendingOffline,
+              ),
+            ],
             if (isLinked) ...[
               const SizedBox(height: AppSpacing.md12),
               Wrap(
@@ -233,10 +321,10 @@ class _ManualPlatformConnectDialogState
           onPressed: _saving ? null : () => Navigator.of(context).pop(),
         ),
         AppButton(
-          text: isLinked ? 'Save' : 'Link Profile',
+          text: isLinked ? 'Verify & Update' : 'Verify & Connect',
           isFullWidth: false,
           isLoading: _saving,
-          onPressed: _saving ? null : _saveHandle,
+          onPressed: _saving ? null : _verifyAndConnect,
         ),
       ],
     );

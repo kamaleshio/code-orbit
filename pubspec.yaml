@@ -1,7 +1,7 @@
 name: codeorbit
 description: "A production-grade coding practice tracker with a daily habit orbit."
 publish_to: "none"
-version: 1.3.1+13
+version: 1.3.2+14
 environment:
   sdk: ">=3.5.0 <4.0.0"
   flutter: ">=3.27.0"
@@ -50,6 +50,7 @@ dependencies:
   uuid: ^4.5.1
   path_provider: ^2.1.5
   share_plus: ^10.1.4
+  pdf: ^3.11.3
   flutter_svg: ^2.2.0
 
 dev_dependencies:
@@ -73,6 +74,7 @@ flutter:
     - assets/fonts/
     - assets/icons/
     - assets/icons/platforms/
+    - assets/logo/
     - assets/figma/
 
   fonts:

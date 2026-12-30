@@ -27,6 +27,50 @@ class ConnectedAccountDao extends DatabaseAccessor<AppDatabase>
     return into(connectedAccounts).insertOnConflictUpdate(account);
   }
 
+  /// Persists an authenticated or verified connected account state immediately,
+  /// explicitly clearing any stale SESSION_EXPIRED or transient error fields.
+  Future<void> markValidatedConnected({
+    required String platform,
+    required String username,
+    required String mode,
+    String status = 'connected',
+    DateTime? lastSyncAt,
+  }) async {
+    final normalizedPlatform = platform.trim().toLowerCase();
+    final existing = await getAccountByPlatform(normalizedPlatform);
+    if (existing != null) {
+      await (update(connectedAccounts)
+            ..where((t) => t.platform.equals(normalizedPlatform)))
+          .write(
+        ConnectedAccountsCompanion(
+          username: Value(username.trim()),
+          mode: Value(mode),
+          status: Value(status),
+          lastErrorCode: const Value(null),
+          lastErrorMessage: const Value(null),
+          lastSyncAt:
+              lastSyncAt != null ? Value(lastSyncAt) : const Value.absent(),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+      return;
+    }
+
+    await upsertAccount(
+      ConnectedAccountsCompanion.insert(
+        id: normalizedPlatform,
+        platform: normalizedPlatform,
+        username: username.trim(),
+        mode: Value(mode),
+        status: Value(status),
+        lastErrorCode: const Value(null),
+        lastErrorMessage: const Value(null),
+        lastSyncAt:
+            lastSyncAt != null ? Value(lastSyncAt) : const Value.absent(),
+      ),
+    );
+  }
+
   Future<void> updateSyncStatus({
     required String platform,
     required String status,

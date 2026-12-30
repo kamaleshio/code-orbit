@@ -4,9 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
-import 'package:codeorbit/core/constants/figma_assets.dart';
+import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_motion.dart';
@@ -15,6 +14,7 @@ import 'package:codeorbit/core/utils/async_timeout.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/orbit_logo.dart';
+import 'package:codeorbit/core/widgets/platform_logo.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
 import 'package:codeorbit/features/integrations/data/codeforces/codeforces_client.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_error_mapper.dart';
@@ -23,6 +23,7 @@ import 'package:codeorbit/features/integrations/domain/platform_provider.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/leetcode_login_webview.dart';
+import 'package:codeorbit/features/integrations/presentation/manual_platform_connect_dialog.dart';
 import 'package:codeorbit/features/legal/domain/legal_documents.dart';
 import 'package:codeorbit/features/legal/services/consent_service.dart';
 import 'package:codeorbit/features/settings/presentation/controllers/settings_controller.dart';
@@ -556,7 +557,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const OrbitLogo(size: 46),
+                const CodeOrbitBrandLogo(size: 52),
                 const SizedBox(height: 14),
                 const Text(
                   'Welcome to Code Orbit',
@@ -1026,8 +1027,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               border: Border.all(color: const Color(0xFF303640)),
             ),
             child: const Text(
-              '• LeetCode / Codeforces: Read-only access to fetch solved stats & accepted submissions.\n'
-              '• GitHub (OAuth Device Flow): Write-enabled only to the repository you choose (`public_repo` default, `repo` only if you toggle private access).',
+              '• Handle Verification (LeetCode public / CodeChef / HackerRank / Codeforces): Checks your public handle & stats.\n'
+              '• Full Auth Sync (LeetCode WebView): Reads your complete solve history & source code locally.',
               style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 11.5,
@@ -1051,10 +1052,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               children: [
                 Row(
                   children: [
-                    SvgPicture.asset(
-                      FigmaAssets.onboardingPlatformMarkerLeetCode,
-                      width: 8,
-                      height: 8,
+                    const PlatformLogo(
+                      platform: 'leetcode',
+                      size: 18,
+                      boxSize: 28,
                     ),
                     const SizedBox(width: 9),
                     const Expanded(
@@ -1274,10 +1275,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               children: [
                 Row(
                   children: [
-                    SvgPicture.asset(
-                      FigmaAssets.onboardingPlatformMarkerCodeChef,
-                      width: 8,
-                      height: 8,
+                    const PlatformLogo(
+                      platform: 'codeforces',
+                      size: 18,
+                      boxSize: 28,
                     ),
                     const SizedBox(width: 9),
                     const Expanded(
@@ -1464,6 +1465,124 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ],
               ],
             ),
+          ),
+          const SizedBox(height: 12),
+
+          // CodeChef & HackerRank Quick Handle Verification Cards
+          Consumer(
+            builder: (context, ref, _) {
+              final accounts =
+                  ref.watch(connectedAccountsStreamProvider).valueOrNull ??
+                      const [];
+              final cc = accounts
+                  .where((a) => a.platform.toLowerCase() == 'codechef')
+                  .firstOrNull;
+              final hr = accounts
+                  .where((a) => a.platform.toLowerCase() == 'hackerrank')
+                  .firstOrNull;
+
+              Widget buildQuickPlatformTile({
+                required String platform,
+                required String title,
+                required String subtitle,
+                required ConnectedAccountEntry? existing,
+              }) {
+                final connected = existing != null;
+                return AppTapSurface(
+                  onTap: () => ManualPlatformConnectDialog.show(
+                    context,
+                    platform: platform,
+                    displayName: title,
+                    existingAccount: existing,
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.darkSurface,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFF303640)),
+                    ),
+                    child: Row(
+                      children: [
+                        PlatformLogo(
+                          platform: platform,
+                          size: 18,
+                          boxSize: 32,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      title,
+                                      style: const TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 14,
+                                        color: Color(0xFFF5F6F8),
+                                      ),
+                                    ),
+                                  ),
+                                  _buildStatusBadge(
+                                    isBusy: false,
+                                    isConnected: connected,
+                                    l10n: l10n,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                connected
+                                    ? '@${existing.username} · Public profile verified'
+                                    : subtitle,
+                                style: const TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 12,
+                                  height: 16 / 12,
+                                  color: Color(0xFFAAB2BF),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        const Text(
+                          '›',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 22,
+                            color: Color(0xFF87919F),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }
+
+              return Column(
+                children: [
+                  buildQuickPlatformTile(
+                    platform: 'codechef',
+                    title: 'CodeChef',
+                    subtitle: 'Verify rating, stars & solved count',
+                    existing: cc,
+                  ),
+                  const SizedBox(height: 12),
+                  buildQuickPlatformTile(
+                    platform: 'hackerrank',
+                    title: 'HackerRank',
+                    subtitle: 'Verify profile, badges & recent challenges',
+                    existing: hr,
+                  ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 12),
 

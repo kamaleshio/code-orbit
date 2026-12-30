@@ -12,6 +12,21 @@ import 'package:codeorbit/features/integrations/domain/platform_provider.dart';
 import 'package:dio/dio.dart';
 import 'package:uuid/uuid.dart';
 
+/// Result of validating a LeetCode authenticated session against `getUserStatus`.
+class LeetCodeSessionValidationResult {
+  const LeetCodeSessionValidationResult({
+    required this.isValid,
+    this.username,
+    this.errorCode,
+    this.message,
+  });
+
+  final bool isValid;
+  final String? username;
+  final String? errorCode;
+  final String? message;
+}
+
 /// Authenticated GraphQL client for LeetCode.
 /// Uses the user's active session cookie and CSRF token stored securely in [SecureStore].
 /// Enables importing full accepted submission history, source code, percentiles, and runtime stats.
@@ -33,8 +48,8 @@ class LeetCodeAuthClient implements PlatformProvider {
                 sendTimeout: AsyncTimeout.networkTimeout,
                 headers: <String, String>{
                   'Content-Type': 'application/json',
-                  'User-Agent':
-                      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                  'Accept': 'application/json',
+                  'User-Agent': mobileChromeUserAgent,
                   'Referer': 'https://leetcode.com/',
                   'Origin': 'https://leetcode.com',
                 },
@@ -50,6 +65,9 @@ class LeetCodeAuthClient implements PlatformProvider {
         _publicClient = publicClient ?? LeetCodePublicClient(baseUrl: baseUrl),
         _delayFn = delayFn ?? Future<void>.delayed,
         _requestDelay = requestDelay;
+
+  static const String mobileChromeUserAgent =
+      'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
 
   final Dio _dio;
   final CircuitBreaker _breaker;
@@ -87,8 +105,8 @@ class LeetCodeAuthClient implements PlatformProvider {
 
     final headers = <String, String>{
       'Content-Type': 'application/json',
-      'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+      'Accept': 'application/json',
+      'User-Agent': mobileChromeUserAgent,
       'Referer': 'https://leetcode.com/',
       'Origin': 'https://leetcode.com',
     };
@@ -207,25 +225,103 @@ class LeetCodeAuthClient implements PlatformProvider {
     });
   }
 
+  /// Validates the session once via `getUserStatus` and returns both auth
+  /// validity, authenticated username, and explicit failure taxonomy.
+  Future<LeetCodeSessionValidationResult> validateSession({
+    String? sessionCookie,
+    String? csrfToken,
+    String? operationId,
+  }) async {
+    try {
+      final creds = (sessionCookie == null)
+          ? await _secureStore.getLeetCodeSession()
+          : (session: sessionCookie, csrf: csrfToken);
+      final session = (sessionCookie ?? creds.session)?.trim();
+      final csrf = (csrfToken ?? creds.csrf)?.trim();
+
+      if (session == null || session.isEmpty) {
+        return const LeetCodeSessionValidationResult(
+          isValid: false,
+          errorCode: 'SESSION_EXPIRED',
+          message: 'No stored LeetCode session found. Please sign in again.',
+        );
+      }
+
+      final data = await _postGraphQL(
+        LeetCodeQueries.getUserStatus,
+        <String, dynamic>{},
+        sessionCookie: session,
+        csrfToken: csrf,
+        operationId: operationId,
+      );
+      final status = LeetCodeMapper.parseUserStatus(data);
+      if (!status.isSignedIn ||
+          status.username == null ||
+          status.username!.trim().isEmpty) {
+        return const LeetCodeSessionValidationResult(
+          isValid: false,
+          errorCode: 'SESSION_EXPIRED',
+          message: 'LeetCode session expired. Sign in to LeetCode again.',
+        );
+      }
+      return LeetCodeSessionValidationResult(
+        isValid: true,
+        username: status.username!.trim(),
+      );
+    } on LeetCodeSyncException catch (e) {
+      return LeetCodeSessionValidationResult(
+        isValid: false,
+        errorCode: e.code,
+        message: e.message,
+      );
+    } on TimeoutException {
+      return const LeetCodeSessionValidationResult(
+        isValid: false,
+        errorCode: 'NETWORK_ERROR',
+        message: 'Session check timed out. Check your internet connection.',
+      );
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      if (status == 401 || status == 403) {
+        return const LeetCodeSessionValidationResult(
+          isValid: false,
+          errorCode: 'SESSION_EXPIRED',
+          message: 'LeetCode session expired. Sign in to LeetCode again.',
+        );
+      }
+      if (status == 429) {
+        return const LeetCodeSessionValidationResult(
+          isValid: false,
+          errorCode: 'RATE_LIMITED',
+          message: 'LeetCode is rate-limiting requests. Try again shortly.',
+        );
+      }
+      return LeetCodeSessionValidationResult(
+        isValid: false,
+        errorCode: 'NETWORK_ERROR',
+        message: LeetCodeErrorMapper.toFriendlyMessage(e),
+      );
+    } catch (e) {
+      return LeetCodeSessionValidationResult(
+        isValid: false,
+        errorCode: 'NETWORK_ERROR',
+        message: LeetCodeErrorMapper.toFriendlyMessage(e),
+      );
+    }
+  }
+
   /// Verifies whether the provided or stored session credentials are valid and active.
   Future<bool> checkSession({
     String? sessionCookie,
     String? csrfToken,
     String? operationId,
   }) async {
-    try {
-      final data = await _postGraphQL(
-        LeetCodeQueries.getUserStatus,
-        <String, dynamic>{},
-        sessionCookie: sessionCookie,
-        csrfToken: csrfToken,
-        operationId: operationId,
-      );
-      final status = LeetCodeMapper.parseUserStatus(data);
-      return status.isSignedIn;
-    } catch (_) {
-      return false;
-    }
+    final res = await validateSession(
+      sessionCookie: sessionCookie,
+      csrfToken: csrfToken,
+      operationId: operationId,
+    );
+    return res.isValid;
   }
 
   /// Retrieves the authenticated username from the session.
@@ -234,19 +330,12 @@ class LeetCodeAuthClient implements PlatformProvider {
     String? csrfToken,
     String? operationId,
   }) async {
-    try {
-      final data = await _postGraphQL(
-        LeetCodeQueries.getUserStatus,
-        <String, dynamic>{},
-        sessionCookie: sessionCookie,
-        csrfToken: csrfToken,
-        operationId: operationId,
-      );
-      final status = LeetCodeMapper.parseUserStatus(data);
-      return status.isSignedIn ? status.username : null;
-    } catch (_) {
-      return null;
-    }
+    final res = await validateSession(
+      sessionCookie: sessionCookie,
+      csrfToken: csrfToken,
+      operationId: operationId,
+    );
+    return res.isValid ? res.username : null;
   }
 
   /// Fetches raw submission details (source code, percentiles, runtime, memory, tags, notes).

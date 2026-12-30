@@ -58,12 +58,19 @@ void main() {
           findsOneWidget);
     });
 
-    testWidgets('shows error message when checkSession returns false',
+    testWidgets('shows error message when validateSession returns invalid',
         (tester) async {
-      when(() => mockAuthClient.checkSession(
+      when(() => mockAuthClient.validateSession(
             sessionCookie: any(named: 'sessionCookie'),
             csrfToken: any(named: 'csrfToken'),
-          )).thenAnswer((_) async => false);
+          )).thenAnswer(
+        (_) async => const LeetCodeSessionValidationResult(
+          isValid: false,
+          errorCode: 'SESSION_EXPIRED',
+          message:
+              'Invalid or expired session. Please verify you copied the full LEETCODE_SESSION cookie.',
+        ),
+      );
 
       await tester.pumpWidget(buildTestWidget());
       await tester.pumpAndSettle();

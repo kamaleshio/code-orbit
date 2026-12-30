@@ -228,7 +228,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Connect your practice'), findsOneWidget);
-      expect(find.text('Not connected'), findsNWidgets(3));
+      expect(find.text('Not connected'), findsNWidgets(5));
       expect(find.text('Verify'), findsNWidgets(2));
     });
   });

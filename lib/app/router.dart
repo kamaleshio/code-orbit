@@ -20,6 +20,7 @@ import 'package:codeorbit/features/history/presentation/history_screen.dart';
 import 'package:codeorbit/features/insights/presentation/insights_screen.dart';
 import 'package:codeorbit/features/integrations/presentation/connected_accounts_screen.dart';
 import 'package:codeorbit/features/integrations/presentation/github_repo_screen.dart';
+import 'package:codeorbit/features/integrations/presentation/platform_detail_screen.dart';
 import 'package:codeorbit/features/integrations/presentation/solve_on_leetcode_screen.dart';
 import 'package:codeorbit/features/legal/presentation/consent_management_screen.dart';
 import 'package:codeorbit/features/legal/presentation/legal_reacceptance_screen.dart';
@@ -146,6 +147,14 @@ final GoRouter appRouter = GoRouter(
       path: '/settings/connected-accounts',
       name: 'connected-accounts',
       builder: (context, state) => const ConnectedAccountsScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: _rootNavigatorKey,
+      path: '/settings/platform/:platform',
+      name: 'platform-detail',
+      builder: (context, state) => PlatformDetailScreen(
+        platform: state.pathParameters['platform'] ?? 'leetcode',
+      ),
     ),
     GoRoute(
       parentNavigatorKey: _rootNavigatorKey,

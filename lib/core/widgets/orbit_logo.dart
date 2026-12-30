@@ -2,6 +2,74 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 
+/// Official CodeOrbit brand logo component backed by the single canonical
+/// brand asset (`assets/logo/codeorbit_official_logo.jpg`).
+class CodeOrbitBrandLogo extends StatelessWidget {
+  const CodeOrbitBrandLogo({
+    super.key,
+    this.size = 48,
+    this.borderRadius,
+    this.showBorder = true,
+    this.onTap,
+  });
+
+  static const String officialAssetPath =
+      'assets/logo/codeorbit_official_logo.jpg';
+
+  final double size;
+  final BorderRadius? borderRadius;
+  final bool showBorder;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = borderRadius ?? BorderRadius.circular(size * 0.24);
+    Widget content = Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: Colors.black,
+        borderRadius: radius,
+        border: showBorder
+            ? Border.all(
+                color: AppColors.primary.withValues(alpha: 0.35),
+                width: 1,
+              )
+            : null,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Image.asset(
+        officialAssetPath,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.high,
+        errorBuilder: (_, __, ___) => CustomPaint(
+          painter: _OrbitLogoPainter(
+            bracketColor: AppColors.primary,
+            ringColor: AppColors.white,
+            dotColor: AppColors.white,
+            progress: 1.0,
+          ),
+        ),
+      ),
+    );
+
+    if (onTap != null) {
+      content = GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: content,
+      );
+    }
+
+    return content;
+  }
+}
+
+/// Backward-compatible vector orbital emblem preserved for golden share cards
+/// and animated splash/loading transitions. Use [CodeOrbitBrandLogo] for the
+/// official static `< >` CodeOrbit brand mark.
 class OrbitLogo extends StatelessWidget {
   const OrbitLogo({
     super.key,
@@ -14,6 +82,7 @@ class OrbitLogo extends StatelessWidget {
     this.bracketSlide = 1.0,
     this.bracketOpacity = 1.0,
     this.dotOpacity = 1.0,
+    this.useOfficialAsset = false,
     this.onTap,
   });
 
@@ -26,10 +95,22 @@ class OrbitLogo extends StatelessWidget {
   final double bracketSlide;
   final double bracketOpacity;
   final double dotOpacity;
+  final bool useOfficialAsset;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    if (useOfficialAsset &&
+        progress >= 1.0 &&
+        bracketSlide >= 1.0 &&
+        bracketOpacity >= 1.0) {
+      return CodeOrbitBrandLogo(
+        size: size,
+        showBorder: size >= 28,
+        onTap: onTap,
+      );
+    }
+
     Widget content = SizedBox(
       width: size,
       height: size,
@@ -86,13 +167,11 @@ class _OrbitLogoPainter extends CustomPainter {
     final radiusX = size.width * 0.44;
     final radiusY = size.height * 0.22;
 
-    // 1. Draw Ring & Orbiting Dot if progress > 0
     if (progress > 0.0) {
       canvas.save();
       canvas.translate(center.dx, center.dy);
-      canvas.rotate(-math.pi / 6); // 30 degree tilt
+      canvas.rotate(-math.pi / 6);
 
-      // Draw Orbit Ring
       final orbitPaint = Paint()
         ..color = ringColor.withValues(alpha: 0.85 * progress.clamp(0.0, 1.0))
         ..style = PaintingStyle.stroke
@@ -107,7 +186,6 @@ class _OrbitLogoPainter extends CustomPainter {
       );
       canvas.drawArc(rect, 0, sweepAngle, false, orbitPaint);
 
-      // Draw Orbiting Dot if dotOpacity > 0
       if (dotOpacity > 0.0) {
         final angle = dotAngle ?? sweepAngle;
         final dotX = radiusX * math.cos(angle);
@@ -129,7 +207,6 @@ class _OrbitLogoPainter extends CustomPainter {
       canvas.restore();
     }
 
-    // 2. Draw Yellow Brackets `< >` with slide and opacity
     if (bracketOpacity > 0.0) {
       final bracketPaint = Paint()
         ..color = bracketColor.withValues(alpha: bracketOpacity.clamp(0.0, 1.0))
@@ -144,7 +221,6 @@ class _OrbitLogoPainter extends CustomPainter {
       final slideOffset =
           (1.0 - bracketSlide.clamp(0.0, 1.0)) * (size.width * 0.35);
 
-      // Left bracket `<`
       final leftCenterX = center.dx - gap - slideOffset;
       final leftPath = Path()
         ..moveTo(leftCenterX, center.dy - bracketHeight / 2)
@@ -152,7 +228,6 @@ class _OrbitLogoPainter extends CustomPainter {
         ..lineTo(leftCenterX, center.dy + bracketHeight / 2);
       canvas.drawPath(leftPath, bracketPaint);
 
-      // Right bracket `>`
       final rightCenterX = center.dx + gap + slideOffset;
       final rightPath = Path()
         ..moveTo(rightCenterX, center.dy - bracketHeight / 2)

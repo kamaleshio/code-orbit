@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/network/api_client.dart';
@@ -6,9 +7,11 @@ import 'package:codeorbit/core/network/app_network_error.dart';
 import 'package:codeorbit/core/services/undo_service.dart';
 import 'package:codeorbit/core/utils/async_timeout.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
+import 'package:codeorbit/features/integrations/data/codechef/codechef_client.dart';
 import 'package:codeorbit/features/integrations/data/codeforces/codeforces_client.dart';
 import 'package:codeorbit/features/integrations/data/github/github_auth_client.dart';
 import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
+import 'package:codeorbit/features/integrations/data/hackerrank/hackerrank_client.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_auth_client.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_error_mapper.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_public_client.dart';
@@ -33,19 +36,59 @@ final codeforcesClientProvider = Provider<CodeforcesClient>((ref) {
   return CodeforcesClient();
 });
 
+final codeChefClientProvider = Provider<CodeChefClient>((ref) {
+  return CodeChefClient();
+});
+
+final hackerRankClientProvider = Provider<HackerRankClient>((ref) {
+  return HackerRankClient();
+});
+
 final syncEngineProvider = Provider<SyncEngine>((ref) {
   final db = ref.watch(databaseProvider);
   final leetCode = ref.watch(leetCodePublicClientProvider);
   final leetCodeAuth = ref.watch(leetCodeAuthClientProvider);
   final codeforces = ref.watch(codeforcesClientProvider);
+  final codeChef = ref.watch(codeChefClientProvider);
+  final hackerRank = ref.watch(hackerRankClientProvider);
   return SyncEngine(
     db: db,
     leetCodeClient: leetCode,
     leetCodeAuthClient: leetCodeAuth,
     codeforcesClient: codeforces,
+    codeChefClient: codeChef,
+    hackerRankClient: hackerRank,
     undoService: UndoService(db, ref),
   );
 });
+
+/// Reads persisted per-platform remote metadata (`rating`, `rank`, `topics`, `updatedAt`).
+final platformMetadataProvider = FutureProvider.family<
+    ({int? rating, String? rank, Map<String, int> topics}), String>(
+  (ref, platform) async {
+    ref.watch(connectedAccountsStreamProvider);
+    final raw = await ref
+        .watch(databaseProvider)
+        .foundationDao
+        .getPreference('platform_meta_${platform.toLowerCase()}');
+    if (raw == null || raw.isEmpty) {
+      return (rating: null, rank: null, topics: <String, int>{});
+    }
+    try {
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      final rawTopics = map['topics'] as Map<String, dynamic>? ?? const {};
+      return (
+        rating: (map['rating'] as num?)?.toInt(),
+        rank: map['rank'] as String?,
+        topics: {
+          for (final e in rawTopics.entries) e.key: (e.value as num).toInt(),
+        },
+      );
+    } catch (_) {
+      return (rating: null, rank: null, topics: <String, int>{});
+    }
+  },
+);
 
 final connectedAccountsStreamProvider =
     StreamProvider<List<ConnectedAccountEntry>>((ref) {
@@ -337,12 +380,13 @@ class BackgroundImportNotifier extends StateNotifier<BackgroundImportState> {
 
   Future<bool> startAuthenticatedLeetCodeImport({
     required String username,
+    bool forceRestart = false,
   }) async {
-    if (state.isRunning) return false;
+    if (state.isRunning && !forceRestart) return false;
     state = const BackgroundImportState(
       isRunning: true,
       sourceLabel: 'LeetCode',
-      message: 'Fetching full LeetCode history...',
+      message: 'Validating session & fetching LeetCode history...',
     );
 
     try {
@@ -381,10 +425,14 @@ class BackgroundImportNotifier extends StateNotifier<BackgroundImportState> {
               username: username,
               method: 'leetcode_auth',
             );
+        final completedAt = DateTime.now();
+        _ref.read(lastSyncedAtProvider.notifier).state = completedAt;
         state = BackgroundImportState(
           isRunning: false,
           sourceLabel: 'LeetCode',
-          message: 'Imported ${res.importedCount} solves from LeetCode.',
+          message: res.importedCount > 0
+              ? 'Synced ${res.importedCount} new LeetCode solve(s).'
+              : 'LeetCode history is up to date.',
           lastImportedCount: res.importedCount,
         );
         return true;
@@ -541,7 +589,10 @@ class SyncCoordinator {
         <String, ({bool success, int importedCount, String? error})>{};
     for (final acct in accounts) {
       final plat = acct.platform.toLowerCase();
-      if (plat == 'leetcode' || plat == 'codeforces') {
+      if (plat == 'leetcode' ||
+          plat == 'codeforces' ||
+          plat == 'codechef' ||
+          plat == 'hackerrank') {
         results[plat] = await syncPlatform(plat);
       }
     }

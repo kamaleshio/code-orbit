@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:codeorbit/core/widgets/orbit_logo.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/singularity_avatar_frame.dart';
 
 /// Top header bar featuring the Code Orbit brand wordmark and coding streak indicator.
@@ -18,7 +18,6 @@ class DashboardHeader extends StatelessWidget {
   final bool singularityActive;
   final bool reduceMotion;
 
-  static const Color _orbitSymbolBg = Color(0xFF2B2818);
   static const Color _streakPillBg = Color(0xFF252318);
   static const Color _streakPillBorder = Color(0xFF423A1E);
   static const Color _wordmarkColor = Color(0xFFF6F6F3);
@@ -52,19 +51,9 @@ class DashboardHeader extends StatelessWidget {
                   SingularityAvatarFrame(
                     active: singularityActive,
                     reduceMotion: reduceMotion,
-                    child: Container(
-                      padding: const EdgeInsets.all(5),
-                      decoration: BoxDecoration(
-                        color: _orbitSymbolBg,
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      // Figma 46:145: Code and orbit (size-[23px])
-                      child: SvgPicture.asset(
-                        'assets/icons/code_and_orbit.svg',
-                        width: 23,
-                        height: 23,
-                        excludeFromSemantics: true,
-                      ),
+                    child: const CodeOrbitBrandLogo(
+                      size: 33,
+                      borderRadius: BorderRadius.all(Radius.circular(9)),
                     ),
                   ),
                   const SizedBox(width: 9),
