@@ -67,17 +67,17 @@ Explore the application through real screenshots.
 
 <div align="center">
 
-| Dashboard | Coding Activity | Insights |
+| Codeorbit | Dashboard | Problem History |
 |:---:|:---:|:---:|
-| <img src="assets/poster/sc1.png" width="220" alt="Dashboard"/> | <img src="assets/poster/sc2.png" width="220" alt="Coding Activity"/> | <img src="assets/poster/sc3.png" width="220" alt="Insights"/> |
+| <img src="assets/poster/sc1.png" width="220" alt="Dashboard"/> | <img src="assets/poster/sc2.png" width="220" alt="Coding Activity"/> | <img src="assets/poster/sc7.png" width="220" alt="Insights"/> |
 
-| Problem History | Platform Accounts | Settings |
+| Constellations | Stones | Titles |
 |:---:|:---:|:---:|
-| <img src="assets/poster/sc4.png" width="220" alt="Problem History"/> | <img src="assets/poster/sc5.png" width="220" alt="Platform Accounts"/> | <img src="assets/poster/sc6.png" width="220" alt="Settings"/> |
+| <img src="assets/poster/sc5.png" width="220" alt="Problem History"/> | <img src="assets/poster/sc8.png" width="220" alt="Platform Accounts"/> | <img src="assets/poster/sc6.png" width="220" alt="Settings"/> |
 
-| Additional Screen 1 | Additional Screen 2 |
+| Insights | Settings |
 |:---:|:---:|
-| <img src="assets/poster/sc7.png" width="220" alt="Additional Screen 1"/> | <img src="assets/poster/sc8.png" width="220" alt="Additional Screen 2"/> |
+| <img src="assets/poster/sc4.png" width="220" alt="Additional Screen 1"/> | <img src="assets/poster/sc3.png" width="220" alt="Additional Screen 2"/> |
 
 </div>
 
