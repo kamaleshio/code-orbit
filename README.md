@@ -817,3 +817,12 @@ Bundled fonts, icons, and third-party assets remain subject to their respective 
   Â·
   <a href="https://github.com/kamaleshio/code-orbit/issues">Issues</a>
 </p>
+
+---
+
+## ?? Code Orbit — Product Showcase
+
+<p align="center">
+  <img src="assets/poster/1.png" alt="Code Orbit app showcase poster" width="100%"/>
+</p>
+
