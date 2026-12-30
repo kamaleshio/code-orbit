@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version tag for manual dry-run build (must match pubspec.yaml, e.g. v1.3.1; never publishes a Release)'
+        description: 'Version tag for manual dry-run build (must match pubspec.yaml, e.g. v1.3.3; never publishes a Release)'
         required: true
-        default: 'v1.3.1'
+        default: 'v1.3.3'
 
 permissions:
   contents: read
@@ -90,7 +90,7 @@ jobs:
           if [[ "$IS_PRERELEASE" == "true" ]]; then
             RELEASE_TITLE="CodeOrbit ${TAG_NAME} Pre-Release"
           else
-            RELEASE_TITLE="CodeOrbit ${TAG_NAME} — MobSF Security Hardening & Android 10+ Signing"
+            RELEASE_TITLE="CodeOrbit ${TAG_NAME} — Brand Polish, Platform Accounts & Editable Profile"
           fi
 
           {
@@ -352,12 +352,13 @@ jobs:
             printf -- '- **APK File:** `CodeOrbit-%s.apk` (%s / %s bytes)\n' "$TAG_NAME" "$APK_SIZE_MB" "$APK_BYTES"
             printf -- '- **AAB Bundle:** `CodeOrbit-%s.aab` (%s / %s bytes)\n\n' "$TAG_NAME" "$AAB_SIZE_MB" "$AAB_BYTES"
             printf '### Highlights\n'
-            printf -- '- **Android Keystore AES-256-GCM Storage:** Added hardware-backed Android Keystore AES-256-GCM encryption (`co:gcm:v2:`) with 96-bit `SecureRandom` IVs, 128-bit GCM tags, context AAD binding, seamless legacy migration, and non-wiping corruption handling.\n'
-            printf -- '- **Platform & Signing Hardening:** Raised `minSdk` to `29` (Android 10+) and disabled legacy JAR v1 signing (`enableV1Signing false`), retaining v2/v3/v4 APK signatures and eliminating the Janus vulnerability warning.\n'
-            printf -- '- **SQLite, Logging & WebView Defense:** Parameterized `VACUUM INTO ?;`, added SQL identifier allowlists, suppressed debug logs and stack traces in release builds with expanded secret/JWT/PEM redaction, added export filename traversal checks, and enforced origin re-validation + TLS rejection in WebViews.\n\n'
+            printf -- '- **Transparent Brand Identity:** Replaced the square-boxed logo asset with a clean transparent PNG (`AppLogo`) across Dashboard, Onboarding, Settings, Recovery, Legal, and PDF exports.\n'
+            printf -- '- **Restructured Settings & Centralized Platform Accounts:** Removed the inline connected-platforms clutter from Settings home and unified multi-platform state management inside `Platform Accounts` (`/settings/connected-accounts`) with live connected counts and status badges.\n'
+            printf -- '- **Persistent Editable Profile & Photo Support:** Added `/settings/profile` (`EditProfileScreen`) with display name, `@username`, bio, primary language, coding focus, experience level, circular `UserAvatar`, and native Android photo picker / camera capture.\n'
+            printf -- '- **Sync & Data Integrity Hardening:** Strengthened transactional deduplication, secret/session log redaction, and secure-storage injection.\n\n'
             printf '### Technical Improvements\n'
-            printf -- '- Added Kotlin JVM AES-256-GCM tests (`AesGcmVaultTest`) and Dart security regression suite (`test/security/mobsf_v13_remediation_test.dart`).\n'
-            printf -- '- Verified formatting, `flutter analyze --no-pub`, and all 485 automated Flutter tests in CI before APK/AAB signing.\n\n'
+            printf -- '- Added `AppLogo`, `UserAvatar`, `ProfilePhotoService`, Android `FileProvider` capture & EXIF normalization in `MainActivity.kt`, and responsive 320dp layout guards.\n'
+            printf -- '- Verified formatting, `flutter analyze`, and all 509 automated Flutter tests plus Android APK compilation before release signing.\n\n'
             printf '### Verification\n'
             printf -- '- Flutter analyzer: Clean (`flutter analyze --no-pub`)\n'
             printf -- '- Dart formatting: Clean (`dart format --output=none --set-exit-if-changed .`)\n'

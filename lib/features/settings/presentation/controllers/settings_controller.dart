@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/services/notification_service.dart';
+import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/session_wipe_service.dart';
+import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
 import 'package:codeorbit/main.dart';
 
 class WeeklyGoalNotifier extends StateNotifier<int> {
@@ -34,10 +36,15 @@ final weeklyGoalProvider =
 });
 
 class SettingsRepository {
-  SettingsRepository(this._db, this._notificationService);
+  SettingsRepository(
+    this._db,
+    this._notificationService, {
+    SecureStore? secureStore,
+  }) : _secureStore = secureStore;
 
   final AppDatabase _db;
   final NotificationService _notificationService;
+  final SecureStore? _secureStore;
 
   Future<SessionWipeResult> clearAllData() async {
     await _db.transaction(() async {
@@ -81,8 +88,8 @@ class SettingsRepository {
       } catch (_) {}
     }
 
-    final wipeResult =
-        await const SessionWipeService().wipeAllSessionsAndCredentials();
+    final wipeResult = await SessionWipeService(secureStore: _secureStore)
+        .wipeAllSessionsAndCredentials();
 
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -129,5 +136,6 @@ class SettingsRepository {
 final settingsRepositoryProvider = Provider<SettingsRepository>((ref) {
   final db = ref.watch(databaseProvider);
   final notif = ref.watch(notificationServiceProvider);
-  return SettingsRepository(db, notif);
+  final store = ref.watch(secureStoreProvider);
+  return SettingsRepository(db, notif, secureStore: store);
 });

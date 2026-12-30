@@ -5,7 +5,7 @@ import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
-import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
+import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/main.dart';
 import 'package:flutter/material.dart';
@@ -73,7 +73,7 @@ class _LeetCodeManualCookieDialogState
       final username = validation.username!;
 
       // Securely store credentials in SecureStore (hardware-backed enclave)
-      final secureStore = SecureStore();
+      final secureStore = ref.read(secureStoreProvider);
       await secureStore.saveLeetCodeSession(
         session: session,
         csrf: csrf,

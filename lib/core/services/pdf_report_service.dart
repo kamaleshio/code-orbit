@@ -5,7 +5,7 @@ import 'package:codeorbit/core/services/export_service.dart';
 import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/utils/canonical_problem_identity.dart';
 import 'package:codeorbit/core/utils/date_formatter.dart';
-import 'package:codeorbit/core/widgets/orbit_logo.dart';
+import 'package:codeorbit/core/widgets/app_logo.dart';
 import 'package:codeorbit/features/dashboard/domain/streak_calculator.dart';
 import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
 import 'package:flutter/services.dart';
@@ -130,7 +130,7 @@ class PdfReportService {
 
   static Future<pw.MemoryImage?> _tryLoadBrandLogo() async {
     try {
-      final data = await rootBundle.load(CodeOrbitBrandLogo.officialAssetPath);
+      final data = await rootBundle.load(AppLogo.officialAssetPath);
       return pw.MemoryImage(data.buffer.asUint8List());
     } catch (_) {
       return null;

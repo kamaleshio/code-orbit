@@ -8,7 +8,7 @@ import 'package:codeorbit/core/utils/date_formatter.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_loaders.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
-import 'package:codeorbit/core/widgets/orbit_logo.dart';
+import 'package:codeorbit/core/widgets/app_logo.dart';
 import 'package:codeorbit/core/widgets/platform_logo.dart';
 import 'package:codeorbit/core/widgets/thinking_orb.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_catalog.dart';
@@ -146,7 +146,7 @@ class _PdfReportExportSheetState extends ConsumerState<PdfReportExportSheet> {
             children: [
               Row(
                 children: [
-                  const CodeOrbitBrandLogo(size: 34),
+                  const AppLogo(size: 34),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

@@ -29,7 +29,9 @@ final leetCodePublicClientProvider = Provider<LeetCodePublicClient>((ref) {
 
 final leetCodeAuthClientProvider = Provider<LeetCodeAuthClient>((ref) {
   return LeetCodeAuthClient(
-      publicClient: ref.watch(leetCodePublicClientProvider));
+    publicClient: ref.watch(leetCodePublicClientProvider),
+    secureStore: ref.watch(secureStoreProvider),
+  );
 });
 
 final codeforcesClientProvider = Provider<CodeforcesClient>((ref) {
@@ -51,6 +53,7 @@ final syncEngineProvider = Provider<SyncEngine>((ref) {
   final codeforces = ref.watch(codeforcesClientProvider);
   final codeChef = ref.watch(codeChefClientProvider);
   final hackerRank = ref.watch(hackerRankClientProvider);
+  final secureStore = ref.watch(secureStoreProvider);
   return SyncEngine(
     db: db,
     leetCodeClient: leetCode,
@@ -58,6 +61,7 @@ final syncEngineProvider = Provider<SyncEngine>((ref) {
     codeforcesClient: codeforces,
     codeChefClient: codeChef,
     hackerRankClient: hackerRank,
+    secureStore: secureStore,
     undoService: UndoService(db, ref),
   );
 });

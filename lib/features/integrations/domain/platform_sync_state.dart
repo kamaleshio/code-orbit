@@ -10,6 +10,7 @@ enum PlatformSyncLifecycle {
   connected,
   syncing,
   synced,
+  manualOnly,
   authFailed,
   sessionExpired,
   verificationPending,
@@ -129,14 +130,41 @@ class PlatformAccountEntity {
       PlatformSyncLifecycle.connected => 'Connected',
       PlatformSyncLifecycle.syncing => 'Syncing',
       PlatformSyncLifecycle.synced => 'Synced',
-      PlatformSyncLifecycle.authFailed => 'Authentication failed',
-      PlatformSyncLifecycle.sessionExpired => 'Authentication expired',
+      PlatformSyncLifecycle.manualOnly => 'Manual tracking',
+      PlatformSyncLifecycle.authFailed => 'Reconnect required',
+      PlatformSyncLifecycle.sessionExpired => 'Session expired',
       PlatformSyncLifecycle.verificationPending => 'Verification pending',
-      PlatformSyncLifecycle.partiallySupported => 'Partially supported',
-      PlatformSyncLifecycle.networkError => 'Network error',
+      PlatformSyncLifecycle.partiallySupported => 'Manual tracking',
+      PlatformSyncLifecycle.networkError => 'Sync failed',
       PlatformSyncLifecycle.rateLimited => 'Rate limited',
       PlatformSyncLifecycle.partialSync => 'Partial sync',
       PlatformSyncLifecycle.syncFailed => 'Sync failed',
+    };
+  }
+
+  IconData get statusIcon {
+    return switch (lifecycle) {
+      PlatformSyncLifecycle.disconnected => Icons.link_off_rounded,
+      PlatformSyncLifecycle.authenticating ||
+      PlatformSyncLifecycle.validating ||
+      PlatformSyncLifecycle.syncing =>
+        Icons.sync_rounded,
+      PlatformSyncLifecycle.connected ||
+      PlatformSyncLifecycle.synced =>
+        Icons.check_circle_outline_rounded,
+      PlatformSyncLifecycle.manualOnly ||
+      PlatformSyncLifecycle.partiallySupported =>
+        Icons.edit_note_rounded,
+      PlatformSyncLifecycle.verificationPending ||
+      PlatformSyncLifecycle.partialSync ||
+      PlatformSyncLifecycle.rateLimited =>
+        Icons.hourglass_bottom_rounded,
+      PlatformSyncLifecycle.authFailed ||
+      PlatformSyncLifecycle.sessionExpired =>
+        Icons.lock_clock_outlined,
+      PlatformSyncLifecycle.networkError ||
+      PlatformSyncLifecycle.syncFailed =>
+        Icons.error_outline_rounded,
     };
   }
 
@@ -150,6 +178,7 @@ class PlatformAccountEntity {
       PlatformSyncLifecycle.connected ||
       PlatformSyncLifecycle.synced =>
         AppColors.easy,
+      PlatformSyncLifecycle.manualOnly ||
       PlatformSyncLifecycle.verificationPending ||
       PlatformSyncLifecycle.partiallySupported ||
       PlatformSyncLifecycle.partialSync ||
@@ -235,6 +264,9 @@ class PlatformAccountEntity {
     }
     if (entry.status == 'disconnected') {
       return PlatformSyncLifecycle.disconnected;
+    }
+    if (entry.mode.toLowerCase() == 'manual_only') {
+      return PlatformSyncLifecycle.manualOnly;
     }
     if (entry.mode == 'partial' ||
         entry.status == 'partially_supported' ||

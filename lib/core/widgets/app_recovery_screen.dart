@@ -3,7 +3,7 @@ import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
-import 'package:codeorbit/core/widgets/orbit_logo.dart';
+import 'package:codeorbit/core/widgets/app_logo.dart';
 import 'package:flutter/material.dart';
 
 /// Branded crash recovery widget replacing default red/grey error screens.
@@ -52,7 +52,7 @@ class _AppRecoveryScreenState extends State<AppRecoveryScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const OrbitLogo(size: 80),
+                  const AppLogo(size: 72),
                   const SizedBox(height: AppSpacing.lg24),
                   Text(
                     'Orbit Stumbled',

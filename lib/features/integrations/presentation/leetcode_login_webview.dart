@@ -10,7 +10,7 @@ import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/thinking_orb.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_error_mapper.dart';
-import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
+import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
 import 'package:codeorbit/features/integrations/domain/webview_security_policy.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/leetcode_manual_cookie_dialog.dart';
@@ -136,7 +136,7 @@ class _LeetCodeLoginWebViewState extends ConsumerState<LeetCodeLoginWebView> {
         });
 
         // Store credentials ONLY in hardware-backed secure storage; never log them.
-        final secureStore = SecureStore();
+        final secureStore = ref.read(secureStoreProvider);
         await secureStore.saveLeetCodeSession(
           session: session,
           csrf: csrf ?? '',

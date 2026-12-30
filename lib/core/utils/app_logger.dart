@@ -55,7 +55,7 @@ class LogRecord {
   String toJsonString() => jsonEncode(toJson());
 
   static final RegExp _secretPattern = RegExp(
-    r'''(Authorization\s*[:=]\s*(?:(?:Bearer|Basic|Token)\s+)?[^\s"';,\r\n]+|(?:Bearer|Basic|Token)\s+[^\s"';,\r\n]+|(?:Set-)?Cookie\s*[:=]\s*[^\r\n]+|gh[opurs]_[a-zA-Z0-9_]{10,}|github_pat_[a-zA-Z0-9_]{10,}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]*)?|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)|(?:access_token|device_code|user_code|refresh_token|client_secret|LEETCODE_SESSION|x-csrftoken|csrftoken|x-api-key|github_token|password|passphrase|private_key|api_key|secret)\s*[:=]\s*"?[^\s;,"'&]+"?|[?&](?:token|code|secret|auth|session|csrftoken)=[^\s&#]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|\+[1-9]\d{6,14})''',
+    r'''(Authorization\s*[:=]\s*(?:(?:Bearer|Basic|Token)\s+)?[^\s"';,\r\n]+|(?:Bearer|Basic|Token)\s+[^\s"';,\r\n]+|(?:Set-)?Cookie\s*[:=]\s*[^\r\n]+|gh[opurs]_[a-zA-Z0-9_]{10,}|github_pat_[a-zA-Z0-9_]{10,}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]*)?|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)|(?:access_token|device_code|user_code|refresh_token|client_secret|LEETCODE_SESSION|session_id|x-csrftoken|csrftoken|x-api-key|github_token|password|passphrase|private_key|api_key|secret|solutionCode|solution_code)\s*[:=]\s*"?[^\s;,"'&]+"?|[?&](?:token|code|secret|auth|session|csrftoken)=[^\s&#]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|\+[1-9]\d{6,14})''',
     caseSensitive: false,
   );
 
@@ -66,6 +66,13 @@ class LogRecord {
       return '${sanitized.substring(0, 197)}...';
     }
     return sanitized;
+  }
+
+  /// Extracts a non-sensitive summary for arbitrary exceptions (including
+  /// nested causes/Dio errors) without leaking headers, cookies, or tokens.
+  static String describeErrorSafely(Object? error) {
+    if (error == null) return '';
+    return sanitize(error.toString());
   }
 
   LogRecord redactedCopy() {
@@ -203,7 +210,8 @@ class AppLogger {
         event: event,
         operationId: operationId,
         feature: feature,
-        message: message ?? error?.toString(),
+        message: message ??
+            (error != null ? LogRecord.describeErrorSafely(error) : null),
         durationMs: durationMs,
         errorType: error?.runtimeType.toString(),
         stackTrace: stackTrace?.toString(),
@@ -246,7 +254,8 @@ class AppLogger {
         event: event,
         operationId: operationId,
         feature: feature,
-        message: message ?? error?.toString(),
+        message: message ??
+            (error != null ? LogRecord.describeErrorSafely(error) : null),
         durationMs: durationMs,
         errorType: error?.runtimeType.toString(),
         stackTrace: stackTrace?.toString(),

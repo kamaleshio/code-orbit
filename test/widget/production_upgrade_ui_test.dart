@@ -190,14 +190,18 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final platformsTop =
-        tester.getTopLeft(find.text('Platforms & Accounts')).dy;
     final profileTop = tester.getTopLeft(find.text('Profile')).dy;
+    final accountsTop =
+        tester.getTopLeft(find.text('Account & Integrations')).dy;
+    final platformAccountsTop =
+        tester.getTopLeft(find.text('Platform Accounts')).dy;
     final resetTop = tester.getTopLeft(find.text('Reset & disconnect')).dy;
     final privacyTop = tester.getTopLeft(find.text('Privacy Policy')).dy;
     final devTop = tester.getTopLeft(find.text('About the Developer')).dy;
 
-    expect(platformsTop, lessThan(profileTop));
+    expect(find.text('Platforms & Accounts'), findsNothing);
+    expect(profileTop, lessThan(accountsTop));
+    expect(accountsTop, lessThan(platformAccountsTop));
     expect(devTop, greaterThan(resetTop));
     expect(devTop, greaterThan(privacyTop));
 

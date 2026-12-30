@@ -165,13 +165,13 @@ class _PlatformDetailScreenState extends ConsumerState<PlatformDetailScreen> {
             borderRadius: AppRadii.cardRadius,
             side: BorderSide(color: AppColors.darkBorder),
           ),
-          title: Text('Disconnect $displayName?'),
+          title: const Text('Disconnect this platform?'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Disconnect @${account.username} from CodeOrbit. Stored session credentials for $displayName will be removed.',
+                'Your existing imported solves and local practice history will remain on this device. Future synchronization for this account will stop.',
                 style: AppTypography.bodySmall.copyWith(
                   color: AppColors.darkTextSecondary,
                 ),
@@ -320,14 +320,25 @@ class _PlatformDetailScreenState extends ConsumerState<PlatformDetailScreen> {
                                     entity.statusColor.withValues(alpha: 0.35),
                               ),
                             ),
-                            child: Text(
-                              entity.statusLabel,
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: entity.statusColor,
-                              ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  entity.statusIcon,
+                                  size: 13,
+                                  color: entity.statusColor,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  entity.statusLabel,
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: entity.statusColor,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],

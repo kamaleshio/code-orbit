@@ -324,20 +324,51 @@ class FoundationDao extends DatabaseAccessor<AppDatabase>
   // --- Practice Events (v9) ---
 
   Future<void> recordPracticeEvent(PracticeEventsCompanion entry) async {
+    final normPlatform = entry.platform.present
+        ? entry.platform.value.trim().toLowerCase()
+        : 'manual';
+    final normalizedEntry = entry.copyWith(platform: Value(normPlatform));
     final extId = entry.externalSubmissionId.present
-        ? entry.externalSubmissionId.value
+        ? entry.externalSubmissionId.value?.trim()
         : null;
-    if (extId != null && extId.trim().isNotEmpty) {
-      final existing = await (select(practiceEvents)
-            ..where((t) =>
-                t.platform.equals(entry.platform.value) &
-                t.externalSubmissionId.equals(extId)))
-          .getSingleOrNull();
-      if (existing != null) {
+
+    await transaction(() async {
+      if (extId != null && extId.isNotEmpty) {
+        final existing = await (select(practiceEvents)
+              ..where((t) =>
+                  t.platform.equals(normPlatform) &
+                  t.externalSubmissionId.equals(extId)))
+            .getSingleOrNull();
+        if (existing != null) {
+          return;
+        }
+        await into(practiceEvents).insert(
+          normalizedEntry.copyWith(externalSubmissionId: Value(extId)),
+          mode: InsertMode.insertOrIgnore,
+        );
         return;
       }
-    }
-    await into(practiceEvents).insertOnConflictUpdate(entry);
+
+      final canonicalKey = normalizedEntry.canonicalKey.value;
+      final occurredAt = normalizedEntry.occurredAt.value;
+      final source = normalizedEntry.source.present
+          ? normalizedEntry.source.value
+          : 'manual';
+      final existingManual = await (select(practiceEvents)
+            ..where((t) =>
+                t.canonicalKey.equals(canonicalKey) &
+                t.platform.equals(normPlatform) &
+                t.occurredAt.equals(occurredAt) &
+                t.source.equals(source)))
+          .getSingleOrNull();
+      if (existingManual != null) {
+        return;
+      }
+      await into(practiceEvents).insert(
+        normalizedEntry,
+        mode: InsertMode.insertOrIgnore,
+      );
+    });
   }
 
   Future<List<PracticeEventEntry>> getPracticeEvents({String? platform}) {

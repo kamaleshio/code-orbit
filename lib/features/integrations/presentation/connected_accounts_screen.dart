@@ -19,6 +19,7 @@ import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_error_mapper.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_public_client.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_sync_summary.dart';
+import 'package:codeorbit/features/integrations/domain/platform_sync_state.dart';
 import 'package:codeorbit/features/integrations/presentation/connect_account_sheet.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/leetcode_export_import_dialog.dart';
@@ -133,7 +134,7 @@ class _ConnectedAccountsScreenState
                 side: BorderSide(color: AppColors.darkBorder),
               ),
               title: Text(
-                'Disconnect $platform?',
+                'Disconnect this platform?',
                 style: AppTypography.headingMedium.copyWith(
                   color: AppColors.darkTextPrimary,
                 ),
@@ -143,7 +144,7 @@ class _ConnectedAccountsScreenState
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Are you sure you want to disconnect @$username? Sync will stop.',
+                    'Your existing imported solves and local practice history will remain on this device. Future synchronization for this account will stop.',
                     style: AppTypography.bodyMedium.copyWith(
                       color: AppColors.darkTextSecondary,
                     ),
@@ -340,7 +341,7 @@ class _ConnectedAccountsScreenState
         backgroundColor: AppColors.darkBackground,
         elevation: 0,
         title: Text(
-          'Connected Accounts',
+          'Platform Accounts',
           style: AppTypography.headingMedium.copyWith(
             color: AppColors.darkTextPrimary,
           ),
@@ -428,6 +429,14 @@ class _ConnectedAccountsScreenState
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: AppSpacing.pagePadding,
                   children: [
+                    Text(
+                      'Manage the coding platforms you use to track your practice and progress.',
+                      style: AppTypography.bodySmall.copyWith(
+                        color: AppColors.darkTextSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md16),
+
                     // 1. Sync Banner if attention needed
                     if (errorAccount != null)
                       SyncStatusBanner(
@@ -438,61 +447,9 @@ class _ConnectedAccountsScreenState
                         onAction: () => _syncNow(errorAccount!.platform),
                       ),
 
-                    // 2. GitHub Auto-Push Target Banner
-                    AppTapSurface(
-                      onTap: () => context.push('/settings/github-repo'),
-                      borderRadius: AppRadii.cardRadius,
-                      child: AppCard(
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(AppSpacing.sm8),
-                              decoration: BoxDecoration(
-                                color: AppColors.darkSurfaceHigh,
-                                borderRadius: AppRadii.smBorder,
-                              ),
-                              child: const Icon(
-                                Icons.cloud_upload_outlined,
-                                color: AppColors.primary,
-                                size: 24,
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.md12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'GitHub Repository Target',
-                                    style: AppTypography.labelLarge.copyWith(
-                                      color: AppColors.darkTextPrimary,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: AppSpacing.xs4),
-                                  Text(
-                                    'Auto-push solutions with sketches & notes',
-                                    style: AppTypography.bodySmall.copyWith(
-                                      color: AppColors.darkTextSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const Icon(
-                              Icons.chevron_right_rounded,
-                              color: AppColors.primary,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: AppSpacing.xl24),
-
-                    // 3. Platform Sync Section
+                    // 2. Platform Sync Section
                     Text(
-                      'Sync Platforms',
+                      'Connected Platforms',
                       style: AppTypography.headingSmall.copyWith(
                         color: AppColors.darkTextPrimary,
                         fontWeight: FontWeight.w600,
@@ -502,6 +459,7 @@ class _ConnectedAccountsScreenState
 
                     // LeetCode Card
                     _buildPlatformCard(
+                      platform: 'leetcode',
                       title: 'LeetCode',
                       badge: leetCodeAccount?.mode == 'authenticated'
                           ? 'Session Token'
@@ -509,8 +467,11 @@ class _ConnectedAccountsScreenState
                       color: AppColors.leetCode,
                       account: leetCodeAccount,
                       isSyncing: _syncingMap['leetcode'] ?? false,
+                      onManage: () =>
+                          context.push('/settings/platform/leetcode'),
                       onConnect: () =>
                           _openConnectSheet('leetcode', 'LeetCode'),
+                      onReconnect: _openLeetCodeLoginWebView,
                       onSync: () => _syncNow('leetcode'),
                       onDisconnect: () => _showDisconnectDialog(
                         context,
@@ -587,11 +548,14 @@ class _ConnectedAccountsScreenState
 
                     // Codeforces Card
                     _buildPlatformCard(
+                      platform: 'codeforces',
                       title: 'Codeforces',
                       badge: 'Public Handle',
                       color: AppColors.codeforces,
                       account: codeforcesAccount,
                       isSyncing: _syncingMap['codeforces'] ?? false,
+                      onManage: () =>
+                          context.push('/settings/platform/codeforces'),
                       onConnect: () =>
                           _openConnectSheet('codeforces', 'Codeforces'),
                       onSync: () => _syncNow('codeforces'),
@@ -690,18 +654,29 @@ class _ConnectedAccountsScreenState
   }
 
   Widget _buildPlatformCard({
+    required String platform,
     required String title,
     required String badge,
     required Color color,
     required ConnectedAccountEntry? account,
     required bool isSyncing,
+    required VoidCallback onManage,
     required VoidCallback onConnect,
+    VoidCallback? onReconnect,
     required VoidCallback onSync,
     required VoidCallback onDisconnect,
     required String description,
     Widget? extraAction,
   }) {
-    final isConnected = account != null;
+    final entity = PlatformAccountEntity.fromDb(
+      platform,
+      account,
+      isActivelySyncing: isSyncing,
+    );
+    final isConnected = account != null && entity.isConnected;
+    final hasError = entity.lifecycle == PlatformSyncLifecycle.networkError ||
+        entity.lifecycle == PlatformSyncLifecycle.syncFailed ||
+        entity.lifecycle == PlatformSyncLifecycle.rateLimited;
 
     return AppCard(
       child: Column(
@@ -710,7 +685,7 @@ class _ConnectedAccountsScreenState
           Row(
             children: [
               PlatformLogo(
-                platform: title.toLowerCase(),
+                platform: platform,
                 size: 16,
                 boxSize: 30,
               ),
@@ -749,27 +724,43 @@ class _ConnectedAccountsScreenState
                   ],
                 ),
               ),
-              if (isConnected) ...[
-                const SizedBox(width: AppSpacing.xs4),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.success.withValues(alpha: 0.15),
-                    borderRadius: AppRadii.smBorder,
-                  ),
-                  child: Text(
-                    'CONNECTED',
-                    style: AppTypography.codeSmall.copyWith(
-                      color: AppColors.success,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 10,
-                    ),
+              const SizedBox(width: AppSpacing.xs4),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm8,
+                  vertical: 3,
+                ),
+                decoration: BoxDecoration(
+                  color: entity.statusColor.withValues(alpha: 0.14),
+                  borderRadius: AppRadii.smBorder,
+                  border: Border.all(
+                    color: entity.statusColor.withValues(alpha: 0.3),
                   ),
                 ),
-              ],
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      entity.statusIcon,
+                      size: 12,
+                      color: entity.statusColor,
+                    ),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        entity.statusLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.codeSmall.copyWith(
+                          color: entity.statusColor,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.sm8),
@@ -796,7 +787,7 @@ class _ConnectedAccountsScreenState
                 style: AppTypography.bodySmall.copyWith(
                   color: account.status == 'needs_attention'
                       ? AppColors.error
-                      : AppColors.warning,
+                      : entity.statusColor,
                 ),
               ),
             ],
@@ -805,20 +796,40 @@ class _ConnectedAccountsScreenState
               children: [
                 Expanded(
                   child: AppButton(
-                    text: isSyncing ? 'Syncing...' : 'Sync Now',
+                    text: isSyncing
+                        ? 'Syncing...'
+                        : (entity.needsReauth && onReconnect != null
+                            ? 'Reconnect'
+                            : (hasError ? 'Retry' : 'Manage')),
                     isLoading: isSyncing,
-                    icon: Icons.sync,
-                    onPressed: isSyncing ? null : onSync,
+                    icon: entity.needsReauth
+                        ? Icons.login_rounded
+                        : (hasError
+                            ? Icons.refresh_rounded
+                            : Icons.tune_rounded),
+                    onPressed: isSyncing
+                        ? null
+                        : (entity.needsReauth && onReconnect != null
+                            ? onReconnect
+                            : (hasError ? onSync : onManage)),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm8),
+                IconButton(
+                  icon: const Icon(
+                    Icons.sync_rounded,
+                    color: AppColors.primary,
+                  ),
+                  tooltip: 'Sync Now',
+                  onPressed: isSyncing ? null : onSync,
+                ),
                 IconButton(
                   icon: const Icon(
                     Icons.link_off_rounded,
                     color: AppColors.error,
                   ),
                   tooltip: 'Disconnect',
-                  onPressed: onDisconnect,
+                  onPressed: isSyncing ? null : onDisconnect,
                 ),
               ],
             ),
@@ -852,9 +863,10 @@ class _ConnectedAccountsScreenState
     required String fallbackSubtitle,
     required VoidCallback onTap,
   }) {
-    final isLinked = account != null;
+    final entity = PlatformAccountEntity.fromDb(platform, account);
+    final isLinked = account != null && entity.isConnected;
     final subtitle = isLinked
-        ? '@${account.username} · Linked for manual logging'
+        ? '@${account.username} · ${entity.statusLabel}'
         : fallbackSubtitle;
 
     return AppTapSurface(
@@ -881,25 +893,39 @@ class _ConnectedAccountsScreenState
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      if (isLinked)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.easy.withValues(alpha: 0.14),
-                            borderRadius: AppRadii.smBorder,
-                          ),
-                          child: Text(
-                            'LINKED',
-                            style: AppTypography.codeSmall.copyWith(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.easy,
-                            ),
-                          ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
                         ),
+                        decoration: BoxDecoration(
+                          color: entity.statusColor.withValues(alpha: 0.14),
+                          borderRadius: AppRadii.smBorder,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              entity.statusIcon,
+                              size: 11,
+                              color: entity.statusColor,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                entity.statusLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.codeSmall.copyWith(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: entity.statusColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                   Text(

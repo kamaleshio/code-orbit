@@ -158,12 +158,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Consolidated Platforms & Accounts near top
-      expect(find.text('Platforms & Accounts'), findsOneWidget);
-      expect(find.text('LeetCode'), findsOneWidget);
-      expect(find.text('Codeforces'), findsOneWidget);
-      expect(find.text('CodeChef'), findsOneWidget);
-      expect(find.text('HackerRank'), findsOneWidget);
+      // Connected Platforms removed from Settings home; centralized under Platform Accounts
+      expect(find.text('Platforms & Accounts'), findsNothing);
+      expect(find.text('Account & Integrations'), findsOneWidget);
+      expect(find.text('Platform Accounts'), findsOneWidget);
+      expect(find.text('0 connected'), findsOneWidget);
 
       // Profile Header card
       expect(find.text('Kamalesh'), findsNWidgets(2));
@@ -198,7 +197,7 @@ void main() {
       expect(find.text('Privacy Policy'), findsOneWidget);
 
       // Tapping version 7 times reveals Diagnostics -> App Health & Diagnostics
-      final versionTile = find.text('v1.3.2 · Local-first practice orbit');
+      final versionTile = find.text('v1.3.3 · Local-first practice orbit');
       await tester.ensureVisible(versionTile);
       for (int i = 0; i < 7; i++) {
         await tester.tap(versionTile);

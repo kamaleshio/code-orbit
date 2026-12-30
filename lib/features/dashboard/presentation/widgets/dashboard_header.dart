@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
-import 'package:codeorbit/core/widgets/orbit_logo.dart';
+import 'package:codeorbit/core/widgets/app_logo.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/singularity_avatar_frame.dart';
 
 /// Top header bar featuring the Code Orbit brand wordmark and coding streak indicator.
@@ -35,25 +35,23 @@ class DashboardHeader extends StatelessWidget {
     return SafeArea(
       bottom: false,
       child: Padding(
-        // Figma 46:142: pt-[10px] pb-[13px] px-[20px]
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 13),
+        padding: const EdgeInsets.fromLTRB(20, 6, 20, 7),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // Figma 46:143: Code Orbit wordmark (gap-[9px])
+            // Code Orbit logo + wordmark
             Flexible(
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // Figma 46:144: Orbit symbol (bg-[#2b2818], p-[5px], rounded-[9px])
                   SingularityAvatarFrame(
                     active: singularityActive,
                     reduceMotion: reduceMotion,
-                    child: const CodeOrbitBrandLogo(
-                      size: 33,
-                      borderRadius: BorderRadius.all(Radius.circular(9)),
+                    child: const AppLogo(
+                      size: 44,
+                      semanticLabel: 'Code Orbit logo',
                     ),
                   ),
                   const SizedBox(width: 9),

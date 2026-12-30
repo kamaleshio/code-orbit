@@ -11,7 +11,7 @@ import 'package:codeorbit/core/theme/motion_policy.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
-import 'package:codeorbit/core/widgets/orbit_logo.dart';
+import 'package:codeorbit/core/widgets/app_logo.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:codeorbit/features/activity/presentation/add_edit_activity_screen.dart';
@@ -29,6 +29,7 @@ import 'package:codeorbit/features/legal/presentation/terms_and_conditions_scree
 import 'package:codeorbit/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:codeorbit/features/rewards/presentation/collection_screen.dart';
 import 'package:codeorbit/features/settings/presentation/diagnostics_screen.dart';
+import 'package:codeorbit/features/settings/presentation/edit_profile_screen.dart';
 import 'package:codeorbit/features/settings/presentation/recently_deleted_screen.dart';
 import 'package:codeorbit/features/settings/presentation/settings_screen.dart';
 import 'package:codeorbit/features/splash/presentation/splash_screen.dart';
@@ -164,6 +165,12 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       parentNavigatorKey: _rootNavigatorKey,
+      path: '/settings/profile',
+      name: 'edit-profile',
+      builder: (context, state) => const EditProfileScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: _rootNavigatorKey,
       path: '/study-workspace/:id',
       name: 'study-workspace',
       builder: (context, state) {
@@ -203,8 +210,8 @@ final GoRouter appRouter = GoRouter(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                OrbitLogo(
-                  size: 80,
+                AppLogo(
+                  size: 72,
                   onTap: () => context.go('/dashboard'),
                 ),
                 const SizedBox(height: AppSpacing.lg24),

@@ -214,7 +214,8 @@ class LeetCodeAuthClient implements PlatformProvider {
             'leetcode_auth_network_error',
             operationId: opId,
             feature: 'leetcode_auth_client',
-            error: e.message,
+            message: LogRecord.describeErrorSafely(e),
+            error: e,
             durationMs: sw.elapsedMilliseconds,
           );
           rethrow;
@@ -379,10 +380,13 @@ class LeetCodeAuthClient implements PlatformProvider {
     String? operationId,
   }) async {
     final allAccepted = <PlatformSubmission>[];
+    final seenSubmissionIds = <String>{};
     var offset = startOffset;
     String? lastKey = initialLastKey;
     var hasNext = true;
     var page = 0;
+    var incompleteDueToStall = false;
+    var hitPageLimit = false;
 
     while (hasNext && (maxPages == null || page < maxPages)) {
       if (page > 0 && _requestDelay > Duration.zero) {
@@ -402,6 +406,9 @@ class LeetCodeAuthClient implements PlatformProvider {
 
       final result = LeetCodeMapper.parseAuthSubmissions(data, since: since);
       for (final sub in result.submissions) {
+        if (sub.id.isNotEmpty && !seenSubmissionIds.add(sub.id)) {
+          continue;
+        }
         allAccepted.add(sub);
       }
 
@@ -427,9 +434,15 @@ class LeetCodeAuthClient implements PlatformProvider {
       final nextLastKey = result.lastKey;
       final stalledPagination =
           rawItems.isEmpty && (nextLastKey == null || nextLastKey == lastKey);
+      if (stalledPagination && result.hasNext) {
+        incompleteDueToStall = true;
+      }
       lastKey = nextLastKey;
       hasNext = result.hasNext && !hitSinceCutoff && !stalledPagination;
       page++;
+      if (hasNext && maxPages != null && page >= maxPages) {
+        hitPageLimit = true;
+      }
 
       onProgress?.call(allAccepted.length);
       onPageCheckpoint?.call(offset, lastKey, allAccepted.length);
@@ -439,7 +452,11 @@ class LeetCodeAuthClient implements PlatformProvider {
       }
     }
 
-    lastFetchWasCompleteHistory = !hasNext && since == null;
+    lastFetchWasCompleteHistory = !hasNext &&
+        since == null &&
+        !incompleteDueToStall &&
+        !hitPageLimit &&
+        startOffset == 0;
     return allAccepted;
   }
 

@@ -44,10 +44,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Screen Header
-      expect(find.text('Connected Accounts'), findsOneWidget);
-
-      // GitHub Target
-      expect(find.text('GitHub Repository Target'), findsOneWidget);
+      expect(find.text('Platform Accounts'), findsOneWidget);
+      expect(find.text('Connected Platforms'), findsOneWidget);
 
       // Platform sync
       expect(find.text('LeetCode'), findsOneWidget);

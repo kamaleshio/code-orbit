@@ -19,10 +19,11 @@ import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/utils/action_throttler.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
+import 'package:codeorbit/core/widgets/app_logo.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/core/widgets/orbit_loader.dart';
-import 'package:codeorbit/core/widgets/orbit_logo.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
+import 'package:codeorbit/core/widgets/user_avatar.dart';
 import 'package:codeorbit/features/stones/domain/stone_models.dart';
 import 'package:codeorbit/features/stones/presentation/controllers/stones_controller.dart';
 import 'package:codeorbit/features/stones/presentation/widgets/singularity_avatar_frame.dart';
@@ -36,74 +37,10 @@ import 'package:codeorbit/features/rewards/domain/rewards_catalog.dart';
 import 'package:codeorbit/features/rewards/services/rewards_service.dart';
 import 'package:codeorbit/features/settings/presentation/controllers/settings_controller.dart';
 import 'package:codeorbit/features/settings/presentation/widgets/about_developer_card.dart';
-import 'package:codeorbit/features/settings/presentation/widgets/connected_platforms_section.dart';
 import 'package:codeorbit/features/settings/presentation/widgets/pdf_report_export_sheet.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
-
-  Future<void> _editDisplayName(
-    BuildContext context,
-    WidgetRef ref,
-    String currentName,
-  ) async {
-    final controller = TextEditingController(text: currentName);
-    final formKey = GlobalKey<FormState>();
-
-    final updated = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.darkSurface,
-        shape: const RoundedRectangleBorder(
-          borderRadius: AppRadii.cardRadius,
-          side: BorderSide(color: AppColors.darkBorder),
-        ),
-        title: Text(
-          'Edit Display Name',
-          style: AppTypography.headingMedium
-              .copyWith(color: AppColors.darkTextPrimary),
-        ),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            controller: controller,
-            autofocus: true,
-            decoration: const InputDecoration(
-              hintText: 'Your name or handle',
-              helperText: 'Shows in greetings and profile',
-            ),
-            validator: UserProfile.validateDisplayName,
-            maxLength: 30,
-          ),
-        ),
-        actions: [
-          AppButton(
-            text: 'Cancel',
-            variant: AppButtonVariant.text,
-            isFullWidth: false,
-            foregroundColor: AppColors.darkTextSecondary,
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-          AppButton(
-            text: 'Save',
-            isFullWidth: false,
-            onPressed: () {
-              if (formKey.currentState?.validate() ?? false) {
-                Navigator.of(context).pop(controller.text.trim());
-              }
-            },
-          ),
-        ],
-      ),
-    );
-
-    if (updated != null && context.mounted) {
-      await ref.read(userProfileProvider.notifier).updateDisplayName(updated);
-      if (context.mounted) {
-        AppSnackbar.showSuccess(context, 'Display name updated');
-      }
-    }
-  }
 
   String _formatTimeSince(DateTime dt) {
     final diff = DateTime.now().difference(dt);
@@ -374,6 +311,7 @@ class SettingsScreen extends ConsumerWidget {
       final wipeResult =
           await ref.read(settingsRepositoryProvider).clearAllData();
       await ref.read(cloudSyncProvider.notifier).signOut();
+      await ref.read(userProfileProvider.notifier).clearProfile();
       ref.invalidate(userProfileProvider);
       if (context.mounted) {
         if (wipeResult.isCompleteSuccess) {
@@ -434,7 +372,8 @@ class SettingsScreen extends ConsumerWidget {
           platform: 'codeforces', deleteImportedData: true);
       await ref.read(githubDeviceFlowProvider.notifier).disconnect();
       final wipeResult =
-          await const SessionWipeService().wipeAllSessionsAndCredentials();
+          await SessionWipeService(secureStore: ref.read(secureStoreProvider))
+              .wipeAllSessionsAndCredentials();
       try {
         final prefs = await SharedPreferences.getInstance();
         await prefs.remove('github_push_consent_granted');
@@ -462,6 +401,11 @@ class SettingsScreen extends ConsumerWidget {
     final weeklyGoal = ref.watch(weeklyGoalProvider);
     final connectedAccounts =
         ref.watch(connectedAccountsStreamProvider).valueOrNull ?? [];
+    final connectedPlatformCount = connectedAccounts
+        .where((a) =>
+            a.username.trim().isNotEmpty &&
+            a.status.trim().toLowerCase() != 'disconnected')
+        .length;
     final cloudAccount = ref.watch(cloudSyncProvider);
     final l10n = AppLocalizations.of(context);
     final isNarrow = MediaQuery.sizeOf(context).width < 350;
@@ -505,11 +449,7 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                     const SizedBox(width: 12),
                     InkWell(
-                      onTap: () => _editDisplayName(
-                        context,
-                        ref,
-                        profile.displayName,
-                      ),
+                      onTap: () => context.push('/settings/profile'),
                       borderRadius: BorderRadius.circular(22),
                       child: Container(
                         height: 44,
@@ -577,127 +517,180 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                     children: [
                       // ==========================================
-                      // A. CONNECTED PLATFORMS (Prominent, Top)
-                      // ==========================================
-                      ConnectedPlatformsSection(accounts: connectedAccounts),
-                      const SizedBox(height: 22),
-
-                      // ==========================================
-                      // B. PROFILE HEADER
+                      // A. PROFILE SUMMARY
                       // ==========================================
                       _buildSectionHeader('Profile'),
-                      Row(
-                        children: [
-                          SingularityAvatarFrame(
-                            active: hasSingularity,
-                            reduceMotion: profile.reduceMotion,
-                            child: Container(
-                              width: 79,
-                              height: 79,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF332D1B),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: const Color(0xFF534727),
-                                  width: 4,
-                                ),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  profile.initials,
-                                  style: const TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 32,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.primary,
-                                  ),
-                                ),
-                              ),
-                            ),
+                      InkWell(
+                        onTap: () => context.push('/settings/profile'),
+                        borderRadius: BorderRadius.circular(20),
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF191C22),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: const Color(0xFF282D35)),
                           ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  profile.displayName.isNotEmpty
-                                      ? profile.displayName
-                                      : 'Set display name',
-                                  style: TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 28,
-                                    height: 1.15,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.6,
-                                    color: profile.displayName.isNotEmpty
-                                        ? AppColors.darkTextPrimary
-                                        : AppColors.darkTextTertiary,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              SingularityAvatarFrame(
+                                active: hasSingularity,
+                                reduceMotion: profile.reduceMotion,
+                                child: UserAvatar(
+                                  initials: profile.initials,
+                                  photoPath: profile.photoPath,
+                                  size: 72,
+                                  borderWidth: 3.5,
+                                  showEditBadge: false,
                                 ),
-                                const SizedBox(height: 4),
-                                Builder(
-                                  builder: (context) {
-                                    final rewards = ref.watch(rewardsProvider);
-                                    final equippedTitle =
-                                        RewardsCatalog.titleById(
-                                      rewards.equippedTitleId,
-                                    );
-                                    if (equippedTitle == null) {
-                                      return const Text(
-                                        'Tap Edit profile to personalize greetings',
-                                        style: TextStyle(
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      profile.displayName.isNotEmpty
+                                          ? profile.displayName
+                                          : 'Set display name',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontSize: 22,
+                                        height: 1.15,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: -0.4,
+                                        color: profile.displayName.isNotEmpty
+                                            ? AppColors.darkTextPrimary
+                                            : AppColors.darkTextTertiary,
+                                      ),
+                                    ),
+                                    if (profile.username.trim().isNotEmpty) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '@${profile.username.trim()}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
                                           fontFamily: 'Inter',
                                           fontSize: 13,
-                                          fontWeight: FontWeight.w500,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
+                                    ],
+                                    if (profile.bio.trim().isNotEmpty) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        profile.bio.trim(),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontSize: 12.5,
+                                          height: 1.35,
                                           color: Color(0xFFA3A7AB),
                                         ),
-                                      );
-                                    }
-                                    return Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 3,
                                       ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF2B281A),
-                                        borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(
-                                          color: const Color(0xFF534727),
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            equippedTitle.icon,
-                                            size: 13,
-                                            color: AppColors.primary,
-                                          ),
-                                          const SizedBox(width: 5),
-                                          Flexible(
-                                            child: Text(
-                                              equippedTitle.title,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                fontFamily: 'Inter',
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w600,
-                                                color: AppColors.primary,
+                                    ],
+                                    const SizedBox(height: 6),
+                                    Builder(
+                                      builder: (context) {
+                                        final rewards =
+                                            ref.watch(rewardsProvider);
+                                        final equippedTitle =
+                                            RewardsCatalog.titleById(
+                                          rewards.equippedTitleId,
+                                        );
+                                        return Wrap(
+                                          spacing: 8,
+                                          runSpacing: 4,
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.center,
+                                          children: [
+                                            if (equippedTitle != null)
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 8,
+                                                  vertical: 3,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color:
+                                                      const Color(0xFF2B281A),
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                  border: Border.all(
+                                                    color:
+                                                        const Color(0xFF534727),
+                                                  ),
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    Icon(
+                                                      equippedTitle.icon,
+                                                      size: 12,
+                                                      color: AppColors.primary,
+                                                    ),
+                                                    const SizedBox(width: 4),
+                                                    Flexible(
+                                                      child: Text(
+                                                        equippedTitle.title,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: const TextStyle(
+                                                          fontFamily: 'Inter',
+                                                          fontSize: 11.5,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                          color:
+                                                              AppColors.primary,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
                                               ),
+                                            const Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Flexible(
+                                                  child: Text(
+                                                    'View and edit profile',
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontFamily: 'Inter',
+                                                      fontSize: 12.5,
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                      color: Color(0xFFA3A7AB),
+                                                    ),
+                                                  ),
+                                                ),
+                                                SizedBox(width: 2),
+                                                Icon(
+                                                  Icons.chevron_right_rounded,
+                                                  size: 16,
+                                                  color: Color(0xFFA3A7AB),
+                                                ),
+                                              ],
                                             ),
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                  },
+                                          ],
+                                        );
+                                      },
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                       const SizedBox(height: 22),
 
@@ -827,15 +820,83 @@ class SettingsScreen extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 22),
+
+                      // ==========================================
+                      // C. ACCOUNT & INTEGRATIONS
+                      // ==========================================
+                      _buildSectionHeader('Account & Integrations'),
                       _buildGroupedCard([
+                        Builder(
+                          builder: (context) {
+                            final countBadge = Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: connectedPlatformCount > 0
+                                    ? const Color(0xFF2B281A)
+                                    : const Color(0xFF22262E),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: connectedPlatformCount > 0
+                                      ? const Color(0xFF534727)
+                                      : const Color(0xFF303640),
+                                ),
+                              ),
+                              child: Text(
+                                '$connectedPlatformCount connected',
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: connectedPlatformCount > 0
+                                      ? AppColors.primary
+                                      : const Color(0xFFA3A7AB),
+                                ),
+                              ),
+                            );
+                            return _buildSettingsRow(
+                              icon: Icons.hub_outlined,
+                              title: 'Platform Accounts',
+                              subtitle:
+                                  'Manage your connected coding platforms.',
+                              belowSubtitle: isNarrow ? countBadge : null,
+                              trailing: isNarrow
+                                  ? null
+                                  : Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        countBadge,
+                                        const SizedBox(width: 6),
+                                        SvgPicture.asset(
+                                          FigmaAssets.openSettingChevron,
+                                          width: 16,
+                                          height: 16,
+                                        ),
+                                      ],
+                                    ),
+                              onTap: () =>
+                                  context.push('/settings/connected-accounts'),
+                            );
+                          },
+                        ),
+                        const Divider(height: 1, color: Color(0xFF2C3033)),
                         _buildSettingsRow(
                           svgPath: FigmaAssets.gitHubRepositoryIcon,
                           title: 'GitHub Repository Target',
                           subtitle: 'Auto-push solutions to GitHub',
                           onTap: () => context.push('/settings/github-repo'),
                         ),
-                        const Divider(height: 1, color: Color(0xFF2C3033)),
+                      ]),
+                      const SizedBox(height: 22),
+
+                      // ==========================================
+                      // D. DATA & SYNC
+                      // ==========================================
+                      _buildSectionHeader('Data & Sync'),
+                      _buildGroupedCard([
                         if (!cloudAccount.isSignedIn)
                           _buildSettingsRow(
                             svgPath: FigmaAssets.cloudSyncIcon,
@@ -885,7 +946,7 @@ class SettingsScreen extends ConsumerWidget {
                       const SizedBox(height: 22),
 
                       // ==========================================
-                      // 5. DATA & PRIVACY GROUP
+                      // E. DATA & PRIVACY GROUP
                       // ==========================================
                       _buildSectionHeader(
                           l10n?.dataAndPrivacy ?? 'Data & privacy'),
@@ -1107,6 +1168,7 @@ class SettingsScreen extends ConsumerWidget {
     Widget? customLeading,
     required String title,
     String? subtitle,
+    Widget? belowSubtitle,
     Color titleColor = AppColors.darkTextPrimary,
     Widget? trailing,
     VoidCallback? onTap,
@@ -1166,6 +1228,10 @@ class SettingsScreen extends ConsumerWidget {
                         color: Color(0xFFA3A7AB),
                       ),
                     ),
+                  ],
+                  if (belowSubtitle != null) ...[
+                    const SizedBox(height: 6),
+                    belowSubtitle,
                   ],
                 ],
               ),
@@ -1249,7 +1315,8 @@ class _AboutAndDeveloperSectionState extends State<_AboutAndDeveloperSection> {
         widget.buildSectionHeader(widget.sectionTitle),
         widget.buildGroupedCard([
           widget.buildSettingsRow(
-            customLeading: const CodeOrbitBrandLogo(size: 26),
+            customLeading: const AppLogo(size: 26),
+            iconBoxColor: Colors.transparent,
             title: AppStrings.appName,
             subtitle: 'v${AppStrings.appVersion} · Local-first practice orbit',
             trailing: const SizedBox.shrink(),

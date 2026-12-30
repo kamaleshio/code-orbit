@@ -1,20 +1,22 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
+import 'package:codeorbit/core/widgets/app_logo.dart';
 
-/// Official CodeOrbit brand logo component backed by the single canonical
-/// brand asset (`assets/logo/codeorbit_official_logo.jpg`).
+/// Backward-compatible wrapper around [AppLogo].
+///
+/// Renders the transparent Code Orbit `< >` mark cleanly without an opaque
+/// black container, clipped corners, or surrounding borders.
 class CodeOrbitBrandLogo extends StatelessWidget {
   const CodeOrbitBrandLogo({
     super.key,
-    this.size = 48,
+    this.size = 44,
     this.borderRadius,
-    this.showBorder = true,
+    this.showBorder = false,
     this.onTap,
   });
 
-  static const String officialAssetPath =
-      'assets/logo/codeorbit_official_logo.jpg';
+  static const String officialAssetPath = AppLogo.officialAssetPath;
 
   final double size;
   final BorderRadius? borderRadius;
@@ -23,47 +25,10 @@ class CodeOrbitBrandLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = borderRadius ?? BorderRadius.circular(size * 0.24);
-    Widget content = Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: Colors.black,
-        borderRadius: radius,
-        border: showBorder
-            ? Border.all(
-                color: AppColors.primary.withValues(alpha: 0.35),
-                width: 1,
-              )
-            : null,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Image.asset(
-        officialAssetPath,
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-        filterQuality: FilterQuality.high,
-        errorBuilder: (_, __, ___) => CustomPaint(
-          painter: _OrbitLogoPainter(
-            bracketColor: AppColors.primary,
-            ringColor: AppColors.white,
-            dotColor: AppColors.white,
-            progress: 1.0,
-          ),
-        ),
-      ),
+    return AppLogo(
+      size: size,
+      onTap: onTap,
     );
-
-    if (onTap != null) {
-      content = GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: content,
-      );
-    }
-
-    return content;
   }
 }
 

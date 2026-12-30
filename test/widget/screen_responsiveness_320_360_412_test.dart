@@ -112,7 +112,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 
-        expect(find.text('Connected Accounts'), findsOneWidget);
+        expect(find.text('Platform Accounts'), findsOneWidget);
         expect(find.text('LeetCode'), findsOneWidget);
         await tester.scrollUntilVisible(find.text('Codeforces'), 200);
         expect(find.text('Codeforces'), findsOneWidget);

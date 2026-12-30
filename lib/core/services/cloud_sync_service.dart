@@ -6,6 +6,7 @@ import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/services/undo_service.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
+import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
 import 'package:codeorbit/main.dart';
 
 /// Represents the local view of an optional, local-first Cloud Sync account.
@@ -295,5 +296,6 @@ class CloudSyncNotifier extends StateNotifier<CloudAccountState> {
 final cloudSyncProvider =
     StateNotifierProvider<CloudSyncNotifier, CloudAccountState>((ref) {
   final db = ref.watch(databaseProvider);
-  return CloudSyncNotifier(db, ref);
+  final store = ref.watch(secureStoreProvider);
+  return CloudSyncNotifier(db, ref, secureStore: store);
 });

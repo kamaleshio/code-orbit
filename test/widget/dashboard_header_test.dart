@@ -1,5 +1,5 @@
 import 'package:codeorbit/core/services/user_profile_service.dart';
-import 'package:codeorbit/core/widgets/orbit_logo.dart';
+import 'package:codeorbit/core/widgets/app_logo.dart';
 import 'package:codeorbit/features/dashboard/presentation/widgets/dashboard_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
@@ -33,7 +33,7 @@ void main() {
       expect(find.text('Code Orbit'), findsOneWidget);
       expect(find.text('12 Days'), findsOneWidget);
       expect(find.byIcon(Icons.local_fire_department_rounded), findsOneWidget);
-      expect(find.byType(CodeOrbitBrandLogo), findsOneWidget);
+      expect(find.byType(AppLogo), findsOneWidget);
 
       final brandText = tester.widget<Text>(find.text('Code Orbit'));
       expect(brandText.style?.fontFamily, 'Inter');
