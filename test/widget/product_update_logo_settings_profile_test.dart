@@ -367,33 +367,29 @@ void main() {
       // Cancel without edits closes cleanly with no confirmation dialog
       await tester.ensureVisible(find.text('Cancel'));
       await tester.tap(find.text('Cancel'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
       expect(find.text('Discard changes?'), findsNothing);
       expect(find.text('Open Editor'), findsOneWidget);
 
       // Re-open editor, change photo, update fields, and verify unsaved discard prompt
       await tester.tap(find.text('Open Editor'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
 
+      await tester.ensureVisible(find.text('Change Photo'));
       await tester.tap(find.text('Change Photo'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
       expect(find.text('Choose from gallery'), findsOneWidget);
       expect(find.text('Take a photo'), findsOneWidget);
       expect(find.text('Remove photo'), findsOneWidget);
       await tester.tap(find.text('Take a photo'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
 
       // Switch to gallery replacement; unsaved camera capture is cleaned up while saved oldPhoto stays intact
+      await tester.ensureVisible(find.text('Change Photo'));
       await tester.tap(find.text('Change Photo'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Choose from gallery'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
       expect(fakePhotoService.deletedPaths, contains(cameraPhoto.path));
       expect(oldPhoto.existsSync(), isTrue);
 
