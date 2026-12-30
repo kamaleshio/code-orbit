@@ -1,490 +1,504 @@
- 
-<p align="center">
-  <img src="assets/logo/code-orbit-logo.png" alt="Code Orbit Logo" width="180"/>
+ <div align="center">
+
+<img src="assets/logo/code-orbit-logo.png" width="180" alt="Code Orbit Logo" />
+
+# Code Orbit
+
+**Your coding journey. One orbit at a time.**
+
+An offline-first coding practice tracker that brings your coding activity, problem-solving history, streaks, platform accounts, and learning progress into one organized workspace.
+
+<p>
+  <a href="#showcase">Showcase</a> |
+  <a href="#features">Features</a> |
+  <a href="#platforms">Platforms</a> |
+  <a href="#download">Download</a> |
+  <a href="#build-from-source">Build</a> |
+  <a href="#contributing">Contributing</a>
 </p>
 
-<h1 align="center">Code Orbit</h1>
-
-<p align="center">
-  <img src="assets/poster/1.png" alt="Code Orbit App Poster" width="100%"/>
+<p>
+  <img src="https://img.shields.io/github/v/release/kamaleshio/code-orbit?style=for-the-badge&color=E5B93F&labelColor=171717&logo=github" alt="Latest Release" />
+  <img src="https://img.shields.io/github/stars/kamaleshio/code-orbit?style=for-the-badge&color=E5B93F&labelColor=171717&logo=github" alt="GitHub Stars" />
+  <img src="https://img.shields.io/github/downloads/kamaleshio/code-orbit/total?style=for-the-badge&color=E5B93F&labelColor=171717" alt="Downloads" />
+  <img src="https://img.shields.io/badge/License-Apache%202.0-E5B93F?style=for-the-badge&labelColor=171717" alt="License" />
+  <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white&labelColor=171717" alt="Android" />
 </p>
 
-<p align="center">
-  <strong>Turn daily coding into a habit that actually sticks.</strong><br/>
-  Track your problems. Build your streak. Visualize your growth.<br/>
-  One day at a time. One orbit at a time.
+<p>
+  <img src="https://img.shields.io/badge/Flutter-3.27.3-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter" />
+  <img src="https://img.shields.io/badge/Dart-3.6.1-0175C2?style=flat-square&logo=dart&logoColor=white" alt="Dart" />
+  <img src="https://img.shields.io/badge/Database-SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite" />
+  <img src="https://img.shields.io/badge/Architecture-Offline--First-22C55E?style=flat-square" alt="Offline First" />
 </p>
 
-<p align="center">
-  <a href="https://github.com/kamaleshio/code-orbit/releases">
-    <img src="https://img.shields.io/github/v/release/kamaleshio/code-orbit?style=for-the-badge&color=FFD95A&label=LATEST%20RELEASE" alt="Latest Release"/>
-  </a>
-  <a href="https://github.com/kamaleshio/code-orbit">
-    <img src="https://img.shields.io/github/stars/kamaleshio/code-orbit?style=for-the-badge&color=yellow" alt="GitHub Stars"/>
-  </a>
-  <a href="https://github.com/kamaleshio/code-orbit/releases">
-    <img src="https://img.shields.io/github/downloads/kamaleshio/code-orbit/total?style=for-the-badge&color=blue" alt="Downloads"/>
-  </a>
-  <a href="LICENSE">
-    <img src="https://img.shields.io/badge/License-Apache%202.0-blue?style=for-the-badge" alt="Apache License 2.0"/>
-  </a>
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/Flutter-3.27.3-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter"/>
-  <img src="https://img.shields.io/badge/Dart-3.6.1-0175C2?style=flat-square&logo=dart&logoColor=white" alt="Dart"/>
-  <img src="https://img.shields.io/badge/Database-SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite"/>
-  <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android"/>
-  <img src="https://img.shields.io/badge/Storage-Offline--First-22C55E?style=flat-square" alt="Offline First"/>
-</p>
-
-<p align="center">
-  <a href="#about">About</a> •
-  <a href="#showcase">Showcase</a> •
-  <a href="#features">Features</a> •
-  <a href="#platforms">Platforms</a> •
-  <a href="#download">Download</a> •
-  <a href="#technology">Technology</a> •
-  <a href="#privacy--security">Privacy</a>
-</p>
+</div>
 
 ---
 
 ## About
 
-Consistency beats intensity.
+Coding consistency is difficult to maintain when your progress is scattered across multiple platforms.
 
-You solve five problems today, disappear for two weeks, and suddenly your coding momentum is gone.
+Your solved problems are in one place, your streaks are somewhere else, and your learning history is difficult to understand.
 
-**Code Orbit** is built to change that.
+**Code Orbit brings your coding journey together.**
 
-Code Orbit is an offline-first coding practice tracker designed to bring your problem-solving journey into one place. Track your coding activity, organize solutions, monitor your progress, and build consistent daily habits.
+It is an offline-first coding practice tracker designed to help developers organize their problem-solving activity, monitor consistency, manage coding platform accounts, and understand their progress.
 
-**The philosophy is simple:**
+The idea behind Code Orbit is simple:
 
-> Every day you practice, you stay in orbit. Every problem you solve brings you closer to your next milestone.
+> Build the habit. Track the progress. Stay in orbit.
 
-No scattered spreadsheets. No forgotten solutions. Just your coding journey, organized.
+Code Orbit focuses on a clean experience, local-first data management, meaningful progress visualization, and practical tools for everyday coding practice.
+
+<div align="center">
+  <img src="assets/poster/1.png" width="85%" alt="Code Orbit Application Showcase" />
+</div>
 
 ---
 
 ## Showcase
 
-Explore the Code Orbit application interface.
+The Code Orbit interface is designed around a dark visual identity with a focused yellow accent system.
 
-<table>
-  <tr>
-    <td align="center" width="33%">
-      <img src="assets/poster/sc1.png" alt="Code Orbit Screenshot 1" width="100%"/>
-      <br/>
-      <strong>Screenshot 1</strong>
-    </td>
-    <td align="center" width="33%">
-      <img src="assets/poster/sc2.png" alt="Code Orbit Screenshot 2" width="100%"/>
-      <br/>
-      <strong>Screenshot 2</strong>
-    </td>
-    <td align="center" width="33%">
-      <img src="assets/poster/sc3.png" alt="Code Orbit Screenshot 3" width="100%"/>
-      <br/>
-      <strong>Screenshot 3</strong>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="33%">
-      <img src="assets/poster/sc4.png" alt="Code Orbit Screenshot 4" width="100%"/>
-      <br/>
-      <strong>Screenshot 4</strong>
-    </td>
-    <td align="center" width="33%">
-      <img src="assets/poster/sc5.png" alt="Code Orbit Screenshot 5" width="100%"/>
-      <br/>
-      <strong>Screenshot 5</strong>
-    </td>
-    <td align="center" width="33%">
-      <img src="assets/poster/sc6.png" alt="Code Orbit Screenshot 6" width="100%"/>
-      <br/>
-      <strong>Screenshot 6</strong>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="33%">
-      <img src="assets/poster/sc7.png" alt="Code Orbit Screenshot 7" width="100%"/>
-      <br/>
-      <strong>Screenshot 7</strong>
-    </td>
-    <td align="center" width="33%">
-      <img src="assets/poster/sc8.png" alt="Code Orbit Screenshot 8" width="100%"/>
-      <br/>
-      <strong>Screenshot 8</strong>
-    </td>
-    <td width="33%"></td>
-  </tr>
-</table>
+Use this section to explore the application through real screenshots.
+
+<!-- Add your actual application screenshots below as they become available. -->
+
+<div align="center">
+
+| Dashboard | Coding Activity | Insights |
+|:---:|:---:|:---:|
+| Add dashboard screenshot | Add activity screenshot | Add insights screenshot |
+
+| Problem History | Platform Accounts | Settings |
+|:---:|:---:|:---:|
+| Add history screenshot | Add accounts screenshot | Add settings screenshot |
+
+</div>
 
 ---
 
 ## Features
 
-| Feature | Description |
-|---|---|
-| Orbit Dashboard | View your coding progress in one place. |
-| Activity Heatmap | Visualize your coding consistency throughout the year. |
-| Custom Streaks | Track your current and best coding streaks. |
-| Daily Focus | Stay focused on your coding practice goals. |
-| Platform Connections | Bring supported coding-platform activity together. |
-| GitHub Auto-Push | Publish supported coding solutions to your repositories. |
-| Study Workspace | Organize notes, sketches, and coding templates. |
-| Local Reminders | Schedule coding reminders on your device. |
-| Insights | Understand your problem-solving patterns and progress. |
-| Offline-First Storage | Access your practice data without requiring a constant internet connection. |
+### Dashboard and Progress Tracking
 
----
+Your coding journey starts with a single overview.
 
-## Explore the Orbit
+- Total solved problem tracking.
+- Current and best streak information.
+- Daily coding activity.
+- Weekly progress indicators.
+- Coding goals and progress visualization.
+- Overview of connected coding platforms.
 
-### 01. Dashboard
+### Activity and Streaks
 
-Your coding journey at a glance.
+Consistency is more important than occasional intensity.
 
-- Current and best streaks.
-- Total solved problems.
-- Weekly coding goals.
-- Daily Focus.
-- Platform synchronization.
-- Visual progress indicators.
+- Coding activity heatmap.
+- Daily practice history.
+- Current streak tracking.
+- Best streak tracking.
+- Custom streak goals.
+- Historical activity visualization.
 
-### 02. Problem History
+### Problem History
 
-Every problem matters.
+Keep your coding practice organized.
 
-- Search by problem title.
-- Filter by difficulty and platform.
-- Review saved solutions.
-- Access problem details.
-- Track your practice history.
+- Browse recorded coding problems.
+- Search problem titles.
+- Filter by platform and difficulty.
+- Review saved solutions where available.
+- Track your problem-solving history.
+- Organize your practice activity.
 
-### 03. Personal Collection
+### Insights and Analytics
 
-Build your own knowledge base.
+Understand how your coding habits evolve.
 
-- Problem collections.
-- Topics and categories.
-- Reusable code templates.
-- Personal notes.
-- Scratchpad workspace.
-- Vector sketches with undo and redo.
-
-### 04. Insights
-
-Understand your progress.
-
-- Weekly and long-term trends.
+- Problem-solving statistics.
 - Difficulty distribution.
-- Topic-level analysis.
-- Activity heatmaps.
-- Streak analytics.
-- Coding consistency indicators.
+- Activity trends.
+- Weekly progress.
+- Streak analysis.
+- Visual learning progress.
 
----
+### Study Workspace
 
-## Platforms
+Keep useful learning resources in one place.
 
-Code Orbit brings supported coding-platform activity into one workspace.
+- Personal notes.
+- Problem collections.
+- Code templates.
+- Scratchpad workspace.
+- Drawing and sketching tools.
+- Organized coding references.
 
-### LeetCode
+### Daily Focus and Reminders
 
-**Public Profile**
+Make daily practice easier to maintain.
 
-- Public profile statistics.
-- Easy, Medium, and Hard problem counts.
-- Submission activity calendar.
-- Available recent accepted submissions.
-- Public problem information.
+- Daily Focus recommendations.
+- Local coding reminders.
+- Custom reminder schedules.
+- Notification-based motivation.
+- Consistency-focused workflows.
 
-**Authenticated Account**
+### GitHub Integration
 
-- Optional authenticated account connection.
-- Historical accepted submission retrieval where accessible.
-- Solution source-code retrieval where accessible.
-- Runtime and memory information where available.
-- Additional submission information.
-
-Authenticated functionality depends on valid LeetCode sessions and the availability of relevant platform endpoints.
-
-### Codeforces
-
-- Official REST API integration.
-- User rating information.
-- Accepted submission retrieval.
-- Problem tags and topic information.
-- Rate-limited requests.
-
-### Additional Platforms
-
-| Platform | Integration |
-|---|---|
-| HackerRank | Manual activity logging and profile links |
-| CodeChef | Manual activity logging and profile links |
-| GeeksforGeeks | Manual activity logging and profile links |
-
-Platforms without verified automatic integration are presented as manual tracking options.
-
----
-
-## GitHub Auto-Push
-
-Your solutions deserve a permanent home.
-
-Code Orbit includes a GitHub integration that helps organize supported coding solutions in your repositories.
-
-### Features
+Keep supported coding solutions organized in your GitHub repositories.
 
 - GitHub account connection.
 - Repository selection.
-- Custom folder structures.
-- Solution synchronization.
-- Organized solution history.
-- Custom commit messages.
-- Topic-based organization.
-- Solution publishing.
+- Configurable folder organization.
+- Supported solution publishing.
+- Structured coding history.
 
-### Repository Organization
+Actual publishing capabilities depend on the connected account, repository permissions, and supported submission data.
 
-Solutions can be organized by difficulty and problem name.
+### Offline-First Experience
 
-Example layout:
+Your coding history should remain accessible.
 
-```text
-LeetCode/
-├── Easy/
-│   ├── Two-Sum/
-│   │   ├── solution.py
-│   │   ├── README.md
-│   │   └── memo.txt
-│   └── ...
-├── Medium/
-│   └── ...
-└── Hard/
-    └── ...
-```
-
-Additional organization options include language-separated folders and timestamped layouts.
-
-### Topic Organization
-
-```text
-Topics/
-├── Arrays/
-│   ├── README.md
-│   └── problems.json
-├── Dynamic-Programming/
-│   ├── README.md
-│   └── problems.json
-└── Graphs/
-    ├── README.md
-    └── problems.json
-```
-
-Your coding repository becomes a structured learning portfolio.
+- Local SQLite database.
+- Persistent application data.
+- Local-first data access.
+- Reduced dependency on continuous network access.
+- Controlled synchronization with supported services.
 
 ---
 
-## Personal Study Workspace
+## Connected Platforms
 
-A coding practice tracker should help you learn, not just count problems.
+Code Orbit brings supported coding-platform information into a unified experience.
 
-### Problem Workspace
+### LeetCode
 
-- Problem statements and details.
-- Difficulty and topic information.
-- Saved solution access.
-- Personal notes.
+- Public profile statistics where available.
+- Easy, Medium, and Hard problem counts.
+- Submission activity information.
+- Supported recent accepted submissions.
+- Optional authenticated account functionality.
+- Additional submission details where accessible.
 
-### Scratchpad
+Authenticated features depend on valid account sessions and platform endpoint availability.
 
-- Multiple independent sketches.
-- Separate undo and redo histories.
-- SVG export.
-- Local persistence.
-- Supported synchronization with submissions.
+### Codeforces
 
-### Code Templates
+- Official API-based integration.
+- User profile information.
+- Rating information.
+- Accepted submission information.
+- Problem details and available topic information.
 
-Templates for commonly used programming languages:
+### Additional Coding Platforms
 
-- Python
-- C++
-- Java
-- JavaScript
-- Go
+| Platform | Available Approach |
+|---|---|
+| HackerRank | Manual activity tracking and profile links |
+| CodeChef | Manual activity tracking and profile links |
+| GeeksforGeeks | Manual activity tracking and profile links |
+| Other platforms | Supported manual tracking |
+
+Platform functionality is presented according to actual integration support. Manual tracking is not represented as automatic synchronization.
 
 ---
 
-## Stay in Orbit
+## Technology Stack
 
-Build consistency without relying on motivation alone.
+Code Orbit is built with Flutter and a local-first architecture.
 
-Code Orbit supports local reminder notifications and scheduled daily reminders.
+| Component | Technology |
+|---|---|
+| Application Framework | Flutter |
+| Programming Language | Dart |
+| State Management | Riverpod |
+| Database | Drift and SQLite |
+| Networking | Dio |
+| Navigation | GoRouter |
+| Immutable Models | Freezed |
+| Notifications | flutter_local_notifications |
+| Charts | fl_chart |
+| Animations | flutter_animate |
+| Graphics | CustomPainter and SVG |
+| Development Environment | Docker and Docker Compose |
 
-- Daily practice reminders.
-- Custom reminder schedules.
-- Notification scheduling.
-- Time-zone-aware scheduling.
-- Local notification delivery.
-- Reminder configuration.
+### Architecture Principles
 
-Notification delivery depends on Android notification permissions, battery restrictions, and operating-system scheduling policies.
+- Offline-first application design.
+- Repository-based data access.
+- Reactive database operations.
+- Centralized application services.
+- Secure credential storage.
+- Explicit error handling.
+- Maintainable feature organization.
+- Automated testing.
+
+---
+
+## Application Architecture
+
+The project separates shared infrastructure from individual application features.
+
+```text
+lib/
+|
+|-- app.dart
+|-- main.dart
+|
+|-- core/
+|   |-- database/
+|   |   |-- tables/
+|   |   |-- daos/
+|   |   |-- migrations/
+|   |
+|   |-- errors/
+|   |-- router/
+|   |-- services/
+|   |-- theme/
+|   |-- widgets/
+|
+|-- features/
+    |-- activity/
+    |-- dashboard/
+    |-- history/
+    |-- insights/
+    |-- onboarding/
+    |-- settings/
+    |-- splash/
+```
+
+Each feature maintains its own presentation and application logic while shared infrastructure is centralized.
 
 ---
 
 ## Download
 
-<p align="center">
-  <a href="https://github.com/kamaleshio/code-orbit/releases/download/v1.3.2/CodeOrbit-v1.3.2.apk">
-    <img src="https://img.shields.io/badge/DOWNLOAD-ANDROID_APK-22C55E?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK"/>
-  </a>
+<div align="center">
+
+### Get Code Orbit for Android
+
+**Latest release: v1.3.2**
+
+<a href="https://github.com/kamaleshio/code-orbit/releases/download/v1.3.2/CodeOrbit-v1.3.2.apk">
+  <img src="https://img.shields.io/badge/DOWNLOAD%20APK-v1.3.2-E5B93F?style=for-the-badge&logo=android&logoColor=171717&labelColor=171717" alt="Download Code Orbit APK" />
+</a>
+
+<p>
+  <a href="https://github.com/kamaleshio/code-orbit/releases">All Releases</a> |
+  <a href="https://github.com/kamaleshio/code-orbit/releases/latest">Latest Release Page</a>
 </p>
 
-<p align="center">
-  <strong>Latest version: v1.3.2</strong><br/>
-  <sub>Android APK · Direct Download</sub>
-</p>
+</div>
 
-<p align="center">
-  <a href="https://github.com/kamaleshio/code-orbit/releases">View All Releases</a>
-</p>
+### Installation
+
+1. Download the APK using the link above.
+2. Open the downloaded APK on your Android device.
+3. Allow installation from your browser or file manager if Android requests permission.
+4. Install Code Orbit.
+5. Open the application and complete the initial setup.
 
 ---
 
-## Technology
+## Build from Source
 
-Code Orbit is built with Flutter and a collection of technologies focused on performance, maintainability, and reliable local data storage.
+### Requirements
 
-| Layer | Technology |
-|---|---|
-| UI Framework | Flutter 3.27.3 |
-| Programming Language | Dart 3.6.1 |
-| Design | Material 3 |
-| State Management | Riverpod |
-| Routing | GoRouter |
-| Database | Drift + SQLite |
-| Immutable Models | Freezed |
-| Networking | Dio |
-| Notifications | flutter_local_notifications |
-| Time-zone Handling | timezone + flutter_timezone |
-| Charts | fl_chart |
-| Animations | flutter_animate |
-| Milestone Effects | confetti |
-| Custom Graphics | CustomPainter + SVG |
-| Typography | Space Grotesk, Inter, JetBrains Mono |
+- Git
+- Flutter SDK
+- Dart SDK
+- Android Studio or Android SDK
+- Java 17
+- An Android device or emulator
 
-### Architecture Principles
+### Clone the Repository
 
-- Offline-first data access.
-- Repository-based architecture.
-- Reactive database queries.
-- Type-safe navigation.
-- Explicit error handling.
-- Secure credential storage.
-- Local data persistence.
-- Organized feature structure.
+```bash
+git clone https://github.com/kamaleshio/code-orbit.git
+
+cd code-orbit
+```
+
+### Install Dependencies
+
+```bash
+flutter pub get
+```
+
+### Generate Source Files
+
+```bash
+dart run build_runner build --delete-conflicting-outputs
+```
+
+### Run the Application
+
+```bash
+flutter run
+```
+
+### Run Static Analysis
+
+```bash
+flutter analyze
+```
+
+### Run Tests
+
+```bash
+flutter test
+```
+
+### Build Android APK
+
+```bash
+flutter build apk --release
+```
+
+The generated APK is available at:
+
+```text
+build/app/outputs/flutter-apk/app-release.apk
+```
 
 ---
 
-## Privacy & Security
+## Development and Quality
 
-Your coding history and personal practice data matter.
+Code Orbit follows a reliability-focused development process.
 
-Code Orbit follows these security principles:
+### Testing
+
+```bash
+flutter test
+```
+
+### Formatting
+
+```bash
+dart format --set-exit-if-changed .
+```
+
+### Static Analysis
+
+```bash
+flutter analyze
+```
+
+### Build Validation
+
+```bash
+flutter build apk --release
+```
+
+Changes should preserve existing application behavior, stored data, and integration functionality.
+
+---
+
+## Privacy and Security
+
+Code Orbit is designed around local-first data handling and controlled platform integrations.
+
+Security considerations include:
 
 - Secure storage for supported credentials.
-- Redaction of sensitive information in diagnostic logs.
-- Explicit platform authentication.
-- Controlled data synchronization.
-- Local-first data persistence.
-- Safe session cleanup.
-- Account disconnection support.
+- Avoidance of hardcoded private credentials.
+- Sensitive information redaction in diagnostic logs.
+- Explicit authentication and account disconnection.
+- Controlled synchronization.
+- Local data persistence.
+- Safe error handling.
 
-Third-party integrations remain subject to their respective platform policies, API availability, and authentication requirements.
+Third-party platform integrations remain subject to their own authentication requirements, service availability, and policies.
 
----
-
-## Known Limitations
-
-We believe honest documentation is better than pretending everything works everywhere.
-
-| Environment | Limitation |
-|---|---|
-| iOS | Requires macOS, Xcode, and Apple's signing toolchain for native builds. |
-| Android emulators | Performance can vary depending on the host environment. |
-| Web preview | Native notifications and some SQLite functionality may differ from Android. |
-| Public LeetCode access | Does not guarantee access to complete historical submission data. |
-| Authenticated LeetCode | Requires a valid session and accessible authenticated endpoints. |
-| Manual platform integrations | Do not automatically retrieve account history. |
+For the applicable project policies, see the repository documentation.
 
 ---
 
-## About the Developer
+## Project Goals
 
-Hi! I'm **Kamalesh**, a software developer and engineering student who enjoys building practical applications and exploring new technologies.
+Code Orbit is built to make coding consistency easier to understand and maintain.
 
-I am interested in:
+Future development can focus on:
 
-- Software Development.
-- Mobile Application Development.
-- Full-Stack Development.
-- Automation.
-- Problem Solving.
-- Open-Source Projects.
+- Improved platform synchronization.
+- More useful coding analytics.
+- Better historical activity tracking.
+- Expanded study workspace capabilities.
+- Improved data export and recovery.
+- Accessibility improvements.
+- Performance and reliability enhancements.
 
-**Code Orbit** is one of my projects, built to help developers track their coding practice, monitor progress, and maintain consistent problem-solving habits.
-
-### Connect With Me
-
-- **GitHub:** [@kamaleshio](https://github.com/kamaleshio)
-- **LinkedIn:** [Kamalesh](https://linkedin.com/in/kamaleshio)
-
-*Always learning. Always building. Always improving.*
+Development priorities are based on actual implementation needs and user feedback.
 
 ---
 
 ## Contributing
 
-Found a bug? Have an idea? Want to improve Code Orbit?
+Contributions, bug reports, feature suggestions, and technical discussions are welcome.
 
-Contributions, feedback, and technical discussions are welcome.
+### How to Contribute
 
 1. Fork the repository.
-2. Create a feature branch.
-3. Make your changes.
-4. Share your improvements through a pull request.
+2. Create a new feature branch.
+3. Implement your changes.
+4. Run formatting, analysis, and tests.
+5. Submit a pull request with a clear description.
 
-For substantial changes, open an issue first so the proposed direction can be discussed.
+For larger changes, open an issue before starting implementation.
+
+### Repository
+
+[Code Orbit on GitHub](https://github.com/kamaleshio/code-orbit)
+
+### Report Issues
+
+[Open an Issue](https://github.com/kamaleshio/code-orbit/issues)
+
+---
+
+## About the Developer
+
+**Kamalesh**
+
+Artificial Intelligence and Machine Learning engineering student interested in software development, machine learning, and building practical applications.
+
+Areas of interest:
+
+- Artificial Intelligence and Machine Learning
+- LLM Engineering
+- Multi-Agent Systems
+- Advanced Retrieval-Augmented Generation
+- Flutter and Application Development
+- Software Engineering
+
+### Connect
+
+- GitHub: [@kamaleshio](https://github.com/kamaleshio)
+- LinkedIn: [Kamalesh](https://linkedin.com/in/kamaleshio)
 
 ---
 
 ## License
 
-Copyright (c) 2026 Code Orbit Contributors.
-
 Code Orbit is licensed under the **Apache License 2.0**.
 
-See the [LICENSE](LICENSE) file for details.
-
-Bundled fonts, icons, and third-party assets remain subject to their respective licenses.
+See the [LICENSE](LICENSE) file for the complete license terms.
 
 ---
 
-<p align="center">
-  <strong>Built for the people who keep showing up.</strong><br/>
-  <sub>One problem. One day. One orbit at a time.</sub>
-</p>
+<div align="center">
 
-<p align="center">
-  <a href="https://github.com/kamaleshio/code-orbit">GitHub Repository</a>
-  &nbsp; • &nbsp;
-  <a href="https://github.com/kamaleshio/code-orbit/releases">Releases</a>
-  &nbsp; • &nbsp;
-  <a href="https://github.com/kamaleshio/code-orbit/issues">Issues</a>
-</p>
+**Built for the people who keep showing up.**
+
+One problem. One day. One orbit at a time.
+
+[GitHub Repository](https://github.com/kamaleshio/code-orbit) |
+[Releases](https://github.com/kamaleshio/code-orbit/releases) |
+[Issues](https://github.com/kamaleshio/code-orbit/issues)
+
+</div>
