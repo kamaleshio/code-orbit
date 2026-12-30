@@ -12,7 +12,7 @@ An offline-first coding practice tracker that brings your coding activity, probl
   <a href="#showcase">Showcase</a> |
   <a href="#features">Features</a> |
   <a href="#platforms">Platforms</a> |
-  <a href="#download">Download</a> |
+  <a href="https://github.com/kamaleshio/code-orbit/releases/download/v1.3.2/CodeOrbit-v1.3.2.apk">Download</a> |
   <a href="#build-from-source">Build</a> |
   <a href="#contributing">Contributing</a>
 </p>
