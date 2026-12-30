@@ -10,6 +10,11 @@
 </p>
 
 <p align="center">
+  <img src="assets/poster/1.png" alt="Code Orbit app showcase poster" width="100%"/>
+</p>
+
+
+<p align="center">
   <strong>Turn daily coding into a habit that actually sticks.</strong><br/>
   Track your problems. Build your streak. Visualize your growth.<br/>
   One day at a time. One orbit at a time.
@@ -48,12 +53,12 @@
 </p>
 
 <p align="center">
-  <sub>Android APK · Direct download · Latest version v1.2.0</sub>
+  <sub>Android APK Â· Direct download Â· Latest version v1.2.0</sub>
 </p>
 
 ---
 
-## ✨ The idea
+## âœ¨ The idea
 
 Consistency beats intensity.
 
@@ -69,24 +74,24 @@ It's an offline-first coding practice tracker that brings your problem-solving j
 
 No scattered spreadsheets. No forgotten solutions. Just your coding journey, organized.
 
-## 🚀 What makes Code Orbit different?
+## ðŸš€ What makes Code Orbit different?
 
 | Feature | What it does |
 |---|---|
-| 🪐 Orbit Dashboard | Your coding progress in one visual space. |
-| 📊 Activity Heatmap | Visualize your consistency across the year. |
-| 🔥 Custom Streaks | Track current and best coding streaks. |
-| 🎯 Daily Focus | Get problem recommendations based on your progress. |
-| 🔗 Platform Connections | Bring supported coding-platform activity together. |
-| 💻 GitHub Auto-Push | Publish supported coding solutions to your repositories. |
-| 📝 Study Workspace | Keep notes, sketches, and coding templates organized. |
-| 🔔 Local Reminders | Schedule coding reminders on your device. |
-| 📈 Insights | Understand your solving patterns and progress. |
-| 📦 Offline-First Storage | Keep your practice data accessible without a constant internet connection. |
+| ðŸª Orbit Dashboard | Your coding progress in one visual space. |
+| ðŸ“Š Activity Heatmap | Visualize your consistency across the year. |
+| ðŸ”¥ Custom Streaks | Track current and best coding streaks. |
+| ðŸŽ¯ Daily Focus | Get problem recommendations based on your progress. |
+| ðŸ”— Platform Connections | Bring supported coding-platform activity together. |
+| ðŸ’» GitHub Auto-Push | Publish supported coding solutions to your repositories. |
+| ðŸ“ Study Workspace | Keep notes, sketches, and coding templates organized. |
+| ðŸ”” Local Reminders | Schedule coding reminders on your device. |
+| ðŸ“ˆ Insights | Understand your solving patterns and progress. |
+| ðŸ“¦ Offline-First Storage | Keep your practice data accessible without a constant internet connection. |
 
 ---
 
-## 🪐 Explore the orbit
+## ðŸª Explore the orbit
 
 ### 01. Your dashboard. Your progress.
 
@@ -125,7 +130,7 @@ No scattered spreadsheets. No forgotten solutions. Just your coding journey, org
 
 ---
 
-## 🔗 Connected platforms
+## ðŸ”— Connected platforms
 
 Code Orbit aims to bring your competitive programming journey into one workspace.
 
@@ -172,7 +177,7 @@ Platforms without a verified automatic integration are explicitly presented as m
 
 ---
 
-## ⚡ GitHub Auto-Push
+## âš¡ GitHub Auto-Push
 
 Your solutions deserve a permanent home.
 
@@ -201,16 +206,16 @@ Code Orbit includes a native GitHub integration inspired by the workflow of Leet
 
 ```text
 LeetCode/
-├── Easy/
-│   ├── Two-Sum/
-│   │   ├── solution.py
-│   │   ├── README.md
-│   │   └── memo.txt
-│   └── ...
-├── Medium/
-│   └── ...
-└── Hard/
-    └── ...
+â”œâ”€â”€ Easy/
+â”‚   â”œâ”€â”€ Two-Sum/
+â”‚   â”‚   â”œâ”€â”€ solution.py
+â”‚   â”‚   â”œâ”€â”€ README.md
+â”‚   â”‚   â””â”€â”€ memo.txt
+â”‚   â””â”€â”€ ...
+â”œâ”€â”€ Medium/
+â”‚   â””â”€â”€ ...
+â””â”€â”€ Hard/
+    â””â”€â”€ ...
 ```
 
 Additional options include language-separated folders and timestamped layouts.
@@ -219,22 +224,22 @@ Additional options include language-separated folders and timestamped layouts.
 
 ```text
 Topics/
-├── Arrays/
-│   ├── README.md
-│   └── problems.json
-├── Dynamic-Programming/
-│   ├── README.md
-│   └── problems.json
-└── Graphs/
-    ├── README.md
-    └── problems.json
+â”œâ”€â”€ Arrays/
+â”‚   â”œâ”€â”€ README.md
+â”‚   â””â”€â”€ problems.json
+â”œâ”€â”€ Dynamic-Programming/
+â”‚   â”œâ”€â”€ README.md
+â”‚   â””â”€â”€ problems.json
+â””â”€â”€ Graphs/
+    â”œâ”€â”€ README.md
+    â””â”€â”€ problems.json
 ```
 
 Your coding repository becomes more than a collection of files. It becomes a structured learning portfolio.
 
 ---
 
-## 🧠 Your personal study workspace
+## ðŸ§  Your personal study workspace
 
 A coding practice tracker should help you learn, not just count problems.
 
@@ -265,7 +270,7 @@ Pre-bundled and user-owned templates for:
 
 ---
 
-## 🔔 Stay in orbit
+## ðŸ”” Stay in orbit
 
 Build consistency without relying on motivation alone.
 
@@ -282,7 +287,7 @@ Notifications are handled on-device. Delivery can be affected by Android notific
 
 ---
 
-## 🛠️ Built with purpose
+## ðŸ› ï¸ Built with purpose
 
 Code Orbit uses a modern Flutter architecture focused on maintainability, performance, and offline-first reliability.
 
@@ -321,40 +326,40 @@ Code Orbit uses a modern Flutter architecture focused on maintainability, perfor
 
 ---
 
-## 🏗️ Project architecture
+## ðŸ—ï¸ Project architecture
 
 ```text
 lib/
-├── app.dart
-├── main.dart
-│
-├── core/
-│   ├── database/
-│   │   ├── tables/
-│   │   ├── daos/
-│   │   └── migrations/
-│   │
-│   ├── errors/
-│   ├── router/
-│   ├── services/
-│   ├── theme/
-│   └── widgets/
-│
-└── features/
-    ├── activity/
-    ├── dashboard/
-    ├── history/
-    ├── insights/
-    ├── onboarding/
-    ├── settings/
-    └── splash/
+â”œâ”€â”€ app.dart
+â”œâ”€â”€ main.dart
+â”‚
+â”œâ”€â”€ core/
+â”‚   â”œâ”€â”€ database/
+â”‚   â”‚   â”œâ”€â”€ tables/
+â”‚   â”‚   â”œâ”€â”€ daos/
+â”‚   â”‚   â””â”€â”€ migrations/
+â”‚   â”‚
+â”‚   â”œâ”€â”€ errors/
+â”‚   â”œâ”€â”€ router/
+â”‚   â”œâ”€â”€ services/
+â”‚   â”œâ”€â”€ theme/
+â”‚   â””â”€â”€ widgets/
+â”‚
+â””â”€â”€ features/
+    â”œâ”€â”€ activity/
+    â”œâ”€â”€ dashboard/
+    â”œâ”€â”€ history/
+    â”œâ”€â”€ insights/
+    â”œâ”€â”€ onboarding/
+    â”œâ”€â”€ settings/
+    â””â”€â”€ splash/
 ```
 
 Each feature owns its relevant presentation, state, and business logic while shared infrastructure remains centralized.
 
 ---
 
-## ⚡ Get started
+## âš¡ Get started
 
 Code Orbit uses Docker to provide a reproducible development environment.
 
@@ -431,7 +436,7 @@ Expected output:
 
 ```text
 dist/
-└── app-release.apk
+â””â”€â”€ app-release.apk
 ```
 
 ### 6. Run the Web preview
@@ -460,7 +465,7 @@ make rollback TAG=v1.0.0
 
 ---
 
-## 💻 Local development
+## ðŸ’» Local development
 
 Prefer developing directly in VS Code or Cursor?
 
@@ -494,7 +499,7 @@ flutter run
 
 ---
 
-## 🛡️ Reliability isn't optional
+## ðŸ›¡ï¸ Reliability isn't optional
 
 A coding tracker must be dependable because it stores a user's learning history.
 
@@ -505,7 +510,7 @@ Code Orbit includes a dedicated reliability and diagnostics architecture.
 Navigate to:
 
 ```text
-Settings → About → Diagnostics
+Settings â†’ About â†’ Diagnostics
 ```
 
 Available diagnostics include:
@@ -552,7 +557,7 @@ Emergency overrides are supported where configured.
 
 ---
 
-## 📦 Download Code Orbit
+## ðŸ“¦ Download Code Orbit
 
 <p align="center">
   <a href="https://github.com/kamaleshio/code-orbit/releases/download/v1.2.0/CodeOrbit-v1.2.0.apk" title="Download Code Orbit v1.2.0 APK">
@@ -636,7 +641,7 @@ Updating the README does not automatically update APKs already installed on user
 
 ---
 
-## 🧪 Quality engineering
+## ðŸ§ª Quality engineering
 
 Code Orbit follows a testing and reliability-focused development process.
 
@@ -676,7 +681,7 @@ The goal is to keep the interface usable across compact Android devices and larg
 
 ---
 
-## ⚠️ Known limitations
+## âš ï¸ Known limitations
 
 We believe honest documentation is better than pretending everything works everywhere.
 
@@ -707,7 +712,7 @@ Use Web for layout inspection and rapid visual testing, not as a substitute for 
 
 ---
 
-## 🔐 Privacy and security
+## ðŸ” Privacy and security
 
 Code Orbit handles coding history, connected platform credentials, and personal practice data.
 
@@ -728,7 +733,7 @@ Read the applicable policies and documentation before using the application.
 
 ---
 
-## 🗺️ Project direction
+## ðŸ—ºï¸ Project direction
 
 Code Orbit is built around one long-term idea:
 
@@ -748,25 +753,25 @@ Features are considered complete only when their underlying functionality has be
 
 ---
 
-## 👨‍💻 About the Developer
+## ðŸ‘¨â€ðŸ’» About the Developer
 
 Hi! I'm **Kamalesh**, an Artificial Intelligence and Machine Learning engineering student passionate about building practical software solutions and exploring emerging technologies.
 
 I'm interested in:
 
-- 🤖 Artificial Intelligence & Machine Learning
-- 🧠 LLM Engineering and Generative AI
-- 🔗 Multi-Agent Systems and Advanced RAG
-- 💻 Full-Stack Development
-- ⚙️ Automation and Software Engineering
+- ðŸ¤– Artificial Intelligence & Machine Learning
+- ðŸ§  LLM Engineering and Generative AI
+- ðŸ”— Multi-Agent Systems and Advanced RAG
+- ðŸ’» Full-Stack Development
+- âš™ï¸ Automation and Software Engineering
 
-### 🚀 What I'm Working On
+### ðŸš€ What I'm Working On
 
 I enjoy turning ideas into useful applications, experimenting with new technologies, and improving my development skills through real-world projects.
 
 **CodeOrbit** is one of my projects, built to help developers track their coding practice, monitor progress, and maintain consistent problem-solving habits.
 
-### 🔗 Connect With Me
+### ðŸ”— Connect With Me
 
 - **GitHub:** [@kamaleshio](https://github.com/kamaleshio)
 - **LinkedIn:** [Kamalesh](https://linkedin.com/in/kamaleshio)
@@ -775,7 +780,7 @@ I enjoy turning ideas into useful applications, experimenting with new technolog
 
 ---
 
-## 🤝 Contributing
+## ðŸ¤ Contributing
 
 Found a bug? Have an idea? Want to improve the orbit?
 
@@ -791,9 +796,9 @@ For substantial changes, open an issue first so the proposed direction can be di
 
 ---
 
-## 📜 License & Copyright
+## ðŸ“œ License & Copyright
 
-Copyright © 2026 Code Orbit Contributors.
+Copyright Â© 2026 Code Orbit Contributors.
 
 Licensed under the **Apache License 2.0**. See [LICENSE](LICENSE) for details.
 
@@ -812,17 +817,11 @@ Bundled fonts, icons, and third-party assets remain subject to their respective 
 
 <p align="center">
   <a href="https://github.com/kamaleshio/code-orbit">GitHub Repository</a>
-  ·
+  Â·
   <a href="https://github.com/kamaleshio/code-orbit/releases">Releases</a>
-  ·
+  Â·
   <a href="https://github.com/kamaleshio/code-orbit/issues">Issues</a>
 </p>
 
 ---
-
-## ?? Code Orbit � Product Showcase
-
-<p align="center">
-  <img src="assets/poster/1.png" alt="Code Orbit app showcase poster" width="100%"/>
-</p>
 
