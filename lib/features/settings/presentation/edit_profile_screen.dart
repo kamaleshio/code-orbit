@@ -512,6 +512,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             variant: AppButtonVariant.text,
                             isFullWidth: false,
                             isLoading: _isPickingPhoto,
+                            debounceDuration: Duration.zero,
                             icon: Icons.photo_camera_outlined,
                             foregroundColor: AppColors.primary,
                             onPressed: _openPhotoOptions,
