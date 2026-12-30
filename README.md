@@ -60,6 +60,57 @@ Code Orbit focuses on a clean experience, local-first data management, meaningfu
 
 ## Showcase
 
+Explore the Code Orbit application interface.
+
+<div align="center">
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="./assets/poster/sc1.png" width="220" alt="Code Orbit Screenshot 1"/>
+      <br/><strong>Screenshot 1</strong>
+    </td>
+    <td align="center">
+      <img src="./assets/poster/sc2.png" width="220" alt="Code Orbit Screenshot 2"/>
+      <br/><strong>Screenshot 2</strong>
+    </td>
+    <td align="center">
+      <img src="./assets/poster/sc3.png" width="220" alt="Code Orbit Screenshot 3"/>
+      <br/><strong>Screenshot 3</strong>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="./assets/poster/sc4.png" width="220" alt="Code Orbit Screenshot 4"/>
+      <br/><strong>Screenshot 4</strong>
+    </td>
+    <td align="center">
+      <img src="./assets/poster/sc5.png" width="220" alt="Code Orbit Screenshot 5"/>
+      <br/><strong>Screenshot 5</strong>
+    </td>
+    <td align="center">
+      <img src="./assets/poster/sc6.png" width="220" alt="Code Orbit Screenshot 6"/>
+      <br/><strong>Screenshot 6</strong>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="./assets/poster/sc7.png" width="220" alt="Code Orbit Screenshot 7"/>
+      <br/><strong>Screenshot 7</strong>
+    </td>
+    <td align="center">
+      <img src="./assets/poster/sc8.png" width="220" alt="Code Orbit Screenshot 8"/>
+      <br/><strong>Screenshot 8</strong>
+    </td>
+    <td></td>
+  </tr>
+</table>
+
+</div>
+
+
+## Showcase
+
 The Code Orbit interface is designed around a dark visual identity with a focused yellow accent system.
 
 Use this section to explore the application through real screenshots.
