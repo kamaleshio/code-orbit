@@ -1,62 +1,52 @@
+ 
+<p align="center">
+  <img src="assets/logo/code-orbit-logo.png" alt="Code Orbit Logo" width="180"/>
+</p>
 
+<h1 align="center">Code Orbit</h1>
 
-\<p align="center">
-&#x20; \<img src="assets/logo/code-orbit-logo.png" alt="Code Orbit Logo" width="180"/>
-\</p>
+<p align="center">
+  <img src="assets/poster/1.png" alt="Code Orbit App Poster" width="100%"/>
+</p>
 
-\<h1 align="center">Code Orbit\</h1>
+<p align="center">
+  <strong>Turn daily coding into a habit that actually sticks.</strong><br/>
+  Track your problems. Build your streak. Visualize your growth.<br/>
+  One day at a time. One orbit at a time.
+</p>
 
-\<p align="center">   \<img src="assets/poster/1.png" alt="Code Orbit App Poster" width="100%"/> \</p>
+<p align="center">
+  <a href="https://github.com/kamaleshio/code-orbit/releases">
+    <img src="https://img.shields.io/github/v/release/kamaleshio/code-orbit?style=for-the-badge&color=FFD95A&label=LATEST%20RELEASE" alt="Latest Release"/>
+  </a>
+  <a href="https://github.com/kamaleshio/code-orbit">
+    <img src="https://img.shields.io/github/stars/kamaleshio/code-orbit?style=for-the-badge&color=yellow" alt="GitHub Stars"/>
+  </a>
+  <a href="https://github.com/kamaleshio/code-orbit/releases">
+    <img src="https://img.shields.io/github/downloads/kamaleshio/code-orbit/total?style=for-the-badge&color=blue" alt="Downloads"/>
+  </a>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/License-Apache%202.0-blue?style=for-the-badge" alt="Apache License 2.0"/>
+  </a>
+</p>
 
-\<p align="center">   \<strong>Turn daily coding into a habit that actually sticks.\</strong>\<br/>   Track your problems. Build your streak. Visualize your growth.\<br/>   One day at a time. One orbit at a time. \</p>
+<p align="center">
+  <img src="https://img.shields.io/badge/Flutter-3.27.3-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter"/>
+  <img src="https://img.shields.io/badge/Dart-3.6.1-0175C2?style=flat-square&logo=dart&logoColor=white" alt="Dart"/>
+  <img src="https://img.shields.io/badge/Database-SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite"/>
+  <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android"/>
+  <img src="https://img.shields.io/badge/Storage-Offline--First-22C55E?style=flat-square" alt="Offline First"/>
+</p>
 
-\<p align="center">
-&#x20; \<a href="[https://github.com/kamaleshio/code-orbit/releases](https://github.com/kamaleshio/code-orbit/releases)">
-&#x20;   \<img src="[https://img.shields.io/github/v/release/kamaleshio/code-orbit?style=for-the-badge&color=FFD95A&label=LATEST%20RELEASE](https://img.shields.io/github/v/release/kamaleshio/code-orbit?style=for-the-badge\&color=FFD95A\&label=LATEST%20RELEASE)" alt="Latest Release"/>
-&#x20; \</a>
-&#x20; \<a href="[https://github.com/kamaleshio/code-orbit](https://github.com/kamaleshio/code-orbit)">
-&#x20;   \<img src="[https://img.shields.io/github/stars/kamaleshio/code-orbit?style=for-the-badge&color=yellow](https://img.shields.io/github/stars/kamaleshio/code-orbit?style=for-the-badge\&color=yellow)" alt="GitHub Stars"/>
-&#x20; \</a>
-&#x20; \<a href="[https://github.com/kamaleshio/code-orbit/releases](https://github.com/kamaleshio/code-orbit/releases)">
-&#x20;   \<img src="[https://img.shields.io/github/downloads/kamaleshio/code-orbit/total?style=for-the-badge&color=blue](https://img.shields.io/github/downloads/kamaleshio/code-orbit/total?style=for-the-badge\&color=blue)" alt="Downloads"/>
-&#x20; \</a>
-&#x20; \<a href="LICENSE">
-&#x20;   \<img src="[https://img.shields.io/badge/License-Apache%202.0-blue?style=for-the-badge](https://img.shields.io/badge/License-Apache%202.0-blue?style=for-the-badge)" alt="Apache License 2.0"/>
-&#x20; \</a>
-\</p>
-
-\<p align="center">
-&#x20; \<img src="[https://img.shields.io/badge/Flutter-3.27.3-02569B?style=flat-square&logo=flutter&logoColor=white](https://img.shields.io/badge/Flutter-3.27.3-02569B?style=flat-square\&logo=flutter\&logoColor=white)" alt="Flutter"/>
-&#x20; \<img src="[https://img.shields.io/badge/Dart-3.6.1-0175C2?style=flat-square&logo=dart&logoColor=white](https://img.shields.io/badge/Dart-3.6.1-0175C2?style=flat-square\&logo=dart\&logoColor=white)" alt="Dart"/>
-&#x20; \<img src="[https://img.shields.io/badge/Database-SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white](https://img.shields.io/badge/Database-SQLite-003B57?style=flat-square\&logo=sqlite\&logoColor=white)" alt="SQLite"/>
-&#x20; \<img src="[https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white](https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square\&logo=android\&logoColor=white)" alt="Android"/>
-&#x20; \<img src="[https://img.shields.io/badge/Storage-Offline--First-22C55E?style=flat-square](https://img.shields.io/badge/Storage-Offline--First-22C55E?style=flat-square)" alt="Offline First"/>
-\</p>
-
-\<p align="center">
-&#x20; \<a href="#about">About\</a> •
-&#x20; \<a href="#showcase">Showcase\</a> •
-&#x20; \<a href="#features">Features\</a> •
-&#x20; \<a href="#platforms">Platforms\</a> •
-&#x20; \<a href="#download">Download\</a> •
-&#x20; \<a href="#technology">Technology\</a> •
-&#x20; \<a href="#privacy--security">Privacy\</a>
-\</p>
-
----
-
-## Download Code Orbit
-
-\<p align="center">
-&#x20; \<a href="[https://github.com/kamaleshio/code-orbit/releases/download/v1.3.2/CodeOrbit-v1.3.2.apk](https://github.com/kamaleshio/code-orbit/releases/download/v1.3.2/CodeOrbit-v1.3.2.apk)">
-&#x20;   \<img src="[https://img.shields.io/badge/DOWNLOAD-ANDROID_APK-22C55E?style=for-the-badge&logo=android&logoColor=white](https://img.shields.io/badge/DOWNLOAD-ANDROID_APK-22C55E?style=for-the-badge\&logo=android\&logoColor=white)" alt="Download Android APK"/>
-&#x20; \</a>
-\</p>
-
-\<p align="center">
-&#x20; \<strong>Latest version: v1.3.2\</strong>\<br/>
-&#x20; \<sub>Android APK · Direct Download\</sub>
-\</p>
+<p align="center">
+  <a href="#about">About</a> •
+  <a href="#showcase">Showcase</a> •
+  <a href="#features">Features</a> •
+  <a href="#platforms">Platforms</a> •
+  <a href="#download">Download</a> •
+  <a href="#technology">Technology</a> •
+  <a href="#privacy--security">Privacy</a>
+</p>
 
 ---
 
@@ -82,71 +72,71 @@ No scattered spreadsheets. No forgotten solutions. Just your coding journey, org
 
 Explore the Code Orbit application interface.
 
-\<table>
-&#x20; \<tr>
-&#x20;   \<td align="center" width="33%">
-&#x20;     \<img src="assets/poster/sc1.png" alt="Code Orbit Screenshot 1" width="100%"/>
-&#x20;     \<br/>
-&#x20;     \<strong>Screenshot 1\</strong>
-&#x20;   \</td>
-&#x20;   \<td align="center" width="33%">
-&#x20;     \<img src="assets/poster/sc2.png" alt="Code Orbit Screenshot 2" width="100%"/>
-&#x20;     \<br/>
-&#x20;     \<strong>Screenshot 2\</strong>
-&#x20;   \</td>
-&#x20;   \<td align="center" width="33%">
-&#x20;     \<img src="assets/poster/sc3.png" alt="Code Orbit Screenshot 3" width="100%"/>
-&#x20;     \<br/>
-&#x20;     \<strong>Screenshot 3\</strong>
-&#x20;   \</td>
-&#x20; \</tr>
-&#x20; \<tr>
-&#x20;   \<td align="center" width="33%">
-&#x20;     \<img src="assets/poster/sc4.png" alt="Code Orbit Screenshot 4" width="100%"/>
-&#x20;     \<br/>
-&#x20;     \<strong>Screenshot 4\</strong>
-&#x20;   \</td>
-&#x20;   \<td align="center" width="33%">
-&#x20;     \<img src="assets/poster/sc5.png" alt="Code Orbit Screenshot 5" width="100%"/>
-&#x20;     \<br/>
-&#x20;     \<strong>Screenshot 5\</strong>
-&#x20;   \</td>
-&#x20;   \<td align="center" width="33%">
-&#x20;     \<img src="assets/poster/sc6.png" alt="Code Orbit Screenshot 6" width="100%"/>
-&#x20;     \<br/>
-&#x20;     \<strong>Screenshot 6\</strong>
-&#x20;   \</td>
-&#x20; \</tr>
-&#x20; \<tr>
-&#x20;   \<td align="center" width="33%">
-&#x20;     \<img src="assets/poster/sc7.png" alt="Code Orbit Screenshot 7" width="100%"/>
-&#x20;     \<br/>
-&#x20;     \<strong>Screenshot 7\</strong>
-&#x20;   \</td>
-&#x20;   \<td align="center" width="33%">
-&#x20;     \<img src="assets/poster/sc8.png" alt="Code Orbit Screenshot 8" width="100%"/>
-&#x20;     \<br/>
-&#x20;     \<strong>Screenshot 8\</strong>
-&#x20;   \</td>
-&#x20;   \<td width="33%">\</td>
-&#x20; \</tr>
-\</table>
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="assets/poster/sc1.png" alt="Code Orbit Screenshot 1" width="100%"/>
+      <br/>
+      <strong>Screenshot 1</strong>
+    </td>
+    <td align="center" width="33%">
+      <img src="assets/poster/sc2.png" alt="Code Orbit Screenshot 2" width="100%"/>
+      <br/>
+      <strong>Screenshot 2</strong>
+    </td>
+    <td align="center" width="33%">
+      <img src="assets/poster/sc3.png" alt="Code Orbit Screenshot 3" width="100%"/>
+      <br/>
+      <strong>Screenshot 3</strong>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <img src="assets/poster/sc4.png" alt="Code Orbit Screenshot 4" width="100%"/>
+      <br/>
+      <strong>Screenshot 4</strong>
+    </td>
+    <td align="center" width="33%">
+      <img src="assets/poster/sc5.png" alt="Code Orbit Screenshot 5" width="100%"/>
+      <br/>
+      <strong>Screenshot 5</strong>
+    </td>
+    <td align="center" width="33%">
+      <img src="assets/poster/sc6.png" alt="Code Orbit Screenshot 6" width="100%"/>
+      <br/>
+      <strong>Screenshot 6</strong>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <img src="assets/poster/sc7.png" alt="Code Orbit Screenshot 7" width="100%"/>
+      <br/>
+      <strong>Screenshot 7</strong>
+    </td>
+    <td align="center" width="33%">
+      <img src="assets/poster/sc8.png" alt="Code Orbit Screenshot 8" width="100%"/>
+      <br/>
+      <strong>Screenshot 8</strong>
+    </td>
+    <td width="33%"></td>
+  </tr>
+</table>
 
 ---
 
 ## Features
 
-| Feature               | Description                                                                 |
-| --------------------- | --------------------------------------------------------------------------- |
-| Orbit Dashboard       | View your coding progress in one place.                                     |
-| Activity Heatmap      | Visualize your coding consistency throughout the year.                      |
-| Custom Streaks        | Track your current and best coding streaks.                                 |
-| Daily Focus           | Stay focused on your coding practice goals.                                 |
-| Platform Connections  | Bring supported coding-platform activity together.                          |
-| GitHub Auto-Push      | Publish supported coding solutions to your repositories.                    |
-| Study Workspace       | Organize notes, sketches, and coding templates.                             |
-| Local Reminders       | Schedule coding reminders on your device.                                   |
-| Insights              | Understand your problem-solving patterns and progress.                      |
+| Feature | Description |
+|---|---|
+| Orbit Dashboard | View your coding progress in one place. |
+| Activity Heatmap | Visualize your coding consistency throughout the year. |
+| Custom Streaks | Track your current and best coding streaks. |
+| Daily Focus | Stay focused on your coding practice goals. |
+| Platform Connections | Bring supported coding-platform activity together. |
+| GitHub Auto-Push | Publish supported coding solutions to your repositories. |
+| Study Workspace | Organize notes, sketches, and coding templates. |
+| Local Reminders | Schedule coding reminders on your device. |
+| Insights | Understand your problem-solving patterns and progress. |
 | Offline-First Storage | Access your practice data without requiring a constant internet connection. |
 
 ---
@@ -232,10 +222,10 @@ Authenticated functionality depends on valid LeetCode sessions and the availabil
 
 ### Additional Platforms
 
-| Platform      | Integration                               |
-| ------------- | ----------------------------------------- |
-| HackerRank    | Manual activity logging and profile links |
-| CodeChef      | Manual activity logging and profile links |
+| Platform | Integration |
+|---|---|
+| HackerRank | Manual activity logging and profile links |
+| CodeChef | Manual activity logging and profile links |
 | GeeksforGeeks | Manual activity logging and profile links |
 
 Platforms without verified automatic integration are presented as manual tracking options.
@@ -348,27 +338,46 @@ Notification delivery depends on Android notification permissions, battery restr
 
 ---
 
+## Download
+
+<p align="center">
+  <a href="https://github.com/kamaleshio/code-orbit/releases/download/v1.3.2/CodeOrbit-v1.3.2.apk">
+    <img src="https://img.shields.io/badge/DOWNLOAD-ANDROID_APK-22C55E?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK"/>
+  </a>
+</p>
+
+<p align="center">
+  <strong>Latest version: v1.3.2</strong><br/>
+  <sub>Android APK · Direct Download</sub>
+</p>
+
+<p align="center">
+  <a href="https://github.com/kamaleshio/code-orbit/releases">View All Releases</a>
+</p>
+
+---
+
 ## Technology
 
 Code Orbit is built with Flutter and a collection of technologies focused on performance, maintainability, and reliable local data storage.
 
-| Layer                | Technology                           |
-| -------------------- | ------------------------------------ |
-| UI Framework         | Flutter 3.27.3                       |
-| Programming Language | Dart 3.6.1                           |
-| Design               | Material 3                           |
-| State Management     | Riverpod                             |
-| Routing              | GoRouter                             |
-| Database             | Drift + SQLite                       |
-| Immutable Models     | Freezed                              |
-| Networking           | Dio                                  |
-| Notifications        | flutter_local_notifications          |
-| Time-zone Handling   | timezone + flutter_timezone          |
-| Charts               | fl_chart                             |
-| Animations           | flutter_animate                      |
-| Milestone Effects    | confetti                             |
-| Custom Graphics      | CustomPainter + SVG                  |
-| Typography           | Space Grotesk, Inter, JetBrains Mono |
+| Layer | Technology |
+|---|---|
+| UI Framework | Flutter 3.27.3 |
+| Programming Language | Dart 3.6.1 |
+| Design | Material 3 |
+| State Management | Riverpod |
+| Routing | GoRouter |
+| Database | Drift + SQLite |
+| Immutable Models | Freezed |
+| Networking | Dio |
+| Notifications | flutter_local_notifications |
+| Time-zone Handling | timezone + flutter_timezone |
+| Charts | fl_chart |
+| Animations | flutter_animate |
+| Milestone Effects | confetti |
+| Custom Graphics | CustomPainter + SVG |
+| Typography | Space Grotesk, Inter, JetBrains Mono |
 
 ### Architecture Principles
 
@@ -405,14 +414,14 @@ Third-party integrations remain subject to their respective platform policies, A
 
 We believe honest documentation is better than pretending everything works everywhere.
 
-| Environment                  | Limitation                                                                  |
-| ---------------------------- | --------------------------------------------------------------------------- |
-| iOS                          | Requires macOS, Xcode, and Apple's signing toolchain for native builds.     |
-| Android emulators            | Performance can vary depending on the host environment.                     |
-| Web preview                  | Native notifications and some SQLite functionality may differ from Android. |
-| Public LeetCode access       | Does not guarantee access to complete historical submission data.           |
-| Authenticated LeetCode       | Requires a valid session and accessible authenticated endpoints.            |
-| Manual platform integrations | Do not automatically retrieve account history.                              |
+| Environment | Limitation |
+|---|---|
+| iOS | Requires macOS, Xcode, and Apple's signing toolchain for native builds. |
+| Android emulators | Performance can vary depending on the host environment. |
+| Web preview | Native notifications and some SQLite functionality may differ from Android. |
+| Public LeetCode access | Does not guarantee access to complete historical submission data. |
+| Authenticated LeetCode | Requires a valid session and accessible authenticated endpoints. |
+| Manual platform integrations | Do not automatically retrieve account history. |
 
 ---
 
@@ -467,16 +476,15 @@ Bundled fonts, icons, and third-party assets remain subject to their respective 
 
 ---
 
-\<p align="center">
-&#x20; \<strong>Built for the people who keep showing up.\</strong>\<br/>
-&#x20; \<sub>One problem. One day. One orbit at a time.\</sub>
-\</p>
+<p align="center">
+  <strong>Built for the people who keep showing up.</strong><br/>
+  <sub>One problem. One day. One orbit at a time.</sub>
+</p>
 
-\<p align="center">
-&#x20; \<a href="[https://github.com/kamaleshio/code-orbit](https://github.com/kamaleshio/code-orbit)">GitHub Repository\</a>
-&#x20; \&nbsp; • \&nbsp;
-&#x20; \<a href="[https://github.com/kamaleshio/code-orbit/releases](https://github.com/kamaleshio/code-orbit/releases)">Releases\</a>
-&#x20; \&nbsp; • \&nbsp;
-&#x20; \<a href="[https://github.com/kamaleshio/code-orbit/issues](https://github.com/kamaleshio/code-orbit/issues)">Issues\</a>
-\</p>
-
+<p align="center">
+  <a href="https://github.com/kamaleshio/code-orbit">GitHub Repository</a>
+  &nbsp; • &nbsp;
+  <a href="https://github.com/kamaleshio/code-orbit/releases">Releases</a>
+  &nbsp; • &nbsp;
+  <a href="https://github.com/kamaleshio/code-orbit/issues">Issues</a>
+</p>
