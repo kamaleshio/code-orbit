@@ -16,16 +16,15 @@ An offline-first coding practice tracker that brings your coding activity, probl
   <a href="#build-from-source">Build</a> |
   <a href="#contributing">Contributing</a>
 </p>
+
 <p>
   <img src="https://img.shields.io/github/v/release/kamaleshio/code-orbit?style=for-the-badge&color=E5B93F&labelColor=171717&logo=github" alt="Latest Release" />
   <img src="https://img.shields.io/github/stars/kamaleshio/code-orbit?style=for-the-badge&color=E5B93F&labelColor=171717&logo=github" alt="GitHub Stars" />
-<a href="https://github.com/kamaleshio/code-orbit/releases/download/v1.3.2/CodeOrbit-v1.3.2.apk">
-  <img src="https://img.shields.io/badge/DOWNLOAD%20APK-v1.3.2-E5B93F?style=for-the-badge&logo=android&logoColor=171717&labelColor=171717" alt="Download Code Orbit APK" />
-</a>
-</div>
+  <img src="https://img.shields.io/github/downloads/kamaleshio/code-orbit/total?style=for-the-badge&color=E5B93F&labelColor=171717" alt="Downloads" />
   <img src="https://img.shields.io/badge/License-Apache%202.0-E5B93F?style=for-the-badge&labelColor=171717" alt="License" />
   <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white&labelColor=171717" alt="Android" />
 </p>
+
 <p>
   <img src="https://img.shields.io/badge/Flutter-3.27.3-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter" />
   <img src="https://img.shields.io/badge/Dart-3.6.1-0175C2?style=flat-square&logo=dart&logoColor=white" alt="Dart" />
