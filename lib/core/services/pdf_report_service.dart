@@ -544,14 +544,19 @@ class PdfReportService {
       final handle = acct != null
           ? '@${_cleanText(acct.username, asciiOnlyFallback: asciiOnlyFallback, maxLength: 36)}'
           : 'Not linked';
-      final status = acct == null
-          ? 'Not connected'
-          : (acct.status == 'session_expired' ||
-                  acct.lastErrorCode == 'SESSION_EXPIRED'
-              ? 'Authentication expired'
-              : (acct.mode == 'partial' || acct.status == 'partially_supported'
-                  ? 'Partially supported'
-                  : 'Connected'));
+      final status = switch (acct?.status) {
+        null => 'Not connected',
+        'session_expired' || 'auth_failed' => 'Authentication expired',
+        'partial_sync' => 'Partially synced',
+        'network_error' => 'Network error',
+        'sync_failed' || 'error' => 'Sync failed',
+        'manual_only' => 'Manual tracking',
+        'partially_supported' => 'Partially supported',
+        'synced' => 'Synced',
+        _ => acct!.lastErrorCode == 'SESSION_EXPIRED'
+            ? 'Authentication expired'
+            : (acct.mode == 'partial' ? 'Partially supported' : 'Connected'),
+      };
       return [display, handle, '$count', status];
     }).toList();
   }

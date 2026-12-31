@@ -72,7 +72,7 @@ void main() {
       final db = AppDatabase.forTesting(executor);
       addTearDown(db.close);
 
-      expect(db.schemaVersion, 11);
+      expect(db.schemaVersion, 12);
       final persisted = await db.getPersistedStreakState();
       expect(persisted.currentStreak, 2);
       expect(persisted.longestStreak, 2);

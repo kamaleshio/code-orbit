@@ -12,10 +12,9 @@ import 'package:codeorbit/features/integrations/data/github/github_auth_client.d
 import 'package:codeorbit/features/integrations/data/github/github_file_formatter.dart';
 import 'package:codeorbit/features/integrations/data/github/github_http_logger.dart';
 import 'package:codeorbit/features/integrations/data/github/path_builder.dart';
-import 'package:codeorbit/features/integrations/data/leetcode/leetcode_public_client.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/session_wipe_service.dart';
-import 'package:codeorbit/features/integrations/domain/webview_security_policy.dart';
+import 'package:codeorbit/features/integrations/domain/leetcode_uri_validator.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
 import 'package:codeorbit/features/study_workspace/data/study_workspace_repository.dart';
 import 'package:codeorbit/main.dart';
@@ -84,176 +83,45 @@ void main() {
     });
   });
 
-  group('F-04: WebView Navigation Allowlist & JS Bridge Validation', () {
+  group('F-04: LeetCode URI Allowlist & Safe Redirect Validation', () {
     test(
-        'login WebView allows leetcode, required OAuth/captcha, blocks untrusted',
+        'LeetCodeUriValidator allows trusted LeetCode HTTPS hosts and blocks unsafe ones',
         () {
       expect(
-        WebViewSecurityPolicy.isAllowedLoginNavigationUri(
-          Uri.parse('https://leetcode.com/accounts/login/'),
-        ),
-        isTrue,
-      );
-      expect(
-        WebViewSecurityPolicy.isAllowedLoginNavigationUri(
-          Uri.parse('https://www.leetcode.com/problems/two-sum/'),
-        ),
-        isTrue,
-      );
-      expect(
-        WebViewSecurityPolicy.isAllowedLoginNavigationUri(
-          Uri.parse('https://github.com/login/oauth/authorize'),
-        ),
-        isTrue,
-      );
-      expect(
-        WebViewSecurityPolicy.isAllowedLoginNavigationUri(
-          Uri.parse('https://accounts.google.com/o/oauth2/v2/auth'),
-        ),
-        isTrue,
-      );
-      expect(
-        WebViewSecurityPolicy.isAllowedLoginNavigationUri(
-          Uri.parse('https://challenges.cloudflare.com/turnstile'),
-        ),
-        isTrue,
-      );
-
-      // Unsafe / spoofed schemes & hosts
-      expect(
-        WebViewSecurityPolicy.isAllowedLoginNavigationUri(
-          Uri.parse('http://leetcode.com/accounts/login/'),
-        ),
-        isFalse,
-      );
-      expect(
-        WebViewSecurityPolicy.isAllowedLoginNavigationUri(
-          Uri.parse('javascript:alert(1)'),
-        ),
-        isFalse,
-      );
-      expect(
-        WebViewSecurityPolicy.isAllowedLoginNavigationUri(
-          Uri.parse('file:///etc/passwd'),
-        ),
-        isFalse,
-      );
-      expect(
-        WebViewSecurityPolicy.isAllowedLoginNavigationUri(
-          Uri.parse('intent://scan/#Intent;end'),
-        ),
-        isFalse,
-      );
-      expect(
-        WebViewSecurityPolicy.isAllowedLoginNavigationUri(
-          Uri.parse('https://leetcode.com.evil.example/login'),
-        ),
-        isFalse,
-      );
-      expect(
-        WebViewSecurityPolicy.isAllowedLoginNavigationUri(
-          Uri.parse('https://evil.example/phish'),
-        ),
-        isFalse,
-      );
-      expect(
-        WebViewSecurityPolicy.isAllowedLoginNavigationUri(
-          Uri.parse('https://leetcode.com:8443/'),
-        ),
-        isFalse,
-      );
-      expect(
-        WebViewSecurityPolicy.isAllowedLoginNavigationUri(
-          Uri.parse('https://user:pass@leetcode.com/'),
-        ),
-        isFalse,
-      );
-    });
-
-    test(
-        'solve WebView strictly restricts navigation & authenticates JS bridge',
-        () {
-      expect(
-        WebViewSecurityPolicy.isAllowedSolveNavigationUri(
+        LeetCodeUriValidator.isTrustedLeetCodeUri(
           Uri.parse('https://leetcode.com/problems/two-sum/'),
         ),
         isTrue,
       );
       expect(
-        WebViewSecurityPolicy.isAllowedSolveNavigationUri(
-          Uri.parse('https://github.com/evil/repo'),
+        LeetCodeUriValidator.isTrustedLeetCodeUri(
+          Uri.parse('https://www.leetcode.com/problems/two-sum/'),
         ),
-        isFalse,
-      );
-      expect(
-        WebViewSecurityPolicy.isAllowedSolveNavigationUri(
-          Uri.parse('https://attacker.com/'),
-        ),
-        isFalse,
+        isTrue,
       );
 
-      final safeInitial = WebViewSecurityPolicy.resolveSafeProblemInitialUri(
+      for (final unsafe in const [
+        'http://leetcode.com/accounts/login/',
+        'javascript:alert(1)',
+        'file:///etc/passwd',
+        'intent://scan/#Intent;end',
+        'https://leetcode.com.evil.example/login',
+        'https://evil.example/phish',
+        'https://leetcode.com:8443/',
+        'https://user:pass@leetcode.com/',
+      ]) {
+        expect(
+          LeetCodeUriValidator.isTrustedLeetCodeUri(Uri.parse(unsafe)),
+          isFalse,
+          reason: 'Should reject $unsafe',
+        );
+      }
+
+      final safeInitial = LeetCodeUriValidator.resolveSafeProblemUri(
         'https://evil.com/steal',
         'two-sum',
       );
       expect(safeInitial.toString(), 'https://leetcode.com/problems/two-sum/');
-
-      final nonce = WebViewSecurityPolicy.generateBridgeNonce();
-      // Reject off-origin bridge call
-      expect(
-        WebViewSecurityPolicy.validateSubmissionBridgePayload(
-          currentPageUri: Uri.parse('https://evil.example/'),
-          expectedNonce: nonce,
-          rawArg: {
-            'state': 'SUCCESS',
-            'status_code': 10,
-            '__coBridgeNonce': nonce,
-          },
-        ),
-        isNull,
-      );
-      // Reject wrong nonce on trusted origin
-      expect(
-        WebViewSecurityPolicy.validateSubmissionBridgePayload(
-          currentPageUri: Uri.parse('https://leetcode.com/problems/two-sum/'),
-          expectedNonce: nonce,
-          rawArg: {
-            'state': 'SUCCESS',
-            'status_code': 10,
-            '__coBridgeNonce': 'forged',
-          },
-        ),
-        isNull,
-      );
-      // Reject malformed submission_id
-      expect(
-        WebViewSecurityPolicy.validateSubmissionBridgePayload(
-          currentPageUri: Uri.parse('https://leetcode.com/problems/two-sum/'),
-          expectedNonce: nonce,
-          rawArg: {
-            'state': 'SUCCESS',
-            'status_code': 10,
-            'submission_id': '../../bad',
-            '__coBridgeNonce': nonce,
-          },
-        ),
-        isNull,
-      );
-      // Accept valid trusted call and strip internal nonce
-      final valid = WebViewSecurityPolicy.validateSubmissionBridgePayload(
-        currentPageUri: Uri.parse('https://leetcode.com/problems/two-sum/'),
-        expectedNonce: nonce,
-        rawArg: {
-          'state': 'SUCCESS',
-          'status_code': 10,
-          'status_msg': 'Accepted',
-          'submission_id': '123456',
-          '__coBridgeNonce': nonce,
-        },
-      );
-      expect(valid, isNotNull);
-      expect(valid!.containsKey('__coBridgeNonce'), isFalse);
-      expect(valid['status_code'], 10);
     });
   });
 
@@ -625,45 +493,45 @@ void main() {
   });
 
   group('F-05, F-07, F-11, F-12, F-13, F-14: Low & Hardening Regressions', () {
-    test('F-05: LeetCodePublicClient validates exact hostnames, schemes, ports',
+    test('F-05: LeetCodeUriValidator validates exact hostnames, schemes, ports',
         () {
       expect(
-        LeetCodePublicClient.extractSlugFromInput(
+        LeetCodeUriValidator.extractSlugFromInput(
           'https://leetcode.com/problems/two-sum/',
         ),
         'two-sum',
       );
       expect(
-        LeetCodePublicClient.extractSlugFromInput(
+        LeetCodeUriValidator.extractSlugFromInput(
           'https://www.leetcode.com/problems/two-sum/description/',
         ),
         'two-sum',
       );
       expect(
-        LeetCodePublicClient.extractSlugFromInput(
+        LeetCodeUriValidator.extractSlugFromInput(
           'https://leetcode.com.evil.example/problems/two-sum/',
         ),
         isNull,
       );
       expect(
-        LeetCodePublicClient.extractSlugFromInput(
+        LeetCodeUriValidator.extractSlugFromInput(
           'https://fakeleetcode.com/problems/two-sum/',
         ),
         isNull,
       );
       expect(
-        LeetCodePublicClient.extractSlugFromInput(
+        LeetCodeUriValidator.extractSlugFromInput(
           'ftp://leetcode.com/problems/two-sum/',
         ),
         isNull,
       );
       expect(
-        LeetCodePublicClient.extractSlugFromInput(
+        LeetCodeUriValidator.extractSlugFromInput(
           'https://leetcode.com:8443/problems/two-sum/',
         ),
         isNull,
       );
-      expect(LeetCodePublicClient.extractSlugFromInput('two-sum'), 'two-sum');
+      expect(LeetCodeUriValidator.extractSlugFromInput('two-sum'), 'two-sum');
     });
 
     test('F-07 & F-11: Redacts query params, emails in logs, uses SecureStore',
@@ -855,17 +723,18 @@ void main() {
       expect(secureStore, contains('AES_GCM_NoPadding'));
       expect(secureStore, contains('SecureCipherBridge'));
 
-      final loginWv = File(
-              'lib/features/integrations/presentation/leetcode_login_webview.dart')
-          .readAsStringSync();
-      final solveWv = File(
-              'lib/features/integrations/presentation/solve_on_leetcode_screen.dart')
-          .readAsStringSync();
-      for (final wv in [loginWv, solveWv]) {
-        expect(wv, contains('MIXED_CONTENT_NEVER_ALLOW'));
-        expect(wv, contains('safeBrowsingEnabled: true'));
-        expect(wv, contains('isInspectable: kDebugMode'));
-      }
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      expect(pubspec, isNot(contains('flutter_inappwebview')));
+      expect(
+        File('lib/features/integrations/presentation/leetcode_login_webview.dart')
+            .existsSync(),
+        isFalse,
+      );
+      expect(
+        File('lib/features/integrations/presentation/solve_on_leetcode_screen.dart')
+            .existsSync(),
+        isFalse,
+      );
 
       final activityDao =
           File('lib/core/database/daos/activity_dao.dart').readAsStringSync();

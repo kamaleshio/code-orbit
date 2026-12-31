@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version tag for manual dry-run build (must match pubspec.yaml, e.g. v1.3.5; never publishes a Release)'
+        description: 'Version tag for manual dry-run build (must match pubspec.yaml, e.g. v1.4.0; never publishes a Release)'
         required: true
-        default: 'v1.3.5'
+        default: 'v1.4.0'
 
 permissions:
   contents: read
@@ -90,7 +90,7 @@ jobs:
           if [[ "$IS_PRERELEASE" == "true" ]]; then
             RELEASE_TITLE="CodeOrbit ${TAG_NAME} Pre-Release"
           else
-            RELEASE_TITLE="CodeOrbit ${TAG_NAME} — Brand Polish, Platform Accounts & Editable Profile"
+            RELEASE_TITLE="CodeOrbit ${TAG_NAME} — GitHub OAuth Sync & Data Integrity Rebuild"
           fi
 
           {
@@ -352,13 +352,13 @@ jobs:
             printf -- '- **APK File:** `CodeOrbit-%s.apk` (%s / %s bytes)\n' "$TAG_NAME" "$APK_SIZE_MB" "$APK_BYTES"
             printf -- '- **AAB Bundle:** `CodeOrbit-%s.aab` (%s / %s bytes)\n\n' "$TAG_NAME" "$AAB_SIZE_MB" "$AAB_BYTES"
             printf '### Highlights\n'
-            printf -- '- **Transparent Brand Identity:** Replaced the square-boxed logo asset with a clean transparent PNG (`AppLogo`) across Dashboard, Onboarding, Settings, Recovery, Legal, and PDF exports.\n'
-            printf -- '- **Restructured Settings & Centralized Platform Accounts:** Removed the inline connected-platforms clutter from Settings home and unified multi-platform state management inside `Platform Accounts` (`/settings/connected-accounts`) with live connected counts and status badges.\n'
-            printf -- '- **Persistent Editable Profile & Photo Support:** Added `/settings/profile` (`EditProfileScreen`) with display name, `@username`, bio, primary language, coding focus, experience level, circular `UserAvatar`, and native Android photo picker / camera capture.\n'
-            printf -- '- **Sync & Data Integrity Hardening:** Strengthened transactional deduplication, secret/session log redaction, and secure-storage injection.\n\n'
+            printf -- '- **Compliant GitHub OAuth Sync:** Rebuilt LeetCode synchronization around user-authorized GitHub OAuth Device Flow (`github_oauth`) with paginated git-tree import, offline JSON/CSV file import (`local_export`), and manual problem tracking (`manual_only`).\n'
+            printf -- '- **Removed Legacy WebView & Cookie Scraping:** Eliminated `flutter_inappwebview`, in-app credential WebViews, manual cookie dialogs, and startup session-cookie scrubbing via `SecureStore.scrubLegacyLeetCodeSession()`.\n'
+            printf -- '- **Accurate Data Integrity & Schema v12:** Centralized canonical problem identity deduplication, transactional multi-table imports preserving existing manual notes and solves, and non-destructive v11-to-v12 Drift migration.\n'
+            printf -- '- **Transparent Sync Diagnostics:** Added the Dashboard LeetCode Sync Status Card covering explicit lifecycle states, rate-limit RetryQueue scheduling, and user-cancellable progressive checkpoints.\n\n'
             printf '### Technical Improvements\n'
-            printf -- '- Added `AppLogo`, `UserAvatar`, `ProfilePhotoService`, Android `FileProvider` capture & EXIF normalization in `MainActivity.kt`, and responsive 320dp layout guards.\n'
-            printf -- '- Verified formatting, `flutter analyze`, and all 509 automated Flutter tests plus Android APK compilation before release signing.\n\n'
+            printf -- '- Added `LeetCodeUriValidator`, `LeetCodeSubmissionDeduplicator`, `LeetCodeSyncStatusCard`, and paginated subtree fallback in `GitDataClient.getTreeRecursive`.\n'
+            printf -- '- Verified Dart formatting, `flutter analyze`, full automated Flutter test suite, and signed Android APK/AAB artifacts in CI.\n\n'
             printf '### Verification\n'
             printf -- '- Flutter analyzer: Clean (`flutter analyze --no-pub`)\n'
             printf -- '- Dart formatting: Clean (`dart format --output=none --set-exit-if-changed .`)\n'

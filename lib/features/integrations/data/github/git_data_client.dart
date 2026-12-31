@@ -1184,7 +1184,10 @@ class GitDataClient {
     });
   }
 
-  /// Recursively retrieves the entire tree of a repository branch.
+  /// Recursively retrieves the tree of a repository branch.
+  /// If GitHub reports `truncated: true` on large repositories, falls back to
+  /// breadth-first subtree pagination via `/git/trees/{sha}` so no entries are
+  /// silently dropped.
   Future<({List<Map<String, dynamic>> entries, bool truncated})>
       getTreeRecursive(
     String owner,
@@ -1192,18 +1195,79 @@ class GitDataClient {
     String treeShaOrBranch, {
     String? operationId,
   }) async {
-    return _runWithRetry(() async {
+    final safeOwner = _assertSafeSegment(owner, 'owner');
+    final safeRepo = _assertSafeSegment(repo, 'repo');
+    final safeRef = Uri.encodeComponent(treeShaOrBranch.trim());
+    if (safeRef.isEmpty || treeShaOrBranch.contains('..')) {
+      throw const GitDataException('Invalid GitHub branch or tree ref.');
+    }
+
+    final initial = await _runWithRetry(() async {
       final opts = await _authOptions();
       final response = await _dio.get<Map<String, dynamic>>(
-        '/repos/$owner/$repo/git/trees/$treeShaOrBranch?recursive=1',
+        '/repos/$safeOwner/$safeRepo/git/trees/$safeRef?recursive=1',
         options: opts,
       );
-      final data = response.data!;
-      final tree = (data['tree'] as List<dynamic>? ?? <dynamic>[])
-          .cast<Map<String, dynamic>>();
-      final truncated = data['truncated'] as bool? ?? false;
-      return (entries: tree, truncated: truncated);
+      return response.data!;
     });
+
+    final rawTree = (initial['tree'] as List<dynamic>? ?? <dynamic>[])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final truncated = initial['truncated'] as bool? ?? false;
+    if (!truncated) {
+      return (entries: rawTree, truncated: false);
+    }
+
+    // Fallback: walk non-recursive subtrees to avoid GitHub's recursive cap.
+    final collected = <Map<String, dynamic>>[];
+    final visitedTreeShas = <String>{};
+    final queue = <({String shaOrRef, String prefix})>[
+      (shaOrRef: safeRef, prefix: ''),
+    ];
+    var remainingTruncated = false;
+
+    while (queue.isNotEmpty) {
+      final node = queue.removeAt(0);
+      final encodedSha = Uri.encodeComponent(node.shaOrRef);
+      try {
+        final nodeData = await _runWithRetry(() async {
+          final opts = await _authOptions();
+          final resp = await _dio.get<Map<String, dynamic>>(
+            '/repos/$safeOwner/$safeRepo/git/trees/$encodedSha',
+            options: opts,
+          );
+          return resp.data!;
+        });
+        if (nodeData['truncated'] == true) {
+          remainingTruncated = true;
+        }
+        final children = (nodeData['tree'] as List<dynamic>? ?? <dynamic>[])
+            .whereType<Map<String, dynamic>>();
+        for (final child in children) {
+          final childPath = child['path'] as String? ?? '';
+          final childType = child['type'] as String? ?? '';
+          final childSha = child['sha'] as String? ?? '';
+          if (childPath.isEmpty) continue;
+          final fullPath =
+              node.prefix.isEmpty ? childPath : '${node.prefix}/$childPath';
+          final cloned = Map<String, dynamic>.from(child)..['path'] = fullPath;
+          collected.add(cloned);
+          if (childType == 'tree' &&
+              childSha.isNotEmpty &&
+              visitedTreeShas.add(childSha)) {
+            queue.add((shaOrRef: childSha, prefix: fullPath));
+          }
+        }
+      } catch (_) {
+        remainingTruncated = true;
+      }
+    }
+
+    return (
+      entries: collected.isNotEmpty ? collected : rawTree,
+      truncated: remainingTruncated,
+    );
   }
 
   /// Retrieves the raw text content of a Git blob by its SHA.
@@ -1213,10 +1277,13 @@ class GitDataClient {
     String fileSha, {
     String? operationId,
   }) async {
+    final safeOwner = _assertSafeSegment(owner, 'owner');
+    final safeRepo = _assertSafeSegment(repo, 'repo');
+    final safeSha = _assertSafeSegment(fileSha, 'fileSha');
     return _runWithRetry(() async {
       final opts = await _authOptions();
       final response = await _dio.get<Map<String, dynamic>>(
-        '/repos/$owner/$repo/git/blobs/$fileSha',
+        '/repos/$safeOwner/$safeRepo/git/blobs/$safeSha',
         options: opts,
       );
       final data = response.data!;

@@ -18,15 +18,15 @@ class _EmptySecureStore extends Fake implements SecureStore {
   Future<String?> getGitHubToken() async => null;
 
   @override
-  Future<void> deleteLeetCodeSession() async {}
+  Future<void> scrubLegacyLeetCodeSession() async {}
 }
 
-class _CountingLeetCodeProvider implements PlatformProvider {
+class _CountingCodeforcesProvider implements PlatformProvider {
   int calls = 0;
   Exception? errorToThrow;
 
   @override
-  String get platformId => 'leetcode';
+  String get platformId => 'codeforces';
 
   @override
   Future<bool> validateUser(String username, {String? operationId}) async =>
@@ -42,7 +42,7 @@ class _CountingLeetCodeProvider implements PlatformProvider {
     if (errorToThrow != null) throw errorToThrow!;
     return PlatformUserStats(
       username: username,
-      platform: 'LeetCode',
+      platform: 'Codeforces',
       totalSolved: 1,
       easySolved: 1,
       mediumSolved: 0,
@@ -65,18 +65,20 @@ class _CountingLeetCodeProvider implements PlatformProvider {
     int limit = 20,
     DateTime? since,
     String? operationId,
-  }) async =>
-      [
-        PlatformSubmission(
-          id: 'sub-1',
-          platform: 'LeetCode',
-          problemTitle: 'Two Sum',
-          problemSlug: 'two-sum',
-          difficulty: 'Easy',
-          solvedAt: DateTime.utc(2026, 6, 1),
-          problemUrl: 'https://leetcode.com/problems/two-sum/',
-        ),
-      ];
+  }) async {
+    if (errorToThrow != null) throw errorToThrow!;
+    return [
+      PlatformSubmission(
+        id: 'cf-sub-1',
+        platform: 'Codeforces',
+        problemTitle: 'Watermelon',
+        problemSlug: '4-a',
+        difficulty: 'Easy',
+        solvedAt: DateTime.utc(2026, 6, 1),
+        problemUrl: 'https://codeforces.com/contest/4/problem/A',
+      ),
+    ];
+  }
 
   @override
   Future<PlatformProblemDetail?> fetchProblemDetail(
@@ -89,20 +91,20 @@ class _CountingLeetCodeProvider implements PlatformProvider {
 void main() {
   group('Phase 5: Deduplicated Refresh & Error Classification', () {
     late AppDatabase db;
-    late _CountingLeetCodeProvider provider;
+    late _CountingCodeforcesProvider provider;
     late _EmptySecureStore store;
     late ProviderContainer container;
 
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
       db = AppDatabase.forTesting(NativeDatabase.memory());
-      provider = _CountingLeetCodeProvider();
+      provider = _CountingCodeforcesProvider();
       store = _EmptySecureStore();
 
       await db.connectedAccountDao.upsertAccount(
         ConnectedAccountsCompanion.insert(
-          id: 'leetcode',
-          platform: 'leetcode',
+          id: 'codeforces',
+          platform: 'codeforces',
           username: 'tester',
         ),
       );
@@ -114,7 +116,7 @@ void main() {
           syncEngineProvider.overrideWithValue(
             SyncEngine(
               db: db,
-              leetCodeClient: provider,
+              codeforcesClient: provider,
               secureStore: store,
               undoService: UndoService(db),
             ),

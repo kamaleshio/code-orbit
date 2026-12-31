@@ -49,7 +49,7 @@ void main() {
 
       // Platform sync
       expect(find.text('LeetCode'), findsOneWidget);
-      expect(find.text('Public Profile'), findsOneWidget);
+      expect(find.text('Authorized Sync'), findsOneWidget);
       expect(find.text('Connect LeetCode'), findsOneWidget);
 
       expect(find.text('Codeforces'), findsOneWidget);
@@ -66,7 +66,8 @@ void main() {
       expect(find.text('Log a practice session manually'), findsOneWidget);
     });
 
-    testWidgets('tapping Connect LeetCode opens the connection sheet',
+    testWidgets(
+        'tapping Connect LeetCode opens the authorized connection sheet',
         (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
@@ -84,16 +85,19 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(find.text('Connect LeetCode'), findsNWidgets(2));
-      expect(find.text('Connect & Import'), findsOneWidget);
-      expect(find.byType(TextField), findsOneWidget);
+      expect(find.text('GitHub OAuth Solution Sync'), findsOneWidget);
+      expect(find.text('Import JSON / CSV Export'), findsOneWidget);
+      expect(find.text('Use Manual Tracking Only'), findsOneWidget);
 
-      // Close sheet cleanly
+      // Close sheet cleanly and flush Drift/Riverpod stream dispose timers.
       final closeBtn = find.byIcon(Icons.close);
       if (closeBtn.evaluate().isNotEmpty) {
         await tester.tap(closeBtn);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
       }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
     });
   });
 }

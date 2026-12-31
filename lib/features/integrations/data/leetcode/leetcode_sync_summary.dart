@@ -1,9 +1,10 @@
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/utils/canonical_problem_identity.dart';
 
-/// Truthful, DB-derived summary of LeetCode synchronization state.
-/// Distinguishes profile-detected solves from locally stored problems,
-/// solves with source code, solves missing code, and failed imports.
+/// Truthful, database-derived summary of LeetCode synchronization state.
+///
+/// Reflects what is actually stored locally via official GitHub OAuth
+/// repository sync, offline JSON/CSV export import, or manual solve logging.
 class LeetCodeSyncSummary {
   const LeetCodeSyncSummary({
     required this.detectedTotal,
@@ -12,8 +13,7 @@ class LeetCodeSyncSummary {
     required this.needManualCodeCount,
     required this.failedCount,
     required this.missingCodeActivities,
-    required this.isAuthenticatedMode,
-    required this.publicCapDetected,
+    this.mode = 'none',
     this.practiceEventCount = 0,
   });
 
@@ -21,8 +21,8 @@ class LeetCodeSyncSummary {
     required List<ActivityEntry> activities,
     ConnectedAccountEntry? account,
     SyncStateEntry? syncState,
-    bool publicCapDetected = false,
     int practiceEventCount = 0,
+    int? failedCountOverride,
   }) {
     final leetCodeRows = activities
         .where((a) => a.platform.trim().toLowerCase() == 'leetcode')
@@ -48,9 +48,11 @@ class LeetCodeSyncSummary {
     missingCode.sort((a, b) => b.completionDate.compareTo(a.completionDate));
 
     final uniqueMissingCount = seenProblemKeys.difference(withCodeKeys).length;
-    final hasError = (account?.lastErrorCode != null &&
-            account!.lastErrorCode!.isNotEmpty &&
-            account.lastErrorCode != 'PRIVATE_PROFILE') ||
+    final errCode = account?.lastErrorCode?.toUpperCase() ?? '';
+    final hasError = (errCode.isNotEmpty &&
+            errCode != 'PRIVATE_PROFILE' &&
+            errCode != 'PARTIAL_SYNC' &&
+            errCode != 'MANUAL_ONLY') ||
         (syncState?.status == 'error');
 
     return LeetCodeSyncSummary(
@@ -58,10 +60,9 @@ class LeetCodeSyncSummary {
       importedUniqueCount: seenProblemKeys.length,
       withSourceCodeCount: withCodeKeys.length,
       needManualCodeCount: uniqueMissingCount,
-      failedCount: hasError ? 1 : 0,
+      failedCount: failedCountOverride ?? (hasError ? 1 : 0),
       missingCodeActivities: missingCode,
-      isAuthenticatedMode: account?.mode == 'authenticated',
-      publicCapDetected: publicCapDetected,
+      mode: account?.mode.trim().toLowerCase() ?? 'none',
       practiceEventCount: practiceEventCount,
     );
   }
@@ -72,9 +73,14 @@ class LeetCodeSyncSummary {
   final int needManualCodeCount;
   final int failedCount;
   final List<ActivityEntry> missingCodeActivities;
-  final bool isAuthenticatedMode;
-  final bool publicCapDetected;
+  final String mode;
   final int practiceEventCount;
+
+  bool get isGitHubSyncMode => mode == 'github_oauth' || mode == 'github';
+
+  bool get isLocalExportMode => mode == 'local_export';
+
+  bool get isManualMode => mode == 'manual_only';
 
   int get remainingUnfetchedCount {
     final detected = detectedTotal;
@@ -82,19 +88,31 @@ class LeetCodeSyncSummary {
     return detected - importedUniqueCount;
   }
 
-  /// Always states the exact observed truth about API limits vs DB rows.
+  double? get syncProgressFraction {
+    final detected = detectedTotal;
+    if (detected == null || detected <= 0) return null;
+    return (importedUniqueCount / detected).clamp(0.0, 1.0);
+  }
+
+  /// Always states the exact observed state from local storage and sync metadata.
   String buildTruthfulStatusMessage() {
     final detected = detectedTotal;
-    if (detected != null && remainingUnfetchedCount > 0) {
-      return 'Public profile says $detected solved. '
-          'Public API exposed $importedUniqueCount. '
-          '$remainingUnfetchedCount need Tier 2 import.';
+    if (isGitHubSyncMode && detected != null && remainingUnfetchedCount > 0) {
+      return '$importedUniqueCount of $detected unique solves synced via GitHub '
+          '($withSourceCodeCount with code, $needManualCodeCount need source code).';
     }
     if (needManualCodeCount > 0) {
-      return 'All $importedUniqueCount solves imported ($withSourceCodeCount with code, $needManualCodeCount need source code).';
+      return '$importedUniqueCount unique solves stored '
+          '($withSourceCodeCount with code, $needManualCodeCount need source code).';
     }
     if (importedUniqueCount > 0) {
-      return 'All $importedUniqueCount imported solves have source code.';
+      return 'All $importedUniqueCount imported solves include source code.';
+    }
+    if (isGitHubSyncMode) {
+      return 'Connected via GitHub OAuth. Sync your repository to import LeetCode solutions.';
+    }
+    if (isManualMode) {
+      return 'Manual tracking active. Log solves directly or import a JSON/CSV export.';
     }
     return 'No LeetCode solves imported yet.';
   }

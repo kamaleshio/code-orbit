@@ -94,6 +94,7 @@ void main() {
         'SessionWipeService deletes secure credentials and clears WebView data',
         () async {
       final mockStore = _MockSecureStore();
+      when(mockStore.scrubLegacyLeetCodeSession).thenAnswer((_) async {});
       when(mockStore.deleteAllCredentials).thenAnswer((_) async {});
       var webViewCleared = false;
 

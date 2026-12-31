@@ -229,7 +229,7 @@ void main() {
 
       expect(find.text('Connect your practice'), findsOneWidget);
       expect(find.text('Not connected'), findsNWidgets(5));
-      expect(find.text('Verify'), findsNWidgets(2));
+      expect(find.text('Verify'), findsOneWidget);
     });
   });
 
@@ -314,8 +314,8 @@ void main() {
           id: 'leetcode',
           platform: 'leetcode',
           username: 'alex_lc',
-          mode: const Value('public'),
-          status: const Value('connected'),
+          mode: const Value('github_oauth'),
+          status: const Value('partial_sync'),
           importedCount: const Value(20),
           platformTotalSolved: const Value(46),
         ),
@@ -342,27 +342,20 @@ void main() {
       );
       expect(refreshIndicator.color, AppColors.primary);
 
-      // Issue 3: Accurate truthful banner with LeetCode Sign-In primary action
+      // Cohesive LeetCodeSyncStatusCard renders truthful counts & authorized actions
+      expect(
+          find.text('LeetCode Sync • Partially synchronized'), findsOneWidget);
       expect(
         find.text(
-          'Public profile says 46 solved. Public API exposed 20. 26 need Tier 2 import.',
+          '20 of 46 unique solves synced via GitHub (0 with code, 20 need source code).',
         ),
         findsOneWidget,
       );
       expect(find.text('Import from GitHub (LeetHub)'), findsNothing);
-      expect(find.text('Sign in to LeetCode'), findsOneWidget);
-      expect(find.text('Keep public data only'), findsOneWidget);
-
-      // Dismissing "Keep public data only" hides the banner cleanly
-      await tester.tap(find.text('Keep public data only'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(
-        find.text(
-          'Public profile says 46 solved. Public API exposed 20. 26 need Tier 2 import.',
-        ),
-        findsNothing,
-      );
+      expect(find.text('Sign in to LeetCode'), findsNothing);
+      expect(find.text('Sync Now'), findsOneWidget);
+      expect(find.text('Import JSON / CSV'), findsOneWidget);
+      expect(find.text('Missing code (20)'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(Duration.zero);

@@ -1,11 +1,10 @@
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/theme/app_theme.dart';
-import 'package:codeorbit/features/integrations/data/leetcode/leetcode_auth_client.dart';
 import 'package:codeorbit/features/integrations/presentation/connected_accounts_screen.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/github_repo_screen.dart';
-import 'package:codeorbit/features/integrations/presentation/leetcode_manual_cookie_dialog.dart';
+import 'package:codeorbit/features/integrations/presentation/leetcode_export_import_dialog.dart';
 import 'package:codeorbit/features/study_workspace/presentation/study_workspace_screen.dart';
 import 'package:codeorbit/main.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -13,9 +12,6 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
-
-class MockLeetCodeAuthClient extends Mock implements LeetCodeAuthClient {}
 
 class FakeDeviceFlowNotifier extends StateNotifier<GitHubDeviceFlowState>
     implements GitHubDeviceFlowNotifier {
@@ -53,12 +49,10 @@ void main() {
       'Screen Responsiveness Tests at 320, 360, 412 widths @ 1.3x text scale (Bug-proofing 12)',
       () {
     late AppDatabase db;
-    late MockLeetCodeAuthClient mockAuthClient;
 
     setUp(() {
       driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
       db = AppDatabase.forTesting(NativeDatabase.memory());
-      mockAuthClient = MockLeetCodeAuthClient();
     });
 
     tearDown(() async {
@@ -86,8 +80,8 @@ void main() {
                     id: 'leetcode-1',
                     platform: 'leetcode',
                     username: 'code_warrior',
-                    status: 'connected',
-                    mode: 'authenticated',
+                    status: 'synced',
+                    mode: 'github_oauth',
                     importedCount: 42,
                     lastSyncAddedCount: 0,
                     lastSyncAt: DateTime(2026, 11, 21),
@@ -222,7 +216,7 @@ void main() {
       });
 
       testWidgets(
-          'LeetCodeManualCookieDialog renders cleanly at ${width}px @ 1.3x scale without overflow',
+          'LeetCodeExportImportDialog renders cleanly at ${width}px @ 1.3x scale without overflow',
           (tester) async {
         tester.view.physicalSize = Size(width, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -232,7 +226,6 @@ void main() {
           ProviderScope(
             overrides: [
               databaseProvider.overrideWithValue(db),
-              leetCodeAuthClientProvider.overrideWithValue(mockAuthClient),
             ],
             child: MaterialApp(
               theme: AppTheme.darkTheme,
@@ -241,7 +234,7 @@ void main() {
                   textScaler: TextScaler.linear(textScale),
                 ),
                 child: Scaffold(
-                  body: LeetCodeManualCookieDialog(),
+                  body: LeetCodeExportImportDialog(),
                 ),
               ),
             ),
@@ -251,7 +244,8 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 
-        expect(find.text('Connect LeetCode (Auth Mode)'), findsOneWidget);
+        expect(
+            find.text('Import LeetCode Export (JSON / CSV)'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         await tester.pumpWidget(const SizedBox.shrink());

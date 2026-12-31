@@ -135,7 +135,7 @@
       }
     }
   },
-  "partialImportTitle": "{imported} of {total} solves imported. Sign in to LeetCode for full history.",
+  "partialImportTitle": "{imported} of {total} solves synced. Complete sync via GitHub OAuth or export.",
   "@partialImportTitle": {
     "placeholders": {
       "imported": {
@@ -146,13 +146,13 @@
       }
     }
   },
-  "partialImportSubtitle": "Public LeetCode queries return only the latest 20 submissions. Sign in to LeetCode to import your full solve history, source code, and notes.",
-  "signInToLeetCode": "Sign in to LeetCode",
-  "keepPublicDataOnly": "Keep public data only",
-  "importingInBackground": "Importing history in background...",
-  "leetCodeSessionExplanation": "Used only on-device to fetch your full LeetCode submission history and source code. Stored encrypted in secure device storage and never logged.",
-  "disconnectLeetCodeSession": "Disconnect Session",
-  "leetCodeSessionExpired": "LeetCode session expired. Sign in to LeetCode again.",
+  "partialImportSubtitle": "Sync remaining solves from your authorized GitHub repository, import a JSON/CSV export, or add missing source code manually.",
+  "signInToLeetCode": "Sync via GitHub",
+  "keepPublicDataOnly": "Keep current data",
+  "importingInBackground": "Synchronizing history in background...",
+  "leetCodeSessionExplanation": "Syncs LeetCode solutions via your authorized GitHub OAuth repository or local JSON/CSV export.",
+  "disconnectLeetCodeSession": "Switch to manual",
+  "leetCodeSessionExpired": "GitHub authorization expired. Reconnect GitHub to sync.",
   "solvesImportedCount": "{count} solves imported",
   "@solvesImportedCount": {
     "placeholders": {

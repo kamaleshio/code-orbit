@@ -2,6 +2,7 @@ import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
+import 'package:codeorbit/features/integrations/presentation/leetcode_export_import_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -30,33 +31,48 @@ Future<void> showAddProblemOptionsSheet(BuildContext context) async {
             ),
             const SizedBox(height: AppSpacing.xs4),
             Text(
-              'Solve directly on LeetCode to auto-push to GitHub, or log any solve offline.',
+              'Log solves manually, import an export file, or sync from your GitHub repository.',
               style: AppTypography.bodySmall.copyWith(
                 color: AppColors.darkTextSecondary,
               ),
             ),
             const SizedBox(height: AppSpacing.md16),
             _AddOptionTile(
-              icon: Icons.terminal_rounded,
-              iconColor: AppColors.primary,
-              title: 'Solve on LeetCode',
-              subtitle:
-                  'Open problem in app, detect Accepted submit, and auto-push to GitHub',
-              onTap: () {
-                Navigator.of(ctx).pop();
-                context.push('/activity/solve-leetcode');
-              },
-            ),
-            const SizedBox(height: AppSpacing.sm8),
-            _AddOptionTile(
               icon: Icons.edit_calendar_rounded,
-              iconColor: AppColors.success,
-              title: 'Log Manually',
+              iconColor: AppColors.primary,
+              title: 'Log Solve Manually',
               subtitle:
                   'Record any problem from LeetCode, Codeforces, or offline practice',
               onTap: () {
                 Navigator.of(ctx).pop();
                 context.push('/activity/add');
+              },
+            ),
+            const SizedBox(height: AppSpacing.sm8),
+            _AddOptionTile(
+              icon: Icons.sync_rounded,
+              iconColor: AppColors.success,
+              title: 'Sync from GitHub Repository',
+              subtitle:
+                  'Pull accepted LeetCode solutions and code via authorized GitHub OAuth',
+              onTap: () {
+                Navigator.of(ctx).pop();
+                context.push('/settings/github-repo');
+              },
+            ),
+            const SizedBox(height: AppSpacing.sm8),
+            _AddOptionTile(
+              icon: Icons.upload_file_rounded,
+              iconColor: AppColors.darkTextSecondary,
+              title: 'Import JSON / CSV Export',
+              subtitle:
+                  'Import LeetCode solves, dates, notes, and source code locally',
+              onTap: () async {
+                Navigator.of(ctx).pop();
+                await showDialog<bool>(
+                  context: context,
+                  builder: (_) => const LeetCodeExportImportDialog(),
+                );
               },
             ),
           ],

@@ -490,9 +490,12 @@ class GitHubAuthClient {
 
     return _breaker.execute(() async {
       try {
+        final targetUri = _dio.options.baseUrl.trim().isNotEmpty
+            ? '/user'
+            : 'https://api.github.com/user';
         final response = await _dio
             .get<Map<String, dynamic>>(
-              'https://api.github.com/user',
+              targetUri,
               options: Options(
                 headers: {
                   'Authorization': 'Bearer $accessToken',

@@ -5,8 +5,8 @@ import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/database/repositories/codeorbit_repository.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
 import 'package:codeorbit/core/utils/canonical_problem_identity.dart';
-import 'package:codeorbit/features/integrations/data/leetcode/leetcode_auth_client.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_mapper.dart';
+import 'package:codeorbit/features/integrations/data/leetcode/leetcode_submission_deduplicator.dart';
 import 'package:codeorbit/features/integrations/domain/deduplicator.dart';
 import 'package:codeorbit/features/integrations/domain/platform_provider.dart';
 import 'package:drift/drift.dart';
@@ -44,7 +44,10 @@ class LeetCodeExportImporter {
   final AppDatabase _db;
   final CodeOrbitRepository _repo;
 
-  Future<LeetCodeExportImportResult> importFromFile(File file) async {
+  Future<LeetCodeExportImportResult> importFromFile(
+    File file, {
+    bool updateConnectedAccount = false,
+  }) async {
     if (!file.existsSync()) {
       return const LeetCodeExportImportResult(
         success: false,
@@ -57,10 +60,16 @@ class LeetCodeExportImporter {
       );
     }
     final content = await file.readAsString();
-    return importFromRawContent(content);
+    return importFromRawContent(
+      content,
+      updateConnectedAccount: updateConnectedAccount,
+    );
   }
 
-  Future<LeetCodeExportImportResult> importFromRawContent(String raw) async {
+  Future<LeetCodeExportImportResult> importFromRawContent(
+    String raw, {
+    bool updateConnectedAccount = false,
+  }) async {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) {
       return const LeetCodeExportImportResult(
@@ -140,7 +149,8 @@ class LeetCodeExportImporter {
       );
     }
 
-    final deduped = LeetCodeAuthClient.deduplicateByProblemAndLanguage(parsed);
+    final deduped =
+        LeetCodeSubmissionDeduplicator.deduplicateByProblemAndLanguage(parsed);
     final targets = deduped.latestPerProblemAndLang;
     final earliestBySlug = deduped.earliestSolvedAtBySlug;
 
@@ -157,14 +167,23 @@ class LeetCodeExportImporter {
 
       // Respect tombstones
       try {
-        final dead = await _db.customSelect(
-          'SELECT id FROM tombstones WHERE platform = ? AND (external_id = ? OR slug = ?) LIMIT 1;',
-          variables: [
-            Variable.withString('leetcode'),
-            Variable.withString(sub.id),
-            Variable.withString(sub.problemSlug),
-          ],
-        ).get();
+        final cleanSlug = sub.problemSlug.trim();
+        final dead = cleanSlug.isNotEmpty
+            ? await _db.customSelect(
+                'SELECT id FROM tombstones WHERE platform = ? AND (external_id = ? OR slug = ?) LIMIT 1;',
+                variables: [
+                  Variable.withString('leetcode'),
+                  Variable.withString(sub.id),
+                  Variable.withString(cleanSlug),
+                ],
+              ).get()
+            : await _db.customSelect(
+                'SELECT id FROM tombstones WHERE platform = ? AND external_id = ? LIMIT 1;',
+                variables: [
+                  Variable.withString('leetcode'),
+                  Variable.withString(sub.id),
+                ],
+              ).get();
         if (dead.isNotEmpty) continue;
       } catch (_) {}
 
@@ -192,110 +211,177 @@ class LeetCodeExportImporter {
           sub.solutionCode != null && sub.solutionCode!.trim().isNotEmpty;
       final hasNewNotes = sub.notes != null && sub.notes!.trim().isNotEmpty;
 
-      switch (eval.action) {
-        case DeduplicationAction.skipDuplicate:
-        case DeduplicationAction.mergeWithManual:
-        case DeduplicationAction.updateSynced:
-          final matched = eval.matchedEntry!;
-          final matchedHasCode = matched.solutionCode != null &&
-              matched.solutionCode!.trim().isNotEmpty;
-          if (matched.source.toLowerCase() == 'manual' && matchedHasCode) {
-            await _repo.upsertProblemAndSolve(
-              platform: 'leetcode',
-              platformProblemId: sub.problemNumber ??
-                  (sub.problemSlug.isNotEmpty ? sub.problemSlug : sub.id),
-              titleSlug: sub.problemSlug,
-              title: matched.title,
-              difficulty: matched.difficulty,
-              url: matched.problemUrl,
-              solvedAt: matched.solvedAt ?? matched.completionDate,
-              language: matched.language,
-              code: matched.solutionCode,
-              notes: matched.notes,
-              isManualEdit: true,
-            );
-          }
-          final preserveCode = matched.source.toLowerCase() == 'manual' ||
-              (!hasNewCode && matchedHasCode);
-          final preserveNotes =
-              matched.notes != null && matched.notes!.trim().isNotEmpty;
-
-          await _db.activityDao.updateActivity(
-            ActivitiesCompanion(
-              id: Value(matched.id),
-              difficulty: sub.difficulty.isNotEmpty &&
-                      sub.difficulty.toLowerCase() != 'unknown' &&
-                      matched.difficulty == 'Unknown'
-                  ? Value(sub.difficulty)
-                  : const Value.absent(),
-              language: sub.language != null
-                  ? Value(sub.language)
-                  : const Value.absent(),
-              tags: sub.tags.isNotEmpty
-                  ? Value(jsonEncode(sub.tags))
-                  : const Value.absent(),
-              notes: (!preserveNotes && hasNewNotes)
-                  ? Value(sub.notes!.trim())
-                  : const Value.absent(),
-              solutionCode: (!preserveCode && hasNewCode)
-                  ? Value(sub.solutionCode)
-                  : const Value.absent(),
-              githubSyncState: (!preserveCode &&
-                      hasNewCode &&
-                      matched.githubSyncState != 'synced')
-                  ? const Value('pending')
-                  : const Value.absent(),
-            ),
-          );
-          if (!preserveCode && hasNewCode) {
-            updatedCount++;
-          }
-        case DeduplicationAction.insertNew:
-          final companion = LeetCodeMapper.toActivityCompanion(
-            sub,
-            firstAcceptedAt: firstAt,
-            latestAcceptedAt: sub.solvedAt,
-          );
-          await _db.activityDao.insertActivity(companion);
-          final inserted =
-              await _db.activityDao.getActivityById(companion.id.value) ??
-                  await _db.activityDao.getActivityByCanonicalKey(canonicalKey);
-          if (inserted != null) {
-            final idx = working.indexWhere((a) => a.id == inserted.id);
-            if (idx >= 0) {
-              working[idx] = inserted;
-            } else {
-              working.add(inserted);
-              importedCount++;
+      await _db.transaction(() async {
+        switch (eval.action) {
+          case DeduplicationAction.skipDuplicate:
+          case DeduplicationAction.mergeWithManual:
+          case DeduplicationAction.updateSynced:
+            final matched = eval.matchedEntry!;
+            final matchedHasCode = matched.solutionCode != null &&
+                matched.solutionCode!.trim().isNotEmpty;
+            if (matched.source.toLowerCase() == 'manual' && matchedHasCode) {
+              await _repo.upsertProblemAndSolve(
+                platform: 'leetcode',
+                platformProblemId: sub.problemNumber ??
+                    (sub.problemSlug.isNotEmpty ? sub.problemSlug : sub.id),
+                titleSlug: sub.problemSlug,
+                title: matched.title,
+                difficulty: matched.difficulty,
+                url: matched.problemUrl,
+                solvedAt: matched.solvedAt ?? matched.completionDate,
+                language: matched.language,
+                code: matched.solutionCode,
+                notes: matched.notes,
+                isManualEdit: true,
+              );
             }
-          }
-      }
+            final preserveCode = matched.source.toLowerCase() == 'manual' ||
+                (!hasNewCode && matchedHasCode);
+            final preserveNotes =
+                matched.notes != null && matched.notes!.trim().isNotEmpty;
 
-      await _repo.upsertProblemAndSolve(
-        platform: 'leetcode',
-        platformProblemId: sub.problemNumber ??
-            (sub.problemSlug.isNotEmpty ? sub.problemSlug : sub.id),
-        titleSlug: sub.problemSlug,
-        title: sub.problemTitle,
-        difficulty: sub.difficulty.isEmpty ? 'Unknown' : sub.difficulty,
-        topics: sub.tags,
-        url: sub.problemUrl,
-        solvedAt: sub.solvedAt,
-        language: sub.language,
-        code: sub.solutionCode,
-        codeSource: hasNewCode ? 'remote' : 'none',
-        notes: sub.notes,
-        isManualEdit: false,
+            await _db.activityDao.updateActivity(
+              ActivitiesCompanion(
+                id: Value(matched.id),
+                difficulty: sub.difficulty.isNotEmpty &&
+                        sub.difficulty.toLowerCase() != 'unknown' &&
+                        matched.difficulty == 'Unknown'
+                    ? Value(sub.difficulty)
+                    : const Value.absent(),
+                language: sub.language != null
+                    ? Value(sub.language)
+                    : const Value.absent(),
+                runtimeMs: sub.runtimeMs != null
+                    ? Value(sub.runtimeMs)
+                    : const Value.absent(),
+                memoryBytes: sub.memoryBytes != null
+                    ? Value(sub.memoryBytes)
+                    : const Value.absent(),
+                tags: sub.tags.isNotEmpty
+                    ? Value(jsonEncode(sub.tags))
+                    : const Value.absent(),
+                notes: (!preserveNotes && hasNewNotes)
+                    ? Value(sub.notes!.trim())
+                    : const Value.absent(),
+                solutionCode: (!preserveCode && hasNewCode)
+                    ? Value(sub.solutionCode)
+                    : const Value.absent(),
+                githubSyncState: (!preserveCode &&
+                        hasNewCode &&
+                        matched.githubSyncState != 'synced')
+                    ? const Value('pending')
+                    : const Value.absent(),
+              ),
+            );
+            if (!preserveCode && hasNewCode) {
+              updatedCount++;
+            }
+          case DeduplicationAction.insertNew:
+            final companion = LeetCodeMapper.toActivityCompanion(
+              sub,
+              firstAcceptedAt: firstAt,
+              latestAcceptedAt: sub.solvedAt,
+              source: 'leetcode_export',
+            );
+            await _db.activityDao.insertActivity(companion);
+            final inserted = await _db.activityDao
+                    .getActivityById(companion.id.value) ??
+                await _db.activityDao.getActivityByCanonicalKey(canonicalKey);
+            if (inserted != null) {
+              final idx = working.indexWhere((a) => a.id == inserted.id);
+              if (idx >= 0) {
+                working[idx] = inserted;
+              } else {
+                working.add(inserted);
+                importedCount++;
+              }
+            }
+        }
+
+        await _repo.upsertProblemAndSolve(
+          platform: 'leetcode',
+          platformProblemId: sub.problemNumber ??
+              (sub.problemSlug.isNotEmpty ? sub.problemSlug : sub.id),
+          titleSlug: sub.problemSlug,
+          title: sub.problemTitle,
+          difficulty: sub.difficulty.isEmpty ? 'Unknown' : sub.difficulty,
+          topics: sub.tags,
+          url: sub.problemUrl,
+          solvedAt: sub.solvedAt,
+          language: sub.language,
+          code: sub.solutionCode,
+          codeSource: hasNewCode ? 'remote' : 'none',
+          notes: sub.notes,
+          runtimeMs: sub.runtimeMs,
+          memoryBytes: sub.memoryBytes,
+          isManualEdit: false,
+        );
+      });
+    }
+
+    final lcActivities =
+        working.where((a) => a.platform.toLowerCase() == 'leetcode').toList();
+    final visibleLc = lcActivities
+        .map(CanonicalProblemIdentity.computeKeyForEntry)
+        .toSet()
+        .length;
+    final withCodeUniqueCount = lcActivities
+        .where((a) => a.solutionCode?.trim().isNotEmpty ?? false)
+        .map(CanonicalProblemIdentity.computeKeyForEntry)
+        .toSet()
+        .length;
+
+    if (updateConnectedAccount) {
+      final existingAcct =
+          await _db.connectedAccountDao.getAccountByPlatform('leetcode');
+      final now = DateTime.now();
+      final isPartialExport = withCodeUniqueCount < visibleLc;
+      if (existingAcct == null || existingAcct.mode != 'github_oauth') {
+        await _db.connectedAccountDao.upsertAccount(
+          ConnectedAccountsCompanion(
+            id: const Value('leetcode'),
+            platform: const Value('leetcode'),
+            username: Value(
+              existingAcct != null && existingAcct.username.trim().isNotEmpty
+                  ? existingAcct.username
+                  : 'Offline Export',
+            ),
+            mode: const Value('local_export'),
+            status: Value(isPartialExport ? 'partial_sync' : 'synced'),
+            lastSyncAt: Value(now),
+            lastSyncAddedCount: Value(importedCount + updatedCount),
+            importedCount: Value(visibleLc),
+            platformTotalSolved: Value(visibleLc),
+            lastErrorCode: Value(isPartialExport ? 'PARTIAL_SYNC' : null),
+            lastErrorMessage: Value(
+              isPartialExport
+                  ? 'Imported $visibleLc unique solves ($withCodeUniqueCount with code, ${visibleLc - withCodeUniqueCount} missing code).'
+                  : null,
+            ),
+            updatedAt: Value(now),
+          ),
+        );
+      } else {
+        await _db.connectedAccountDao.updateSyncStatus(
+          platform: 'leetcode',
+          status: existingAcct.status,
+          lastSyncAt: now,
+          importedDelta: 0,
+        );
+      }
+      await _repo.recordSyncAttempt(
+        source: 'leetcode',
+        status: 'idle',
+        attemptAt: now,
+        successAt: now,
       );
     }
 
-    final visibleLc =
-        working.where((a) => a.platform.toLowerCase() == 'leetcode').length;
     AppLogger.instance.info(
       'leetcode_export_reconcile',
       feature: 'leetcode_export_importer',
       message:
-          'reconcile: fetched=${parsed.length} -> unique=${targets.length} -> stored=${importedCount + updatedCount} -> visible=$visibleLc',
+          'reconcile: fetched=${parsed.length} -> unique=$visibleLc -> stored=${importedCount + updatedCount} -> withCode=$withCodeUniqueCount',
     );
 
     return LeetCodeExportImportResult(
@@ -396,6 +482,9 @@ class LeetCodeExportImporter {
           solvedAt: solvedAt,
           language: lang.isEmpty ? null : lang,
           solutionCode: (code != null && code.trim().isNotEmpty) ? code : null,
+          runtimeMs: _parseRuntimeMs(item['runtime_ms'] ?? item['runtime']),
+          memoryBytes:
+              _parseMemoryBytes(item['memory_bytes'] ?? item['memory']),
           tags: tags,
           notes: (notes != null && notes.trim().isNotEmpty) ? notes : null,
           problemUrl: 'https://leetcode.com/problems/$normalizedSlug/',
@@ -465,6 +554,9 @@ class LeetCodeExportImporter {
       final lang = cell(langIdx);
       final diff = cell(diffIdx);
       final rawId = cell(idIdx);
+      final runtimeMs = _parseRuntimeMs(cell(col(['runtime_ms', 'runtime'])));
+      final memoryBytes =
+          _parseMemoryBytes(cell(col(['memory_bytes', 'memory'])));
 
       out.add(
         PlatformSubmission(
@@ -475,8 +567,10 @@ class LeetCodeExportImporter {
           problemNumber: RegExp(r'^\d+$').hasMatch(rawId) ? rawId : null,
           difficulty: diff.isNotEmpty ? diff : 'Unknown',
           solvedAt: _parseTimestamp(cell(dateIdx)),
-          language: lang.isNotEmpty ? lang : null,
+          language: lang.isEmpty ? null : lang,
           solutionCode: code.isNotEmpty ? code : null,
+          runtimeMs: runtimeMs,
+          memoryBytes: memoryBytes,
           notes: notes.isNotEmpty ? notes : null,
           problemUrl: cell(urlIdx).isNotEmpty
               ? cell(urlIdx)
@@ -539,6 +633,27 @@ class LeetCodeExportImporter {
       }
     }
     return rows;
+  }
+
+  static int? _parseRuntimeMs(Object? raw) {
+    if (raw == null) return null;
+    if (raw is num) return raw.toInt() > 0 ? raw.toInt() : null;
+    final match = RegExp(r'(\d+)').firstMatch(raw.toString());
+    return match != null ? int.tryParse(match.group(1)!) : null;
+  }
+
+  static int? _parseMemoryBytes(Object? raw) {
+    if (raw == null) return null;
+    if (raw is num) return raw.toInt() > 0 ? raw.toInt() : null;
+    final text = raw.toString().trim();
+    if (text.isEmpty) return null;
+    final match = RegExp(r'([\d.]+)').firstMatch(text);
+    final val = match != null ? double.tryParse(match.group(1)!) : null;
+    if (val == null || val <= 0) return null;
+    final lower = text.toLowerCase();
+    if (lower.contains('kb')) return (val * 1024).round();
+    if (lower.contains('mb')) return (val * 1024 * 1024).round();
+    return val.round();
   }
 
   static DateTime _parseTimestamp(Object? raw) {

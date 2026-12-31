@@ -30,7 +30,9 @@ void callbackDispatcher() {
 
     final db = AppDatabase();
     try {
-      final syncEngine = SyncEngine(db: db);
+      final secureStore = SecureStore();
+      await secureStore.scrubLegacyLeetCodeSession();
+      final syncEngine = SyncEngine(db: db, secureStore: secureStore);
       final accounts = await db.connectedAccountDao.getAllAccounts();
 
       for (final account in accounts) {
@@ -40,8 +42,23 @@ void callbackDispatcher() {
         );
       }
 
+      // Process due persistent retry entries whose backoff delay has elapsed.
+      final dueRetries = await db.foundationDao.getDueRetries();
+      for (final retry in dueRetries) {
+        try {
+          if (retry.taskType == 'platform_sync') {
+            final res = await syncEngine.syncAccount(
+              platform: retry.id.replaceFirst('sync_', ''),
+              operationId: opId,
+            );
+            if (res.success) {
+              await db.foundationDao.removeRetry(retry.id);
+            }
+          }
+        } catch (_) {}
+      }
+
       // Auto-push any pending activities to GitHub
-      final secureStore = SecureStore();
       final gitClient =
           GitDataClient(tokenProvider: secureStore.getGitHubToken);
       final gitHubPipeline = GitHubSyncPipeline(
@@ -78,16 +95,15 @@ void callbackDispatcher() {
 /// 1. Requires `NetworkType.connected` and `requiresBatteryNotLow: true`.
 /// 2. Android WorkManager enforces a 15-minute minimum periodic interval and may
 ///    defer execution during Doze mode or OEM background battery restrictions.
-/// 3. Executes purely headless Dart/SQLite/Dio calls (WebView flows require
-///    foreground UI interaction and are never invoked inside background workers).
+/// 3. Executes purely headless Dart/SQLite/Dio calls using official APIs
+///    (GitHub OAuth Device Flow, GitHub Git Data API, Codeforces REST API).
 class BackgroundSyncService {
   BackgroundSyncService({Workmanager? workmanager})
       : _workmanager = workmanager ?? Workmanager();
 
   static const String workManagerConstraintsSummary =
       'Android WorkManager runs at least every 15 minutes when online and battery '
-      'is not low; Doze/OEM power-saving may defer execution. Tier-2 WebView '
-      'sessions require foreground interaction.';
+      'is not low; Doze/OEM power-saving may defer execution.';
 
   final Workmanager _workmanager;
   static const _uuid = Uuid();

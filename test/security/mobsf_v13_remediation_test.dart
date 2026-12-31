@@ -11,7 +11,7 @@ import 'package:codeorbit/core/services/undo_service.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/secure_envelope.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
-import 'package:codeorbit/features/integrations/domain/webview_security_policy.dart';
+import 'package:codeorbit/features/integrations/domain/leetcode_uri_validator.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -170,16 +170,12 @@ void main() {
       expect(sealedSecond, isNot(equals(sealedFirst)));
       expect(await store.getGitHubToken(), 'gho_test_secret_token_alpha');
 
-      // Legacy unversioned record migrates safely into co:gcm:v2:
+      // Legacy unversioned session cookies are scrubbed on upgrade / launch
       rawStorage.data['auth_leetcode_session'] = 'legacy_cookie_value_xyz';
       rawStorage.data['auth_leetcode_csrf'] = 'legacy_csrf_abc';
-      final session = await store.getLeetCodeSession();
-      expect(session.session, 'legacy_cookie_value_xyz');
-      expect(session.csrf, 'legacy_csrf_abc');
-      expect(
-        rawStorage.data['auth_leetcode_session'],
-        startsWith(SecureEnvelope.currentPrefix),
-      );
+      await store.scrubLegacyLeetCodeSession();
+      expect(rawStorage.data.containsKey('auth_leetcode_session'), isFalse);
+      expect(rawStorage.data.containsKey('auth_leetcode_csrf'), isFalse);
 
       // Tampered ciphertext / auth tag throws and preserves stored value
       final bytes = base64Url.decode(
@@ -368,17 +364,17 @@ void main() {
       }
     });
 
-    test('WebView policy blocks XSS schemes, non-HTTPS, and forged bridges',
+    test('LeetCodeUriValidator blocks XSS schemes, non-HTTPS, and forged hosts',
         () {
       expect(
-        WebViewSecurityPolicy.isAllowedLoginNavigationUri(
-          Uri.parse('https://leetcode.com/accounts/login/'),
+        LeetCodeUriValidator.isTrustedLeetCodeUri(
+          Uri.parse('https://leetcode.com/problems/two-sum/'),
         ),
         isTrue,
       );
       expect(
-        WebViewSecurityPolicy.isAllowedLoginNavigationUri(
-          Uri.parse('https://github.com/login/oauth/authorize'),
+        LeetCodeUriValidator.isTrustedLeetCodeUri(
+          Uri.parse('https://www.leetcode.com/problems/two-sum/'),
         ),
         isTrue,
       );
@@ -392,54 +388,24 @@ void main() {
         'https://leetcode.com.evil.example/login',
       ]) {
         expect(
-          WebViewSecurityPolicy.isAllowedLoginNavigationUri(
+          LeetCodeUriValidator.isTrustedLeetCodeUri(
             Uri.parse(blocked),
           ),
           isFalse,
-          reason: 'Login WebView should block $blocked',
-        );
-        expect(
-          WebViewSecurityPolicy.isAllowedSolveNavigationUri(
-            Uri.parse(blocked),
-          ),
-          isFalse,
-          reason: 'Solve WebView should block $blocked',
+          reason: 'Validator should block $blocked',
         );
       }
 
       // Malicious problem URL falls back safely to canonical LeetCode HTTPS URL
-      final resolved = WebViewSecurityPolicy.resolveSafeProblemInitialUri(
+      final resolved = LeetCodeUriValidator.resolveSafeProblemUri(
         'javascript:alert(1)',
         'two-sum',
       );
       expect(resolved.toString(), 'https://leetcode.com/problems/two-sum/');
-
-      // Cryptographic bridge nonces are distinct and forged origin/nonce fails closed
-      final nonce1 = WebViewSecurityPolicy.generateBridgeNonce();
-      final nonce2 = WebViewSecurityPolicy.generateBridgeNonce();
-      expect(nonce1, isNot(equals(nonce2)));
-      expect(nonce1.length, greaterThanOrEqualTo(32));
-
-      expect(
-        WebViewSecurityPolicy.validateSubmissionBridgePayload(
-          currentPageUri: Uri.parse('https://evil.example/problems/two-sum/'),
-          expectedNonce: nonce1,
-          rawArg: {'state': 'SUCCESS', '__coBridgeNonce': nonce1},
-        ),
-        isNull,
-      );
-      expect(
-        WebViewSecurityPolicy.validateSubmissionBridgePayload(
-          currentPageUri: Uri.parse('https://leetcode.com/problems/two-sum/'),
-          expectedNonce: nonce1,
-          rawArg: {'state': 'SUCCESS', '__coBridgeNonce': nonce2},
-        ),
-        isNull,
-      );
     });
 
     test(
-        'Android manifest & Gradle enforce minSdk 29, v2+v3+v4 signing, no storage/SMS/location permissions, and explicit WebView protections',
+        'Android manifest & Gradle enforce minSdk 29, v2+v3+v4 signing, no storage/SMS/location permissions, and zero WebView cookie capture',
         () async {
       final manifest = File('android/app/src/main/AndroidManifest.xml')
           .readAsStringSync()
@@ -461,18 +427,18 @@ void main() {
       expect(gradle, contains('enableV2Signing true'));
       expect(gradle, contains('enableV3Signing true'));
 
-      final loginWv = File(
-              'lib/features/integrations/presentation/leetcode_login_webview.dart')
-          .readAsStringSync();
-      final solveWv = File(
-              'lib/features/integrations/presentation/solve_on_leetcode_screen.dart')
-          .readAsStringSync();
-      for (final wv in [loginWv, solveWv]) {
-        expect(wv, contains('onReceivedServerTrustAuthRequest'));
-        expect(wv, contains('ServerTrustAuthResponseAction.CANCEL'));
-        expect(wv, contains('onGeolocationPermissionsShowPrompt'));
-        expect(wv, contains('PermissionResponseAction.DENY'));
-      }
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      expect(pubspec, isNot(contains('flutter_inappwebview')));
+      expect(
+        File('lib/features/integrations/presentation/leetcode_login_webview.dart')
+            .existsSync(),
+        isFalse,
+      );
+      expect(
+        File('lib/features/integrations/presentation/solve_on_leetcode_screen.dart')
+            .existsSync(),
+        isFalse,
+      );
 
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();

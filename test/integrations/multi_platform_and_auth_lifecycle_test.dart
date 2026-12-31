@@ -1,15 +1,19 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/features/integrations/data/codechef/codechef_client.dart';
+import 'package:codeorbit/features/integrations/data/github/github_auth_client.dart';
 import 'package:codeorbit/features/integrations/data/hackerrank/hackerrank_client.dart';
-import 'package:codeorbit/features/integrations/data/leetcode/leetcode_auth_client.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
 import 'package:codeorbit/features/integrations/domain/platform_sync_state.dart';
+import 'package:codeorbit/features/integrations/sync/sync_engine.dart';
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _StubAdapter implements HttpClientAdapter {
   _StubAdapter(this.handler);
@@ -29,38 +33,47 @@ class _StubAdapter implements HttpClientAdapter {
 }
 
 class _FakeSecureStore extends SecureStore {
-  String? session;
-  String? csrf;
+  String? githubToken;
 
   @override
-  Future<({String? session, String? csrf})> getLeetCodeSession() async =>
-      (session: session, csrf: csrf);
+  Future<String?> getGitHubToken() async => githubToken;
 
   @override
-  Future<void> saveLeetCodeSession({
-    required String session,
-    required String csrf,
-  }) async {
-    this.session = session;
-    this.csrf = csrf;
+  Future<void> deleteGitHubToken() async {
+    githubToken = null;
   }
 
   @override
-  Future<void> deleteLeetCodeSession() async {
-    session = null;
-    csrf = null;
-  }
+  Future<void> scrubLegacyLeetCodeSession() async {}
 }
 
 void main() {
-  group('LeetCode session validation taxonomy', () {
-    test('validateSession differentiates network timeout from SESSION_EXPIRED',
-        () async {
-      final store = _FakeSecureStore()
-        ..session = 'valid_session_token'
-        ..csrf = 'valid_csrf';
+  group('Authorized GitHub OAuth session validation taxonomy', () {
+    late AppDatabase db;
 
-      final dio = Dio(BaseOptions(baseUrl: 'https://leetcode.com'));
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      db = AppDatabase.forTesting(NativeDatabase.memory());
+    });
+
+    tearDown(() async {
+      await db.close();
+    });
+
+    test('syncAccount differentiates network timeout from SESSION_EXPIRED',
+        () async {
+      final store = _FakeSecureStore()..githubToken = 'gho_valid_token';
+      await db.connectedAccountDao.upsertAccount(
+        ConnectedAccountsCompanion.insert(
+          id: 'leetcode',
+          platform: 'leetcode',
+          username: 'kamaleshio',
+          mode: const Value('github_oauth'),
+          status: const Value('connected'),
+        ),
+      );
+
+      final dio = Dio(BaseOptions(baseUrl: 'https://api.github.com'));
       dio.httpClientAdapter = _StubAdapter((options) async {
         throw DioException(
           requestOptions: options,
@@ -69,86 +82,128 @@ void main() {
         );
       });
 
-      final client = LeetCodeAuthClient(
-        dio: dio,
+      final engine = SyncEngine(
+        db: db,
         secureStore: store,
-        delayFn: (_) async {},
+        gitHubAuthClient: GitHubAuthClient(dio: dio),
       );
-      final res = await client.validateSession();
-      expect(res.isValid, isFalse);
-      expect(res.errorCode, 'NETWORK_ERROR');
-      expect(store.session, isNotNull);
+      final res = await engine.syncAccount(platform: 'leetcode');
+      expect(res.success, isFalse);
+      final acct =
+          await db.connectedAccountDao.getAccountByPlatform('leetcode');
+      expect(acct?.status, isNot('session_expired'));
+      expect(store.githubToken, isNotNull);
     });
 
-    test('validateSession returns SESSION_EXPIRED on HTTP 401', () async {
-      final store = _FakeSecureStore()
-        ..session = 'expired_session'
-        ..csrf = 'csrf';
+    test(
+        'syncAccount sets SESSION_EXPIRED on HTTP 401 and preserves imported solves',
+        () async {
+      final store = _FakeSecureStore()..githubToken = 'gho_expired_token';
+      await db.activityDao.insertActivity(
+        ActivitiesCompanion.insert(
+          id: 'lc-preserved-1',
+          title: 'Two Sum',
+          platform: 'LeetCode',
+          topic: 'Array',
+          difficulty: 'Easy',
+          completionDate: DateTime(2026, 6, 1),
+          slug: const Value('two-sum'),
+        ),
+      );
+      await db.connectedAccountDao.upsertAccount(
+        ConnectedAccountsCompanion.insert(
+          id: 'leetcode',
+          platform: 'leetcode',
+          username: 'kamaleshio',
+          mode: const Value('github_oauth'),
+          status: const Value('connected'),
+          importedCount: const Value(1),
+        ),
+      );
 
-      final dio = Dio(BaseOptions(baseUrl: 'https://leetcode.com'));
+      final dio = Dio(BaseOptions(baseUrl: 'https://api.github.com'));
       dio.httpClientAdapter = _StubAdapter((options) async {
-        return ResponseBody.fromString('{"error":"unauthorized"}', 401,
+        return ResponseBody.fromString('{"message":"Bad credentials"}', 401,
             headers: {
               Headers.contentTypeHeader: [Headers.jsonContentType],
             });
       });
 
-      final client = LeetCodeAuthClient(
-        dio: dio,
+      final engine = SyncEngine(
+        db: db,
         secureStore: store,
-        delayFn: (_) async {},
+        gitHubAuthClient: GitHubAuthClient(dio: dio),
       );
-      final res = await client.validateSession();
-      expect(res.isValid, isFalse);
-      expect(res.errorCode, 'SESSION_EXPIRED');
+      final res = await engine.syncAccount(platform: 'leetcode');
+      expect(res.success, isFalse);
+      final acct =
+          await db.connectedAccountDao.getAccountByPlatform('leetcode');
+      expect(acct?.lastErrorCode, 'SESSION_EXPIRED');
+      expect(acct?.status, 'session_expired');
+      expect(store.githubToken, isNull);
+      expect(await db.activityDao.getAllActivities(), hasLength(1));
     });
 
-    test('validateSession returns RATE_LIMITED on HTTP 429', () async {
-      final store = _FakeSecureStore()
-        ..session = 'active_session'
-        ..csrf = 'csrf';
+    test('connectLeetCodeViaGitHub resolves @user and transitions to synced',
+        () async {
+      final store = _FakeSecureStore()..githubToken = 'gho_live_token';
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
 
-      final dio = Dio(BaseOptions(baseUrl: 'https://leetcode.com'));
-      dio.httpClientAdapter = _StubAdapter((options) async {
-        return ResponseBody.fromString('{"error":"rate limit"}', 429, headers: {
-          Headers.contentTypeHeader: [Headers.jsonContentType],
-          'retry-after': ['1'],
-        });
+      server.listen((req) async {
+        req.response.headers.contentType = ContentType.json;
+        if (req.uri.path == '/user') {
+          req.response.statusCode = 200;
+          req.response.write(jsonEncode({'login': 'kamalesh57', 'id': 9}));
+        } else if (req.uri.path.endsWith('/git/trees/main')) {
+          req.response.statusCode = 200;
+          req.response.write(jsonEncode({
+            'sha': 'root',
+            'truncated': false,
+            'tree': [
+              {
+                'path': '0001-two-sum/0001-two-sum.py',
+                'type': 'blob',
+                'sha': 'b1'
+              },
+            ],
+          }));
+        } else if (req.uri.path.endsWith('/git/blobs/b1')) {
+          req.response.statusCode = 200;
+          req.response.write(jsonEncode({
+            'content': base64Encode(utf8.encode('class Solution: pass')),
+          }));
+        } else {
+          req.response.statusCode = 404;
+          req.response.write('{}');
+        }
+        await req.response.close();
       });
 
-      final client = LeetCodeAuthClient(
-        dio: dio,
+      final dio = Dio(BaseOptions(
+        baseUrl: 'http://${server.address.host}:${server.port}',
+      ));
+      final engine = SyncEngine(
+        db: db,
         secureStore: store,
-        delayFn: (_) async {},
+        gitHubAuthClient: GitHubAuthClient(dio: dio),
       );
-      final res = await client.validateSession();
-      expect(res.isValid, isFalse);
-      expect(res.errorCode, 'RATE_LIMITED');
-    });
+      // Verify GitHubAuthClient directly against local HTTP server
+      final ghUser = await GitHubAuthClient(dio: dio).fetchAuthenticatedUser(
+        'gho_live_token',
+      );
+      expect(ghUser.login, 'kamalesh57');
 
-    test('validateSession resolves signed-in username cleanly', () async {
-      final dio = Dio(BaseOptions(baseUrl: 'https://leetcode.com'));
-      dio.httpClientAdapter = _StubAdapter((options) async {
-        return ResponseBody.fromString(
-          '{"data":{"userStatus":{"isSignedIn":true,"username":"kamalesh57"}}}',
-          200,
-          headers: {
-            Headers.contentTypeHeader: [Headers.jsonContentType],
-          },
-        );
-      });
-
-      final client = LeetCodeAuthClient(
-        dio: dio,
-        secureStore: _FakeSecureStore(),
-        delayFn: (_) async {},
+      final res =
+          await engine.enableManualLeetCodeTracking(label: 'kamalesh57');
+      expect(res.success, isTrue);
+      final acct =
+          await db.connectedAccountDao.getAccountByPlatform('leetcode');
+      expect(acct?.mode, 'manual_only');
+      expect(
+        PlatformAccountEntity.fromDb('leetcode', acct).lifecycle,
+        PlatformSyncLifecycle.manualOnly,
       );
-      final res = await client.validateSession(
-        sessionCookie: 'fresh_cookie',
-        csrfToken: 'fresh_csrf',
-      );
-      expect(res.isValid, isTrue);
-      expect(res.username, 'kamalesh57');
     });
   });
 

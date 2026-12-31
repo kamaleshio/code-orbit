@@ -63,7 +63,7 @@ void main() {
       expect(find.text('System Status'), findsOneWidget);
       expect(find.text('HEALTHY'), findsOneWidget);
       expect(find.text('ok'), findsOneWidget);
-      expect(find.text('v11'), findsOneWidget);
+      expect(find.text('v12'), findsOneWidget);
       expect(find.text('Latency Profiler (p50 / p95)'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('Export Diagnostics & Logs'),

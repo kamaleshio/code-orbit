@@ -140,26 +140,17 @@ class SecureStore {
     await _storage.delete(key: _keyGitHubScope);
   }
 
-  // --- LeetCode Authenticated Session ---
+  // --- Legacy LeetCode Session Cleanup ---
+  // CodeOrbit no longer collects, extracts, or stores LeetCode session cookies.
+  // Any legacy slots from earlier app versions are explicitly scrubbed.
 
-  Future<void> saveLeetCodeSession({
-    required String session,
-    required String csrf,
-  }) async {
-    await _writeSecure(_keyLeetCodeSession, session);
-    await _writeSecure(_keyLeetCodeCsrf, csrf);
-  }
-
-  Future<({String? session, String? csrf})> getLeetCodeSession() async {
-    final session = await _readSecure(_keyLeetCodeSession);
-    final csrf = await _readSecure(_keyLeetCodeCsrf);
-    return (session: session, csrf: csrf);
-  }
-
-  Future<void> deleteLeetCodeSession() async {
+  Future<void> scrubLegacyLeetCodeSession() async {
     await _storage.delete(key: _keyLeetCodeSession);
     await _storage.delete(key: _keyLeetCodeCsrf);
   }
+
+  /// Alias retained solely for destructive wipe callers.
+  Future<void> deleteLeetCodeSession() => scrubLegacyLeetCodeSession();
 
   // --- Opt-In SMS Phone Number PII ---
 

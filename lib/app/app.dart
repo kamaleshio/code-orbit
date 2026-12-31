@@ -35,6 +35,7 @@ class _CodeOrbitAppState extends ConsumerState<CodeOrbitApp> {
     _launchSyncTriggered = true;
 
     try {
+      await ref.read(secureStoreProvider).scrubLegacyLeetCodeSession();
       final db = ref.read(databaseProvider);
       final accounts = await db.connectedAccountDao.getAllAccounts();
       final engine = ref.read(syncEngineProvider);

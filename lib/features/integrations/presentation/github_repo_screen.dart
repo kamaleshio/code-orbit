@@ -890,7 +890,7 @@ class _GitHubRepoScreenState extends ConsumerState<GitHubRepoScreen>
             'These solves were skipped because Code Orbit will never push placeholder files:\n\n'
             '${titles.take(8).map((t) => '• $t').join('\n')}'
             '${titles.length > 8 ? '\n...and ${titles.length - 8} more' : ''}\n\n'
-            'How to fix: Sign in to LeetCode in Connected Accounts to fetch accepted submission code, or add code manually inside the problem workspace. Codeforces submissions do not expose source code via the public API.',
+            'How to fix: Sync from your LeetCode GitHub solution repository, import a JSON/CSV export in Connected Accounts, or add code manually inside the problem workspace. Codeforces submissions do not expose source code via the public API.',
             style: AppTypography.bodySmall.copyWith(
               fontSize: 13,
               color: AppColors.darkTextSecondary,

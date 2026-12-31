@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
 import 'package:codeorbit/core/utils/canonical_problem_identity.dart';
 import 'package:codeorbit/features/integrations/data/github/git_data_client.dart';
 import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
 import 'package:codeorbit/features/integrations/domain/deduplicator.dart';
+import 'package:dio/dio.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
@@ -74,6 +77,10 @@ class GitHubRepoImportResult {
     required this.importedCount,
     required this.updatedCount,
     required this.skippedCount,
+    this.failedCount = 0,
+    this.cancelled = false,
+    this.truncated = false,
+    this.treeFingerprint,
     this.rootStats,
     this.message,
     this.error,
@@ -85,9 +92,15 @@ class GitHubRepoImportResult {
   final int importedCount;
   final int updatedCount;
   final int skippedCount;
+  final int failedCount;
+  final bool cancelled;
+  final bool truncated;
+  final String? treeFingerprint;
   final LeetHubRootReadmeStats? rootStats;
   final String? message;
   final String? error;
+
+  bool get isPartial => cancelled || truncated || failedCount > 0;
 }
 
 /// Reads a GitHub repository formatted in the LeetHub-Neo layout and imports
@@ -262,7 +275,7 @@ class GitHubRepoImporter {
     );
   }
 
-  /// Parses individual problem README.md
+  /// Parses individual problem README.md (including optional runtime & memory).
   static ({
     String? problemNumber,
     String? title,
@@ -270,12 +283,16 @@ class GitHubRepoImporter {
     String? problemUrl,
     String? difficulty,
     List<String> tags,
+    int? runtimeMs,
+    int? memoryBytes,
   }) parseProblemReadme(String content, String fallbackFolder) {
     String? problemNumber;
     String? title;
     String? slug;
     String? problemUrl;
     String? difficulty;
+    int? runtimeMs;
+    int? memoryBytes;
     final tags = <String>[];
 
     // 1. Title heading: # [1. Two Sum](https://leetcode.com/problems/two-sum/)
@@ -313,6 +330,27 @@ class GitHubRepoImporter {
       }
     }
 
+    // 4. Optional Runtime / Time and Memory / Space
+    final rtMatch = RegExp(
+      r'(?:Runtime|Time):\s*(?:[^\n]*?\()?(\d+)\s*ms',
+      caseSensitive: false,
+    ).firstMatch(content);
+    if (rtMatch != null) {
+      runtimeMs = int.tryParse(rtMatch.group(1)!);
+    }
+    final memMatch = RegExp(
+      r'(?:Memory|Space):\s*(?:[^\n]*?\()?([\d.]+)\s*(MB|KB)',
+      caseSensitive: false,
+    ).firstMatch(content);
+    if (memMatch != null) {
+      final val = double.tryParse(memMatch.group(1)!);
+      final unit = memMatch.group(2)!.toUpperCase();
+      if (val != null && val > 0) {
+        memoryBytes =
+            unit == 'KB' ? (val * 1024).round() : (val * 1024 * 1024).round();
+      }
+    }
+
     // Fallbacks from folder name: e.g. "0001-two-sum" or "Easy/1-two-sum"
     if (slug == null || slug.isEmpty) {
       final folderSegments = fallbackFolder.split('/');
@@ -333,7 +371,7 @@ class GitHubRepoImporter {
       if (lower.contains('easy')) difficulty = 'Easy';
       if (lower.contains('medium')) difficulty = 'Medium';
       if (lower.contains('hard')) difficulty = 'Hard';
-      difficulty ??= 'Easy';
+      difficulty ??= 'Unknown';
     }
 
     return (
@@ -344,7 +382,26 @@ class GitHubRepoImporter {
           (slug.isNotEmpty ? 'https://leetcode.com/problems/$slug/' : null),
       difficulty: difficulty,
       tags: tags,
+      runtimeMs: runtimeMs,
+      memoryBytes: memoryBytes,
     );
+  }
+
+  static String _fnv1aHex(String input) {
+    var hash = 0x811c9dc5;
+    for (final byte in utf8.encode(input)) {
+      hash ^= byte;
+      hash = (hash * 0x01000193) & 0xFFFFFFFF;
+    }
+    return hash.toRadixString(16).padLeft(8, '0');
+  }
+
+  static String _computeFolderFingerprint(List<Map<String, dynamic>> files) {
+    final parts = files
+        .map((f) => '${f['path'] ?? ''}:${f['sha'] ?? ''}')
+        .toList()
+      ..sort();
+    return _fnv1aHex(parts.join('|'));
   }
 
   /// Imports historical solved problems from the user's GitHub repository.
@@ -352,6 +409,9 @@ class GitHubRepoImporter {
     required String owner,
     required String repo,
     String branch = 'main',
+    bool forceFullSync = false,
+    bool updateConnectedAccount = true,
+    bool Function()? isCancelled,
     void Function(String message, int current, int total)? onProgress,
     String? operationId,
   }) async {
@@ -361,6 +421,8 @@ class GitHubRepoImporter {
     var importedCount = 0;
     var updatedCount = 0;
     var skippedCount = 0;
+    var failedCount = 0;
+    var cancelled = false;
     var totalProblems = 0;
 
     AppLogger.instance.info(
@@ -371,7 +433,7 @@ class GitHubRepoImporter {
     );
 
     try {
-      // 1. Fetch entire tree recursively
+      // 1. Fetch entire tree recursively (with automatic truncated fallback pagination)
       onProgress?.call('Fetching repository file tree...', 0, 0);
       final treeResult =
           await _git.getTreeRecursive(owner, repo, branch, operationId: opId);
@@ -389,8 +451,7 @@ class GitHubRepoImporter {
         );
       }
 
-      // 2. Identify LeetHub-Neo Layout structure
-      // Group files by parent directory
+      // 2. Identify CodeOrbit / LeetHub / LeetSync layout structure
       final dirFiles = <String, List<Map<String, dynamic>>>{};
       String? rootReadmeSha;
 
@@ -411,13 +472,14 @@ class GitHubRepoImporter {
         }
       }
 
-      // Filter problem directories: must contain a README.md and at least one code file
+      // Filter problem directories:
+      // - Must contain code file AND either README.md OR folder matches `<num>-<slug>` (LeetSync/minimal repos).
+      final numberedSlugFolderRe = RegExp(r'(?:^|/)(\d{1,6})-([a-z0-9-]+)$');
       final problemFolders = <String, List<Map<String, dynamic>>>{};
       for (final entry in dirFiles.entries) {
         final dir = entry.key;
         final files = entry.value;
 
-        // Skip non-problem directories like Topics or .github
         if (dir.startsWith('Topics') ||
             dir.startsWith('.github') ||
             dir.startsWith('docs')) {
@@ -436,7 +498,7 @@ class GitHubRepoImporter {
               !p.endsWith('/solution.md');
         });
 
-        if (hasReadme && hasCode) {
+        if (hasCode && (hasReadme || numberedSlugFolderRe.hasMatch(dir))) {
           problemFolders[dir] = files;
         }
       }
@@ -447,7 +509,7 @@ class GitHubRepoImporter {
           operationId: opId,
           feature: 'github_repo_importer',
           message:
-              'No LeetCode problem folders with README.md and code files found in $owner/$repo.',
+              'No LeetCode problem folders with README.md or numbered slug folders found in $owner/$repo.',
         );
         return GitHubRepoImportResult(
           success: false,
@@ -456,6 +518,7 @@ class GitHubRepoImporter {
           importedCount: 0,
           updatedCount: 0,
           skippedCount: 0,
+          truncated: treeResult.truncated,
           message:
               'Layout not recognised: No LeetCode problem folders found in repository $owner/$repo.',
         );
@@ -463,6 +526,8 @@ class GitHubRepoImporter {
 
       layoutRecognized = true;
       totalProblems = problemFolders.length;
+      final treeFingerprint =
+          _fnv1aHex((problemFolders.keys.toList()..sort()).join('|'));
 
       // 3. Parse root README.md if present
       LeetHubRootReadmeStats? rootStats;
@@ -474,291 +539,438 @@ class GitHubRepoImporter {
         } catch (_) {}
       }
 
-      final existingActivities = await _db.activityDao.getAllActivities();
+      final existingActivities =
+          List<ActivityEntry>.from(await _db.activityDao.getAllActivities());
+      final existingByPath = <String, ActivityEntry>{
+        for (final a in existingActivities)
+          if (a.platform.toLowerCase() == 'leetcode' &&
+              (a.githubPath?.isNotEmpty ?? false))
+            a.githubPath!: a,
+      };
       var currentIndex = 0;
 
       // 4. Process each problem directory
       for (final entry in problemFolders.entries) {
+        if (isCancelled?.call() ?? false) {
+          cancelled = true;
+          break;
+        }
+
         currentIndex++;
         final folder = entry.key;
         final files = entry.value;
+        final folderFingerprint = _computeFolderFingerprint(files);
 
-        // Fetch problem README.md
-        final readmeEntry = files.firstWhere(
-            (f) => (f['path'] as String).toLowerCase().endsWith('/readme.md'));
-        final readmeSha = readmeEntry['sha'] as String;
-        final readmeContent = await _git.getBlobContent(owner, repo, readmeSha,
-            operationId: opId);
-        final parsed = parseProblemReadme(readmeContent, folder);
-
-        onProgress?.call(
-            'Importing ${parsed.title}...', currentIndex, totalProblems);
-
-        // Fetch solution code file
-        String? solutionCode;
-        String? language;
-        final codeEntry = files.firstWhere(
-          (f) {
-            final p = (f['path'] as String).toLowerCase();
-            final dot = p.lastIndexOf('.');
-            if (dot == -1) return false;
-            final ext = p.substring(dot);
-            return extensionToLanguage(ext) != null &&
-                !p.endsWith('/readme.md') &&
-                !p.endsWith('/solution.md');
-          },
-          orElse: () => files.first,
-        );
-
-        final codePath = codeEntry['path'] as String;
-        final codeExtDot = codePath.lastIndexOf('.');
-        if (codeExtDot != -1) {
-          language = extensionToLanguage(codePath.substring(codeExtDot));
-        }
-        solutionCode = await _git.getBlobContent(
-            owner, repo, codeEntry['sha'] as String,
-            operationId: opId);
-
-        // Optional memo.txt
-        String? memo;
-        final memoEntry = files
-            .where((f) =>
-                (f['path'] as String).toLowerCase().endsWith('/memo.txt'))
-            .firstOrNull;
-        if (memoEntry != null) {
-          try {
-            memo = await _git.getBlobContent(
-                owner, repo, memoEntry['sha'] as String,
-                operationId: opId);
-          } catch (_) {}
-        }
-
-        // Optional sketch.svg
-        String? sketchSvg;
-        final sketchEntry = files
-            .where((f) =>
-                (f['path'] as String).toLowerCase().endsWith('/sketch.svg'))
-            .firstOrNull;
-        if (sketchEntry != null) {
-          try {
-            sketchSvg = await _git.getBlobContent(
-                owner, repo, sketchEntry['sha'] as String,
-                operationId: opId);
-          } catch (_) {}
-        }
-
-        // Determine solve date
-        DateTime solvedAt = DateTime.now();
-        if (rootStats != null &&
-            rootStats.dateSolveMap.containsKey(parsed.slug)) {
-          solvedAt = rootStats.dateSolveMap[parsed.slug]!;
-        } else {
-          final commitDate = await _git.getPathCommitDate(owner, repo, folder,
-              operationId: opId);
-          if (commitDate != null) solvedAt = commitDate;
-        }
-
-        // Check if tombstoned by user
-        final resolvedSlug = parsed.slug ?? folder;
-        try {
-          final isTombstoned = await _db.customSelect(
-            'SELECT id FROM tombstones WHERE platform = ? AND (external_id = ? OR slug = ?) LIMIT 1;',
-            variables: [
-              Variable.withString('leetcode'),
-              Variable.withString(parsed.problemNumber ?? ''),
-              Variable.withString(resolvedSlug),
-            ],
-          ).get();
-          if (isTombstoned.isNotEmpty) {
-            skippedCount++;
-            continue;
-          }
-        } catch (_) {}
-
-        final resolvedTitle = (parsed.title != null && parsed.title!.isNotEmpty)
-            ? parsed.title!
-            : resolvedSlug;
-        final resolvedDifficulty =
-            (parsed.difficulty != null && parsed.difficulty!.isNotEmpty)
-                ? parsed.difficulty!
-                : 'Easy';
-
-        // Deduplication & Rich Merge via canonical problem identity
-        final eval = ActivityDeduplicator.evaluate(
-          existingActivities: existingActivities,
-          platform: 'LeetCode',
-          externalId: parsed.problemNumber ?? parsed.slug ?? folder,
-          slug: parsed.slug,
-          solvedAt: solvedAt,
-          title: resolvedTitle,
-          problemNumber: parsed.problemNumber,
-          url: parsed.problemUrl,
-        );
-
-        if (eval.action == DeduplicationAction.skipDuplicate &&
-            eval.matchedEntry != null &&
-            (eval.matchedEntry!.solutionCode?.trim().isNotEmpty ?? false)) {
+        // Incremental checkpoint skip: if unchanged in repo and local row already has code.
+        final existingAtPath = existingByPath[folder];
+        if (!forceFullSync &&
+            existingAtPath != null &&
+            existingAtPath.lastPushedContentHash == folderFingerprint &&
+            (existingAtPath.solutionCode?.trim().isNotEmpty ?? false)) {
+          skippedCount++;
+          onProgress?.call(
+            'Up to date: ${existingAtPath.title}',
+            currentIndex,
+            totalProblems,
+          );
           continue;
         }
 
-        final matchedExisting = eval.matchedEntry;
-        if (matchedExisting != null) {
-          final isManual = matchedExisting.source.toLowerCase() == 'manual';
-          final hasExistingCode =
-              matchedExisting.solutionCode?.trim().isNotEmpty ?? false;
-          final hasExistingNotes =
-              matchedExisting.notes?.trim().isNotEmpty ?? false;
+        try {
+          // Fetch problem README.md (or fall back to folder slug metadata)
+          final readmeEntry = files
+              .where((f) =>
+                  (f['path'] as String).toLowerCase().endsWith('/readme.md'))
+              .firstOrNull;
+          final readmeContent = readmeEntry != null
+              ? await _git.getBlobContent(
+                  owner,
+                  repo,
+                  readmeEntry['sha'] as String,
+                  operationId: opId,
+                )
+              : '';
+          final parsed = parseProblemReadme(readmeContent, folder);
 
-          await _db.activityDao.updateActivity(
-            ActivitiesCompanion(
-              id: Value(matchedExisting.id),
-              platform: const Value('LeetCode'),
-              solutionCode: (!isManual || !hasExistingCode)
-                  ? Value(solutionCode)
-                  : const Value.absent(),
-              notes: (!hasExistingNotes && memo != null && memo.isNotEmpty)
-                  ? Value(memo)
-                  : const Value.absent(),
-              language:
-                  language != null ? Value(language) : const Value.absent(),
-              problemUrl: parsed.problemUrl != null
-                  ? Value(parsed.problemUrl)
-                  : const Value.absent(),
-              problemNumber: parsed.problemNumber != null
-                  ? Value(parsed.problemNumber)
-                  : const Value.absent(),
-              slug: parsed.slug != null
-                  ? Value(parsed.slug)
-                  : const Value.absent(),
-              tags: parsed.tags.isNotEmpty
-                  ? Value(parsed.tags.join(','))
-                  : const Value.absent(),
-              githubSyncState: const Value('synced'),
-              githubPath: Value(folder),
-            ),
+          onProgress?.call(
+            'Importing ${parsed.title}...',
+            currentIndex,
+            totalProblems,
+          );
+
+          // Fetch solution code file
+          String? solutionCode;
+          String? language;
+          final codeEntry = files.firstWhere(
+            (f) {
+              final p = (f['path'] as String).toLowerCase();
+              final dot = p.lastIndexOf('.');
+              if (dot == -1) return false;
+              final ext = p.substring(dot);
+              return extensionToLanguage(ext) != null &&
+                  !p.endsWith('/readme.md') &&
+                  !p.endsWith('/solution.md');
+            },
+            orElse: () => files.first,
+          );
+
+          final codePath = codeEntry['path'] as String;
+          final codeExtDot = codePath.lastIndexOf('.');
+          if (codeExtDot != -1) {
+            language = extensionToLanguage(codePath.substring(codeExtDot));
+          }
+          solutionCode = await _git.getBlobContent(
+            owner,
+            repo,
+            codeEntry['sha'] as String,
             operationId: opId,
           );
 
-          if (memo != null && memo.isNotEmpty) {
-            await _db.scratchpadDao.upsertNote(
-              problemId: matchedExisting.id,
-              platform: 'LeetCode',
-              slug: resolvedSlug,
-              notes: memo,
-            );
+          // Optional memo.txt or NOTES.md
+          String? memo;
+          final memoEntry = files.where((f) {
+            final lp = (f['path'] as String).toLowerCase();
+            return lp.endsWith('/memo.txt') || lp.endsWith('/notes.md');
+          }).firstOrNull;
+          if (memoEntry != null) {
+            try {
+              memo = await _git.getBlobContent(
+                owner,
+                repo,
+                memoEntry['sha'] as String,
+                operationId: opId,
+              );
+            } catch (_) {}
           }
-          if (sketchSvg != null && sketchSvg.isNotEmpty) {
-            await _db.scratchpadDao.upsertSketch(
-              SketchesCompanion(
-                id: Value('${resolvedSlug}_sketch_0'),
-                problemSlug: Value(resolvedSlug),
-                name: const Value('Main Sketch'),
-                sortOrder: const Value(0),
-                svgData: Value(sketchSvg),
-                updatedAt: Value(DateTime.now()),
-              ),
-            );
+
+          // Optional sketch.svg
+          String? sketchSvg;
+          final sketchEntry = files
+              .where((f) =>
+                  (f['path'] as String).toLowerCase().endsWith('/sketch.svg'))
+              .firstOrNull;
+          if (sketchEntry != null) {
+            try {
+              sketchSvg = await _git.getBlobContent(
+                owner,
+                repo,
+                sketchEntry['sha'] as String,
+                operationId: opId,
+              );
+            } catch (_) {}
           }
-          await _db.foundationDao.recordPracticeEvent(
-            PracticeEventsCompanion.insert(
-              id: _uuid.v4(),
-              canonicalKey: matchedExisting.canonicalKey ??
-                  CanonicalProblemIdentity.computeKeyForEntry(matchedExisting),
-              platform: 'leetcode',
-              externalSubmissionId: Value(
-                parsed.problemNumber ?? parsed.slug ?? folder,
-              ),
-              occurredAt: solvedAt,
-              language: Value(language ?? 'unknown'),
-              status: const Value('accepted'),
-              source: const Value('leetcode_github'),
-            ),
+
+          // Determine solve date
+          DateTime? solvedAt;
+          if (rootStats != null &&
+              rootStats.dateSolveMap.containsKey(parsed.slug)) {
+            solvedAt = rootStats.dateSolveMap[parsed.slug];
+          }
+          solvedAt ??= await _git.getPathCommitDate(
+            owner,
+            repo,
+            folder,
+            operationId: opId,
           );
-          updatedCount++;
-        } else {
-          // Insert brand new historical record with canonical platform & key
-          final newId = _uuid.v4();
-          final canonicalKey = CanonicalProblemIdentity.computeKey(
+          final effectiveSolvedAt = solvedAt ?? DateTime.now();
+
+          // Check if tombstoned by user
+          final resolvedSlug = parsed.slug ?? folder;
+          var tombstoned = false;
+          try {
+            final dead = await _db.customSelect(
+              'SELECT id FROM tombstones WHERE platform = ? AND (external_id = ? OR slug = ?) LIMIT 1;',
+              variables: [
+                Variable.withString('leetcode'),
+                Variable.withString(parsed.problemNumber ?? ''),
+                Variable.withString(resolvedSlug),
+              ],
+            ).get();
+            tombstoned = dead.isNotEmpty;
+          } catch (_) {}
+          if (tombstoned) {
+            skippedCount++;
+            continue;
+          }
+
+          final resolvedTitle =
+              (parsed.title != null && parsed.title!.isNotEmpty)
+                  ? parsed.title!
+                  : resolvedSlug;
+          final resolvedDifficulty =
+              (parsed.difficulty != null && parsed.difficulty!.isNotEmpty)
+                  ? parsed.difficulty!
+                  : 'Unknown';
+
+          final eval = ActivityDeduplicator.evaluate(
+            existingActivities: existingActivities,
             platform: 'LeetCode',
+            externalId: parsed.problemNumber ?? parsed.slug ?? folder,
             slug: parsed.slug,
+            solvedAt: effectiveSolvedAt,
+            title: resolvedTitle,
             problemNumber: parsed.problemNumber,
             url: parsed.problemUrl,
-            title: resolvedTitle,
-            fallbackId: newId,
-          );
-          final newEntry = ActivitiesCompanion.insert(
-            id: newId,
-            title: resolvedTitle,
-            platform: 'LeetCode',
-            topic: parsed.tags.isNotEmpty ? parsed.tags.first : 'General',
-            difficulty: resolvedDifficulty,
-            completionDate: solvedAt,
-            problemUrl: Value(parsed.problemUrl),
-            notes: Value(memo),
-            timeSpentMinutes: const Value(null),
-            source: const Value('leetcode_github'),
-            externalId: Value(parsed.problemNumber ?? parsed.slug ?? folder),
-            problemNumber: Value(parsed.problemNumber),
-            slug: Value(parsed.slug),
-            canonicalKey: Value(canonicalKey),
-            solvedAt: Value(solvedAt),
-            language: Value(language),
-            tags: Value(parsed.tags.join(',')),
-            solutionCode: Value(solutionCode),
-            githubSyncState: const Value('synced'),
-            githubPath: Value(folder),
           );
 
-          await _db.activityDao.insertActivity(newEntry, operationId: opId);
-          final saved = await _db.activityDao.getActivityById(newId) ??
-              await _db.activityDao.getActivityByCanonicalKey(canonicalKey);
-          if (saved != null &&
-              !existingActivities.any((a) => a.id == saved.id)) {
-            existingActivities.add(saved);
+          if (eval.action == DeduplicationAction.skipDuplicate &&
+              eval.matchedEntry != null &&
+              (eval.matchedEntry!.solutionCode?.trim().isNotEmpty ?? false)) {
+            skippedCount++;
+            continue;
           }
-          await _db.foundationDao.recordPracticeEvent(
-            PracticeEventsCompanion.insert(
-              id: _uuid.v4(),
-              canonicalKey: canonicalKey,
-              platform: 'leetcode',
-              externalSubmissionId: Value(
-                parsed.problemNumber ?? parsed.slug ?? folder,
-              ),
-              occurredAt: solvedAt,
-              language: Value(language ?? 'unknown'),
-              status: const Value('accepted'),
-              source: const Value('leetcode_github'),
+
+          final codeSha = codeEntry['sha'] as String?;
+          final subEventId = codeSha != null && codeSha.isNotEmpty
+              ? 'gh_${resolvedSlug}_$codeSha'
+              : (parsed.problemNumber ?? parsed.slug ?? folder);
+
+          await _db.transaction(() async {
+            final matchedExisting = eval.matchedEntry;
+            final problemIdKey = parsed.problemNumber ?? parsed.slug ?? folder;
+
+            if (matchedExisting != null) {
+              final isManual = matchedExisting.source.toLowerCase() == 'manual';
+              final hasExistingCode =
+                  matchedExisting.solutionCode?.trim().isNotEmpty ?? false;
+              final hasExistingNotes =
+                  matchedExisting.notes?.trim().isNotEmpty ?? false;
+              final hasNewCode = solutionCode?.trim().isNotEmpty ?? false;
+
+              await _db.activityDao.updateActivity(
+                ActivitiesCompanion(
+                  id: Value(matchedExisting.id),
+                  platform: const Value('LeetCode'),
+                  solutionCode: hasNewCode && (!isManual || !hasExistingCode)
+                      ? Value(solutionCode)
+                      : const Value.absent(),
+                  notes: (!hasExistingNotes && memo != null && memo.isNotEmpty)
+                      ? Value(memo)
+                      : const Value.absent(),
+                  language:
+                      language != null ? Value(language) : const Value.absent(),
+                  runtimeMs: parsed.runtimeMs != null
+                      ? Value(parsed.runtimeMs)
+                      : const Value.absent(),
+                  memoryBytes: parsed.memoryBytes != null
+                      ? Value(parsed.memoryBytes)
+                      : const Value.absent(),
+                  problemUrl: parsed.problemUrl != null
+                      ? Value(parsed.problemUrl)
+                      : const Value.absent(),
+                  problemNumber: parsed.problemNumber != null
+                      ? Value(parsed.problemNumber)
+                      : const Value.absent(),
+                  slug: parsed.slug != null
+                      ? Value(parsed.slug)
+                      : const Value.absent(),
+                  tags: parsed.tags.isNotEmpty
+                      ? Value(jsonEncode(parsed.tags))
+                      : const Value.absent(),
+                  githubSyncState: const Value('synced'),
+                  githubPath: Value(folder),
+                  lastPushedContentHash: Value(folderFingerprint),
+                ),
+                operationId: opId,
+              );
+
+              if (memo != null && memo.isNotEmpty) {
+                await _db.scratchpadDao.upsertNote(
+                  problemId: matchedExisting.id,
+                  platform: 'LeetCode',
+                  slug: resolvedSlug,
+                  notes: memo,
+                );
+              }
+              if (sketchSvg != null && sketchSvg.isNotEmpty) {
+                await _db.scratchpadDao.upsertSketch(
+                  SketchesCompanion(
+                    id: Value('${resolvedSlug}_sketch_0'),
+                    problemSlug: Value(resolvedSlug),
+                    name: const Value('Main Sketch'),
+                    sortOrder: const Value(0),
+                    svgData: Value(sketchSvg),
+                    updatedAt: Value(DateTime.now()),
+                  ),
+                );
+              }
+              await _db.foundationDao.recordPracticeEvent(
+                PracticeEventsCompanion.insert(
+                  id: _uuid.v4(),
+                  canonicalKey: matchedExisting.canonicalKey ??
+                      CanonicalProblemIdentity.computeKeyForEntry(
+                        matchedExisting,
+                      ),
+                  platform: 'leetcode',
+                  externalSubmissionId: Value(subEventId),
+                  occurredAt: effectiveSolvedAt,
+                  language: Value(language ?? 'unknown'),
+                  status: const Value('accepted'),
+                  runtimeMs: Value(parsed.runtimeMs),
+                  memoryBytes: Value(parsed.memoryBytes),
+                  source: const Value('leetcode_github'),
+                ),
+              );
+              await _persistNormalizedProblemAndSolve(
+                platformProblemId: problemIdKey,
+                slug: resolvedSlug,
+                title: resolvedTitle,
+                difficulty: resolvedDifficulty,
+                tags: parsed.tags,
+                url: parsed.problemUrl,
+                solvedAt: effectiveSolvedAt,
+                language: language,
+                code: hasNewCode ? solutionCode : null,
+                notes: memo,
+                sketch: sketchSvg,
+                runtimeMs: parsed.runtimeMs,
+                memoryBytes: parsed.memoryBytes,
+              );
+              updatedCount++;
+            } else {
+              final newId = _uuid.v4();
+              final canonicalKey = CanonicalProblemIdentity.computeKey(
+                platform: 'LeetCode',
+                slug: parsed.slug,
+                problemNumber: parsed.problemNumber,
+                url: parsed.problemUrl,
+                title: resolvedTitle,
+                fallbackId: newId,
+              );
+              final newEntry = ActivitiesCompanion.insert(
+                id: newId,
+                title: resolvedTitle,
+                platform: 'LeetCode',
+                topic: parsed.tags.isNotEmpty ? parsed.tags.first : 'General',
+                difficulty: resolvedDifficulty,
+                completionDate: effectiveSolvedAt,
+                problemUrl: Value(parsed.problemUrl),
+                notes: Value(memo),
+                timeSpentMinutes: const Value(null),
+                source: const Value('leetcode_github'),
+                externalId: Value(problemIdKey),
+                problemNumber: Value(parsed.problemNumber),
+                slug: Value(parsed.slug),
+                canonicalKey: Value(canonicalKey),
+                solvedAt: Value(effectiveSolvedAt),
+                language: Value(language),
+                runtimeMs: Value(parsed.runtimeMs),
+                memoryBytes: Value(parsed.memoryBytes),
+                tags: parsed.tags.isNotEmpty
+                    ? Value(jsonEncode(parsed.tags))
+                    : const Value('[]'),
+                solutionCode: Value(solutionCode),
+                githubSyncState: const Value('synced'),
+                githubPath: Value(folder),
+                lastPushedContentHash: Value(folderFingerprint),
+              );
+
+              await _db.activityDao.insertActivity(newEntry, operationId: opId);
+              final saved = await _db.activityDao.getActivityById(newId) ??
+                  await _db.activityDao.getActivityByCanonicalKey(canonicalKey);
+              if (saved != null &&
+                  !existingActivities.any((a) => a.id == saved.id)) {
+                existingActivities.add(saved);
+              }
+              await _db.foundationDao.recordPracticeEvent(
+                PracticeEventsCompanion.insert(
+                  id: _uuid.v4(),
+                  canonicalKey: canonicalKey,
+                  platform: 'leetcode',
+                  externalSubmissionId: Value(subEventId),
+                  occurredAt: effectiveSolvedAt,
+                  language: Value(language ?? 'unknown'),
+                  status: const Value('accepted'),
+                  runtimeMs: Value(parsed.runtimeMs),
+                  memoryBytes: Value(parsed.memoryBytes),
+                  source: const Value('leetcode_github'),
+                ),
+              );
+              await _persistNormalizedProblemAndSolve(
+                platformProblemId: problemIdKey,
+                slug: resolvedSlug,
+                title: resolvedTitle,
+                difficulty: resolvedDifficulty,
+                tags: parsed.tags,
+                url: parsed.problemUrl,
+                solvedAt: effectiveSolvedAt,
+                language: language,
+                code: solutionCode,
+                notes: memo,
+                sketch: sketchSvg,
+                runtimeMs: parsed.runtimeMs,
+                memoryBytes: parsed.memoryBytes,
+              );
+
+              if (memo != null && memo.isNotEmpty) {
+                await _db.scratchpadDao.upsertNote(
+                  problemId: newId,
+                  platform: 'leetcode',
+                  slug: resolvedSlug,
+                  notes: memo,
+                );
+              }
+              if (sketchSvg != null && sketchSvg.isNotEmpty) {
+                await _db.scratchpadDao.upsertSketch(
+                  SketchesCompanion(
+                    id: Value('${resolvedSlug}_sketch_0'),
+                    problemSlug: Value(resolvedSlug),
+                    name: const Value('Main Sketch'),
+                    sortOrder: const Value(0),
+                    svgData: Value(sketchSvg),
+                    updatedAt: Value(DateTime.now()),
+                  ),
+                );
+              }
+              importedCount++;
+            }
+          });
+        } catch (e) {
+          if (e is GitDataException &&
+              (e.statusCode == 401 || e.statusCode == 403)) {
+            rethrow;
+          }
+          if (e is DioException &&
+              (e.response?.statusCode == 401 ||
+                  e.response?.statusCode == 403)) {
+            rethrow;
+          }
+          failedCount++;
+          AppLogger.instance.warning(
+            'github_repo_problem_import_partial_failure',
+            operationId: opId,
+            feature: 'github_repo_importer',
+            message: 'Skipped problem folder=$folder due to ${e.runtimeType}.',
+          );
+        }
+
+        // Incremental checkpoint every 10 folders
+        if (updateConnectedAccount &&
+            (currentIndex % 10 == 0 || currentIndex == totalProblems)) {
+          final lcCount = existingActivities
+              .where((a) => a.platform.toLowerCase() == 'leetcode')
+              .length;
+          await (_db.update(_db.connectedAccounts)
+                ..where((t) => t.platform.equals('leetcode')))
+              .write(
+            ConnectedAccountsCompanion(
+              importedCount: Value(lcCount),
+              lastSyncedSubmissionId: Value(folder),
+              updatedAt: Value(DateTime.now()),
             ),
           );
-
-          if (memo != null && memo.isNotEmpty) {
-            await _db.scratchpadDao.upsertNote(
-              problemId: newId,
-              platform: 'leetcode',
-              slug: resolvedSlug,
-              notes: memo,
-            );
-          }
-          if (sketchSvg != null && sketchSvg.isNotEmpty) {
-            await _db.scratchpadDao.upsertSketch(
-              SketchesCompanion(
-                id: Value('${resolvedSlug}_sketch_0'),
-                problemSlug: Value(resolvedSlug),
-                name: const Value('Main Sketch'),
-                sortOrder: const Value(0),
-                svgData: Value(sketchSvg),
-                updatedAt: Value(DateTime.now()),
-              ),
-            );
-          }
-          importedCount++;
         }
       }
 
-      // 5. Update ConnectedAccounts table with headline totals from root README or parsed total
+      // 5. Update ConnectedAccounts table with headline totals if linked
+      final totalUniqueLc = (await _db.activityDao.getAllActivities())
+          .where((a) => a.platform.toLowerCase() == 'leetcode')
+          .map(CanonicalProblemIdentity.computeKeyForEntry)
+          .toSet()
+          .length;
       final effectiveTotal = rootStats != null && rootStats.totalSolved > 0
           ? rootStats.totalSolved
-          : (importedCount + updatedCount);
+          : totalProblems;
       final effectiveEasy = rootStats != null && rootStats.easyCount > 0
           ? rootStats.easyCount
           : 0;
@@ -775,20 +987,36 @@ class GitHubRepoImporter {
           ? rootStats.activeDays
           : 0;
 
-      await (_db.update(_db.connectedAccounts)
-            ..where((t) => t.platform.equals('leetcode')))
-          .write(
-        ConnectedAccountsCompanion(
-          platformTotalSolved: Value(effectiveTotal),
-          platformEasyCount: Value(effectiveEasy),
-          platformMediumCount: Value(effectiveMedium),
-          platformHardCount: Value(effectiveHard),
-          platformStreak: Value(effectiveStreak),
-          platformActiveDays: Value(effectiveActiveDays),
-          importedCount: Value(importedCount + updatedCount),
-          updatedAt: Value(DateTime.now()),
-        ),
-      );
+      if (updateConnectedAccount) {
+        final existingLc =
+            await _db.connectedAccountDao.getAccountByPlatform('leetcode');
+        final hasIssues = cancelled || treeResult.truncated || failedCount > 0;
+        if (existingLc != null) {
+          await (_db.update(_db.connectedAccounts)
+                ..where((t) => t.platform.equals('leetcode')))
+              .write(
+            ConnectedAccountsCompanion(
+              platformTotalSolved: Value(effectiveTotal),
+              platformEasyCount: Value(effectiveEasy),
+              platformMediumCount: Value(effectiveMedium),
+              platformHardCount: Value(effectiveHard),
+              platformStreak: Value(effectiveStreak),
+              platformActiveDays: Value(effectiveActiveDays),
+              importedCount: Value(totalUniqueLc),
+              lastSyncAddedCount: Value(importedCount + updatedCount),
+              lastSyncedSubmissionId: Value(treeFingerprint),
+              status: Value(hasIssues ? 'partial_sync' : 'synced'),
+              lastErrorCode: Value(hasIssues ? 'PARTIAL_SYNC' : null),
+              lastErrorMessage: Value(
+                hasIssues
+                    ? 'Imported $importedCount new and $updatedCount updated; $failedCount failed${cancelled ? ' (cancelled)' : ''}.'
+                    : null,
+              ),
+              updatedAt: Value(DateTime.now()),
+            ),
+          );
+        }
+      }
 
       sw.stop();
       AppLogger.instance.info(
@@ -797,19 +1025,25 @@ class GitHubRepoImporter {
         feature: 'github_repo_importer',
         durationMs: sw.elapsedMilliseconds,
         message:
-            'Successfully processed $totalProblems problems from $owner/$repo (Imported: $importedCount, Updated: $updatedCount).',
+            'Processed $totalProblems problems from $owner/$repo (imported=$importedCount, updated=$updatedCount, skipped=$skippedCount, failed=$failedCount, truncated=${treeResult.truncated}).',
       );
 
+      final isPartial = cancelled || treeResult.truncated || failedCount > 0;
       return GitHubRepoImportResult(
-        success: true,
+        success: !cancelled && failedCount < totalProblems,
         layoutRecognized: true,
         totalProblemsInRepo: totalProblems,
         importedCount: importedCount,
         updatedCount: updatedCount,
         skippedCount: skippedCount,
+        failedCount: failedCount,
+        cancelled: cancelled,
+        truncated: treeResult.truncated,
+        treeFingerprint: treeFingerprint,
         rootStats: rootStats,
-        message:
-            'Imported $importedCount new and enriched $updatedCount existing solves from $owner/$repo.',
+        message: isPartial
+            ? 'Partially imported $importedCount new and enriched $updatedCount solves from $owner/$repo ($failedCount failed${cancelled ? ', cancelled' : ''}).'
+            : 'Imported $importedCount new and enriched $updatedCount existing solves from $owner/$repo.',
       );
     } catch (e, stack) {
       sw.stop();
@@ -828,8 +1062,68 @@ class GitHubRepoImporter {
         importedCount: importedCount,
         updatedCount: updatedCount,
         skippedCount: skippedCount,
+        failedCount: failedCount,
+        cancelled: cancelled,
         error: GitHubErrorMapper.toFriendlyMessage(e),
       );
     }
+  }
+
+  Future<void> _persistNormalizedProblemAndSolve({
+    required String platformProblemId,
+    required String slug,
+    required String title,
+    required String difficulty,
+    required List<String> tags,
+    required String? url,
+    required DateTime solvedAt,
+    required String? language,
+    required String? code,
+    required String? notes,
+    required String? sketch,
+    required int? runtimeMs,
+    required int? memoryBytes,
+  }) async {
+    final problemKey = 'leetcode::$platformProblemId';
+    final lang = (language == null || language.trim().isEmpty)
+        ? 'unknown'
+        : language.trim().toLowerCase();
+    final existingProb =
+        await _db.foundationDao.getProblemByKey('leetcode', platformProblemId);
+    final problemId = existingProb?.id ?? _uuid.v4();
+    await _db.foundationDao.upsertProblem(
+      ProblemsCompanion(
+        id: Value(problemId),
+        platform: const Value('leetcode'),
+        platformProblemId: Value(platformProblemId),
+        titleSlug: Value(slug),
+        title: Value(title),
+        difficulty: Value(difficulty),
+        topics: Value(jsonEncode(tags)),
+        url: Value(url),
+        metadataSyncedAt: Value(DateTime.now()),
+      ),
+    );
+    final existingSolve =
+        await _db.foundationDao.getSolveRecord(problemKey, lang);
+    final solveId = existingSolve?.id ?? _uuid.v4();
+    final hasCode = code != null && code.trim().isNotEmpty;
+    await _db.foundationDao.upsertSolveRecordPreservingLocal(
+      incoming: SolveRecordsCompanion(
+        id: Value(solveId),
+        problemId: Value(problemId),
+        problemKey: Value(problemKey),
+        solvedAt: Value(solvedAt),
+        firstAcceptedAt: Value(solvedAt),
+        language: Value(lang),
+        code: Value(code),
+        codeSource: Value(hasCode ? 'github' : 'none'),
+        notes: Value(notes),
+        sketch: Value(sketch),
+        runtimeMs: Value(runtimeMs),
+        memoryBytes: Value(memoryBytes),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
   }
 }

@@ -12,9 +12,7 @@ import 'package:codeorbit/features/integrations/data/codeforces/codeforces_clien
 import 'package:codeorbit/features/integrations/data/github/github_auth_client.dart';
 import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
 import 'package:codeorbit/features/integrations/data/hackerrank/hackerrank_client.dart';
-import 'package:codeorbit/features/integrations/data/leetcode/leetcode_auth_client.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_error_mapper.dart';
-import 'package:codeorbit/features/integrations/data/leetcode/leetcode_public_client.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
 import 'package:codeorbit/features/integrations/sync/sync_engine.dart';
 import 'package:codeorbit/features/rewards/services/rewards_service.dart';
@@ -22,17 +20,6 @@ import 'package:codeorbit/features/stones/presentation/controllers/stones_contro
 import 'package:codeorbit/main.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-final leetCodePublicClientProvider = Provider<LeetCodePublicClient>((ref) {
-  return LeetCodePublicClient();
-});
-
-final leetCodeAuthClientProvider = Provider<LeetCodeAuthClient>((ref) {
-  return LeetCodeAuthClient(
-    publicClient: ref.watch(leetCodePublicClientProvider),
-    secureStore: ref.watch(secureStoreProvider),
-  );
-});
 
 final codeforcesClientProvider = Provider<CodeforcesClient>((ref) {
   return CodeforcesClient();
@@ -48,21 +35,21 @@ final hackerRankClientProvider = Provider<HackerRankClient>((ref) {
 
 final syncEngineProvider = Provider<SyncEngine>((ref) {
   final db = ref.watch(databaseProvider);
-  final leetCode = ref.watch(leetCodePublicClientProvider);
-  final leetCodeAuth = ref.watch(leetCodeAuthClientProvider);
   final codeforces = ref.watch(codeforcesClientProvider);
   final codeChef = ref.watch(codeChefClientProvider);
   final hackerRank = ref.watch(hackerRankClientProvider);
   final secureStore = ref.watch(secureStoreProvider);
+  final ghAuthClient = ref.watch(githubAuthClientProvider);
+  final ghRepoImporter = ref.watch(githubRepoImporterProvider);
   return SyncEngine(
     db: db,
-    leetCodeClient: leetCode,
-    leetCodeAuthClient: leetCodeAuth,
     codeforcesClient: codeforces,
     codeChefClient: codeChef,
     hackerRankClient: hackerRank,
     secureStore: secureStore,
     undoService: UndoService(db, ref),
+    gitHubAuthClient: ghAuthClient,
+    gitHubRepoImporter: ghRepoImporter,
   );
 });
 
@@ -284,15 +271,26 @@ class BackgroundImportNotifier extends StateNotifier<BackgroundImportState> {
 
   final Ref _ref;
 
+  bool _cancelled = false;
+
   void clearStatus() {
+    _cancelled = false;
     state = const BackgroundImportState();
+  }
+
+  void cancelActiveImport() {
+    _cancelled = true;
+    _ref.read(syncEngineProvider).cancelSync('leetcode');
   }
 
   Future<bool> startGitHubImport({
     required String owner,
     required String repo,
+    String branch = 'main',
+    bool forceFullSync = false,
   }) async {
     if (state.isRunning) return false;
+    _cancelled = false;
     state = const BackgroundImportState(
       isRunning: true,
       sourceLabel: 'GitHub',
@@ -305,6 +303,10 @@ class BackgroundImportNotifier extends StateNotifier<BackgroundImportState> {
           .importFromRepository(
             owner: owner,
             repo: repo,
+            branch: branch,
+            forceFullSync: forceFullSync,
+            updateConnectedAccount: true,
+            isCancelled: () => _cancelled,
             onProgress: (msg, cur, tot) {
               if (!mounted) return;
               state = BackgroundImportState(
@@ -318,9 +320,18 @@ class BackgroundImportNotifier extends StateNotifier<BackgroundImportState> {
           )
           .timeout(const Duration(seconds: 90));
 
+      final db = _ref.read(databaseProvider);
+      if (res.importedCount > 0 || res.updatedCount > 0) {
+        await db.recalculateAndPersistStreak();
+      }
+      _ref.invalidate(allActivitiesStreamProvider);
+      _ref.invalidate(connectedAccountsStreamProvider);
+      _ref.invalidate(rewardsProvider);
+      _ref.invalidate(stonesSnapshotProvider);
+      unawaited(_ref.read(pagedActivitiesProvider.notifier).loadFirstPage());
+
       if (!mounted) return res.success;
       if (res.success) {
-        final db = _ref.read(databaseProvider);
         final lcAcct =
             await db.connectedAccountDao.getAccountByPlatform('leetcode');
         if (lcAcct != null) {
@@ -328,20 +339,9 @@ class BackgroundImportNotifier extends StateNotifier<BackgroundImportState> {
               .read(leetCodeImportPreferencesProvider.notifier)
               .markFullImportUsed(
                 username: lcAcct.username,
-                method: 'github_leethub',
-              );
-        } else {
-          await _ref
-              .read(leetCodeImportPreferencesProvider.notifier)
-              .markFullImportUsed(
-                username: '_default_leetcode',
-                method: 'github_leethub',
+                method: 'github_oauth',
               );
         }
-
-        _ref.invalidate(allActivitiesStreamProvider);
-        _ref.invalidate(connectedAccountsStreamProvider);
-        unawaited(_ref.read(pagedActivitiesProvider.notifier).loadFirstPage());
 
         state = BackgroundImportState(
           isRunning: false,
@@ -382,39 +382,43 @@ class BackgroundImportNotifier extends StateNotifier<BackgroundImportState> {
     }
   }
 
-  Future<bool> startAuthenticatedLeetCodeImport({
-    required String username,
+  /// Synchronizes LeetCode history from the connected GitHub OAuth repository.
+  Future<bool> syncLeetCodeViaGitHub({
+    required String owner,
+    required String repo,
+    String branch = 'main',
+    bool forceFullSync = false,
     bool forceRestart = false,
   }) async {
     if (state.isRunning && !forceRestart) return false;
+    _cancelled = false;
     state = const BackgroundImportState(
       isRunning: true,
-      sourceLabel: 'LeetCode',
-      message: 'Validating session & fetching LeetCode history...',
+      sourceLabel: 'LeetCode (GitHub)',
+      message: 'Validating GitHub OAuth session...',
     );
 
     try {
       final engine = _ref.read(syncEngineProvider);
-      final res = await engine.connectAndInitialImport(
-        platform: 'leetcode',
-        username: username,
-        mode: 'authenticated',
+      final res = await engine.connectLeetCodeViaGitHub(
+        owner: owner,
+        repo: repo,
+        branch: branch,
+        forceFullSync: forceFullSync,
         onProgress: (p) {
           if (!mounted) return;
           state = BackgroundImportState(
             isRunning: true,
-            sourceLabel: 'LeetCode',
+            sourceLabel: 'LeetCode (GitHub)',
             message: p.totalItems > 0
                 ? '${p.message ?? 'Syncing'} (${p.itemsProcessed}/${p.totalItems})'
-                : (p.message ?? 'Fetching LeetCode solves...'),
+                : (p.message ?? 'Syncing LeetCode solves via GitHub...'),
             processed: p.itemsProcessed,
             total: p.totalItems,
           );
         },
       );
 
-      // Always recalculate streak, weekly goal, and totals after import finishes
-      // (including partial progress saved before an error/expiry).
       _ref.invalidate(allActivitiesStreamProvider);
       _ref.invalidate(connectedAccountsStreamProvider);
       _ref.invalidate(rewardsProvider);
@@ -423,27 +427,33 @@ class BackgroundImportNotifier extends StateNotifier<BackgroundImportState> {
 
       if (!mounted) return res.success;
       if (res.success) {
-        await _ref
-            .read(leetCodeImportPreferencesProvider.notifier)
-            .markFullImportUsed(
-              username: username,
-              method: 'leetcode_auth',
-            );
+        final db = _ref.read(databaseProvider);
+        final lcAcct =
+            await db.connectedAccountDao.getAccountByPlatform('leetcode');
+        if (lcAcct != null) {
+          await _ref
+              .read(leetCodeImportPreferencesProvider.notifier)
+              .markFullImportUsed(
+                username: lcAcct.username,
+                method: 'github_oauth',
+              );
+        }
         final completedAt = DateTime.now();
         _ref.read(lastSyncedAtProvider.notifier).state = completedAt;
         state = BackgroundImportState(
           isRunning: false,
-          sourceLabel: 'LeetCode',
-          message: res.importedCount > 0
-              ? 'Synced ${res.importedCount} new LeetCode solve(s).'
-              : 'LeetCode history is up to date.',
+          sourceLabel: 'LeetCode (GitHub)',
+          message: res.error ??
+              (res.importedCount > 0
+                  ? 'Synced ${res.importedCount} new LeetCode solve(s).'
+                  : 'LeetCode repository sync is up to date.'),
           lastImportedCount: res.importedCount,
         );
         return true;
       } else {
         state = BackgroundImportState(
           isRunning: false,
-          sourceLabel: 'LeetCode',
+          sourceLabel: 'LeetCode (GitHub)',
           error: res.error ?? 'Could not import LeetCode history.',
         );
         return false;
@@ -452,7 +462,7 @@ class BackgroundImportNotifier extends StateNotifier<BackgroundImportState> {
       if (mounted) {
         state = BackgroundImportState(
           isRunning: false,
-          sourceLabel: 'LeetCode',
+          sourceLabel: 'LeetCode (GitHub)',
           error: LeetCodeErrorMapper.toFriendlyMessage(e),
         );
       }

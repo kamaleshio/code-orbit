@@ -1,11 +1,8 @@
 import 'package:codeorbit/core/utils/app_logger.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
-/// Structured outcome of credential and WebView session cleanup so UI and
-/// callers can detect partial or complete cleanup failures without leaking
-/// secrets in error messages.
+/// Structured outcome of credential cleanup so UI and callers can detect
+/// partial or complete cleanup failures without leaking secrets in error logs.
 class SessionWipeResult {
   const SessionWipeResult({
     required this.secureStoreCleared,
@@ -28,7 +25,8 @@ class SessionWipeResult {
   String get failureSummary => failedSteps.join(', ');
 }
 
-/// Wipes embedded WebView cookies, site storage, and Keystore/Keychain tokens.
+/// Wipes Keystore/Keychain tokens and any optional injected storage hooks.
+/// Embedded WebViews have been completely removed from CodeOrbit.
 class SessionWipeService {
   const SessionWipeService({
     SecureStore? secureStore,
@@ -58,7 +56,7 @@ class SessionWipeService {
         AppLogger.instance.error(
           'webview_wipe_override_failed',
           feature: 'security',
-          message: 'WebView data wipe failed (${e.runtimeType}).',
+          message: 'Local web storage cleanup failed (${e.runtimeType}).',
         );
         return const SessionWipeResult(
           secureStoreCleared: true,
@@ -69,40 +67,34 @@ class SessionWipeService {
       }
     }
 
-    var cookiesCleared = false;
-    var storageCleared = kIsWeb;
+    var cookiesCleared = true;
+    var storageCleared = true;
     final failures = <String>[];
 
-    try {
-      if (_deleteCookiesOverride != null) {
+    if (_deleteCookiesOverride != null) {
+      try {
         await _deleteCookiesOverride();
-      } else {
-        await CookieManager.instance().deleteAllCookies();
+      } catch (e) {
+        cookiesCleared = false;
+        failures.add('webview_cookies');
+        AppLogger.instance.error(
+          'webview_cookie_wipe_failed',
+          feature: 'security',
+          message: 'Failed to clear override cookies (${e.runtimeType}).',
+        );
       }
-      cookiesCleared = true;
-    } catch (e) {
-      failures.add('webview_cookies');
-      AppLogger.instance.error(
-        'webview_cookie_wipe_failed',
-        feature: 'security',
-        message: 'Failed to clear WebView cookies (${e.runtimeType}).',
-      );
     }
 
-    if (!kIsWeb) {
+    if (_deleteStorageOverride != null) {
       try {
-        if (_deleteStorageOverride != null) {
-          await _deleteStorageOverride();
-        } else {
-          await WebStorageManager.instance().deleteAllData();
-        }
-        storageCleared = true;
+        await _deleteStorageOverride();
       } catch (e) {
+        storageCleared = false;
         failures.add('webview_storage');
         AppLogger.instance.error(
           'webview_storage_wipe_failed',
           feature: 'security',
-          message: 'Failed to clear WebView storage (${e.runtimeType}).',
+          message: 'Failed to clear override storage (${e.runtimeType}).',
         );
       }
     }
@@ -115,29 +107,32 @@ class SessionWipeService {
     );
   }
 
+  /// Wipes all secure-storage secrets (including any legacy session keys).
   Future<SessionWipeResult> wipeAllSessionsAndCredentials() async {
-    var secureStoreCleared = false;
+    final store = _secureStore ?? SecureStore();
+    var secureCleared = false;
     final failures = <String>[];
 
     try {
-      await (_secureStore ?? SecureStore()).deleteAllCredentials();
-      secureStoreCleared = true;
+      await store.scrubLegacyLeetCodeSession();
+      await store.deleteAllCredentials();
+      secureCleared = true;
     } catch (e) {
       failures.add('secure_store');
       AppLogger.instance.error(
         'secure_store_wipe_failed',
         feature: 'security',
-        message: 'Failed to delete secure credentials (${e.runtimeType}).',
+        message: 'Failed to wipe SecureStore (${e.runtimeType}).',
       );
     }
 
-    final webViewResult = await clearWebViewData();
-    failures.addAll(webViewResult.failedSteps);
+    final webResult = await clearWebViewData();
+    failures.addAll(webResult.failedSteps);
 
     return SessionWipeResult(
-      secureStoreCleared: secureStoreCleared,
-      webViewCookiesCleared: webViewResult.webViewCookiesCleared,
-      webViewStorageCleared: webViewResult.webViewStorageCleared,
+      secureStoreCleared: secureCleared,
+      webViewCookiesCleared: webResult.webViewCookiesCleared,
+      webViewStorageCleared: webResult.webViewStorageCleared,
       failedSteps: failures,
     );
   }

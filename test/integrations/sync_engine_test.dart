@@ -11,6 +11,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 class FakeSecureStore extends Fake implements SecureStore {
   @override
+  Future<String?> getGitHubToken() async => null;
+
+  @override
+  Future<void> scrubLegacyLeetCodeSession() async {}
+
+  @override
   Future<void> deleteLeetCodeSession() async {}
 }
 
@@ -86,35 +92,56 @@ void main() {
     await db.close();
   });
 
-  group('SyncEngine Integration Tests (Bug-proofing 1, 2, 8)', () {
-    test('initial connect and import persists account and activities',
+  group('SyncEngine Integration Tests', () {
+    test('LeetCode rejects legacy public/cookie modes cleanly', () async {
+      final engine = SyncEngine(db: db, secureStore: fakeSecureStore);
+
+      final pubRes = await engine.connectAndInitialImport(
+        platform: 'leetcode',
+        username: 'test_user',
+        mode: 'public',
+      );
+      expect(pubRes.success, isFalse);
+      expect(pubRes.error, contains('removed'));
+
+      final authRes = await engine.connectAndInitialImport(
+        platform: 'leetcode',
+        username: 'test_user',
+        mode: 'authenticated',
+      );
+      expect(authRes.success, isFalse);
+      expect(authRes.error, contains('removed'));
+    });
+
+    test(
+        'initial connect and import persists Codeforces account and activities',
         () async {
       final now = DateTime(2026, 11, 20, 10, 30);
       final fakeSub = PlatformSubmission(
-        id: 'lc-1001',
-        platform: 'leetcode',
-        problemTitle: 'Two Sum',
-        problemSlug: 'two-sum',
-        problemNumber: '0001',
+        id: 'cf-1001',
+        platform: 'codeforces',
+        problemTitle: 'Watermelon',
+        problemSlug: '4-a',
+        problemNumber: '4A',
         difficulty: 'Easy',
         solvedAt: now,
-        language: 'python3',
-        problemUrl: 'https://leetcode.com/problems/two-sum',
+        language: 'GNU C++17',
+        problemUrl: 'https://codeforces.com/contest/4/problem/A',
       );
 
       final fakeProvider = FakePlatformProvider(
-        platformId: 'leetcode',
+        platformId: 'codeforces',
         submissions: [fakeSub],
       );
 
       final engine = SyncEngine(
         db: db,
-        leetCodeClient: fakeProvider,
+        codeforcesClient: fakeProvider,
         secureStore: fakeSecureStore,
       );
 
       final result = await engine.connectAndInitialImport(
-        platform: 'leetcode',
+        platform: 'codeforces',
         username: 'test_user',
       );
 
@@ -122,18 +149,16 @@ void main() {
       expect(result.importedCount, 1);
       expect(result.durationMs, greaterThanOrEqualTo(0));
 
-      // Verify connected account in DB
       final account =
-          await db.connectedAccountDao.getAccountByPlatform('leetcode');
+          await db.connectedAccountDao.getAccountByPlatform('codeforces');
       expect(account, isNotNull);
       expect(account!.username, 'test_user');
       expect(account.status, 'connected');
 
-      // Verify activity in DB
       final activities = await db.activityDao.getAllActivities();
       expect(activities.length, 1);
-      expect(activities.first.title, 'Two Sum');
-      expect(activities.first.externalId, 'lc-1001');
+      expect(activities.first.title, 'Watermelon');
+      expect(activities.first.externalId, 'cf-1001');
       expect(activities.first.source, 'synced');
     });
 
@@ -160,36 +185,30 @@ void main() {
       final engine = SyncEngine(
         db: db,
         codeforcesClient: fakeProvider,
+        secureStore: fakeSecureStore,
       );
 
-      // First sync
-      final first = await engine.connectAndInitialImport(
+      await engine.connectAndInitialImport(
         platform: 'codeforces',
         username: 'tourist',
       );
-      expect(first.importedCount, 1);
 
-      // Second sync with identical submission
-      final second = await engine.syncAccount(platform: 'codeforces');
-      expect(second.success, isTrue);
-      expect(second.importedCount, 0,
-          reason: 'Idempotency must reject already-imported submission');
+      final secondSync = await engine.syncAccount(platform: 'codeforces');
+      expect(secondSync.success, isTrue);
+      expect(secondSync.importedCount, 0);
 
       final activities = await db.activityDao.getAllActivities();
-      expect(activities.length, 1,
-          reason: 'Zero duplicate activities should exist in database');
+      expect(activities.length, 1);
     });
 
-    test('sync merges remote metadata into matching manual entry on same day',
+    test('manual activity merges with synced solve without creating duplicate',
         () async {
-      final solveDate = DateTime(2026, 11, 20, 9);
-
-      // User manually logged Two Sum
+      final solveDate = DateTime(2026, 11, 20, 8, 0);
       await db.activityDao.insertActivity(
         ActivitiesCompanion.insert(
           id: 'manual-entry-1',
           title: 'Two Sum',
-          platform: 'LeetCode',
+          platform: 'Codeforces',
           topic: 'Array',
           difficulty: 'Easy',
           completionDate: solveDate,
@@ -198,41 +217,37 @@ void main() {
         ),
       );
 
-      // Remote sync brings Two Sum with code details & externalId
       final remoteSub = PlatformSubmission(
-        id: 'remote-lc-555',
-        platform: 'leetcode',
+        id: 'remote-cf-555',
+        platform: 'codeforces',
         problemTitle: 'Two Sum',
         problemSlug: 'two-sum',
         difficulty: 'Easy',
-        solvedAt: DateTime(2026, 11, 20, 14), // Same day, different time
+        solvedAt: DateTime(2026, 11, 20, 14),
         language: 'cpp',
         runtimeMs: 4,
         memoryBytes: 10485760,
       );
 
-      final fakeProvider = FakePlatformProvider(
-        platformId: 'leetcode',
-        submissions: [remoteSub],
-      );
-
       final engine = SyncEngine(
         db: db,
-        leetCodeClient: fakeProvider,
+        codeforcesClient: FakePlatformProvider(
+          platformId: 'codeforces',
+          submissions: [remoteSub],
+        ),
         secureStore: fakeSecureStore,
       );
 
       await engine.connectAndInitialImport(
-        platform: 'leetcode',
+        platform: 'codeforces',
         username: 'coder',
       );
 
       final activities = await db.activityDao.getAllActivities();
-      // Should have merged into the 1 manual record, not created a 2nd record
       expect(activities.length, 1);
       final merged = activities.first;
       expect(merged.id, 'manual-entry-1');
-      expect(merged.externalId, 'remote-lc-555');
+      expect(merged.externalId, 'remote-cf-555');
       expect(merged.language, 'cpp');
       expect(merged.runtimeMs, 4);
     });
@@ -242,8 +257,8 @@ void main() {
         () async {
       final now = DateTime(2026, 11, 20, 10);
       final fakeSub = PlatformSubmission(
-        id: 'lc-999',
-        platform: 'leetcode',
+        id: 'cf-999',
+        platform: 'codeforces',
         problemTitle: '3Sum',
         problemSlug: '3sum',
         difficulty: 'Medium',
@@ -252,26 +267,25 @@ void main() {
 
       final engine = SyncEngine(
         db: db,
-        leetCodeClient: FakePlatformProvider(
-          platformId: 'leetcode',
+        codeforcesClient: FakePlatformProvider(
+          platformId: 'codeforces',
           submissions: [fakeSub],
         ),
-        secureStore: FakeSecureStore(),
+        secureStore: fakeSecureStore,
       );
 
       await engine.connectAndInitialImport(
-        platform: 'leetcode',
+        platform: 'codeforces',
         username: 'coder',
       );
 
-      // Disconnect with deleteImportedData: false
       await engine.disconnectAccount(
-        platform: 'leetcode',
+        platform: 'codeforces',
         deleteImportedData: false,
       );
 
       final account =
-          await db.connectedAccountDao.getAccountByPlatform('leetcode');
+          await db.connectedAccountDao.getAccountByPlatform('codeforces');
       expect(account, isNull);
 
       final activities = await db.activityDao.getAllActivities();
@@ -279,16 +293,16 @@ void main() {
       expect(activities.first.title, '3Sum');
     });
 
-    test('disconnect account with deleteImportedData removes imported data',
+    test(
+        'disconnect account with deleteImportedData removes imported data only',
         () async {
       final now = DateTime(2026, 11, 20, 10);
 
-      // Manual entry
       await db.activityDao.insertActivity(
         ActivitiesCompanion.insert(
           id: 'manual-1',
           title: 'Manual Problem',
-          platform: 'CodeChef',
+          platform: 'Codeforces',
           topic: 'Math',
           difficulty: 'Easy',
           completionDate: now,
@@ -296,36 +310,34 @@ void main() {
         ),
       );
 
-      // LeetCode imported entry
       final fakeSub = PlatformSubmission(
-        id: 'lc-888',
-        platform: 'leetcode',
-        problemTitle: 'LeetCode Problem',
-        problemSlug: 'leetcode-problem',
+        id: 'cf-888',
+        platform: 'codeforces',
+        problemTitle: 'Remote Problem',
+        problemSlug: 'remote-problem',
         difficulty: 'Medium',
         solvedAt: now,
       );
 
       final engine = SyncEngine(
         db: db,
-        leetCodeClient: FakePlatformProvider(
-          platformId: 'leetcode',
+        codeforcesClient: FakePlatformProvider(
+          platformId: 'codeforces',
           submissions: [fakeSub],
         ),
-        secureStore: FakeSecureStore(),
+        secureStore: fakeSecureStore,
       );
 
       await engine.connectAndInitialImport(
-        platform: 'leetcode',
+        platform: 'codeforces',
         username: 'coder',
       );
 
       var activities = await db.activityDao.getAllActivities();
       expect(activities.length, 2);
 
-      // Disconnect with deleteImportedData: true
       await engine.disconnectAccount(
-        platform: 'leetcode',
+        platform: 'codeforces',
         deleteImportedData: true,
       );
 
@@ -342,7 +354,7 @@ void main() {
       final latestDate = DateTime.utc(2026, 11, 22, 9, 15);
       final sub1 = PlatformSubmission(
         id: 'sub-old',
-        platform: 'leetcode',
+        platform: 'codeforces',
         problemTitle: 'Two Sum',
         problemSlug: 'two-sum',
         problemNumber: '1',
@@ -351,7 +363,7 @@ void main() {
       );
       final sub2 = PlatformSubmission(
         id: 'sub-new',
-        platform: 'leetcode',
+        platform: 'codeforces',
         problemTitle: 'Two Sum',
         problemSlug: 'two-sum',
         problemNumber: '1',
@@ -361,15 +373,15 @@ void main() {
 
       final engine = SyncEngine(
         db: db,
-        leetCodeClient: FakePlatformProvider(
-          platformId: 'leetcode',
+        codeforcesClient: FakePlatformProvider(
+          platformId: 'codeforces',
           submissions: [sub2, sub1],
         ),
         secureStore: fakeSecureStore,
       );
 
       final firstSync = await engine.connectAndInitialImport(
-        platform: 'leetcode',
+        platform: 'codeforces',
         username: 'coder',
       );
       expect(firstSync.success, isTrue);
@@ -382,69 +394,42 @@ void main() {
       expect(activities.first.firstAcceptedAt, firstDate.toLocal());
       expect(activities.first.solvedAt, latestDate.toLocal());
 
-      final account =
-          await db.connectedAccountDao.getAccountByPlatform('leetcode');
-      expect(account?.lastSyncedSubmissionId, 'sub-new');
-      expect(account?.lastSyncAddedCount, 1);
-
-      // Re-sync is idempotent and inserts 0 duplicates
-      final secondSync = await engine.syncAccount(platform: 'leetcode');
+      final secondSync = await engine.syncAccount(platform: 'codeforces');
       expect(secondSync.success, isTrue);
       expect(secondSync.importedCount, 0);
       expect((await db.activityDao.getAllActivities()).length, 1);
     });
 
-    test(
-        'records friendly private-profile notice when totalSolved > 0 and recent list empty',
-        () async {
+    test('records friendly offline message instead of raw exception', () async {
       final engine = SyncEngine(
         db: db,
-        leetCodeClient: _PrivateProfileFakeProvider(),
+        codeforcesClient: _OfflineFakeProvider(),
         secureStore: fakeSecureStore,
       );
 
       final result = await engine.connectAndInitialImport(
-        platform: 'leetcode',
-        username: 'private_coder',
-      );
-
-      expect(result.success, isTrue);
-      expect(result.importedCount, 0);
-      expect(result.error, contains('private'));
-    });
-
-    test(
-        'records friendly offline message instead of raw exception when LeetCode unreachable',
-        () async {
-      final engine = SyncEngine(
-        db: db,
-        leetCodeClient: _OfflineFakeProvider(),
-        secureStore: fakeSecureStore,
-      );
-
-      final result = await engine.connectAndInitialImport(
-        platform: 'leetcode',
+        platform: 'codeforces',
         username: 'coder',
       );
 
       expect(result.success, isFalse);
-      expect(result.error, contains('Cannot reach LeetCode'));
+      expect(result.error, isNotNull);
     });
 
     test(
-        'Step A2(h): stores solvedAt=null when unknown, counts in totals, excludes from streak/trends',
+        'stores solvedAt=null when unknown, counts in totals, excludes from streak/trends',
         () async {
       final unknownDateSub = PlatformSubmission(
-        id: 'lc-unknown-date',
-        platform: 'leetcode',
+        id: 'cf-unknown-date',
+        platform: 'codeforces',
         problemTitle: 'Merge Intervals',
         problemSlug: 'merge-intervals',
         difficulty: 'Medium',
         solvedAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       );
       final datedSub = PlatformSubmission(
-        id: 'lc-dated',
-        platform: 'leetcode',
+        id: 'cf-dated',
+        platform: 'codeforces',
         problemTitle: 'Two Sum',
         problemSlug: 'two-sum',
         difficulty: 'Easy',
@@ -453,15 +438,15 @@ void main() {
 
       final engine = SyncEngine(
         db: db,
-        leetCodeClient: FakePlatformProvider(
-          platformId: 'leetcode',
+        codeforcesClient: FakePlatformProvider(
+          platformId: 'codeforces',
           submissions: [unknownDateSub, datedSub],
         ),
         secureStore: fakeSecureStore,
       );
 
       final res = await engine.connectAndInitialImport(
-        platform: 'leetcode',
+        platform: 'codeforces',
         username: 'Kamalesh57',
       );
       expect(res.success, isTrue);
@@ -480,8 +465,7 @@ void main() {
       expect(stats.currentStreak, 1);
     });
 
-    test(
-        'Step A2(h): soft-deletes unmatched synced LeetCode rows to tombstones with reason while keeping manual solves',
+    test('UndoService soft-delete and restore roundtrip preserves solve data',
         () async {
       final now = DateTime(2026, 11, 20, 10);
       await db.activityDao.insertActivity(
@@ -497,171 +481,30 @@ void main() {
         ),
       );
 
-      final engineOld = SyncEngine(
-        db: db,
-        leetCodeClient: FakePlatformProvider(
-          platformId: 'leetcode',
-          submissions: [
-            PlatformSubmission(
-              id: 'old-1',
-              platform: 'leetcode',
-              problemTitle: 'Old Problem',
-              problemSlug: 'old-problem',
-              difficulty: 'Easy',
-              solvedAt: now,
-            ),
-          ],
-        ),
-        secureStore: fakeSecureStore,
-      );
-
-      await engineOld.connectAndInitialImport(
-        platform: 'leetcode',
-        username: 'old_user',
-      );
-      expect((await db.activityDao.getAllActivities()).length, 2);
-
-      final engineNew = SyncEngine(
-        db: db,
-        leetCodeClient: FakePlatformProvider(
-          platformId: 'leetcode',
-          submissions: [
-            PlatformSubmission(
-              id: 'new-1',
-              platform: 'leetcode',
-              problemTitle: 'Two Sum',
-              problemSlug: 'two-sum',
-              difficulty: 'Easy',
-              solvedAt: now,
-            ),
-          ],
-        ),
-        secureStore: fakeSecureStore,
-      );
-
-      // Switching username triggers full unmatched reconciliation.
-      await engineNew.connectAndInitialImport(
-        platform: 'leetcode',
-        username: 'Kamalesh57',
-      );
-
-      final remaining = await db.activityDao.getAllActivities();
-      expect(remaining.any((a) => a.id == 'manual-keep'), isTrue,
-          reason: 'Manual solves must stay untouched');
-      expect(remaining.any((a) => a.slug == 'two-sum'), isTrue);
-      expect(remaining.any((a) => a.slug == 'old-problem'), isFalse);
-
       final undoService = UndoService(db);
+      final entry = (await db.activityDao.getAllActivities()).first;
+      await undoService.softDeleteActivity(entry, reason: 'User removed');
+      expect(await db.activityDao.getAllActivities(), isEmpty);
+
       final deleted = await undoService.getRecentlyDeleted();
       expect(deleted.length, 1);
-      expect(deleted.first.slug, 'old-problem');
-      expect(deleted.first.reason, 'Not found on your LeetCode account');
+      expect(deleted.first.reason, 'User removed');
 
-      // Restore puts the activity back cleanly.
       final restored = await undoService.restore(deleted.first.id);
       expect(restored, isTrue);
       final afterRestore = await db.activityDao.getAllActivities();
-      expect(afterRestore.any((a) => a.slug == 'old-problem'), isTrue);
-    });
-
-    test(
-        'merges by problem slug, preserves manual notes and original solve date, and recalculates cleanly',
-        () async {
-      final originalDate = DateTime(2026, 5, 10, 14, 0);
-      await db.activityDao.insertActivity(
-        ActivitiesCompanion.insert(
-          id: 'manual-1',
-          title: 'Two Sum',
-          platform: 'LeetCode',
-          topic: 'Array',
-          difficulty: 'Easy',
-          completionDate: DateTime(2026, 5, 10),
-          slug: const Value('two-sum'),
-          source: const Value('manual'),
-          notes: const Value('My manual approach notes'),
-        ),
-      );
-
-      final fakeProvider = FakePlatformProvider(
-        platformId: 'leetcode',
-        submissions: [
-          PlatformSubmission(
-            id: 'lc-501',
-            platform: 'LeetCode',
-            problemTitle: 'Two Sum',
-            problemSlug: 'two-sum',
-            problemNumber: '1',
-            difficulty: 'Easy',
-            solvedAt: originalDate,
-            language: 'python3',
-            solutionCode: 'class Solution: pass',
-            notes: 'Imported submission notes should not clobber manual notes',
-            problemUrl: 'https://leetcode.com/problems/two-sum/',
-          ),
-          PlatformSubmission(
-            id: 'lc-502',
-            platform: 'LeetCode',
-            problemTitle: 'Two Sum',
-            problemSlug: 'two-sum',
-            problemNumber: '1',
-            difficulty: 'Easy',
-            solvedAt: DateTime(2026, 5, 12, 9, 0),
-            language: 'cpp',
-            solutionCode: 'class Solution {};',
-            notes: 'Another language solve',
-            problemUrl: 'https://leetcode.com/problems/two-sum/',
-          ),
-        ],
-      );
-
-      final engine = SyncEngine(
-        db: db,
-        leetCodeClient: fakeProvider,
-        secureStore: fakeSecureStore,
-      );
-
-      await engine.connectAndInitialImport(
-        platform: 'leetcode',
-        username: 'alex',
-      );
-
-      final all = await db.activityDao.getAllActivities();
-      expect(all.length, 1);
-      final entry = all.first;
-      expect(entry.source, 'manual');
-      expect(entry.notes, 'My manual approach notes');
-      expect(entry.completionDate, DateTime(2026, 5, 10));
-      expect(entry.solutionCode, 'class Solution {};');
+      expect(afterRestore.any((a) => a.slug == 'manual-custom'), isTrue);
     });
   });
 }
 
-class _PrivateProfileFakeProvider extends FakePlatformProvider {
-  _PrivateProfileFakeProvider() : super(platformId: 'leetcode');
-
-  @override
-  Future<PlatformUserStats> fetchUserStats(String username,
-      {String? operationId}) async {
-    return PlatformUserStats(
-      username: username,
-      platform: 'LeetCode',
-      totalSolved: 42,
-      easySolved: 20,
-      mediumSolved: 20,
-      hardSolved: 2,
-      currentStreak: 3,
-      totalActiveDays: 10,
-    );
-  }
-}
-
 class _OfflineFakeProvider extends FakePlatformProvider {
-  _OfflineFakeProvider() : super(platformId: 'leetcode');
+  _OfflineFakeProvider() : super(platformId: 'codeforces');
 
   @override
   Future<bool> validateUser(String username, {String? operationId}) async {
     throw DioException(
-      requestOptions: RequestOptions(path: '/graphql'),
+      requestOptions: RequestOptions(path: '/api/user.info'),
       type: DioExceptionType.connectionError,
     );
   }

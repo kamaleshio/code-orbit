@@ -342,7 +342,7 @@ class SettingsScreen extends ConsumerWidget {
               .copyWith(color: AppColors.darkTextPrimary),
         ),
         content: Text(
-          'This will disconnect all linked platforms (GitHub, LeetCode, Codeforces), wipe all stored tokens and session cookies from secure storage, clear in-app WebView cookies and storage, and pause background synchronization.',
+          'This will disconnect all linked platforms (GitHub, LeetCode, Codeforces), wipe all stored authorization tokens from secure storage, and pause background synchronization.',
           style: AppTypography.bodyMedium
               .copyWith(color: AppColors.darkTextSecondary),
         ),

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
@@ -17,17 +16,14 @@ import 'package:codeorbit/core/widgets/app_logo.dart';
 import 'package:codeorbit/core/widgets/platform_logo.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
 import 'package:codeorbit/features/integrations/data/codeforces/codeforces_client.dart';
-import 'package:codeorbit/features/integrations/data/leetcode/leetcode_error_mapper.dart';
-import 'package:codeorbit/features/integrations/data/leetcode/leetcode_public_client.dart';
 import 'package:codeorbit/features/integrations/domain/platform_provider.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
-import 'package:codeorbit/features/integrations/presentation/leetcode_login_webview.dart';
+import 'package:codeorbit/features/integrations/presentation/leetcode_export_import_dialog.dart';
 import 'package:codeorbit/features/integrations/presentation/manual_platform_connect_dialog.dart';
 import 'package:codeorbit/features/legal/domain/legal_documents.dart';
 import 'package:codeorbit/features/legal/services/consent_service.dart';
 import 'package:codeorbit/features/settings/presentation/controllers/settings_controller.dart';
-import 'package:codeorbit/main.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -38,7 +34,6 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   int _currentStep = 0;
-  int? _leetCodeImportedCount;
   static const int _totalSteps = 4;
 
   // Profile state
@@ -50,15 +45,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   bool _acceptedTermsAndPrivacy = false;
 
   // Step B controllers
-  final _leetCodeController = TextEditingController();
-  bool _verifyingLeetCode = false;
-  bool _connectingLeetCode = false;
   bool _finishingOnboarding = false;
-  PlatformUserStats? _leetCodePreview;
-  String? _leetCodeError;
-  bool _leetCodeConnected = false;
-  String? _verifiedLeetCodeUsername;
-  String? _connectedLeetCodeUsername;
 
   final _codeforcesController = TextEditingController();
   bool _verifyingCodeforces = false;
@@ -69,7 +56,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   String? _verifiedCodeforcesHandle;
   String? _connectedCodeforcesHandle;
 
-  final _leetCodeClient = LeetCodePublicClient();
   final _codeforcesClient = CodeforcesClient();
 
   // Step C controller removed (local-first honesty; GitHub auth uses Device Flow).
@@ -87,7 +73,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   @override
   void dispose() {
     _nameController.dispose();
-    _leetCodeController.dispose();
     _codeforcesController.dispose();
     super.dispose();
   }
@@ -151,25 +136,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   // --- Step B Actions ---
-  void _onLeetCodeTextChanged(String val) {
-    final trimmed = val.trim();
-    final editedAwayFromVerified = _verifiedLeetCodeUsername != null &&
-        trimmed.toLowerCase() != _verifiedLeetCodeUsername!.toLowerCase();
-    final editedAwayFromConnected = _connectedLeetCodeUsername != null &&
-        trimmed.toLowerCase() != _connectedLeetCodeUsername!.toLowerCase();
-
-    setState(() {
-      if (editedAwayFromVerified || editedAwayFromConnected) {
-        _leetCodePreview = null;
-        _leetCodeConnected = false;
-        _leetCodeImportedCount = null;
-        _verifiedLeetCodeUsername = null;
-        _connectedLeetCodeUsername = null;
-      }
-      _leetCodeError = null;
-    });
-  }
-
   void _onCodeforcesTextChanged(String val) {
     final trimmed = val.trim();
     final editedAwayFromVerified = _verifiedCodeforcesHandle != null &&
@@ -186,117 +152,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       }
       _codeforcesError = null;
     });
-  }
-
-  Future<void> _verifyLeetCode() async {
-    if (_verifyingLeetCode || _connectingLeetCode) return;
-    final username = _leetCodeController.text.trim();
-    if (username.isEmpty) {
-      setState(() => _leetCodeError = 'Please enter a LeetCode username.');
-      return;
-    }
-
-    setState(() {
-      _verifyingLeetCode = true;
-      _leetCodeError = null;
-      _leetCodePreview = null;
-      _leetCodeConnected = false;
-      _connectedLeetCodeUsername = null;
-    });
-
-    try {
-      final stats = await _leetCodeClient
-          .fetchUserStats(username)
-          .timeout(AsyncTimeout.networkTimeout);
-      if (mounted) {
-        setState(() {
-          _leetCodePreview = stats;
-          _verifiedLeetCodeUsername = username;
-          _verifyingLeetCode = false;
-        });
-      }
-    } on TimeoutException {
-      if (mounted) {
-        setState(() {
-          _leetCodeError =
-              'Request timed out after 15 seconds. Please try again.';
-          _verifyingLeetCode = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _leetCodeError = LeetCodeErrorMapper.toFriendlyMessage(e);
-          _verifyingLeetCode = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _connectLeetCode() async {
-    if (_connectingLeetCode || _verifyingLeetCode) return;
-    final username = _leetCodeController.text.trim();
-    if (username.isEmpty) return;
-
-    setState(() {
-      _connectingLeetCode = true;
-      _leetCodeError = null;
-    });
-
-    try {
-      final engine = ref.read(syncEngineProvider);
-      final res = await engine
-          .connectAndInitialImport(
-            platform: 'leetcode',
-            username: username,
-            mode: 'public',
-          )
-          .timeout(const Duration(seconds: 45));
-
-      int resolvedImported = res.importedCount;
-      try {
-        final db = ref.read(databaseProvider);
-        final acct =
-            await db.connectedAccountDao.getAccountByPlatform('leetcode');
-        if (acct != null) {
-          resolvedImported = math.max(res.importedCount, acct.importedCount);
-        }
-      } catch (_) {}
-
-      if (!mounted) return;
-      if (res.success) {
-        setState(() {
-          _connectingLeetCode = false;
-          _leetCodeConnected = true;
-          _connectedLeetCodeUsername = username;
-          _leetCodeImportedCount = resolvedImported;
-        });
-        AppSnackbar.showSuccess(
-          context,
-          'Connected as @$username ($resolvedImported solves imported).',
-        );
-      } else {
-        setState(() {
-          _connectingLeetCode = false;
-          _leetCodeError = res.error ?? 'Connection failed. Please try again.';
-        });
-      }
-    } on TimeoutException {
-      if (mounted) {
-        setState(() {
-          _connectingLeetCode = false;
-          _leetCodeError =
-              'Request timed out after 15 seconds. Please try again.';
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _connectingLeetCode = false;
-          _leetCodeError = LeetCodeErrorMapper.toFriendlyMessage(e);
-        });
-      }
-    }
   }
 
   Future<void> _verifyCodeforces() async {
@@ -975,14 +830,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   Widget _buildStepBAccounts() {
     final l10n = AppLocalizations.of(context);
-    final lcTrimmed = _leetCodeController.text.trim();
-    final lcMatchesVerified = _verifiedLeetCodeUsername != null &&
-        lcTrimmed.toLowerCase() == _verifiedLeetCodeUsername!.toLowerCase();
-    final lcMatchesConnected = _leetCodeConnected &&
-        _connectedLeetCodeUsername != null &&
-        lcTrimmed.toLowerCase() == _connectedLeetCodeUsername!.toLowerCase();
-    final lcBusy = _verifyingLeetCode || _connectingLeetCode;
-
     final cfTrimmed = _codeforcesController.text.trim();
     final cfMatchesVerified = _verifiedCodeforcesHandle != null &&
         cfTrimmed.toLowerCase() == _verifiedCodeforcesHandle!.toLowerCase();
@@ -1027,8 +874,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               border: Border.all(color: const Color(0xFF303640)),
             ),
             child: const Text(
-              '• Handle Verification (LeetCode public / CodeChef / HackerRank / Codeforces): Checks your public handle & stats.\n'
-              '• Full Auth Sync (LeetCode WebView): Reads your complete solve history & source code locally.',
+              '• LeetCode: Authorized GitHub OAuth repository sync, offline JSON/CSV export import, or manual solve logging.\n'
+              '• Codeforces: Official public REST API for handles, solves, ratings, and submission history.\n'
+              '• CodeChef & HackerRank: Public profile verification with manual solve logging.',
               style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 11.5,
@@ -1039,226 +887,136 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ),
           const SizedBox(height: 20),
 
-          // LeetCode Card with Live Preview
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.darkSurface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFF303640)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const PlatformLogo(
-                      platform: 'leetcode',
-                      size: 18,
-                      boxSize: 28,
-                    ),
-                    const SizedBox(width: 9),
-                    const Expanded(
-                      child: Text(
-                        'LeetCode',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 15,
-                          height: 20 / 15,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFFF5F6F8),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    _buildStatusBadge(
-                      isBusy: lcBusy,
-                      isConnected: lcMatchesConnected,
-                      l10n: l10n,
-                    ),
-                  ],
+          // Authorized LeetCode Setup Card
+          Consumer(
+            builder: (context, ref, _) {
+              final accounts =
+                  ref.watch(connectedAccountsStreamProvider).valueOrNull ??
+                      const [];
+              final lc = accounts
+                  .where((a) => a.platform.toLowerCase() == 'leetcode')
+                  .firstOrNull;
+              final ghUser = ref.watch(gitHubUserFutureProvider).valueOrNull;
+              final repoSettings =
+                  ref.watch(repoSettingsStreamProvider).valueOrNull;
+              final bgImport = ref.watch(backgroundImportProvider);
+              final isLcBusy =
+                  bgImport.isRunning && bgImport.sourceLabel != 'Codeforces';
+              final hasGhRepo = ghUser != null &&
+                  repoSettings != null &&
+                  repoSettings.repoOwner.trim().isNotEmpty &&
+                  repoSettings.repoName.trim().isNotEmpty;
+              final isLcConnected = lc != null;
+
+              return Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.darkSurface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFF303640)),
                 ),
-                const SizedBox(height: 12),
-                Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _leetCodeController,
-                        readOnly: lcBusy,
-                        onChanged: _onLeetCodeTextChanged,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFFF5F6F8),
+                    Row(
+                      children: [
+                        const PlatformLogo(
+                          platform: 'leetcode',
+                          size: 18,
+                          boxSize: 28,
                         ),
-                        decoration: InputDecoration(
-                          hintText: 'Username (e.g. your_handle)',
-                          hintStyle: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 13,
-                            fontWeight: FontWeight.w400,
-                            color: Color(0xFF87919F),
-                          ),
-                          filled: true,
-                          fillColor: AppColors.darkSurfaceHigh,
-                          contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 13, vertical: 13),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: _leetCodeController.text.isNotEmpty
-                                  ? AppColors.primary
-                                  : const Color(0xFF303640),
+                        const SizedBox(width: 9),
+                        const Expanded(
+                          child: Text(
+                            'LeetCode',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 15,
+                              height: 20 / 15,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFFF5F6F8),
                             ),
                           ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide:
-                                const BorderSide(color: AppColors.primary),
-                          ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    AppButton(
-                      text: lcMatchesVerified && _leetCodePreview != null
-                          ? (l10n?.verifiedAction ?? 'Verified')
-                          : (l10n?.verifyAction ?? 'Verify'),
-                      variant: AppButtonVariant.outlined,
-                      isFullWidth: false,
-                      minWidth: 96,
-                      isLoading: _verifyingLeetCode,
-                      isSuccess: lcMatchesVerified && _leetCodePreview != null,
-                      backgroundColor: AppColors.darkSurface,
-                      borderColor: const Color(0xFF303640),
-                      foregroundColor: AppColors.primary,
-                      loadingSpinnerColor: AppColors.primary,
-                      borderRadius: BorderRadius.circular(14),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      textStyle: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontFamilyFallback: ['NotoSansTamil'],
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      onPressed: lcBusy ? null : _verifyLeetCode,
-                    ),
-                  ],
-                ),
-                if (_leetCodeError != null) ...[
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          _leetCodeError!,
-                          style: AppTypography.bodySmall
-                              .copyWith(color: AppColors.error),
-                        ),
-                      ),
-                      AppButton(
-                        text: l10n?.retryAction ?? 'Retry',
-                        variant: AppButtonVariant.text,
-                        isFullWidth: false,
-                        foregroundColor: AppColors.primary,
-                        onPressed: lcBusy
-                            ? null
-                            : (lcMatchesVerified && _leetCodePreview != null
-                                ? _connectLeetCode
-                                : _verifyLeetCode),
-                      ),
-                    ],
-                  ),
-                ],
-                if (_leetCodePreview != null && lcMatchesVerified) ...[
-                  const SizedBox(height: 11),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
-                    decoration: BoxDecoration(
-                      color: AppColors.darkSurfaceHigh,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _buildStatPreviewCol(
-                            'Total',
-                            '${_leetCodePreview!.totalSolved}',
-                            AppColors.primary,
-                          ),
-                        ),
-                        Expanded(
-                          child: _buildStatPreviewCol(
-                            'Easy',
-                            '${_leetCodePreview!.easySolved}',
-                            const Color(0xFF69E1AE),
-                          ),
-                        ),
-                        Expanded(
-                          child: _buildStatPreviewCol(
-                            'Medium',
-                            '${_leetCodePreview!.mediumSolved}',
-                            const Color(0xFFFFAA4D),
-                          ),
-                        ),
-                        Expanded(
-                          child: _buildStatPreviewCol(
-                            'Hard',
-                            '${_leetCodePreview!.hardSolved}',
-                            const Color(0xFFFF7988),
-                          ),
+                        const SizedBox(width: 8),
+                        _buildStatusBadge(
+                          isBusy: isLcBusy,
+                          isConnected: isLcConnected,
+                          l10n: l10n,
                         ),
                       ],
                     ),
-                  ),
-                  if (lcMatchesConnected) ...[
-                    const SizedBox(height: 10),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF20342D),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.check_circle_outline_rounded,
-                            size: 16,
-                            color: Color(0xFF7FE5BA),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              '${l10n?.connectedAsUser(_leetCodePreview!.username) ?? 'Connected as @${_leetCodePreview!.username}'} · ${l10n?.solvesImportedCount(_leetCodeImportedCount ?? 0) ?? '${_leetCodeImportedCount ?? 0} solves imported'}',
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontFamilyFallback: ['NotoSansTamil'],
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
-                                color: Color(0xFF7FE5BA),
-                              ),
-                            ),
-                          ),
-                        ],
+                    const SizedBox(height: 8),
+                    Text(
+                      isLcConnected
+                          ? (lc.mode == 'github_oauth'
+                              ? 'Connected via GitHub OAuth (@${lc.username}) · ${lc.importedCount} solves synced.'
+                              : lc.mode == 'local_export'
+                                  ? 'File export mode · ${lc.importedCount} solves imported.'
+                                  : 'Manual tracking enabled · ${lc.importedCount} solves saved.')
+                          : 'CodeOrbit never requests your LeetCode password or browser cookies. Import solves via GitHub OAuth, a JSON/CSV file, or manual logging.',
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 12,
+                        height: 16 / 12,
+                        color: Color(0xFFAAB2BF),
                       ),
                     ),
-                  ] else ...[
-                    const SizedBox(height: 10),
-                    AppButton(
-                      text: 'Connect @${_leetCodePreview!.username}',
-                      isLoading: _connectingLeetCode,
-                      onPressed: lcBusy ? null : _connectLeetCode,
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        AppButton(
+                          text: hasGhRepo
+                              ? 'Sync from GitHub'
+                              : 'Sync via GitHub OAuth',
+                          isFullWidth: false,
+                          isLoading: isLcBusy,
+                          icon: Icons.sync_rounded,
+                          onPressed: hasGhRepo
+                              ? () => ref
+                                  .read(backgroundImportProvider.notifier)
+                                  .syncLeetCodeViaGitHub(
+                                    owner: repoSettings.repoOwner,
+                                    repo: repoSettings.repoName,
+                                    branch: repoSettings.defaultBranch,
+                                  )
+                              : () => context.push('/settings/github-repo'),
+                        ),
+                        AppButton(
+                          text: 'Import JSON / CSV',
+                          variant: AppButtonVariant.outlined,
+                          isFullWidth: false,
+                          icon: Icons.upload_file_rounded,
+                          onPressed: () async {
+                            await showDialog<bool>(
+                              context: context,
+                              builder: (_) =>
+                                  const LeetCodeExportImportDialog(),
+                            );
+                          },
+                        ),
+                        if (!isLcConnected)
+                          AppButton(
+                            text: 'Use Manual Tracking',
+                            variant: AppButtonVariant.text,
+                            isFullWidth: false,
+                            onPressed: () async {
+                              await ref
+                                  .read(syncEngineProvider)
+                                  .enableManualLeetCodeTracking();
+                              ref.invalidate(connectedAccountsStreamProvider);
+                            },
+                          ),
+                      ],
                     ),
                   ],
-                ],
-              ],
-            ),
+                ),
+              );
+            },
           ),
           const SizedBox(height: 12),
 
@@ -1583,69 +1341,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ],
               );
             },
-          ),
-          const SizedBox(height: 12),
-
-          // Full LeetCode History Sign-In card
-          AppTapSurface(
-            onTap: () {
-              Navigator.of(context).push<bool>(
-                MaterialPageRoute(
-                  builder: (_) => const LeetCodeLoginWebView(),
-                ),
-              );
-            },
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.darkSurface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFF303640)),
-              ),
-              child: const Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Sign in to LeetCode (Full History)',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontFamilyFallback: ['NotoSansTamil'],
-                            fontSize: 14,
-                            height: 19 / 14,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFFF5F6F8),
-                          ),
-                        ),
-                        SizedBox(height: 4),
-                        Text(
-                          'Import all accepted solves, source code, notes, and solve dates directly.',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontFamilyFallback: ['NotoSansTamil'],
-                            fontSize: 12,
-                            height: 16 / 12,
-                            color: Color(0xFFAAB2BF),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(width: 10),
-                  Text(
-                    '›',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 22,
-                      color: Color(0xFF87919F),
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ),
           const SizedBox(height: 12),
 

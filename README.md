@@ -12,11 +12,11 @@ An offline-first coding practice tracker that brings your coding activity, probl
   <a href="#showcase">Showcase</a> |
   <a href="#features">Features</a> |
   <a href="#platforms">Platforms</a> |
-  <a href="https://github.com/kamaleshio/code-orbit/releases/download/v1.3.2/CodeOrbit-v1.3.2.apk">Download</a> |
+  <a href="https://github.com/kamaleshio/code-orbit/releases/download/v1.4.0/CodeOrbit-v1.4.0.apk">Download</a> |
   <a href="#build-from-source">Build</a> |
   <a href="#contributing">Contributing</a>
 </p>
-<a  href="https://github.com/kamaleshio/code-orbit/releases/download/v1.3.2/CodeOrbit-v1.3.2.apk">
+<a  href="https://github.com/kamaleshio/code-orbit/releases/download/v1.4.0/CodeOrbit-v1.4.0.apk">
 <p>
   <img src="https://img.shields.io/github/v/release/kamaleshio/code-orbit?style=for-the-badge&color=E5B93F&labelColor=171717&logo=github" alt="Latest Release" />
   <img src="https://img.shields.io/github/stars/kamaleshio/code-orbit?style=for-the-badge&color=E5B93F&labelColor=171717&logo=github" alt="GitHub Stars" />
@@ -284,10 +284,10 @@ Each feature maintains its own presentation and application logic while shared i
 
 ### Get Code Orbit for Android
 
-**Latest release: v1.3.2**
+**Latest release: v1.4.0**
 
-<a href="https://github.com/kamaleshio/code-orbit/releases/download/v1.3.2/CodeOrbit-v1.3.2.apk">
-  <img src="https://img.shields.io/badge/DOWNLOAD%20APK-v1.3.2-E5B93F?style=for-the-badge&logo=android&logoColor=171717&labelColor=171717" alt="Download Code Orbit APK" />
+<a href="https://github.com/kamaleshio/code-orbit/releases/download/v1.4.0/CodeOrbit-v1.4.0.apk">
+  <img src="https://img.shields.io/badge/DOWNLOAD%20APK-v1.4.0-E5B93F?style=for-the-badge&logo=android&logoColor=171717&labelColor=171717" alt="Download Code Orbit APK" />
 </a>
 
 <p>

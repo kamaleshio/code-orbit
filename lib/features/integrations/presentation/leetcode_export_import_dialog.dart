@@ -16,8 +16,8 @@ import 'package:codeorbit/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Tier 2b dialog allowing users to import a LeetCode JSON/CSV export via
-/// pasted content or local device file path without sharing session credentials.
+/// Offline import dialog allowing users to import a LeetCode JSON/CSV export
+/// via pasted content or local device file path without sharing session credentials.
 class LeetCodeExportImportDialog extends ConsumerStatefulWidget {
   const LeetCodeExportImportDialog({super.key});
 
@@ -60,8 +60,14 @@ class _LeetCodeExportImportDialogState
       final db = ref.read(databaseProvider);
       final importer = LeetCodeExportImporter(db: db);
       final res = path.isNotEmpty
-          ? await importer.importFromFile(File(path))
-          : await importer.importFromRawContent(content);
+          ? await importer.importFromFile(
+              File(path),
+              updateConnectedAccount: true,
+            )
+          : await importer.importFromRawContent(
+              content,
+              updateConnectedAccount: true,
+            );
 
       if (!mounted) return;
       if (!res.success) {

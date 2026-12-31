@@ -33,13 +33,13 @@ class LeetCodeErrorMapper {
     if (error is DioException) {
       final status = error.response?.statusCode;
       if (status == 429) {
-        return 'LeetCode rate limit reached. Will retry automatically.';
+        return 'Sync rate limit reached. Will retry automatically.';
       }
       if (status == 401 || status == 403) {
-        return 'LeetCode denied access or session expired. Try signing in again.';
+        return 'Authorization expired or denied. Reconnect GitHub to continue syncing.';
       }
       if (status != null && status >= 500) {
-        return 'LeetCode is temporarily unavailable. Try again shortly.';
+        return 'Sync service is temporarily unavailable. Try again shortly.';
       }
       if (error.type == DioExceptionType.connectionTimeout ||
           error.type == DioExceptionType.receiveTimeout ||
@@ -48,23 +48,19 @@ class LeetCodeErrorMapper {
       }
       if (error.type == DioExceptionType.connectionError ||
           error.error is SocketException) {
-        return 'Cannot reach LeetCode. Check your internet connection.';
+        return 'No internet connection. Check your network and try again.';
       }
-      return 'Could not connect to LeetCode right now.';
+      return 'Could not complete LeetCode sync right now.';
     }
 
     if (error is SocketException) {
-      return 'Cannot reach LeetCode. Check your internet connection.';
+      return 'No internet connection. Check your network and try again.';
     }
 
     if (error is FormatException) {
-      final lower = error.message.toLowerCase();
-      if (lower.contains('not found')) {
-        return 'LeetCode username not found.';
-      }
-      return 'Unexpected response from LeetCode. Try again later.';
+      return 'Could not read export or repository data. Check the file format and try again.';
     }
 
-    return 'Could not sync with LeetCode right now. Try again.';
+    return 'Could not sync LeetCode data right now. Try again.';
   }
 }

@@ -8,8 +8,8 @@ void main() {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
 
-      // Verify schema version is 11 (includes canonical identity, legal consent & persistent streak_state)
-      expect(db.schemaVersion, 11);
+      // Verify schema version is 12 (includes canonical identity, legal consent, streak_state & authorized LeetCode sync migration)
+      expect(db.schemaVersion, 12);
 
       // Verify foreign keys PRAGMA is enabled
       final fkResult =

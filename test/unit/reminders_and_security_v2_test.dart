@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:codeorbit/core/services/export_service.dart';
 import 'package:codeorbit/core/utils/app_logger.dart';
 import 'package:codeorbit/features/integrations/data/github/git_data_client.dart';
-import 'package:codeorbit/features/integrations/domain/webview_security_policy.dart';
+import 'package:codeorbit/features/integrations/domain/leetcode_uri_validator.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -29,21 +29,21 @@ void main() {
       expect(sanitized, contains('[REDACTED]'));
     });
 
-    test('WebViewSecurityPolicy blocks lookalike LeetCode hosts', () {
+    test('LeetCodeUriValidator blocks lookalike LeetCode hosts', () {
       expect(
-        WebViewSecurityPolicy.isTrustedLeetCodeUri(
+        LeetCodeUriValidator.isTrustedLeetCodeUri(
           Uri.parse('https://leetcode.com/problems/two-sum/'),
         ),
         isTrue,
       );
       expect(
-        WebViewSecurityPolicy.isTrustedLeetCodeUri(
+        LeetCodeUriValidator.isTrustedLeetCodeUri(
           Uri.parse('https://notleetcode.com/problems/two-sum/'),
         ),
         isFalse,
       );
       expect(
-        WebViewSecurityPolicy.isTrustedLeetCodeUri(
+        LeetCodeUriValidator.isTrustedLeetCodeUri(
           Uri.parse('https://leetcode.com.evil.example/problems/two-sum/'),
         ),
         isFalse,

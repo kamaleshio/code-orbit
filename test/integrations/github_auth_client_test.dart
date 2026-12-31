@@ -17,6 +17,7 @@ void main() {
   setUp(() {
     mockDio = MockDio();
     when(() => mockDio.interceptors).thenReturn(Interceptors());
+    when(() => mockDio.options).thenReturn(BaseOptions());
     breaker = CircuitBreaker(
       serviceName: 'test_github_auth',
       failureThreshold: 3,

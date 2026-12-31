@@ -14,7 +14,6 @@ import 'package:codeorbit/core/services/user_profile_service.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
 import 'package:codeorbit/core/theme/app_motion.dart';
 import 'package:codeorbit/core/theme/motion_policy.dart';
-import 'package:codeorbit/core/theme/app_radii.dart';
 import 'package:codeorbit/core/theme/app_spacing.dart';
 import 'package:codeorbit/core/theme/app_typography.dart';
 import 'package:codeorbit/core/widgets/app_button.dart';
@@ -26,7 +25,6 @@ import 'package:codeorbit/core/widgets/platform_logo.dart';
 import 'package:codeorbit/core/widgets/responsive_container.dart';
 import 'package:codeorbit/core/widgets/shimmer.dart';
 import 'package:codeorbit/core/widgets/staggered_entrance.dart';
-import 'package:codeorbit/core/widgets/thinking_orb.dart';
 import 'package:codeorbit/features/activity/presentation/add_problem_chooser.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
@@ -34,6 +32,7 @@ import 'package:codeorbit/features/dashboard/presentation/widgets/count_up_text.
 import 'package:codeorbit/features/dashboard/presentation/widgets/dashboard_header.dart';
 import 'package:codeorbit/features/dashboard/presentation/widgets/difficulty_breakdown_card.dart';
 import 'package:codeorbit/features/dashboard/presentation/widgets/heatmap_12_weeks.dart';
+import 'package:codeorbit/features/dashboard/presentation/widgets/leetcode_sync_status_card.dart';
 import 'package:codeorbit/features/history/presentation/widgets/activity_list_tile.dart';
 import 'package:codeorbit/features/integrations/data/github/github_repo_link_parser.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_sync_summary.dart';
@@ -41,7 +40,6 @@ import 'package:codeorbit/features/integrations/presentation/controllers/connect
 import 'package:codeorbit/features/integrations/data/secure_store/secure_envelope.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/leetcode_export_import_dialog.dart';
-import 'package:codeorbit/features/integrations/presentation/leetcode_login_webview.dart';
 import 'package:codeorbit/features/integrations/presentation/missing_code_dialog.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_catalog.dart';
 import 'package:codeorbit/features/rewards/domain/rewards_config.dart';
@@ -288,28 +286,96 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                           break;
                         }
                       }
+                      final practiceEvents =
+                          ref.watch(practiceEventsStreamProvider).valueOrNull ??
+                              const <PracticeEventEntry>[];
+                      final lcAttempts = practiceEvents
+                          .where(
+                            (e) =>
+                                e.platform.trim().toLowerCase() == 'leetcode',
+                          )
+                          .length;
                       final summary = LeetCodeSyncSummary.fromDatabaseRows(
                         activities: activities,
                         account: leetCodeAccount,
-                        publicCapDetected: ref
-                            .watch(leetCodePublicClientProvider)
-                            .lastPublicCapDetected,
+                        practiceEventCount: lcAttempts,
                       );
+                      final repoSettings =
+                          ref.watch(repoSettingsStreamProvider).valueOrNull;
+                      final ghReconnectRequired =
+                          ref.watch(gitHubReconnectRequiredProvider);
                       final leetCodeSyncedCount = summary.importedUniqueCount;
-                      final platformLcTotal = summary.detectedTotal;
-                      final hasAnyFullImport = importPrefs
-                          .hasFullImport(leetCodeAccount?.username ?? '');
-                      final isSessionExpired =
-                          leetCodeAccount?.lastErrorCode == 'SESSION_EXPIRED';
-                      final showReconcileBanner = leetCodeAccount != null &&
-                          !isSessionExpired &&
-                          platformLcTotal != null &&
-                          !hasAnyFullImport &&
-                          importPrefs.shouldShowPartialBanner(
+                      final platformLcTotal =
+                          summary.detectedTotal ?? leetCodeSyncedCount;
+                      final hasAnyRepo = repoSettings != null &&
+                          repoSettings.repoOwner.trim().isNotEmpty &&
+                          repoSettings.repoName.trim().isNotEmpty;
+                      final repoLabel = hasAnyRepo
+                          ? '${repoSettings.repoOwner}/${repoSettings.repoName}'
+                          : null;
+                      final lcCard = LeetCodeSyncStatusCard(
+                        account: leetCodeAccount,
+                        summary: summary,
+                        bgImport: bgImport,
+                        gitHubReconnectRequired: ghReconnectRequired,
+                        repoLabel: repoLabel,
+                        onSyncNow: () {
+                          if (hasAnyRepo &&
+                              (leetCodeAccount?.mode == 'github_oauth' ||
+                                  leetCodeAccount?.mode == 'github')) {
+                            ref
+                                .read(backgroundImportProvider.notifier)
+                                .syncLeetCodeViaGitHub(
+                                  owner: repoSettings.repoOwner,
+                                  repo: repoSettings.repoName,
+                                  branch: repoSettings.defaultBranch,
+                                );
+                          } else {
+                            context.push('/settings/github-repo');
+                          }
+                        },
+                        onReconnect: () =>
+                            context.push('/settings/github-repo'),
+                        onCancelSync: () => ref
+                            .read(backgroundImportProvider.notifier)
+                            .cancelActiveImport(),
+                        onImportFile: () async {
+                          await showDialog<bool>(
+                            context: context,
+                            builder: (_) => const LeetCodeExportImportDialog(),
+                          );
+                        },
+                        onViewMissingCode: () async {
+                          await showDialog<void>(
+                            context: context,
+                            builder: (_) => const MissingCodeDialog(),
+                          );
+                        },
+                        onDismiss: leetCodeAccount == null
+                            ? null
+                            : () {
+                                ref
+                                    .read(leetCodeImportPreferencesProvider
+                                        .notifier)
+                                    .dismissBannerForSnapshot(
+                                      username: leetCodeAccount!.username,
+                                      importedCount: leetCodeSyncedCount,
+                                      totalSolved: platformLcTotal,
+                                    );
+                              },
+                      );
+                      final resolvedCardState = lcCard.resolveCardState();
+                      final isDismissedClean = leetCodeAccount != null &&
+                          resolvedCardState ==
+                              DashboardLeetCodeCardState.completed &&
+                          importPrefs.isDismissedForSnapshot(
                             username: leetCodeAccount.username,
                             importedCount: leetCodeSyncedCount,
                             totalSolved: platformLcTotal,
                           );
+                      final showLeetCodeStatusCard = bgImport.isRunning ||
+                          bgImport.error != null ||
+                          (leetCodeAccount != null && !isDismissedClean);
                       final displayedActivities = currentFilter == 'all'
                           ? activities
                           : activities.where((a) {
@@ -409,20 +475,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                               ],
                               const SizedBox(height: 16),
 
-                              // Background Full-History Import Progress
-                              if (bgImport.isRunning ||
-                                  bgImport.error != null) ...[
-                                _buildBackgroundImportCard(
-                                  context,
-                                  bgImport,
-                                  leetCodeUsername: leetCodeAccount?.username,
-                                  l10n: l10n,
-                                ),
-                                const SizedBox(height: 16),
-                              ],
-
-                              if (isSessionExpired) ...[
-                                _buildExpiredSessionCard(context, l10n: l10n),
+                              // Unified LeetCode Sync & Progress Status Card
+                              if (showLeetCodeStatusCard) ...[
+                                lcCard,
                                 const SizedBox(height: 16),
                               ],
 
@@ -430,17 +485,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                               if (userProfile.displayName.isEmpty &&
                                   !userProfile.profileBannerDismissed) ...[
                                 _buildFinishProfileCard(context),
-                                const SizedBox(height: 16),
-                              ],
-
-                              // Reconciliation / Partial Import Banner
-                              if (showReconcileBanner) ...[
-                                _buildPartialImportCard(
-                                  context,
-                                  username: leetCodeAccount.username,
-                                  summary: summary,
-                                  l10n: l10n,
-                                ),
                                 const SizedBox(height: 16),
                               ],
 
@@ -1469,276 +1513,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
               color: valueColor,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBackgroundImportCard(
-    BuildContext context,
-    BackgroundImportState bgImport, {
-    String? leetCodeUsername,
-    AppLocalizations? l10n,
-  }) {
-    final isError = !bgImport.isRunning && bgImport.error != null;
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md16),
-      decoration: BoxDecoration(
-        color: AppColors.darkSurface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: (isError ? AppColors.error : AppColors.primary)
-              .withValues(alpha: 0.35),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              if (bgImport.isRunning)
-                const ThinkingOrb(state: ThinkingOrbState.searching, size: 22)
-              else
-                const Icon(
-                  Icons.error_outline_rounded,
-                  color: AppColors.error,
-                  size: 18,
-                ),
-              const SizedBox(width: AppSpacing.sm8),
-              Expanded(
-                child: Text(
-                  isError
-                      ? (bgImport.error!)
-                      : (bgImport.message ??
-                          (l10n?.importingInBackground ??
-                              'Importing history in background...')),
-                  style: AppTypography.bodySmall.copyWith(
-                    color:
-                        isError ? AppColors.error : AppColors.darkTextPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              if (isError)
-                IconButton(
-                  icon: const Icon(Icons.close_rounded, size: 18),
-                  tooltip: 'Dismiss',
-                  color: AppColors.darkTextSecondary,
-                  onPressed: () =>
-                      ref.read(backgroundImportProvider.notifier).clearStatus(),
-                ),
-            ],
-          ),
-          if (bgImport.isRunning) ...[
-            const SizedBox(height: AppSpacing.sm8),
-            ClipRRect(
-              borderRadius: AppRadii.fullBorder,
-              child: LinearProgressIndicator(
-                value: bgImport.progressFraction,
-                backgroundColor: AppColors.darkSurfaceHigh,
-                valueColor:
-                    const AlwaysStoppedAnimation<Color>(AppColors.primary),
-                minHeight: 4,
-              ),
-            ),
-          ] else if (isError) ...[
-            const SizedBox(height: AppSpacing.sm8),
-            AppButton(
-              text: l10n?.retryAction ?? 'Retry',
-              variant: AppButtonVariant.outlined,
-              isFullWidth: false,
-              foregroundColor: AppColors.primary,
-              borderColor: AppColors.primary,
-              onPressed: () {
-                final errLower = (bgImport.error ?? '').toLowerCase();
-                if (leetCodeUsername == null ||
-                    leetCodeUsername.isEmpty ||
-                    errLower.contains('expired')) {
-                  _handleSignInLeetCodeForFullImport(context);
-                } else {
-                  ref
-                      .read(backgroundImportProvider.notifier)
-                      .startAuthenticatedLeetCodeImport(
-                        username: leetCodeUsername,
-                      );
-                }
-              },
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildExpiredSessionCard(
-    BuildContext context, {
-    AppLocalizations? l10n,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md16),
-      decoration: BoxDecoration(
-        color: AppColors.darkSurface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.warning_amber_rounded,
-                color: AppColors.warning,
-                size: 20,
-              ),
-              const SizedBox(width: AppSpacing.sm8),
-              Expanded(
-                child: Text(
-                  l10n?.leetCodeSessionExpired ??
-                      'LeetCode session expired. Sign in to LeetCode again.',
-                  style: AppTypography.labelLarge.copyWith(
-                    color: AppColors.darkTextPrimary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Your previously imported solves and notes remain saved on this device.',
-            style: AppTypography.bodySmall.copyWith(
-              color: AppColors.darkTextSecondary,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md12),
-          AppButton(
-            text: l10n?.signInToLeetCode ?? 'Sign in to LeetCode',
-            icon: Icons.login_rounded,
-            onPressed: () => _handleSignInLeetCodeForFullImport(context),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _handleSignInLeetCodeForFullImport(BuildContext context) async {
-    final imported = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (context) => const LeetCodeLoginWebView(),
-      ),
-    );
-    if ((imported ?? false) && mounted) {
-      ref.invalidate(allActivitiesStreamProvider);
-      ref.invalidate(connectedAccountsStreamProvider);
-    }
-  }
-
-  Widget _buildPartialImportCard(
-    BuildContext context, {
-    required String username,
-    required LeetCodeSyncSummary summary,
-    AppLocalizations? l10n,
-  }) {
-    final importedCount = summary.importedUniqueCount;
-    final platformTotal = summary.detectedTotal ?? importedCount;
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md16),
-      decoration: BoxDecoration(
-        color: AppColors.darkSurface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.info_outline_rounded,
-                color: AppColors.primary,
-                size: 20,
-              ),
-              const SizedBox(width: AppSpacing.sm8),
-              Expanded(
-                child: Text(
-                  summary.buildTruthfulStatusMessage(),
-                  style: AppTypography.labelLarge.copyWith(
-                    color: AppColors.darkTextPrimary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Detected: $platformTotal • Imported: $importedCount • With code: ${summary.withSourceCodeCount} • Need code: ${summary.needManualCodeCount}',
-            style: AppTypography.codeSmall.copyWith(
-              color: AppColors.darkTextTertiary,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            l10n?.partialImportSubtitle ??
-                'Public LeetCode queries expose at most 20 recent solves without code. Use Tier 2 import or add manual code to complete your history.',
-            style: AppTypography.bodySmall.copyWith(
-              color: AppColors.darkTextSecondary,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md12),
-          AppButton(
-            text: l10n?.signInToLeetCode ?? 'Sign in to LeetCode',
-            icon: Icons.login_rounded,
-            onPressed: () => _handleSignInLeetCodeForFullImport(context),
-          ),
-          const SizedBox(height: AppSpacing.xs4),
-          Wrap(
-            spacing: AppSpacing.sm8,
-            runSpacing: AppSpacing.xs4,
-            children: [
-              AppButton(
-                text: 'Import JSON/CSV',
-                variant: AppButtonVariant.text,
-                isFullWidth: false,
-                foregroundColor: AppColors.primary,
-                onPressed: () async {
-                  await showDialog<bool>(
-                    context: context,
-                    builder: (_) => const LeetCodeExportImportDialog(),
-                  );
-                },
-              ),
-              if (summary.needManualCodeCount > 0)
-                AppButton(
-                  text: 'Missing code (${summary.needManualCodeCount})',
-                  variant: AppButtonVariant.text,
-                  isFullWidth: false,
-                  foregroundColor: AppColors.warning,
-                  onPressed: () async {
-                    await showDialog<void>(
-                      context: context,
-                      builder: (_) => const MissingCodeDialog(),
-                    );
-                  },
-                ),
-              AppButton(
-                text: l10n?.keepPublicDataOnly ?? 'Keep public data only',
-                variant: AppButtonVariant.text,
-                isFullWidth: false,
-                foregroundColor: AppColors.darkTextTertiary,
-                onPressed: () {
-                  ref
-                      .read(leetCodeImportPreferencesProvider.notifier)
-                      .dismissBannerForSnapshot(
-                        username: username,
-                        importedCount: importedCount,
-                        totalSolved: platformTotal,
-                      );
-                },
-              ),
-            ],
           ),
         ],
       ),

@@ -10,16 +10,15 @@ import 'package:codeorbit/core/utils/canonical_problem_identity.dart';
 import 'package:codeorbit/features/integrations/data/codechef/codechef_client.dart';
 import 'package:codeorbit/features/integrations/data/codeforces/codeforces_client.dart';
 import 'package:codeorbit/features/integrations/data/codeforces/codeforces_mapper.dart';
+import 'package:codeorbit/features/integrations/data/github/git_data_client.dart';
+import 'package:codeorbit/features/integrations/data/github/github_auth_client.dart';
+import 'package:codeorbit/features/integrations/data/github/github_repo_importer.dart';
 import 'package:codeorbit/features/integrations/data/hackerrank/hackerrank_client.dart';
-import 'package:codeorbit/features/integrations/data/leetcode/leetcode_auth_client.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_error_mapper.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_mapper.dart';
-import 'package:codeorbit/features/integrations/data/leetcode/leetcode_public_client.dart';
 import 'package:codeorbit/features/integrations/data/secure_store/secure_store.dart';
-import 'package:codeorbit/features/integrations/data/secure_store/session_wipe_service.dart';
 import 'package:codeorbit/features/integrations/domain/deduplicator.dart';
 import 'package:codeorbit/features/integrations/domain/platform_provider.dart';
-import 'package:dio/dio.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
@@ -40,50 +39,52 @@ class SyncProgress {
   final String? message;
 }
 
-/// Orchestrates synchronization between remote platforms and local SQLite storage.
-/// Enforces problem-level deduplication by `titleSlug`, local timezone storage,
+/// Orchestrates synchronization between authorized remote platforms and local SQLite storage.
+/// Enforces problem-level deduplication by canonical problem key, local timezone storage,
 /// incremental checkpoints, rate-limit backoff, and transparent error messaging.
 class SyncEngine {
   SyncEngine({
     required AppDatabase db,
-    PlatformProvider? leetCodeClient,
-    PlatformProvider? leetCodeAuthClient,
     PlatformProvider? codeforcesClient,
     PlatformProvider? codeChefClient,
     PlatformProvider? hackerRankClient,
     SecureStore? secureStore,
+    // ignore: avoid_unused_constructor_parameters, Retained for backwards compatibility with callers/tests.
     UndoService? undoService,
     CodeOrbitRepository? repository,
+    GitHubAuthClient? gitHubAuthClient,
+    GitHubRepoImporter? gitHubRepoImporter,
   })  : _db = db,
-        _leetCodeClient = leetCodeClient ?? LeetCodePublicClient(),
-        _leetCodeAuthClient = leetCodeAuthClient ?? LeetCodeAuthClient(),
         _codeforcesClient = codeforcesClient ?? CodeforcesClient(),
         _codeChefClient = codeChefClient ?? CodeChefClient(),
         _hackerRankClient = hackerRankClient ?? HackerRankClient(),
         _secureStore = secureStore ?? SecureStore(),
-        _undoService = undoService ?? UndoService(db),
-        _repo = repository ?? CodeOrbitRepository(db);
+        _repo = repository ?? CodeOrbitRepository(db),
+        _gitHubAuthClient = gitHubAuthClient ?? GitHubAuthClient(),
+        _customGitHubRepoImporter = gitHubRepoImporter;
 
   final AppDatabase _db;
-  final PlatformProvider _leetCodeClient;
-  final PlatformProvider _leetCodeAuthClient;
   final PlatformProvider _codeforcesClient;
   final PlatformProvider _codeChefClient;
   final PlatformProvider _hackerRankClient;
   final SecureStore _secureStore;
-  final UndoService _undoService;
   final CodeOrbitRepository _repo;
+  final GitHubAuthClient _gitHubAuthClient;
+  final GitHubRepoImporter? _customGitHubRepoImporter;
   static const _uuid = Uuid();
   final Map<String, Future<({bool success, int importedCount, String? error})>>
       _inFlightSyncs = {};
+  final Map<String, bool> _cancelledPlatforms = {};
 
-  PlatformProvider _getProvider(String platform, {String mode = 'public'}) {
+  GitHubRepoImporter get _gitHubRepoImporter =>
+      _customGitHubRepoImporter ??
+      GitHubRepoImporter(
+        gitClient: GitDataClient(tokenProvider: _secureStore.getGitHubToken),
+        db: _db,
+      );
+
+  PlatformProvider _getProvider(String platform) {
     switch (platform.toLowerCase()) {
-      case 'leetcode':
-        if (mode.toLowerCase() == 'authenticated') {
-          return _leetCodeAuthClient;
-        }
-        return _leetCodeClient;
       case 'codeforces':
         return _codeforcesClient;
       case 'codechef':
@@ -91,8 +92,148 @@ class SyncEngine {
       case 'hackerrank':
         return _hackerRankClient;
       default:
-        throw ArgumentError('Unsupported platform: $platform');
+        throw ArgumentError(
+            'Unsupported public scraping/API platform: $platform');
     }
+  }
+
+  /// Requests cancellation of an active synchronization for [platform].
+  void cancelSync(String platform) {
+    _cancelledPlatforms[platform.trim().toLowerCase()] = true;
+  }
+
+  /// Connects LeetCode via the user's authorized GitHub OAuth repository.
+  Future<({bool success, int importedCount, int durationMs, String? error})>
+      connectLeetCodeViaGitHub({
+    required String owner,
+    required String repo,
+    String branch = 'main',
+    bool forceFullSync = false,
+    void Function(SyncProgress progress)? onProgress,
+    String? operationId,
+  }) async {
+    final opId = operationId ?? _uuid.v4();
+    final sw = Stopwatch()..start();
+
+    try {
+      await _secureStore.scrubLegacyLeetCodeSession();
+      final token = await _secureStore.getGitHubToken();
+      if (token == null || token.trim().isEmpty) {
+        sw.stop();
+        return (
+          success: false,
+          importedCount: 0,
+          durationMs: sw.elapsedMilliseconds,
+          error: 'Sign in with GitHub first to authorize repository sync.',
+        );
+      }
+
+      onProgress?.call(
+        const SyncProgress(
+          platform: 'leetcode',
+          stage: 'validating',
+          itemsProcessed: 0,
+          totalItems: 0,
+          message: 'Verifying GitHub OAuth authorization...',
+        ),
+      );
+
+      final user = await _gitHubAuthClient.fetchAuthenticatedUser(
+        token,
+        operationId: opId,
+      );
+
+      await _db.repoSettingsDao.updateSettings(
+        RepoSettingsCompanion(
+          repoOwner: Value(owner.trim()),
+          repoName: Value(repo.trim()),
+          defaultBranch: Value(branch.trim().isEmpty ? 'main' : branch.trim()),
+        ),
+      );
+
+      await _db.connectedAccountDao.markValidatedConnected(
+        platform: 'leetcode',
+        username: user.login,
+        mode: 'github_oauth',
+        status: 'connected',
+      );
+
+      final syncResult = await syncAccount(
+        platform: 'leetcode',
+        onProgress: onProgress,
+        operationId: opId,
+        forceFullSync: forceFullSync,
+      );
+
+      sw.stop();
+      return (
+        success: syncResult.success,
+        importedCount: syncResult.importedCount,
+        durationMs: sw.elapsedMilliseconds,
+        error: syncResult.error,
+      );
+    } on GitHubAuthException catch (e) {
+      sw.stop();
+      if (e.errorCode == '401') {
+        await _secureStore.deleteGitHubToken();
+        await _db.connectedAccountDao.updateSyncStatus(
+          platform: 'leetcode',
+          status: 'session_expired',
+          errorCode: 'SESSION_EXPIRED',
+          errorMessage:
+              'GitHub OAuth token expired. Reconnect GitHub to continue.',
+        );
+      }
+      return (
+        success: false,
+        importedCount: 0,
+        durationMs: sw.elapsedMilliseconds,
+        error: e.message,
+      );
+    } catch (e) {
+      sw.stop();
+      return (
+        success: false,
+        importedCount: 0,
+        durationMs: sw.elapsedMilliseconds,
+        error: LeetCodeErrorMapper.toFriendlyMessage(e),
+      );
+    }
+  }
+
+  /// Configures LeetCode for manual logging & offline file export without external sync.
+  Future<({bool success, String? error})> enableManualLeetCodeTracking({
+    String label = 'Manual',
+    String? operationId,
+  }) async {
+    final opId = operationId ?? _uuid.v4();
+    await _secureStore.scrubLegacyLeetCodeSession();
+    final cleanLabel = label.trim().isEmpty ? 'Manual' : label.trim();
+
+    await _db.connectedAccountDao.markValidatedConnected(
+      platform: 'leetcode',
+      username: cleanLabel,
+      mode: 'manual_only',
+      status: 'manual_only',
+    );
+    await _db.connectedAccountDao.updateSyncStatus(
+      platform: 'leetcode',
+      status: 'manual_only',
+      errorCode: null,
+      errorMessage: null,
+    );
+
+    try {
+      await _db.foundationDao.insertSecurityAuditEvent(
+        id: opId,
+        eventType: 'leetcode_manual_mode_enabled',
+        feature: 'sync_engine',
+        status: 'success',
+        metadata: const {'mode': 'manual_only'},
+      );
+    } catch (_) {}
+
+    return (success: true, error: null);
   }
 
   /// Connects an account, validates the handle, runs the initial import, and updates storage.
@@ -106,6 +247,54 @@ class SyncEngine {
   }) async {
     final opId = operationId ?? _uuid.v4();
     final sw = Stopwatch()..start();
+    final normalizedPlatform = platform.toLowerCase();
+
+    if (normalizedPlatform == 'leetcode') {
+      final normalizedMode = mode.trim().toLowerCase();
+      if (normalizedMode == 'github_oauth' || normalizedMode == 'github') {
+        final settings = await _db.repoSettingsDao.getSettings();
+        if (settings.repoOwner.trim().isEmpty ||
+            settings.repoName.trim().isEmpty) {
+          sw.stop();
+          return (
+            success: false,
+            importedCount: 0,
+            durationMs: sw.elapsedMilliseconds,
+            error:
+                'Select a GitHub repository in GitHub Sync settings to import LeetCode solutions.',
+          );
+        }
+        return connectLeetCodeViaGitHub(
+          owner: settings.repoOwner,
+          repo: settings.repoName,
+          branch: settings.defaultBranch,
+          forceFullSync: true,
+          onProgress: onProgress,
+          operationId: opId,
+        );
+      }
+      if (normalizedMode == 'manual_only') {
+        final res = await enableManualLeetCodeTracking(
+          label: username,
+          operationId: opId,
+        );
+        sw.stop();
+        return (
+          success: res.success,
+          importedCount: 0,
+          durationMs: sw.elapsedMilliseconds,
+          error: res.error,
+        );
+      }
+      sw.stop();
+      return (
+        success: false,
+        importedCount: 0,
+        durationMs: sw.elapsedMilliseconds,
+        error:
+            'Username-only and session-cookie LeetCode connections have been removed. Use GitHub OAuth sync or import a JSON/CSV export.',
+      );
+    }
 
     AppLogger.instance.info(
       'sync_connect_start',
@@ -115,7 +304,7 @@ class SyncEngine {
     );
 
     try {
-      final provider = _getProvider(platform, mode: mode);
+      final provider = _getProvider(platform);
       onProgress?.call(
         SyncProgress(
           platform: platform,
@@ -250,11 +439,23 @@ class SyncEngine {
   }) async {
     final opId = operationId ?? _uuid.v4();
     final normalizedPlatform = platform.toLowerCase();
+    _cancelledPlatforms[normalizedPlatform] = false;
+
     final account =
         await _db.connectedAccountDao.getAccountByPlatform(normalizedPlatform);
     if (account == null) {
       return (success: false, importedCount: 0, error: 'Account not connected');
     }
+
+    if (normalizedPlatform == 'leetcode') {
+      return _syncLeetCodeAccount(
+        account: account,
+        onProgress: onProgress,
+        operationId: opId,
+        forceFullSync: forceFullSync || reconcileUnmatched,
+      );
+    }
+
     if (account.mode.toLowerCase() == 'manual_only') {
       return (success: true, importedCount: 0, error: null);
     }
@@ -272,7 +473,7 @@ class SyncEngine {
         attemptAt: DateTime.now(),
       );
 
-      final provider = _getProvider(platform, mode: account.mode);
+      final provider = _getProvider(platform);
       onProgress?.call(
         SyncProgress(
           platform: platform,
@@ -289,24 +490,12 @@ class SyncEngine {
             await provider.fetchUserStats(account.username, operationId: opId);
         await _persistPlatformMeta(normalizedPlatform, userStats);
       } catch (e) {
-        if ((normalizedPlatform == 'leetcode' ||
-                normalizedPlatform == 'codechef' ||
+        if ((normalizedPlatform == 'codechef' ||
                 normalizedPlatform == 'hackerrank') &&
             e is! FormatException) {
           rethrow;
         }
       }
-
-      // Authenticated LeetCode full reconciliation runs once per username/switch
-      // (or when forced/incomplete), then switches to incremental since-cursor fetches.
-      final fullDoneKey =
-          'lc_full_history_done_${account.username.trim().toLowerCase()}';
-      final fullDoneFlag =
-          (await _db.foundationDao.getPreference(fullDoneKey)) == 'true';
-      final useFullLeetCodeFetch = normalizedPlatform == 'leetcode' &&
-          (forceFullSync ||
-              reconcileUnmatched ||
-              (account.mode == 'authenticated' && !fullDoneFlag));
 
       final workingActivities =
           List<ActivityEntry>.from(await _db.activityDao.getAllActivities());
@@ -316,334 +505,69 @@ class SyncEngine {
       var uniqueTargetCount = 0;
       String? newestSubmissionId = account.lastSyncedSubmissionId;
 
-      final effectiveSince =
-          (!useFullLeetCodeFetch && account.lastSyncAt != null)
-              ? account.lastSyncAt!.toUtc().subtract(const Duration(minutes: 5))
-              : null;
-      var hadDetailFetchFailure = false;
-
-      final List<PlatformSubmission> remoteSubs;
-      if (provider is LeetCodeAuthClient) {
-        final validation = await provider.validateSession(operationId: opId);
-        if (!validation.isValid) {
-          provider.lastFetchWasCompleteHistory = false;
-          if (validation.errorCode == 'SESSION_EXPIRED') {
-            throw const LeetCodeSyncException(
-              'Your LeetCode session expired. Sign in to LeetCode again — your imported solves are safe.',
-              code: 'SESSION_EXPIRED',
-            );
-          }
-          throw LeetCodeSyncException(
-            validation.message ??
-                'Could not reach LeetCode right now. Your session remains saved.',
-            code: validation.errorCode ?? 'NETWORK_ERROR',
-          );
-        }
-
-        final existingCodeByExtId = <String, ActivityEntry>{
-          for (final a in workingActivities)
-            if (a.platform.toLowerCase() == 'leetcode' &&
-                a.externalId != null &&
-                a.externalId!.isNotEmpty &&
-                a.solutionCode != null &&
-                a.solutionCode!.trim().isNotEmpty)
-              a.externalId!: a,
-        };
-
-        final rawAccepted = await provider.fetchAllAcceptedSubmissions(
-          maxPages: useFullLeetCodeFetch ? null : 10,
-          pageSize: 20,
-          since: effectiveSince,
-          operationId: opId,
-          onProgress: (count) {
-            onProgress?.call(
-              SyncProgress(
-                platform: platform,
-                stage: 'fetching',
-                itemsProcessed: 0,
-                totalItems: 0,
-                message:
-                    'Scanning LeetCode submissions ($count accepted found)...',
-              ),
-            );
-          },
-        );
-        rawFetchedCount = rawAccepted.length;
-
-        // Preserve every accepted attempt in practice_events without inflating unique solves.
-        for (final rawSub in rawAccepted) {
-          final eventKey = CanonicalProblemIdentity.computeKey(
-            platform: normalizedPlatform,
-            slug: rawSub.problemSlug,
-            problemNumber: rawSub.problemNumber,
-            url: rawSub.problemUrl,
-            title: rawSub.problemTitle,
-            externalId: rawSub.id,
-          );
-          await _db.foundationDao.recordPracticeEvent(
-            PracticeEventsCompanion.insert(
-              id: _uuid.v4(),
-              canonicalKey: eventKey,
-              platform: normalizedPlatform,
-              externalSubmissionId: Value(rawSub.id),
-              occurredAt: rawSub.solvedAt,
-              language: Value(rawSub.language ?? 'unknown'),
-              status: const Value('accepted'),
-              runtimeMs: Value(rawSub.runtimeMs),
-              memoryBytes: Value(rawSub.memoryBytes),
-              source: const Value('leetcode_auth'),
-            ),
-          );
-        }
-
-        final deduped =
-            LeetCodeAuthClient.deduplicateByProblemAndLanguage(rawAccepted);
-        final targets = deduped.latestPerProblemAndLang;
-        uniqueTargetCount = targets
-            .map(
-              (s) => CanonicalProblemIdentity.computeKey(
-                platform: normalizedPlatform,
-                slug: s.problemSlug,
-                problemNumber: s.problemNumber,
-                url: s.problemUrl,
-                title: s.problemTitle,
-                externalId: s.id,
-              ),
-            )
-            .toSet()
-            .length;
-        final earliestBySlug = deduped.earliestSolvedAtBySlug;
-        final enrichedList = <PlatformSubmission>[];
-        final totalTargets = targets.length;
-
-        for (var i = 0; i < totalTargets; i++) {
-          final rawSub = targets[i];
-          final slugKey = rawSub.problemSlug.trim().toLowerCase();
-          final earliestAt = earliestBySlug[slugKey] ?? rawSub.solvedAt;
-
-          onProgress?.call(
-            SyncProgress(
-              platform: platform,
-              stage: 'processing',
-              itemsProcessed: i + 1,
-              totalItems: totalTargets,
-              message: 'Importing ${rawSub.problemTitle}...',
-            ),
-          );
-
-          final alreadyWithCode = existingCodeByExtId[rawSub.id];
-          PlatformSubmission subToPersist;
-          if (alreadyWithCode != null) {
-            subToPersist = rawSub.copyWith(
-              solutionCode: alreadyWithCode.solutionCode,
-              language: alreadyWithCode.language ?? rawSub.language,
-              runtimeMs: alreadyWithCode.runtimeMs ?? rawSub.runtimeMs,
-              memoryBytes: alreadyWithCode.memoryBytes ?? rawSub.memoryBytes,
-              notes: alreadyWithCode.notes ?? rawSub.notes,
-            );
-          } else {
-            final subIdInt = int.tryParse(rawSub.id);
-            if (subIdInt != null) {
-              if (i > 0) {
-                await Future<void>.delayed(const Duration(milliseconds: 200));
-              }
-              try {
-                final details = await provider.fetchSubmissionDetails(
-                  subIdInt,
-                  operationId: opId,
-                );
-                subToPersist = rawSub.copyWith(
-                  solutionCode: details.code,
-                  language: details.language ?? rawSub.language,
-                  runtimeMs: details.runtimeMs ?? rawSub.runtimeMs,
-                  runtimePercentile: details.runtimePercentile,
-                  memoryBytes: details.memoryBytes ?? rawSub.memoryBytes,
-                  memoryPercentile: details.memoryPercentile,
-                  tags: details.tags.isNotEmpty ? details.tags : rawSub.tags,
-                  notes: details.notes ?? rawSub.notes,
-                );
-              } on LeetCodeSyncException {
-                rethrow;
-              } on DioException catch (e) {
-                final status = e.response?.statusCode;
-                if (status == 429 || status == 401 || status == 403) {
-                  rethrow;
-                }
-                hadDetailFetchFailure = true;
-                AppLogger.instance.warning(
-                  'sync_submission_detail_transient_failure',
-                  operationId: opId,
-                  feature: 'sync_engine',
-                  message:
-                      'Skipping detail fetch for submission=$subIdInt (${LogRecord.describeErrorSafely(e)}).',
-                );
-                subToPersist = rawSub;
-              } on FormatException catch (e) {
-                hadDetailFetchFailure = true;
-                AppLogger.instance.warning(
-                  'sync_submission_detail_parse_failure',
-                  operationId: opId,
-                  feature: 'sync_engine',
-                  message:
-                      'Malformed detail response for submission=$subIdInt (${e.message}).',
-                );
-                subToPersist = rawSub;
-              }
-            } else {
-              subToPersist = rawSub;
-            }
-          }
-
-          enrichedList.add(subToPersist);
-          final added = await _upsertSingleSubmission(
-            sub: subToPersist,
-            normalizedPlatform: normalizedPlatform,
-            provider: provider,
-            workingActivities: workingActivities,
-            detailCache: detailCache,
-            opId: opId,
-            overrideFirstAccepted: earliestAt,
-          );
-          if (added) importedDelta++;
-
-          // Incremental resume checkpoint every 10 problems so partial progress survives interruption.
-          if ((i + 1) % 10 == 0 || i + 1 == totalTargets) {
-            newestSubmissionId = subToPersist.id;
-            await (_db.update(_db.connectedAccounts)
-                  ..where((t) => t.platform.equals(normalizedPlatform)))
-                .write(
-              ConnectedAccountsCompanion(
-                lastSyncedSubmissionId: Value(newestSubmissionId),
-                importedCount: Value(
-                  _countPlatformSyncedActivities(
-                      workingActivities, normalizedPlatform),
-                ),
-                updatedAt: Value(DateTime.now()),
-              ),
-            );
-          }
-        }
-        if (hadDetailFetchFailure) {
-          provider.lastFetchWasCompleteHistory = false;
-        }
-        remoteSubs = enrichedList;
-      } else {
-        remoteSubs = await provider.fetchRecentAcceptedSubmissions(
-          account.username,
-          limit: useFullLeetCodeFetch ? 2000 : 100,
-          since: effectiveSince,
-          operationId: opId,
-        );
-        rawFetchedCount = remoteSubs.length;
-        uniqueTargetCount = remoteSubs
-            .map(
-              (s) => CanonicalProblemIdentity.computeKey(
-                platform: normalizedPlatform,
-                slug: s.problemSlug,
-                problemNumber: s.problemNumber,
-                url: s.problemUrl,
-                title: s.problemTitle,
-                externalId: s.id,
-              ),
-            )
-            .toSet()
-            .length;
-
-        // Process oldest-to-newest within incremental window so latest timestamp wins cleanly.
-        final chronologicalSubs = List<PlatformSubmission>.from(remoteSubs)
-          ..sort((a, b) => a.solvedAt.compareTo(b.solvedAt));
-
-        if (chronologicalSubs.isNotEmpty) {
-          newestSubmissionId = chronologicalSubs.last.id;
-        }
-
-        final total = chronologicalSubs.length;
-        for (var i = 0; i < total; i++) {
-          final sub = chronologicalSubs[i];
-
-          if (account.lastSyncedSubmissionId != null &&
-              sub.id == account.lastSyncedSubmissionId) {
-            continue;
-          }
-
-          onProgress?.call(
-            SyncProgress(
-              platform: platform,
-              stage: 'processing',
-              itemsProcessed: i + 1,
-              totalItems: total,
-              message: 'Syncing ${sub.problemTitle}...',
-            ),
-          );
-
-          final added = await _upsertSingleSubmission(
-            sub: sub,
-            normalizedPlatform: normalizedPlatform,
-            provider: provider,
-            workingActivities: workingActivities,
-            detailCache: detailCache,
-            opId: opId,
-          );
-          if (added) importedDelta++;
-        }
-      }
-
-      // Soft-delete unmatched synced LeetCode rows into tombstones ONLY when
-      // completeness of the fetched set is verified (never after partial/capped fetches).
-      final providerProvesCompleteHistory = provider is LeetCodeAuthClient
-          ? (provider.lastFetchWasCompleteHistory && !hadDetailFetchFailure)
-          : provider is LeetCodePublicClient
-              ? (!provider.lastPublicCapDetected &&
-                  (userStats == null ||
-                      remoteSubs.length >= userStats.totalSolved ||
-                      userStats.totalSolved == 0))
-              : (userStats == null ||
-                  remoteSubs.length >= userStats.totalSolved ||
-                  userStats.totalSolved == 0);
-      final isCompleteLeetCodeSync = normalizedPlatform == 'leetcode' &&
-          providerProvesCompleteHistory &&
-          (reconcileUnmatched ||
-              (userStats != null && userStats.totalSolved == 0) ||
-              (provider is LeetCodeAuthClient &&
-                  provider.lastFetchWasCompleteHistory));
-      if (isCompleteLeetCodeSync) {
-        final fetchedSlugs = remoteSubs
-            .map(
-              (s) => ActivityDeduplicator.normalizeSlug(
-                s.problemSlug.isNotEmpty ? s.problemSlug : s.problemTitle,
-              ),
-            )
-            .where((s) => s.isNotEmpty)
-            .toSet();
-
-        for (final row in List<ActivityEntry>.from(workingActivities)) {
-          final isLeetCodeSynced = row.platform.toLowerCase() == 'leetcode' &&
-              (row.source.toLowerCase() == 'synced' ||
-                  row.source.toLowerCase() == 'leetcode');
-          if (!isLeetCodeSynced) continue; // Manual solves stay untouched
-          final rowSlug = ActivityDeduplicator.normalizeSlug(
-            (row.slug != null && row.slug!.trim().isNotEmpty)
-                ? row.slug!
-                : row.title,
-          );
-          if (!fetchedSlugs.contains(rowSlug)) {
-            await _undoService.softDeleteActivity(
-              row,
-              reason: 'Not found on your LeetCode account',
-            );
-            workingActivities.removeWhere((a) => a.id == row.id);
-          }
-        }
-      }
-
-      final privateNotice = (normalizedPlatform == 'leetcode' &&
-              account.mode == 'public' &&
-              userStats != null &&
-              userStats.totalSolved > 0 &&
-              remoteSubs.isEmpty &&
-              account.importedCount == 0)
-          ? 'This LeetCode profile may be private or has no recent public accepted solves.'
+      final effectiveSince = (!forceFullSync && account.lastSyncAt != null)
+          ? account.lastSyncAt!.toUtc().subtract(const Duration(minutes: 5))
           : null;
+
+      final List<PlatformSubmission> remoteSubs =
+          await provider.fetchRecentAcceptedSubmissions(
+        account.username,
+        limit: forceFullSync ? 2000 : 100,
+        since: effectiveSince,
+        operationId: opId,
+      );
+      rawFetchedCount = remoteSubs.length;
+      uniqueTargetCount = remoteSubs
+          .map(
+            (s) => CanonicalProblemIdentity.computeKey(
+              platform: normalizedPlatform,
+              slug: s.problemSlug,
+              problemNumber: s.problemNumber,
+              url: s.problemUrl,
+              title: s.problemTitle,
+              externalId: s.id,
+            ),
+          )
+          .toSet()
+          .length;
+
+      final chronologicalSubs = List<PlatformSubmission>.from(remoteSubs)
+        ..sort((a, b) => a.solvedAt.compareTo(b.solvedAt));
+
+      if (chronologicalSubs.isNotEmpty) {
+        newestSubmissionId = chronologicalSubs.last.id;
+      }
+
+      final total = chronologicalSubs.length;
+      for (var i = 0; i < total; i++) {
+        if (_cancelledPlatforms[normalizedPlatform] ?? false) break;
+        final sub = chronologicalSubs[i];
+
+        if (account.lastSyncedSubmissionId != null &&
+            sub.id == account.lastSyncedSubmissionId) {
+          continue;
+        }
+
+        onProgress?.call(
+          SyncProgress(
+            platform: platform,
+            stage: 'processing',
+            itemsProcessed: i + 1,
+            totalItems: total,
+            message: 'Syncing ${sub.problemTitle}...',
+          ),
+        );
+
+        final added = await _upsertSingleSubmission(
+          sub: sub,
+          normalizedPlatform: normalizedPlatform,
+          provider: provider,
+          workingActivities: workingActivities,
+          detailCache: detailCache,
+          opId: opId,
+        );
+        if (added) importedDelta++;
+      }
 
       final actualPlatformSyncedCount = _countPlatformSyncedActivities(
         workingActivities,
@@ -658,12 +582,6 @@ class SyncEngine {
             'reconcile: fetched=$rawFetchedCount -> unique=$uniqueTargetCount -> stored=$importedDelta -> visible=$actualPlatformSyncedCount',
       );
 
-      if (normalizedPlatform == 'leetcode' &&
-          provider is LeetCodeAuthClient &&
-          provider.lastFetchWasCompleteHistory) {
-        await _db.foundationDao.setPreference(fullDoneKey, 'true');
-      }
-
       final isPartialPlatform = normalizedPlatform == 'codechef' ||
           normalizedPlatform == 'hackerrank';
       final partialNotice = isPartialPlatform
@@ -671,7 +589,6 @@ class SyncEngine {
               ? 'CodeChef profile stats synced. Full historical solve list & code require manual logging.'
               : 'HackerRank profile, badges & recent public challenges synced. Older solves & code require manual logging.')
           : null;
-      final effectiveNotice = privateNotice ?? partialNotice;
       final completedStatus =
           isPartialPlatform ? 'partially_supported' : 'connected';
 
@@ -687,9 +604,8 @@ class SyncEngine {
               : const Value.absent(),
           lastSyncAddedCount: Value(importedDelta),
           importedCount: Value(actualPlatformSyncedCount),
-          lastErrorCode:
-              Value(privateNotice != null ? 'PRIVATE_PROFILE' : null),
-          lastErrorMessage: Value(effectiveNotice),
+          lastErrorCode: const Value(null),
+          lastErrorMessage: Value(partialNotice),
           platformTotalSolved: userStats != null
               ? Value(userStats.totalSolved)
               : const Value.absent(),
@@ -723,34 +639,13 @@ class SyncEngine {
       return (
         success: true,
         importedCount: importedDelta,
-        error: effectiveNotice
+        error: partialNotice,
       );
     } catch (e, stack) {
       final classified = ApiClient.classifyError(e);
-      final lcSyncCode = e is LeetCodeSyncException ? e.code : null;
-      final isSessionExpired =
-          normalizedPlatform == 'leetcode' && lcSyncCode == 'SESSION_EXPIRED';
-      final isRateLimited = lcSyncCode == 'RATE_LIMITED' ||
-          classified.errorClassName == 'RateLimitError';
-      final isNetworkErr = lcSyncCode == 'NETWORK_ERROR' ||
-          classified.errorClassName == 'NetworkFailure';
-      if (isSessionExpired) {
-        try {
-          await _secureStore.deleteLeetCodeSession();
-        } catch (_) {}
-        try {
-          await _db.foundationDao.insertSecurityAuditEvent(
-            id: _uuid.v4(),
-            eventType: 'auth_session_expired',
-            feature: 'sync_engine',
-            status: 'failure',
-            metadata: {'platform': normalizedPlatform},
-          );
-        } catch (_) {}
-      }
-      final friendly = normalizedPlatform == 'leetcode'
-          ? LeetCodeErrorMapper.toFriendlyMessage(e)
-          : classified.userMessage;
+      final isRateLimited = classified.errorClassName == 'RateLimitError';
+      final isNetworkErr = classified.errorClassName == 'NetworkFailure';
+      final friendly = classified.userMessage;
       AppLogger.instance.error(
         'sync_account_failed',
         operationId: opId,
@@ -759,16 +654,22 @@ class SyncEngine {
         stackTrace: stack,
       );
 
-      final failureStatus = isSessionExpired
-          ? 'session_expired'
-          : (isRateLimited
-              ? 'rate_limited'
-              : (isNetworkErr ? 'network_error' : 'sync_failed'));
-      final failureCode = isSessionExpired
-          ? 'SESSION_EXPIRED'
-          : (isRateLimited
-              ? 'RATE_LIMITED'
-              : (isNetworkErr ? 'NETWORK_ERROR' : classified.errorClassName));
+      final failureStatus = isRateLimited
+          ? 'rate_limited'
+          : (isNetworkErr ? 'network_error' : 'sync_failed');
+      final failureCode = isRateLimited
+          ? 'RATE_LIMITED'
+          : (isNetworkErr ? 'NETWORK_ERROR' : classified.errorClassName);
+
+      if (isRateLimited || isNetworkErr) {
+        await _enqueueSyncRetry(
+          normalizedPlatform,
+          classified.errorClassName,
+          isRateLimited
+              ? const Duration(minutes: 5)
+              : const Duration(minutes: 2),
+        );
+      }
 
       await _db.connectedAccountDao.updateSyncStatus(
         platform: normalizedPlatform,
@@ -780,13 +681,394 @@ class SyncEngine {
         source: normalizedPlatform,
         status: 'error',
         attemptAt: DateTime.now(),
-        errorClass:
-            isSessionExpired ? 'AuthFailure' : classified.errorClassName,
+        errorClass: classified.errorClassName,
         errorMessage: friendly,
       );
 
       return (success: false, importedCount: 0, error: friendly);
     }
+  }
+
+  Future<({bool success, int importedCount, String? error})>
+      _syncLeetCodeAccount({
+    required ConnectedAccountEntry account,
+    void Function(SyncProgress progress)? onProgress,
+    required String operationId,
+    bool forceFullSync = false,
+  }) async {
+    try {
+      await _secureStore.scrubLegacyLeetCodeSession();
+    } catch (_) {}
+
+    final normalizedMode = account.mode.trim().toLowerCase();
+    final uniqueLocalCount = await _countUniqueLeetCodeSolves();
+
+    if (normalizedMode == 'manual_only' || normalizedMode == 'local_export') {
+      final targetStatus =
+          normalizedMode == 'local_export' ? 'synced' : 'manual_only';
+      await (_db.update(_db.connectedAccounts)
+            ..where((t) => t.platform.equals('leetcode')))
+          .write(
+        ConnectedAccountsCompanion(
+          status: Value(targetStatus),
+          importedCount: Value(uniqueLocalCount),
+          lastErrorCode: const Value(null),
+          lastErrorMessage: const Value(null),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+      return (success: true, importedCount: 0, error: null);
+    }
+
+    if (normalizedMode != 'github_oauth' && normalizedMode != 'github') {
+      final repoSettings = await _db.repoSettingsDao.getSettings();
+      final token = await _secureStore.getGitHubToken();
+      if (repoSettings.repoOwner.trim().isNotEmpty &&
+          repoSettings.repoName.trim().isNotEmpty &&
+          token != null &&
+          token.trim().isNotEmpty) {
+        await _db.connectedAccountDao.markValidatedConnected(
+          platform: 'leetcode',
+          username: account.username,
+          mode: 'github_oauth',
+          status: 'connected',
+        );
+      } else {
+        await (_db.update(_db.connectedAccounts)
+              ..where((t) => t.platform.equals('leetcode')))
+            .write(
+          ConnectedAccountsCompanion(
+            mode: const Value('manual_only'),
+            status: const Value('manual_only'),
+            importedCount: Value(uniqueLocalCount),
+            lastErrorCode: const Value(null),
+            lastErrorMessage: const Value(
+              'Legacy LeetCode username/cookie sync was retired. Connect GitHub OAuth or import a file export; your existing solves are preserved.',
+            ),
+            updatedAt: Value(DateTime.now()),
+          ),
+        );
+        return (
+          success: true,
+          importedCount: 0,
+          error:
+              'Legacy LeetCode username/cookie sync was retired. Connect GitHub OAuth or import a file export; your existing solves are preserved.',
+        );
+      }
+    }
+
+    try {
+      await _db.connectedAccountDao.updateSyncStatus(
+        platform: 'leetcode',
+        status: 'syncing',
+        errorCode: null,
+        errorMessage: null,
+      );
+      await _repo.recordSyncAttempt(
+        source: 'leetcode',
+        status: 'syncing',
+        attemptAt: DateTime.now(),
+      );
+
+      final token = await _secureStore.getGitHubToken();
+      if (token == null || token.trim().isEmpty) {
+        const msg =
+            'GitHub OAuth authorization expired or missing. Reconnect GitHub to sync LeetCode.';
+        await _db.connectedAccountDao.updateSyncStatus(
+          platform: 'leetcode',
+          status: 'session_expired',
+          errorCode: 'SESSION_EXPIRED',
+          errorMessage: msg,
+        );
+        await _repo.recordSyncAttempt(
+          source: 'leetcode',
+          status: 'error',
+          attemptAt: DateTime.now(),
+          errorClass: 'AuthFailure',
+          errorMessage: msg,
+        );
+        return (success: false, importedCount: 0, error: msg);
+      }
+
+      onProgress?.call(
+        const SyncProgress(
+          platform: 'leetcode',
+          stage: 'validating',
+          itemsProcessed: 0,
+          totalItems: 0,
+          message: 'Validating GitHub OAuth session...',
+        ),
+      );
+
+      try {
+        final ghUser = await _gitHubAuthClient.fetchAuthenticatedUser(
+          token,
+          operationId: operationId,
+        );
+        if (account.username != ghUser.login) {
+          await (_db.update(_db.connectedAccounts)
+                ..where((t) => t.platform.equals('leetcode')))
+              .write(
+            ConnectedAccountsCompanion(
+              username: Value(ghUser.login),
+              updatedAt: Value(DateTime.now()),
+            ),
+          );
+        }
+      } on GitHubAuthException catch (e) {
+        if (e.errorCode == '401' || e.errorCode == '403') {
+          await _secureStore.deleteGitHubToken();
+          const msg =
+              'GitHub OAuth authorization expired or was revoked. Reconnect GitHub to sync LeetCode — your imported solves are safe.';
+          await _db.connectedAccountDao.updateSyncStatus(
+            platform: 'leetcode',
+            status: 'session_expired',
+            errorCode: 'SESSION_EXPIRED',
+            errorMessage: msg,
+          );
+          await _repo.recordSyncAttempt(
+            source: 'leetcode',
+            status: 'error',
+            attemptAt: DateTime.now(),
+            errorClass: 'AuthFailure',
+            errorMessage: msg,
+          );
+          return (success: false, importedCount: 0, error: msg);
+        }
+        rethrow;
+      }
+
+      final settings = await _db.repoSettingsDao.getSettings();
+      if (settings.repoOwner.trim().isEmpty ||
+          settings.repoName.trim().isEmpty) {
+        const msg =
+            'No GitHub repository configured. Choose your repository in GitHub Sync settings.';
+        await _db.connectedAccountDao.updateSyncStatus(
+          platform: 'leetcode',
+          status: 'sync_failed',
+          errorCode: 'SYNC_FAILED',
+          errorMessage: msg,
+        );
+        await _repo.recordSyncAttempt(
+          source: 'leetcode',
+          status: 'error',
+          attemptAt: DateTime.now(),
+          errorClass: 'InvalidResponse',
+          errorMessage: msg,
+        );
+        return (success: false, importedCount: 0, error: msg);
+      }
+
+      final importRes = await _gitHubRepoImporter.importFromRepository(
+        owner: settings.repoOwner.trim(),
+        repo: settings.repoName.trim(),
+        branch: settings.defaultBranch.trim().isEmpty
+            ? 'main'
+            : settings.defaultBranch.trim(),
+        forceFullSync: forceFullSync,
+        updateConnectedAccount: true,
+        isCancelled: () => _cancelledPlatforms['leetcode'] ?? false,
+        onProgress: (msg, cur, tot) {
+          onProgress?.call(
+            SyncProgress(
+              platform: 'leetcode',
+              stage: 'importing',
+              itemsProcessed: cur,
+              totalItems: tot,
+              message: msg,
+            ),
+          );
+        },
+        operationId: operationId,
+      );
+
+      final updatedUniqueCount = await _countUniqueLeetCodeSolves();
+      if (importRes.importedCount > 0 || importRes.updatedCount > 0) {
+        await _db.recalculateAndPersistStreak();
+      }
+
+      if (importRes.cancelled) {
+        final msg = importRes.message ??
+            'Sync paused. ${importRes.importedCount + importRes.updatedCount} solves saved safely.';
+        await (_db.update(_db.connectedAccounts)
+              ..where((t) => t.platform.equals('leetcode')))
+            .write(
+          ConnectedAccountsCompanion(
+            mode: const Value('github_oauth'),
+            status: const Value('partial_sync'),
+            importedCount: Value(updatedUniqueCount),
+            lastErrorCode: const Value('PARTIAL_SYNC'),
+            lastErrorMessage: Value(msg),
+            updatedAt: Value(DateTime.now()),
+          ),
+        );
+        await _repo.recordSyncAttempt(
+          source: 'leetcode',
+          status: 'partial',
+          attemptAt: DateTime.now(),
+          errorMessage: msg,
+        );
+        return (
+          success: false,
+          importedCount: importRes.importedCount,
+          error: msg,
+        );
+      }
+
+      if (!importRes.success) {
+        final msg = importRes.error ??
+            importRes.message ??
+            'Could not import LeetCode solutions from GitHub.';
+        final isNetwork = msg.toLowerCase().contains('internet') ||
+            msg.toLowerCase().contains('network') ||
+            msg.toLowerCase().contains('timed out');
+        final isRate = msg.toLowerCase().contains('rate limit');
+        if (isNetwork || isRate) {
+          await _enqueueSyncRetry(
+            'leetcode',
+            isRate ? 'RateLimitError' : 'NetworkFailure',
+            isRate ? const Duration(minutes: 5) : const Duration(minutes: 2),
+          );
+        }
+        await _db.connectedAccountDao.updateSyncStatus(
+          platform: 'leetcode',
+          status: isRate
+              ? 'rate_limited'
+              : (isNetwork ? 'network_error' : 'sync_failed'),
+          errorCode: isRate
+              ? 'RATE_LIMITED'
+              : (isNetwork ? 'NETWORK_ERROR' : 'SYNC_FAILED'),
+          errorMessage: msg,
+        );
+        await _repo.recordSyncAttempt(
+          source: 'leetcode',
+          status: 'error',
+          attemptAt: DateTime.now(),
+          errorClass: isRate
+              ? 'RateLimited'
+              : (isNetwork ? 'NetworkFailure' : 'SyncFailed'),
+          errorMessage: msg,
+        );
+        return (success: false, importedCount: 0, error: msg);
+      }
+
+      final completedAt = DateTime.now();
+      final isPartial = importRes.isPartial;
+      await (_db.update(_db.connectedAccounts)
+            ..where((t) => t.platform.equals('leetcode')))
+          .write(
+        ConnectedAccountsCompanion(
+          mode: const Value('github_oauth'),
+          status: Value(isPartial ? 'partial_sync' : 'synced'),
+          lastSyncAt: Value(completedAt),
+          lastSyncAddedCount: Value(importRes.importedCount),
+          importedCount: Value(updatedUniqueCount),
+          platformTotalSolved: importRes.totalProblemsInRepo > 0
+              ? Value(importRes.totalProblemsInRepo)
+              : const Value.absent(),
+          lastErrorCode: Value(isPartial ? 'PARTIAL_SYNC' : null),
+          lastErrorMessage: Value(isPartial ? importRes.message : null),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+
+      await _repo.recordSyncAttempt(
+        source: 'leetcode',
+        status: isPartial ? 'partial' : 'idle',
+        attemptAt: completedAt,
+        successAt: isPartial ? null : completedAt,
+      );
+
+      return (
+        success: true,
+        importedCount: importRes.importedCount,
+        error: isPartial ? importRes.message : null,
+      );
+    } catch (e, stack) {
+      final classified = ApiClient.classifyError(e);
+      final ghRate = (e is GitHubAuthException &&
+              (e.errorCode == '429' ||
+                  e.message.toLowerCase().contains('rate limit'))) ||
+          (e is GitDataException &&
+              (e.statusCode == 429 ||
+                  e.message.toLowerCase().contains('rate limit')));
+      final ghNetwork = (e is GitHubAuthException &&
+              (e.errorCode == 'NETWORK_ERROR' || e.errorCode == 'TIMEOUT')) ||
+          (e is GitDataException && e.statusCode == 408);
+      final isRateLimited =
+          ghRate || classified.errorClassName == 'RateLimitError';
+      final isNetworkErr =
+          ghNetwork || classified.errorClassName == 'NetworkFailure';
+      final friendly = e is GitHubAuthException
+          ? e.message
+          : LeetCodeErrorMapper.toFriendlyMessage(e);
+
+      AppLogger.instance.error(
+        'sync_leetcode_github_failed',
+        operationId: operationId,
+        feature: 'sync_engine',
+        error: e,
+        stackTrace: stack,
+      );
+
+      if (isRateLimited || isNetworkErr) {
+        await _enqueueSyncRetry(
+          'leetcode',
+          isRateLimited ? 'RateLimitError' : 'NetworkFailure',
+          isRateLimited
+              ? const Duration(minutes: 5)
+              : const Duration(minutes: 2),
+        );
+      }
+
+      await _db.connectedAccountDao.updateSyncStatus(
+        platform: 'leetcode',
+        status: isRateLimited
+            ? 'rate_limited'
+            : (isNetworkErr ? 'network_error' : 'sync_failed'),
+        errorCode: isRateLimited
+            ? 'RATE_LIMITED'
+            : (isNetworkErr ? 'NETWORK_ERROR' : classified.errorClassName),
+        errorMessage: friendly,
+      );
+      await _repo.recordSyncAttempt(
+        source: 'leetcode',
+        status: 'error',
+        attemptAt: DateTime.now(),
+        errorClass: classified.errorClassName,
+        errorMessage: friendly,
+      );
+
+      return (success: false, importedCount: 0, error: friendly);
+    }
+  }
+
+  Future<int> _countUniqueLeetCodeSolves() async {
+    final activities = await _db.activityDao.getAllActivities();
+    return activities
+        .where((a) => a.platform.trim().toLowerCase() == 'leetcode')
+        .map(CanonicalProblemIdentity.computeKeyForEntry)
+        .toSet()
+        .length;
+  }
+
+  Future<void> _enqueueSyncRetry(
+    String platform,
+    String errorClass,
+    Duration delay,
+  ) async {
+    try {
+      await _db.foundationDao.enqueueRetry(
+        RetryQueueEntriesCompanion.insert(
+          id: 'sync_$platform',
+          taskType: 'platform_sync',
+          payloadJson: jsonEncode({'platform': platform}),
+          attempts: const Value(1),
+          nextRetryAt: DateTime.now().add(delay),
+          lastErrorClass: Value(errorClass),
+        ),
+      );
+    } catch (_) {}
   }
 
   Future<void> _persistPlatformMeta(
@@ -1214,39 +1496,6 @@ class SyncEngine {
     }
   }
 
-  /// Clears only the stored LeetCode session cookies while keeping the account
-  /// connected in public profile mode and preserving imported solves.
-  Future<void> disconnectLeetCodeSession() async {
-    await _secureStore.deleteLeetCodeSession();
-    try {
-      await SessionWipeService(secureStore: _secureStore).clearWebViewData();
-    } catch (_) {}
-    final existing =
-        await _db.connectedAccountDao.getAccountByPlatform('leetcode');
-    if (existing != null) {
-      await (_db.update(_db.connectedAccounts)
-            ..where((t) => t.platform.equals('leetcode')))
-          .write(
-        ConnectedAccountsCompanion(
-          mode: const Value('public'),
-          status: const Value('connected'),
-          lastErrorCode: const Value(null),
-          lastErrorMessage: const Value(null),
-          updatedAt: Value(DateTime.now()),
-        ),
-      );
-    }
-    try {
-      await _db.foundationDao.insertSecurityAuditEvent(
-        id: _uuid.v4(),
-        eventType: 'leetcode_session_disconnected',
-        feature: 'sync_engine',
-        status: 'success',
-        metadata: {'mode_after': 'public'},
-      );
-    } catch (_) {}
-  }
-
   /// Links a manual-tracking platform handle (e.g. CodeChef, HackerRank)
   /// without faking unsupported remote sync APIs.
   Future<({bool success, String? error})> connectManualProfile({
@@ -1346,10 +1595,7 @@ class SyncEngine {
     });
 
     if (normalized == 'leetcode') {
-      await _secureStore.deleteLeetCodeSession();
-      try {
-        await SessionWipeService(secureStore: _secureStore).clearWebViewData();
-      } catch (_) {}
+      await _secureStore.scrubLegacyLeetCodeSession();
     }
 
     try {

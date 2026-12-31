@@ -23,7 +23,7 @@ enum PlatformSyncLifecycle {
 
 /// Capability tier supported by each coding platform integration.
 enum PlatformCapabilityTier {
-  /// Full authenticated session + public profile/stats sync (LeetCode).
+  /// Authorized GitHub OAuth repo sync, offline export, and manual solve tracking (LeetCode).
   fullAuthenticatedAndPublic,
 
   /// Official public REST API with user stats & solved submission history (Codeforces).
@@ -195,7 +195,7 @@ class PlatformAccountEntity {
   String get capabilityNote {
     return switch (capabilityTier) {
       PlatformCapabilityTier.fullAuthenticatedAndPublic =>
-        'Public profile stats and full authenticated WebView solve/code sync.',
+        'Syncs LeetCode solutions via authorized GitHub OAuth repository, offline JSON/CSV export, or manual logging.',
       PlatformCapabilityTier.publicRestApi =>
         'Official Codeforces REST API: accepted solves, rating, rank, tags, and dates (source code not exposed publicly).',
       PlatformCapabilityTier.publicProfileWithManualFallback => platform

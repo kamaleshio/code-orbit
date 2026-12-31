@@ -85,7 +85,7 @@ void main() {
       final db = AppDatabase.forTesting(executor);
       addTearDown(db.close);
 
-      expect(db.schemaVersion, 11);
+      expect(db.schemaVersion, 12);
       final pref = await db.foundationDao.getReminderPreferences();
       expect(pref, isNotNull);
       expect(pref!.dailyFocusEnabled, isTrue);

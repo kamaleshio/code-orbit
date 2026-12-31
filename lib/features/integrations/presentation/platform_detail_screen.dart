@@ -16,7 +16,7 @@ import 'package:codeorbit/features/activity/presentation/controllers/activity_co
 import 'package:codeorbit/features/integrations/domain/platform_sync_state.dart';
 import 'package:codeorbit/features/integrations/presentation/connect_account_sheet.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
-import 'package:codeorbit/features/integrations/presentation/leetcode_login_webview.dart';
+import 'package:codeorbit/features/integrations/presentation/leetcode_export_import_dialog.dart';
 import 'package:codeorbit/features/integrations/presentation/manual_platform_connect_dialog.dart';
 import 'package:codeorbit/features/integrations/sync/sync_engine.dart';
 import 'package:flutter/material.dart';
@@ -109,26 +109,8 @@ class _PlatformDetailScreenState extends ConsumerState<PlatformDetailScreen> {
   Future<void> _openConnectFlow(ConnectedAccountEntry? account) async {
     final displayName =
         PlatformAccountEntity.displayNameFor(_normalizedPlatform);
-    if (_normalizedPlatform == 'leetcode') {
-      if (account?.lastErrorCode == 'SESSION_EXPIRED' ||
-          account?.mode == 'authenticated') {
-        await Navigator.of(context).push<bool>(
-          MaterialPageRoute(
-            builder: (_) => const LeetCodeLoginWebView(),
-          ),
-        );
-      } else {
-        await showModalBottomSheet<void>(
-          context: context,
-          isScrollControlled: true,
-          backgroundColor: Colors.transparent,
-          builder: (_) => ConnectAccountSheet(
-            platform: _normalizedPlatform,
-            displayName: displayName,
-          ),
-        );
-      }
-    } else if (_normalizedPlatform == 'codeforces') {
+    if (_normalizedPlatform == 'leetcode' ||
+        _normalizedPlatform == 'codeforces') {
       await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
@@ -491,9 +473,9 @@ class _PlatformDetailScreenState extends ConsumerState<PlatformDetailScreen> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: AppButton(
-                        text: 'Sign in to LeetCode',
+                        text: 'Reconnect GitHub OAuth',
                         icon: Icons.login_rounded,
-                        onPressed: () => _openConnectFlow(account),
+                        onPressed: () => context.push('/settings/github-repo'),
                       ),
                     ),
                   AppButton(
@@ -504,9 +486,9 @@ class _PlatformDetailScreenState extends ConsumerState<PlatformDetailScreen> {
                   ),
                   const SizedBox(height: 10),
                   if (_normalizedPlatform == 'leetcode' &&
-                      account.mode == 'authenticated') ...[
+                      account.mode == 'github_oauth') ...[
                     AppButton(
-                      text: 'Re-run Full History Reconciliation',
+                      text: 'Re-run Full Repository Resync',
                       variant: AppButtonVariant.outlined,
                       isLoading: _isSyncing,
                       onPressed: _isSyncing
@@ -516,14 +498,22 @@ class _PlatformDetailScreenState extends ConsumerState<PlatformDetailScreen> {
                     const SizedBox(height: 10),
                   ] else if (_normalizedPlatform == 'leetcode') ...[
                     AppButton(
-                      text: 'Upgrade to Full WebView Sign-In',
+                      text: 'Connect GitHub Repository Sync',
                       variant: AppButtonVariant.outlined,
-                      icon: Icons.login_rounded,
+                      icon: Icons.sync_rounded,
+                      onPressed: () => context.push('/settings/github-repo'),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  if (_normalizedPlatform == 'leetcode') ...[
+                    AppButton(
+                      text: 'Import JSON / CSV Export',
+                      variant: AppButtonVariant.outlined,
+                      icon: Icons.upload_file_rounded,
                       onPressed: () async {
-                        await Navigator.of(context).push<bool>(
-                          MaterialPageRoute(
-                            builder: (_) => const LeetCodeLoginWebView(),
-                          ),
+                        await showDialog<bool>(
+                          context: context,
+                          builder: (_) => const LeetCodeExportImportDialog(),
                         );
                         if (mounted) {
                           ref.invalidate(connectedAccountsStreamProvider);

@@ -60,28 +60,15 @@ void main() {
           )).called(1);
     });
 
-    test('saves and retrieves LeetCode session and csrf', () async {
-      when(() => mockStorage.write(
-            key: 'auth_leetcode_session',
-            value: 'session_token_xyz',
-          )).thenAnswer((_) async {});
-      when(() => mockStorage.write(
-            key: 'auth_leetcode_csrf',
-            value: 'csrf_token_abc',
-          )).thenAnswer((_) async {});
-      when(() => mockStorage.read(key: 'auth_leetcode_session'))
-          .thenAnswer((_) async => 'session_token_xyz');
-      when(() => mockStorage.read(key: 'auth_leetcode_csrf'))
-          .thenAnswer((_) async => 'csrf_token_abc');
+    test('scrubLegacyLeetCodeSession deletes legacy cookie keys cleanly',
+        () async {
+      when(() => mockStorage.delete(key: any(named: 'key')))
+          .thenAnswer((_) async {});
 
-      await secureStore.saveLeetCodeSession(
-        session: 'session_token_xyz',
-        csrf: 'csrf_token_abc',
-      );
-      final credentials = await secureStore.getLeetCodeSession();
+      await secureStore.scrubLegacyLeetCodeSession();
 
-      expect(credentials.session, 'session_token_xyz');
-      expect(credentials.csrf, 'csrf_token_abc');
+      verify(() => mockStorage.delete(key: 'auth_leetcode_session')).called(1);
+      verify(() => mockStorage.delete(key: 'auth_leetcode_csrf')).called(1);
     });
 
     test('saves, reads, and deletes SMS phone number PII', () async {

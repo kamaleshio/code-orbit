@@ -90,7 +90,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -302,6 +302,9 @@ class AppDatabase extends _$AppDatabase {
               if (from < 11 && to >= 11) {
                 await _upgradeToV11();
               }
+              if (from < 12 && to >= 12) {
+                await _upgradeToV12();
+              }
             },
           );
         },
@@ -393,15 +396,19 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<void> _ensureV9UniqueIndexes() async {
-    await customStatement(
-      'CREATE UNIQUE INDEX IF NOT EXISTS idx_activities_canonical_key '
-      'ON activities (canonical_key) WHERE canonical_key IS NOT NULL;',
-    );
-    await customStatement(
-      'CREATE UNIQUE INDEX IF NOT EXISTS idx_practice_events_submission '
-      'ON practice_events (platform, external_submission_id) '
-      'WHERE external_submission_id IS NOT NULL;',
-    );
+    if (await _tableExists('activities')) {
+      await customStatement(
+        'CREATE UNIQUE INDEX IF NOT EXISTS idx_activities_canonical_key '
+        'ON activities (canonical_key) WHERE canonical_key IS NOT NULL;',
+      );
+    }
+    if (await _tableExists('practice_events')) {
+      await customStatement(
+        'CREATE UNIQUE INDEX IF NOT EXISTS idx_practice_events_submission '
+        'ON practice_events (platform, external_submission_id) '
+        'WHERE external_submission_id IS NOT NULL;',
+      );
+    }
   }
 
   Future<void> _upgradeToV9(Migrator m) async {
@@ -555,6 +562,7 @@ class AppDatabase extends _$AppDatabase {
     }
 
     final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final hasPracticeEvents = await _tableExists('practice_events');
 
     for (final entry in grouped.entries) {
       final canonicalKey = entry.key;
@@ -562,46 +570,48 @@ class AppDatabase extends _$AppDatabase {
 
       // Record every existing submission/solve in practice_events first so no
       // legitimate repeated practice date or submission attempt is lost.
-      for (final row in group) {
-        final id = (row['id'] as String?) ?? '';
-        if (id.isEmpty) continue;
-        final platform = CanonicalProblemIdentity.normalizePlatformId(
-            row['platform'] as String?);
-        final extId = (row['external_id'] as String?)?.trim();
-        final extSubId =
-            (extId != null && extId.isNotEmpty) ? extId : 'row::$id';
-        final rawOccurred = (row['solved_at'] as int?) ??
-            (row['completion_date'] as int?) ??
-            (row['created_at'] as int?) ??
-            nowSec;
-        final occurredSec = _toEpochSeconds(rawOccurred);
-        final rawLang = (row['language'] as String?)?.trim() ?? '';
-        final lang = rawLang.isNotEmpty ? rawLang.toLowerCase() : 'unknown';
-        final rawSource = (row['source'] as String?)?.trim() ?? '';
-        final source =
-            rawSource.isNotEmpty ? rawSource.toLowerCase() : 'manual';
+      if (hasPracticeEvents) {
+        for (final row in group) {
+          final id = (row['id'] as String?) ?? '';
+          if (id.isEmpty) continue;
+          final platform = CanonicalProblemIdentity.normalizePlatformId(
+              row['platform'] as String?);
+          final extId = (row['external_id'] as String?)?.trim();
+          final extSubId =
+              (extId != null && extId.isNotEmpty) ? extId : 'row::$id';
+          final rawOccurred = (row['solved_at'] as int?) ??
+              (row['completion_date'] as int?) ??
+              (row['created_at'] as int?) ??
+              nowSec;
+          final occurredSec = _toEpochSeconds(rawOccurred);
+          final rawLang = (row['language'] as String?)?.trim() ?? '';
+          final lang = rawLang.isNotEmpty ? rawLang.toLowerCase() : 'unknown';
+          final rawSource = (row['source'] as String?)?.trim() ?? '';
+          final source =
+              rawSource.isNotEmpty ? rawSource.toLowerCase() : 'manual';
 
-        await customStatement(
-          '''
-          INSERT OR IGNORE INTO practice_events (
-            id, canonical_key, platform, external_submission_id, occurred_at,
-            language, status, runtime_ms, memory_bytes, source, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, 'accepted', ?, ?, ?, ?)
-          ON CONFLICT DO NOTHING;
-          ''',
-          [
-            'pe_$id',
-            canonicalKey,
-            platform,
-            extSubId,
-            occurredSec,
-            lang,
-            row['runtime_ms'],
-            row['memory_bytes'],
-            source,
-            nowSec,
-          ],
-        );
+          await customStatement(
+            '''
+            INSERT OR IGNORE INTO practice_events (
+              id, canonical_key, platform, external_submission_id, occurred_at,
+              language, status, runtime_ms, memory_bytes, source, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, 'accepted', ?, ?, ?, ?)
+            ON CONFLICT DO NOTHING;
+            ''',
+            [
+              'pe_$id',
+              canonicalKey,
+              platform,
+              extSubId,
+              occurredSec,
+              lang,
+              row['runtime_ms'],
+              row['memory_bytes'],
+              source,
+              nowSec,
+            ],
+          );
+        }
       }
 
       if (group.length == 1) {
@@ -1211,6 +1221,114 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> _upgradeToV11() async {
     await _ensureV11StreakStateTable();
+    await recalculateAndPersistStreak();
+  }
+
+  /// v12 migration: retires legacy LeetCode username-only (`public`) and session
+  /// cookie (`authenticated`) modes cleanly without deleting any solves, notes,
+  /// or source code; deduplicates canonical keys; and refreshes streak state.
+  Future<void> _upgradeToV12() async {
+    await _ensureV9UniqueIndexes();
+    await _reconcileAndDeduplicateV9();
+    await _ensureV11StreakStateTable();
+
+    if (await _tableExists('connected_accounts')) {
+      final lcRows = await customSelect(
+        "SELECT id, mode, status FROM connected_accounts WHERE lower(platform) = 'leetcode';",
+      ).get();
+
+      if (lcRows.isNotEmpty) {
+        final row = lcRows.first;
+        final mode = (row.data['mode'] as String? ?? '').trim().toLowerCase();
+        var hasGitHubRepo = false;
+        if (await _tableExists('repo_settings')) {
+          final repoRows = await customSelect(
+            "SELECT repo_owner, repo_name FROM repo_settings WHERE id = 'default' LIMIT 1;",
+          ).get();
+          if (repoRows.isNotEmpty) {
+            final owner =
+                (repoRows.first.data['repo_owner'] as String? ?? '').trim();
+            final name =
+                (repoRows.first.data['repo_name'] as String? ?? '').trim();
+            hasGitHubRepo = owner.isNotEmpty && name.isNotEmpty;
+          }
+        }
+
+        int actualUniqueLeetCodeCount = 0;
+        if (await _tableExists('activities')) {
+          final countRows = await customSelect(
+            "SELECT COUNT(DISTINCT COALESCE(canonical_key, id)) AS cnt FROM activities WHERE lower(platform) = 'leetcode';",
+          ).get();
+          if (countRows.isNotEmpty) {
+            actualUniqueLeetCodeCount =
+                (countRows.first.data['cnt'] as int?) ?? 0;
+          }
+        }
+
+        final nowEpochSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        if (mode == 'public' || mode == 'authenticated') {
+          if (hasGitHubRepo) {
+            await customStatement(
+              '''
+              UPDATE connected_accounts
+              SET mode = 'github_oauth',
+                  status = 'connected',
+                  imported_count = ?,
+                  last_error_code = NULL,
+                  last_error_message = NULL,
+                  updated_at = ?
+              WHERE lower(platform) = 'leetcode';
+              ''',
+              [actualUniqueLeetCodeCount, nowEpochSec],
+            );
+          } else {
+            await customStatement(
+              '''
+              UPDATE connected_accounts
+              SET mode = 'manual_only',
+                  status = 'manual_only',
+                  imported_count = ?,
+                  last_error_code = NULL,
+                  last_error_message = 'Legacy LeetCode username/cookie sync was retired. Connect GitHub OAuth or import a file export; your existing solves are preserved.',
+                  updated_at = ?
+              WHERE lower(platform) = 'leetcode';
+              ''',
+              [actualUniqueLeetCodeCount, nowEpochSec],
+            );
+          }
+        } else {
+          await customStatement(
+            '''
+            UPDATE connected_accounts
+            SET imported_count = ?,
+                updated_at = ?
+            WHERE lower(platform) = 'leetcode';
+            ''',
+            [actualUniqueLeetCodeCount, nowEpochSec],
+          );
+        }
+      }
+    }
+
+    if (await _tableExists('sync_state')) {
+      await customStatement(
+        '''
+        UPDATE sync_state
+        SET status = 'idle',
+            last_error_class = NULL,
+            last_error_message = NULL
+        WHERE lower(source) = 'leetcode'
+          AND (last_error_class = 'AuthFailure' OR status = 'error');
+        ''',
+      );
+    }
+
+    if (await _tableExists('retry_queue')) {
+      await customStatement(
+        "DELETE FROM retry_queue WHERE id = 'sync_leetcode';",
+      );
+    }
+
     await recalculateAndPersistStreak();
   }
 

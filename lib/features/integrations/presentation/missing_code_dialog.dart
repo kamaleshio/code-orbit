@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:codeorbit/core/database/app_database.dart';
 import 'package:codeorbit/core/database/repositories/codeorbit_repository.dart';
 import 'package:codeorbit/core/theme/app_colors.dart';
@@ -8,21 +10,22 @@ import 'package:codeorbit/core/widgets/app_button.dart';
 import 'package:codeorbit/core/widgets/app_snackbar.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_sync_summary.dart';
-import 'package:codeorbit/features/integrations/domain/webview_security_policy.dart';
+import 'package:codeorbit/features/integrations/domain/leetcode_uri_validator.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
+import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/leetcode_export_import_dialog.dart';
-import 'package:codeorbit/features/integrations/presentation/leetcode_login_webview.dart';
 import 'package:codeorbit/main.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Displays LeetCode problems whose metadata/solve record is saved in the DB
-/// while source code is missing, offering explicit Tier 2/3 recovery actions:
+/// while source code is missing, offering explicit recovery actions:
 /// - Add code manually (never fabricating code)
 /// - Import from JSON/CSV file
-/// - Retry fetch (Tier 2 authenticated session)
+/// - Sync from connected GitHub repository
 class MissingCodeDialog extends ConsumerStatefulWidget {
   const MissingCodeDialog({super.key});
 
@@ -32,15 +35,12 @@ class MissingCodeDialog extends ConsumerStatefulWidget {
 
 class _MissingCodeDialogState extends ConsumerState<MissingCodeDialog> {
   Future<void> _openExternalProblem(String? rawUrl, String? slug) async {
-    final target = (rawUrl != null && rawUrl.startsWith('http'))
-        ? rawUrl
-        : (slug != null && slug.isNotEmpty
-            ? 'https://leetcode.com/problems/$slug/'
-            : null);
-    if (target == null) return;
-    final uri = Uri.tryParse(target);
-    if (WebViewSecurityPolicy.isTrustedLeetCodeUri(uri)) {
-      await launchUrl(uri!, mode: LaunchMode.externalApplication);
+    final uri = LeetCodeUriValidator.resolveSafeProblemUri(
+      rawUrl,
+      slug ?? '',
+    );
+    if (LeetCodeUriValidator.isTrustedLeetCodeUri(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
   }
 
@@ -223,23 +223,28 @@ class _MissingCodeDialogState extends ConsumerState<MissingCodeDialog> {
                     },
                   ),
                   AppButton(
-                    text: 'Retry fetch (Tier 2)',
+                    text: 'Sync from GitHub',
                     variant: AppButtonVariant.outlined,
                     isFullWidth: false,
-                    icon: Icons.login_rounded,
+                    icon: Icons.sync_rounded,
                     onPressed: () async {
-                      if (lcAccount?.mode == 'authenticated') {
+                      final repoSettings =
+                          ref.read(repoSettingsStreamProvider).valueOrNull;
+                      if (lcAccount?.mode == 'github_oauth' &&
+                          repoSettings != null &&
+                          repoSettings.repoOwner.isNotEmpty &&
+                          repoSettings.repoName.isNotEmpty) {
                         await ref
                             .read(backgroundImportProvider.notifier)
-                            .startAuthenticatedLeetCodeImport(
-                              username: lcAccount!.username,
+                            .syncLeetCodeViaGitHub(
+                              owner: repoSettings.repoOwner,
+                              repo: repoSettings.repoName,
+                              branch: repoSettings.defaultBranch,
                             );
                       } else {
-                        await Navigator.of(context).push<bool>(
-                          MaterialPageRoute(
-                            builder: (_) => const LeetCodeLoginWebView(),
-                          ),
-                        );
+                        if (!context.mounted) return;
+                        Navigator.of(context).pop();
+                        unawaited(context.push('/settings/github-repo'));
                       }
                     },
                   ),

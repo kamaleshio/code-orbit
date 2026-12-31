@@ -17,18 +17,16 @@ import 'package:codeorbit/core/widgets/skeleton_system.dart';
 import 'package:codeorbit/features/activity/presentation/controllers/activity_controller.dart';
 import 'package:codeorbit/features/dashboard/presentation/controllers/dashboard_controller.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_error_mapper.dart';
-import 'package:codeorbit/features/integrations/data/leetcode/leetcode_public_client.dart';
 import 'package:codeorbit/features/integrations/data/leetcode/leetcode_sync_summary.dart';
 import 'package:codeorbit/features/integrations/domain/platform_sync_state.dart';
 import 'package:codeorbit/features/integrations/presentation/connect_account_sheet.dart';
 import 'package:codeorbit/features/integrations/presentation/controllers/connected_accounts_controller.dart';
+import 'package:codeorbit/features/integrations/presentation/controllers/github_auth_controller.dart';
 import 'package:codeorbit/features/integrations/presentation/leetcode_export_import_dialog.dart';
-import 'package:codeorbit/features/integrations/presentation/leetcode_login_webview.dart';
 import 'package:codeorbit/features/integrations/presentation/manual_platform_connect_dialog.dart';
 import 'package:codeorbit/features/integrations/presentation/missing_code_dialog.dart';
 import 'package:codeorbit/features/integrations/presentation/widgets/sync_status_banner.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -92,26 +90,39 @@ class _ConnectedAccountsScreenState
     }
   }
 
-  Future<void> _disconnectLeetCodeSession() async {
-    final engine = ref.read(syncEngineProvider);
-    await engine.disconnectLeetCodeSession();
+  Future<void> _switchLeetCodeToManual() async {
+    await ref.read(syncEngineProvider).enableManualLeetCodeTracking();
     ref.invalidate(connectedAccountsStreamProvider);
     if (mounted) {
       AppSnackbar.showInfo(
         context,
-        'Disconnected LeetCode session cookie. Public profile sync remains active.',
+        'Switched LeetCode to manual tracking. Your saved solves remain intact.',
       );
     }
   }
 
-  Future<void> _openLeetCodeLoginWebView() async {
-    await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (context) => const LeetCodeLoginWebView(),
-      ),
-    );
+  Future<void> _openLeetCodeGitHubSync() async {
+    final ghUser = ref.read(gitHubUserFutureProvider).valueOrNull;
+    final repoSettings = ref.read(repoSettingsStreamProvider).valueOrNull;
+    if (ghUser != null &&
+        repoSettings != null &&
+        repoSettings.repoOwner.trim().isNotEmpty &&
+        repoSettings.repoName.trim().isNotEmpty) {
+      await ref.read(backgroundImportProvider.notifier).syncLeetCodeViaGitHub(
+            owner: repoSettings.repoOwner,
+            repo: repoSettings.repoName,
+            branch: repoSettings.defaultBranch,
+          );
+      if (mounted) {
+        ref.invalidate(connectedAccountsStreamProvider);
+      }
+      return;
+    }
     if (mounted) {
-      ref.invalidate(connectedAccountsStreamProvider);
+      await context.push('/settings/github-repo');
+      if (mounted) {
+        ref.invalidate(connectedAccountsStreamProvider);
+      }
     }
   }
 
@@ -461,9 +472,12 @@ class _ConnectedAccountsScreenState
                     _buildPlatformCard(
                       platform: 'leetcode',
                       title: 'LeetCode',
-                      badge: leetCodeAccount?.mode == 'authenticated'
-                          ? 'Session Token'
-                          : 'Public Profile',
+                      badge: switch (leetCodeAccount?.mode) {
+                        'github_oauth' => 'GitHub OAuth',
+                        'local_export' => 'File Export',
+                        'manual_only' => 'Manual Tracking',
+                        _ => 'Authorized Sync',
+                      },
                       color: AppColors.leetCode,
                       account: leetCodeAccount,
                       isSyncing: _syncingMap['leetcode'] ?? false,
@@ -471,38 +485,38 @@ class _ConnectedAccountsScreenState
                           context.push('/settings/platform/leetcode'),
                       onConnect: () =>
                           _openConnectSheet('leetcode', 'LeetCode'),
-                      onReconnect: _openLeetCodeLoginWebView,
+                      onReconnect: _openLeetCodeGitHubSync,
                       onSync: () => _syncNow('leetcode'),
                       onDisconnect: () => _showDisconnectDialog(
                         context,
                         'leetcode',
                         leetCodeAccount?.username ?? '',
                       ),
-                      description: leetCodeAccount?.mode == 'authenticated'
-                          ? (AppLocalizations.of(context)
-                                  ?.leetCodeSessionExplanation ??
-                              'Full accepted history, source code, percentiles & GitHub push enabled.')
-                          : 'Public totals, difficulty breakdown, calendar & recent accepted solves.',
+                      description: switch (leetCodeAccount?.mode) {
+                        'github_oauth' =>
+                          'Full accepted history, source code, and notes synced from your GitHub repository.',
+                        'local_export' =>
+                          'Imported from local JSON/CSV export file with solve dates and code.',
+                        'manual_only' =>
+                          'Manual solve logging active. Authorize GitHub OAuth or import a file anytime.',
+                        _ =>
+                          'Sync solutions via authorized GitHub OAuth repo, offline JSON/CSV export, or manual logging.',
+                      },
                       extraAction: leetCodeAccount != null
                           ? Wrap(
                               spacing: AppSpacing.sm8,
                               runSpacing: AppSpacing.sm8,
                               children: [
-                                if (leetCodeAccount.lastErrorCode ==
-                                        'SESSION_EXPIRED' ||
-                                    leetCodeAccount.mode != 'authenticated')
-                                  AppButton(
-                                    text: leetCodeAccount.lastErrorCode ==
-                                            'SESSION_EXPIRED'
-                                        ? 'Reconnect LeetCode'
-                                        : (AppLocalizations.of(context)
-                                                ?.signInToLeetCode ??
-                                            'Sign in to LeetCode'),
-                                    variant: AppButtonVariant.outlined,
-                                    isFullWidth: false,
-                                    icon: Icons.login_rounded,
-                                    onPressed: _openLeetCodeLoginWebView,
-                                  ),
+                                AppButton(
+                                  text: leetCodeAccount.lastErrorCode ==
+                                          'SESSION_EXPIRED'
+                                      ? 'Reconnect GitHub'
+                                      : 'Sync via GitHub',
+                                  variant: AppButtonVariant.outlined,
+                                  isFullWidth: false,
+                                  icon: Icons.sync_rounded,
+                                  onPressed: _openLeetCodeGitHubSync,
+                                ),
                                 AppButton(
                                   text: 'Import JSON/CSV',
                                   variant: AppButtonVariant.outlined,
@@ -516,15 +530,14 @@ class _ConnectedAccountsScreenState
                                     );
                                   },
                                 ),
-                                if (leetCodeAccount.mode == 'authenticated')
+                                if (leetCodeAccount.mode != 'manual_only')
                                   AppButton(
-                                    text: AppLocalizations.of(context)
-                                            ?.disconnectLeetCodeSession ??
-                                        'Disconnect Session',
+                                    text: 'Manual Mode',
                                     variant: AppButtonVariant.text,
                                     isFullWidth: false,
-                                    foregroundColor: AppColors.warning,
-                                    onPressed: _disconnectLeetCodeSession,
+                                    foregroundColor:
+                                        AppColors.darkTextSecondary,
+                                    onPressed: _switchLeetCodeToManual,
                                   ),
                               ],
                             )
@@ -540,7 +553,6 @@ class _ConnectedAccountsScreenState
                             const [],
                         ref.watch(practiceEventsStreamProvider).valueOrNull ??
                             const [],
-                        ref.watch(leetCodePublicClientProvider),
                       ),
                     ],
 
@@ -955,7 +967,6 @@ class _ConnectedAccountsScreenState
     ConnectedAccountEntry account,
     List<ActivityEntry> activities,
     List<PracticeEventEntry> practiceEvents,
-    LeetCodePublicClient publicClient,
   ) {
     final lcAttempts = practiceEvents
         .where((e) => e.platform.trim().toLowerCase() == 'leetcode')
@@ -963,7 +974,6 @@ class _ConnectedAccountsScreenState
     final summary = LeetCodeSyncSummary.fromDatabaseRows(
       activities: activities,
       account: account,
-      publicCapDetected: publicClient.lastPublicCapDetected,
       practiceEventCount: lcAttempts,
     );
 
